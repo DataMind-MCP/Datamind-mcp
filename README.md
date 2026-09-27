@@ -213,15 +213,7 @@ The services are containerized with Docker and designed for AWS EC2 deployment t
 
 System Architecture
 
-
-
-
-
-
-
-
-
-
+<img width="2398" height="1246" alt="image" src="https://github.com/user-attachments/assets/9192dadf-3505-412e-8fb7-b508972c9acb" />
 
 Main Components
 
