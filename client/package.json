@@ -1,0 +1,13 @@
+{
+  "name": "@datamind-mcp/client",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DataMind MCP React.js frontend",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "echo 'client build placeholder passed'",
+    "test": "echo 'client test placeholder passed'"
+  }
+}
