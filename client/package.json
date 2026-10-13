@@ -7,7 +7,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "echo 'client build placeholder passed'",
-    "test": "echo 'client test placeholder passed'"
+    "build": "echo \"client build: placeholder, React app not created yet\" && exit 0",
+    "test": "echo \"client tests: placeholder, none yet\" && exit 0"
   }
 }

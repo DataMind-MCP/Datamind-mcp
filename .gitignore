@@ -1,108 +1,41 @@
 # ==========================================================
 # DataMind MCP - Root .gitignore
+# Note: package-lock.json, .github/workflows/ and .kiro/ are
+# intentionally NOT ignored.
 # ==========================================================
 
-# ---------- OS artifacts ----------
-.DS_Store
-.AppleDouble
-.LSOverride
-Thumbs.db
-ehthumbs.db
-Desktop.ini
-$RECYCLE.BIN/
-
-# ---------- Editors / IDEs ----------
-.vscode/*
-!.vscode/extensions.json
-.idea/
-*.swp
-*.swo
-
-# ---------- Secrets & environment files ----------
-.env
-.env.*
-!.env.example
-**/.env
-**/.env.*
-!**/.env.example
-*.pem
-*.key
-
-# ---------- Node.js artifacts ----------
-**/node_modules/
-dist/
-build/
-**/dist/
-**/build/
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-*.tsbuildinfo
-coverage/
-.eslintcache
-
-# ---------- Python artifacts ----------
-**/__pycache__/
-*.py[cod]
-*.pyc
-**/venv/
-**/.venv/
-**/env/
-**/.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.coverage
-htmlcov/
-*.egg-info/
-
-# ---------- ML binaries & large artifacts ----------
-models/*.joblib
-**/models/*.joblib
-*.joblib
-*.pkl
-*.h5
-*.onnx
-*.pt
-*.ckpt
-
-# ---------- Docker logs & build cache ----------
-docker-compose.override.yml
-.docker/
-**/.docker-cache/
-.buildx-cache/
-docker-*.log
-
-
-# Environment files
+# ---------- Environment files (keep .env.example) ----------
 .env
 .env.*
 !.env.example
 
-# Node.js
+# ---------- Node.js ----------
 node_modules/
 dist/
 build/
 coverage/
-*.log
+*.tsbuildinfo
 
-# Python
+# ---------- Python ----------
 __pycache__/
 *.pyc
 .venv/
 venv/
 .pytest_cache/
 
-# Machine learning
+# ---------- Logs ----------
+*.log
+
+# ---------- Machine learning model files ----------
 *.joblib
 *.pkl
 *.h5
-models/
 
-# Operating system
+# ---------- Operating system ----------
 .DS_Store
 Thumbs.db
 
-# Docker
-docker-compose.override.yml
+# ---------- Editors ----------
+.idea/
+.vscode/*
+!.vscode/extensions.json

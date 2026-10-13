@@ -1,0 +1,10 @@
+[flake8]
+# Match Black's default line length and ignore rules that conflict with Black.
+max-line-length = 88
+extend-ignore = E203, W503
+exclude =
+    .git,
+    __pycache__,
+    .venv,
+    venv,
+    .pytest_cache

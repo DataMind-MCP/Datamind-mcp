@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, develop]
   pull_request:
-    branches: [main]
+    branches: [main, develop]
 
 permissions:
   contents: read
@@ -21,7 +21,8 @@ jobs:
       run:
         working-directory: server
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
@@ -37,15 +38,14 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
 
-      - name: Flake8 (blocking on syntax errors / undefined names)
-        run: flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+      - name: Flake8
+        run: flake8 .
 
-      - name: Flake8 (full report, non-blocking)
-        run: flake8 . --count --exit-zero --max-line-length=88 --statistics
-
-      - name: Black format check (non-blocking)
-        continue-on-error: true
+      - name: Black check
         run: black --check --diff .
+
+      - name: Pytest
+        run: pytest
 
   node-host-ci:
     name: Node Host CI
@@ -54,26 +54,29 @@ jobs:
       run:
         working-directory: host
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
       - name: Set up Node.js 20.x
         uses: actions/setup-node@v4
         with:
           node-version: "20.x"
           cache: npm
-          cache-dependency-path: host/package.json
+          cache-dependency-path: host/package-lock.json
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
 
       - name: Lint
         run: npm run lint
 
-      - name: Typecheck
+      - name: Build (TypeScript check)
         run: npm run build
-
-      - name: Test
-        run: npm test
 
   react-client-ci:
     name: React Client CI
@@ -82,15 +85,26 @@ jobs:
       run:
         working-directory: client
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
       - name: Set up Node.js 20.x
         uses: actions/setup-node@v4
         with:
           node-version: "20.x"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
 
-      - name: Verify build
-        run: npm run build
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
 
       - name: Test
         run: npm test
+
+      - name: Build
+        run: npm run build

@@ -9,8 +9,8 @@
   },
   "scripts": {
     "build": "tsc --noEmit",
-    "lint": "echo 'host lint passed'",
-    "test": "echo 'host test passed'"
+    "lint": "tsc --noEmit --pretty",
+    "test": "echo \"host tests: none yet\" && exit 0"
   },
   "dependencies": {
     "express": "4.21.2"
