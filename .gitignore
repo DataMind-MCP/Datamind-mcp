@@ -1,0 +1,41 @@
+# ==========================================================
+# DataMind MCP - Root .gitignore
+# Note: package-lock.json, .github/workflows/ and .kiro/ are
+# intentionally NOT ignored.
+# ==========================================================
+
+# ---------- Environment files (keep .env.example) ----------
+.env
+.env.*
+!.env.example
+
+# ---------- Node.js ----------
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# ---------- Python ----------
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# ---------- Logs ----------
+*.log
+
+# ---------- Machine learning model files ----------
+*.joblib
+*.pkl
+*.h5
+
+# ---------- Operating system ----------
+.DS_Store
+Thumbs.db
+
+# ---------- Editors ----------
+.idea/
+.vscode/*
+!.vscode/extensions.json
