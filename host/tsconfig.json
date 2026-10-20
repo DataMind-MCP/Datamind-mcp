@@ -15,6 +15,8 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
+    "isolatedModules": true,
+    "sourceMap": true,
     "baseUrl": ".",
     "paths": {
       "@domain/*": ["src/domain/*"],
