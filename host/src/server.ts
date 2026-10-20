@@ -1,0 +1,172 @@
+/**
+ * Composition root + process lifecycle.
+ *
+ * The only file that reads the environment, opens connections and listens.
+ */
+import { createServer, type Server } from 'node:http';
+import { AnalyticsQueryService } from './application/services/analyticsQuery.service.js';
+import { HealthService } from './application/services/health.service.js';
+import { createApp } from './app.js';
+import { JwtAccessTokenVerifier } from './infrastructure/auth/jwtAccessToken.verifier.js';
+import { closeRedis, connectRedisInBackground, createRedisClient, isRedisReady, redisHealthIndicator } from './infrastructure/cache/redis.js';
+import { loadConfig } from './infrastructure/config/env.js';
+import { closePostgres, createPostgresPool, postgresHealthIndicator } from './infrastructure/database/postgres.js';
+import { InflightTracker } from './infrastructure/lifecycle/inflightTracker.js';
+import { createLogger } from './infrastructure/logging/logger.js';
+import { mcpHealthIndicator } from './infrastructure/mcp/mcpHealth.indicator.js';
+import { MemorySlidingWindowStore } from './infrastructure/rateLimit/memorySlidingWindow.store.js';
+import { RedisSlidingWindowStore } from './infrastructure/rateLimit/redisSlidingWindow.store.js';
+import { ResilientRateLimitStore } from './infrastructure/rateLimit/resilient.store.js';
+
+const SERVICE = 'datamind-host';
+
+// ALB idle timeout is 60s, Nginx keepalive_timeout is typically 60-75s.
+// The app must keep idle sockets open LONGER than the proxy, otherwise the proxy
+// reuses a socket Node just closed and the client gets a random 502.
+const KEEP_ALIVE_TIMEOUT_MS = 65_000;
+// Must exceed keepAliveTimeout (Node requirement); also caps slow header delivery (Slowloris).
+const HEADERS_TIMEOUT_MS = 66_000;
+// Extra time on top of the drain window for closing Redis/Postgres before forcing exit.
+const CLEANUP_GRACE_MS = 5_000;
+
+function main(): void {
+  const config = loadConfig();
+  const logger = createLogger({
+    level: config.server.logLevel,
+    service: SERVICE,
+    instanceId: config.server.instanceId,
+    nodeEnv: config.server.nodeEnv,
+  });
+
+  // ---- Infrastructure ----
+  const redis = createRedisClient({ url: config.redis.url, logger, connectionName: `${SERVICE}:${config.server.instanceId}` });
+  connectRedisInBackground(redis, logger);
+  const pgPool = createPostgresPool({ url: config.database.url, logger, applicationName: SERVICE });
+
+  const memoryStore = new MemorySlidingWindowStore();
+  const rateLimitStore = new ResilientRateLimitStore(
+    new RedisSlidingWindowStore(redis),
+    memoryStore,
+    () => isRedisReady(redis),
+    logger,
+  );
+
+  const healthService = new HealthService([
+    postgresHealthIndicator(pgPool),
+    // Redis down = degraded (per-instance limits), not unready.
+    redisHealthIndicator(redis, false),
+    mcpHealthIndicator(config.mcp.healthUrl, !config.mcp.demoFallbackMode),
+  ]);
+
+  const inflight = new InflightTracker();
+  const app = createApp({
+    config,
+    logger,
+    rateLimitStore,
+    healthService,
+    tokenVerifier: new JwtAccessTokenVerifier({
+      secret: config.jwt.accessSecret,
+      issuer: config.jwt.issuer,
+      audience: config.jwt.audience,
+    }),
+    // The LLM/MCP agent is wired in Phase 3; until then the endpoint answers 501.
+    analyticsQueryService: new AnalyticsQueryService({ maxPromptTokens: config.llm.maxPromptTokens }, undefined),
+    inflight,
+  });
+
+  // ---- HTTP server ----
+  const server = createServer(app);
+  server.keepAliveTimeout = KEEP_ALIVE_TIMEOUT_MS;
+  server.headersTimeout = HEADERS_TIMEOUT_MS;
+  // Hard cap for the full request (headers + body); the app enforces its own budget earlier.
+  server.requestTimeout = config.server.requestTimeoutMs + 5_000;
+  server.maxHeadersCount = 100;
+
+  server.on('error', (error: NodeJS.ErrnoException) => {
+    logger.fatal({ err: error }, 'http server error');
+    process.exit(1);
+  });
+
+  server.listen(config.server.port, () => {
+    logger.info(
+      { port: config.server.port, apiPrefix: config.server.apiPrefix, trustProxy: config.server.trustProxy },
+      'datamind host listening',
+    );
+  });
+
+  // ---- Graceful shutdown ----
+  let shuttingDown = false;
+
+  const shutdown = async (reason: string, exitCode: number): Promise<void> => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    const drainMs = config.server.shutdownDrainTimeoutMs;
+    logger.info({ reason, inflight: inflight.inflight, drainMs }, 'shutdown started');
+
+    // Safety net: if anything below hangs, exit anyway.
+    const force = setTimeout(() => {
+      logger.fatal({ inflight: inflight.inflight }, 'shutdown timed out; forcing exit');
+      process.exit(1);
+    }, drainMs + CLEANUP_GRACE_MS);
+    force.unref();
+
+    // 1. Readiness flips to 503 and responses carry `Connection: close`.
+    healthService.markDraining();
+
+    // 2. Stop accepting new connections; drop idle keep-alive sockets.
+    const closed = closeServer(server);
+    server.closeIdleConnections();
+
+    // 3. Let in-flight LLM/MCP requests finish, bounded by the drain window.
+    const drained = await inflight.waitForIdle(drainMs);
+    if (!drained) logger.warn({ inflight: inflight.inflight }, 'drain window expired; closing remaining connections');
+    server.closeAllConnections();
+    await closed;
+
+    // 4. Close shared resources.
+    const results = await Promise.allSettled([closeRedis(redis), closePostgres(pgPool)]);
+    memoryStore.dispose();
+    for (const result of results) {
+      if (result.status === 'rejected') logger.warn({ err: result.reason }, 'resource close failed');
+    }
+
+    logger.info({ exitCode }, 'shutdown complete');
+    logger.flush();
+    process.exit(exitCode);
+  };
+
+  for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+    process.on(signal, () => {
+      if (shuttingDown) {
+        logger.warn({ signal }, 'second signal received; forcing exit');
+        process.exit(1);
+      }
+      void shutdown(signal, 0);
+    });
+  }
+
+  // After an uncaught exception the process state is unknown: drain what we can, then exit(1)
+  // so the orchestrator replaces this instance.
+  process.on('uncaughtException', (error) => {
+    logger.fatal({ err: error }, 'uncaught exception');
+    void shutdown('uncaughtException', 1);
+  });
+  process.on('unhandledRejection', (reason) => {
+    logger.fatal({ err: reason }, 'unhandled promise rejection');
+    void shutdown('unhandledRejection', 1);
+  });
+}
+
+function closeServer(server: Server): Promise<void> {
+  return new Promise((resolve) => {
+    server.close(() => resolve());
+  });
+}
+
+try {
+  main();
+} catch (error) {
+  // The logger may not exist yet (it is built from config), so write to stderr directly.
+  process.stderr.write(`startup failed: ${error instanceof Error ? error.stack : String(error)}\n`);
+  process.exit(1);
+}

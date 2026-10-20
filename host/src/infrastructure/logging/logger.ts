@@ -1,4 +1,4 @@
-import pino, { type Logger, type LevelWithSilent } from 'pino';
+import pino, { type DestinationStream, type Logger, type LevelWithSilent } from 'pino';
 
 export type { Logger };
 
@@ -7,6 +7,8 @@ export interface LoggerOptions {
   readonly service: string;
   readonly instanceId: string;
   readonly nodeEnv: string;
+  /** Defaults to stdout. Injected in tests to assert on output. */
+  readonly destination?: DestinationStream;
 }
 
 /**
@@ -25,7 +27,8 @@ export const REDACT_PATHS: readonly string[] = [
 
 /** Structured JSON logger with ISO timestamps and secret redaction. */
 export function createLogger(options: LoggerOptions): Logger {
-  return pino({
+  return pino(
+    {
     level: options.level,
     base: { service: options.service, instanceId: options.instanceId, env: options.nodeEnv },
     timestamp: pino.stdTimeFunctions.isoTime,
@@ -35,5 +38,8 @@ export function createLogger(options: LoggerOptions): Logger {
     },
     redact: { paths: [...REDACT_PATHS], censor: '[REDACTED]' },
     serializers: { err: pino.stdSerializers.err },
-  });
+    },
+    // Synchronous stdout: fatal lines written right before process.exit() are never lost.
+    options.destination ?? pino.destination({ dest: 1, sync: true }),
+  );
 }

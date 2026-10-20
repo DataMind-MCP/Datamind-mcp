@@ -1,0 +1,131 @@
+/**
+ * Express application factory. Pure wiring: no I/O, no listen(), no globals,
+ * so tests can build an app with in-memory doubles.
+ *
+ * Middleware order is deliberate:
+ *  1. trace + instance id + access log + request context (everything is traceable)
+ *  2. security headers and CORS (applied even to rejected/rate-limited responses)
+ *  3. health probes (never rate limited: a flood must not make the LB evict
+ *     healthy instances)
+ *  4. global rate limit BEFORE body parsing (floods are dropped without parsing bodies)
+ *  5. body parsing with a hard 15kb cap, cookies, parameter-pollution guard
+ *  6. routes, 404, single error handler
+ */
+import cookieParser from 'cookie-parser';
+import cors, { type CorsOptions } from 'cors';
+import express, { type Express, type RequestHandler } from 'express';
+import helmet from 'helmet';
+import hpp from 'hpp';
+import type { AnalyticsQueryService } from './application/services/analyticsQuery.service.js';
+import type { HealthService } from './application/services/health.service.js';
+import type { RateLimitStore } from './application/ports/rateLimit.port.js';
+import type { AccessTokenVerifier } from './application/ports/auth.port.js';
+import type { AppConfig } from './infrastructure/config/env.js';
+import type { InflightTracker } from './infrastructure/lifecycle/inflightTracker.js';
+import type { Logger } from './infrastructure/logging/logger.js';
+import { authenticate } from './presentation/middlewares/authenticate.middleware.js';
+import { correlationIdMiddleware, CORRELATION_HEADER } from './presentation/middlewares/correlationId.middleware.js';
+import { globalErrorHandler, notFoundHandler } from './presentation/middlewares/errorHandler.middleware.js';
+import { instanceIdMiddleware, INSTANCE_HEADER } from './presentation/middlewares/instanceId.middleware.js';
+import { globalRateLimiter, ipRateLimiter, userRateLimiter } from './presentation/middlewares/rateLimiter.middleware.js';
+import { requestContextMiddleware } from './presentation/middlewares/requestContext.middleware.js';
+import { requestLoggerMiddleware } from './presentation/middlewares/requestLogger.middleware.js';
+import { analyticsQueryRoutes } from './presentation/routes/analyticsQuery.routes.js';
+import { authRoutes } from './presentation/routes/auth.routes.js';
+import { healthRoutes } from './presentation/routes/health.routes.js';
+
+export const JSON_BODY_LIMIT = '15kb';
+
+export interface AppDependencies {
+  readonly config: AppConfig;
+  readonly logger: Logger;
+  readonly rateLimitStore: RateLimitStore;
+  readonly healthService: HealthService;
+  readonly tokenVerifier: AccessTokenVerifier;
+  readonly analyticsQueryService: AnalyticsQueryService;
+  readonly inflight: InflightTracker;
+}
+
+function corsOptions(origins: readonly string[]): CorsOptions {
+  const wildcard = origins.includes('*');
+  const allowed = new Set(origins);
+  return {
+    // Exact-match allow-list; a reflected or regex origin would be a CSRF/credential leak.
+    origin: wildcard ? '*' : (origin, callback) => callback(null, origin === undefined || allowed.has(origin)),
+    // Credentials (refresh cookie) are only possible with explicit origins.
+    credentials: !wildcard,
+    methods: ['GET', 'POST', 'OPTIONS'],
+    allowedHeaders: ['Authorization', 'Content-Type', CORRELATION_HEADER],
+    exposedHeaders: [
+      CORRELATION_HEADER,
+      INSTANCE_HEADER,
+      'Retry-After',
+      'X-RateLimit-Limit',
+      'X-RateLimit-Remaining',
+      'X-RateLimit-Reset',
+    ],
+    maxAge: 600,
+  };
+}
+
+export function createApp(deps: AppDependencies): Express {
+  const { config, logger, rateLimitStore: store } = deps;
+  const { server, rateLimit } = config;
+  const app = express();
+
+  // Trust exactly N proxy hops so req.ip = the real client, not the LB.
+  // A number (not `true`) prevents clients from spoofing X-Forwarded-For.
+  app.set('trust proxy', server.trustProxy);
+  app.disable('x-powered-by');
+  app.set('etag', false);
+  app.set('json escape', true);
+
+  app.use(correlationIdMiddleware);
+  app.use(instanceIdMiddleware(server.instanceId, server.exposeInstanceId));
+  app.use(requestLoggerMiddleware(logger));
+  app.use(
+    requestContextMiddleware({
+      inflight: deps.inflight,
+      timeoutMs: server.requestTimeoutMs,
+      isDraining: () => deps.healthService.isDraining(),
+    }),
+  );
+
+  app.use(
+    helmet({
+      // JSON-only API: nothing may be loaded or framed.
+      contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+      crossOriginResourcePolicy: { policy: 'same-site' },
+      hsts: server.isProduction ? { maxAge: 31_536_000, includeSubDomains: true } : false,
+    }),
+  );
+  app.use(cors(corsOptions(server.corsOrigins)));
+
+  const api = express.Router();
+  api.use('/health', healthRoutes(deps.healthService));
+
+  api.use(globalRateLimiter({ store, logger, ...rateLimit.global }));
+
+  api.use(express.json({ limit: JSON_BODY_LIMIT, strict: true, type: 'application/json' }));
+  api.use(cookieParser());
+  api.use(hpp());
+
+  const ipLimiter: RequestHandler = ipRateLimiter({ store, logger, name: 'auth', ...rateLimit.auth });
+  const userLimiter: RequestHandler = userRateLimiter({ store, logger, ...rateLimit.user });
+
+  api.use('/auth', authRoutes({ ipLimiter }));
+  api.use(
+    '/queries',
+    analyticsQueryRoutes({
+      authenticate: authenticate(deps.tokenVerifier),
+      userLimiter,
+      service: deps.analyticsQueryService,
+    }),
+  );
+
+  app.use(server.apiPrefix, api);
+  app.use(notFoundHandler);
+  app.use(globalErrorHandler(JSON_BODY_LIMIT, !server.isProduction));
+
+  return app;
+}
