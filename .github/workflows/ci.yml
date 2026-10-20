@@ -75,8 +75,11 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Build (TypeScript check)
+      - name: Build
         run: npm run build
+
+      - name: Test
+        run: npm test
 
   react-client-ci:
     name: React Client CI

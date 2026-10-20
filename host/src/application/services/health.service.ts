@@ -1,0 +1,74 @@
+import type { HealthIndicator } from '../ports/health.port.js';
+
+export type ComponentStatus = 'up' | 'down';
+
+export interface ComponentReport {
+  readonly status: ComponentStatus;
+  readonly critical: boolean;
+  readonly latencyMs: number;
+  readonly error?: string;
+}
+
+export interface ReadinessReport {
+  readonly status: 'ready' | 'not_ready';
+  readonly components: Readonly<Record<string, ComponentReport>>;
+}
+
+/**
+ * Deep readiness: all dependency checks run in parallel, each with its own
+ * deadline, so one hung dependency cannot stall the load balancer probe.
+ */
+export class HealthService {
+  private draining = false;
+
+  constructor(
+    private readonly indicators: readonly HealthIndicator[],
+    private readonly checkTimeoutMs = 2_000,
+  ) {}
+
+  /** Called on SIGTERM so the LB stops routing new traffic here immediately. */
+  markDraining(): void {
+    this.draining = true;
+  }
+
+  isDraining(): boolean {
+    return this.draining;
+  }
+
+  async readiness(): Promise<ReadinessReport> {
+    const entries = await Promise.all(
+      this.indicators.map(async (indicator): Promise<[string, ComponentReport]> => {
+        const started = performance.now();
+        const signal = AbortSignal.timeout(this.checkTimeoutMs);
+        try {
+          await Promise.race([
+            indicator.check(signal),
+            new Promise<never>((_, reject) => {
+              signal.addEventListener('abort', () => reject(new Error(`timed out after ${this.checkTimeoutMs}ms`)), {
+                once: true,
+              });
+            }),
+          ]);
+          return [indicator.name, { status: 'up', critical: indicator.critical, latencyMs: elapsed(started) }];
+        } catch (error) {
+          return [
+            indicator.name,
+            {
+              status: 'down',
+              critical: indicator.critical,
+              latencyMs: elapsed(started),
+              // Message only: never stack traces or connection strings.
+              error: error instanceof Error ? error.message.slice(0, 200) : 'unknown error',
+            },
+          ];
+        }
+      }),
+    );
+
+    const components = Object.fromEntries(entries);
+    const criticalDown = entries.some(([, report]) => report.critical && report.status === 'down');
+    return { status: this.draining || criticalDown ? 'not_ready' : 'ready', components };
+  }
+}
+
+const elapsed = (started: number): number => Math.round(performance.now() - started);
