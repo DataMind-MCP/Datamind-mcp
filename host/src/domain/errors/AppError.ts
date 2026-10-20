@@ -9,6 +9,8 @@ export type ErrorCode =
   | 'SYNTACTIC_VALIDATION_FAILED'
   | 'SEMANTIC_VALIDATION_FAILED'
   | 'PROMPT_INJECTION_DETECTED'
+  | 'INJECTION_DETECTED'
+  | 'INVALID_TOOL_ARGUMENTS'
   | 'MALFORMED_REQUEST'
   | 'PAYLOAD_TOO_LARGE'
   | 'UNAUTHORIZED'
@@ -90,6 +92,37 @@ export class PromptInjectionError extends AppError {
       errorCode: 'PROMPT_INJECTION_DETECTED',
       // Only rule ids are returned, never the regexes, so the firewall is not mapped out.
       details: { rules: ruleIds },
+    });
+  }
+}
+
+/** Where an injection pattern was found. Values are never echoed back. */
+export interface InjectionFinding {
+  readonly path: string;
+  readonly rule: string;
+}
+
+/** 400: a request field contained SQL / NoSQL injection syntax or a dangerous key. */
+export class InjectionDetectedError extends AppError {
+  constructor(findings: readonly InjectionFinding[]) {
+    super('The request was blocked by the injection guard', {
+      statusCode: 400,
+      errorCode: 'INJECTION_DETECTED',
+      details: { findings },
+    });
+  }
+}
+
+/**
+ * 422: arguments for an MCP tool (usually LLM-generated) are outside the
+ * contract. The agent loop catches this and asks the model to correct itself.
+ */
+export class InvalidToolArgumentsError extends AppError {
+  constructor(tool: string, issues: readonly ValidationIssue[]) {
+    super(`Arguments for tool '${tool}' are invalid`, {
+      statusCode: 422,
+      errorCode: 'INVALID_TOOL_ARGUMENTS',
+      details: { tool, issues },
     });
   }
 }

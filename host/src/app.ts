@@ -8,7 +8,8 @@
  *  3. health probes (never rate limited: a flood must not make the LB evict
  *     healthy instances)
  *  4. global rate limit BEFORE body parsing (floods are dropped without parsing bodies)
- *  5. body parsing with a hard 15kb cap, cookies, parameter-pollution guard
+ *  5. body parsing with a hard 15kb cap, cookies, parameter-pollution guard,
+ *     SQL/NoSQL injection guard
  *  6. routes, 404, single error handler
  */
 import cookieParser from 'cookie-parser';
@@ -26,6 +27,7 @@ import type { Logger } from './infrastructure/logging/logger.js';
 import { authenticate } from './presentation/middlewares/authenticate.middleware.js';
 import { correlationIdMiddleware, CORRELATION_HEADER } from './presentation/middlewares/correlationId.middleware.js';
 import { globalErrorHandler, notFoundHandler } from './presentation/middlewares/errorHandler.middleware.js';
+import { injectionGuard } from './presentation/middlewares/injectionGuard.middleware.js';
 import { instanceIdMiddleware, INSTANCE_HEADER } from './presentation/middlewares/instanceId.middleware.js';
 import { globalRateLimiter, ipRateLimiter, userRateLimiter } from './presentation/middlewares/rateLimiter.middleware.js';
 import { requestContextMiddleware } from './presentation/middlewares/requestContext.middleware.js';
@@ -109,6 +111,7 @@ export function createApp(deps: AppDependencies): Express {
   api.use(express.json({ limit: JSON_BODY_LIMIT, strict: true, type: 'application/json' }));
   api.use(cookieParser());
   api.use(hpp());
+  api.use(injectionGuard());
 
   const ipLimiter: RequestHandler = ipRateLimiter({ store, logger, name: 'auth', ...rateLimit.auth });
   const userLimiter: RequestHandler = userRateLimiter({ store, logger, ...rateLimit.user });
