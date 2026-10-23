@@ -22,6 +22,7 @@ export type ErrorCode =
   | 'AGENT_MAX_STEPS_EXCEEDED'
   | 'NOT_IMPLEMENTED'
   | 'SERVICE_UNAVAILABLE'
+  | 'DATABASE_UNAVAILABLE'
   | 'INTERNAL_SERVER_ERROR';
 
 /** A single field-level validation problem (safe to return to clients). */
@@ -182,6 +183,23 @@ export class NotImplementedError extends AppError {
 export class ServiceUnavailableError extends AppError {
   constructor(message = 'Service temporarily unavailable', details?: unknown) {
     super(message, { statusCode: 503, errorCode: 'SERVICE_UNAVAILABLE', details });
+  }
+}
+
+/**
+ * 503: the database is unreachable or the connection pool is exhausted.
+ * Transient: clients may retry after `retryAfterSeconds`.
+ */
+export class DatabaseUnavailableError extends AppError {
+  public readonly retryAfterSeconds: number;
+
+  constructor(cause?: unknown, retryAfterSeconds = 5) {
+    super('The database is temporarily unavailable, please retry shortly', {
+      statusCode: 503,
+      errorCode: 'DATABASE_UNAVAILABLE',
+      cause,
+    });
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 

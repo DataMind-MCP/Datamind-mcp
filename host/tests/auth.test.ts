@@ -72,7 +72,7 @@ describe('Test 1: successful login', () => {
   });
 
   it('uses Secure + SameSite=Strict cookies in production', async () => {
-    const { app } = await setupWithUsers({ env: { NODE_ENV: 'production', CORS_ORIGIN: 'https://app.example.com' } });
+    const { app } = await setupWithUsers({ env: { NODE_ENV: 'production', CORS_ORIGIN: 'https://app.example.com', INTERNAL_SERVICE_SECRET: 'internal-service-secret-0123456789abcdef' } });
     const res = await request(app).post(LOGIN).send({ email: 'viewer@datamind.com', password: PASSWORD });
     const raw = refreshCookie(res)?.raw ?? '';
     expect(raw).toMatch(/Secure/);

@@ -26,6 +26,9 @@ import { RefreshTokenUseCase } from './application/use-cases/refresh-token.use-c
 import { Argon2PasswordHasher } from './infrastructure/security/password-hasher.js';
 import { timingSafeCompare } from './infrastructure/security/security.utils.js';
 import { hashToken } from './infrastructure/security/token-hash.util.js';
+import { CleanupExpiredTokensUseCase } from './application/use-cases/cleanup-tokens.use-case.js';
+import { startRecurringJob, type RecurringJob } from './infrastructure/jobs/recurringJob.js';
+import { InternalTokenService } from './infrastructure/security/internal-token.service.js';
 
 const SERVICE = 'datamind-host';
 
@@ -89,6 +92,30 @@ function main(): void {
   // Compute the dummy hash now so the first unknown-user login is not measurably faster.
   hasher.warmUp().catch((error: unknown) => logger.error({ err: error }, 'argon2 warm-up failed'));
 
+  // Host -> FastMCP service tokens. Consumed by the MCP client in Phase 3; built now so a
+  // bad INTERNAL_SERVICE_SECRET fails at startup rather than on the first tool call.
+  const internalTokens = new InternalTokenService(config.internal.serviceSecret);
+  void internalTokens;
+  if (config.internal.usingFallbackSecret) {
+    logger.warn('INTERNAL_SERVICE_SECRET not set; falling back to JWT_ACCESS_SECRET (development only)');
+  }
+
+  // Refresh-token retention cleanup (idempotent; safe on every instance).
+  const cleanupTokens = new CleanupExpiredTokensUseCase({
+    tokens,
+    logger,
+    retentionDays: config.maintenance.tokenRetentionDays,
+  });
+  const cleanupJob: RecurringJob | undefined =
+    config.maintenance.tokenCleanupIntervalMs > 0
+      ? startRecurringJob({
+          name: 'refresh-token-cleanup',
+          intervalMs: config.maintenance.tokenCleanupIntervalMs,
+          run: () => cleanupTokens.execute(),
+          logger,
+        })
+      : undefined;
+
   const inflight = new InflightTracker();
   const app = createApp({
     config,
@@ -145,6 +172,8 @@ function main(): void {
 
     // 1. Readiness flips to 503 and responses carry `Connection: close`.
     healthService.markDraining();
+    // Stop scheduling maintenance; an in-flight run finishes before the DB closes (step 4).
+    const jobStopped = cleanupJob?.stop() ?? Promise.resolve();
 
     // 2. Stop accepting new connections; drop idle keep-alive sockets.
     const closed = closeServer(server);
@@ -157,6 +186,7 @@ function main(): void {
     await closed;
 
     // 4. Close shared resources.
+    await jobStopped.catch(() => undefined);
     // Prisma first (it releases its pool clients), then the shared pool itself.
     const results = await Promise.allSettled([
       closeRedis(redis),

@@ -23,4 +23,11 @@ export interface ITokenRepository {
   revokeFamily(familyId: string, at?: Date): Promise<number>;
   /** Revoke every active token of a user (all devices). */
   revokeAllUserTokens(userId: string, at?: Date): Promise<number>;
+  /**
+   * Retention cleanup: delete tokens that expired more than `olderThanDays`
+   * ago, revoked or not (an expired token is unusable either way). Revoked
+   * but unexpired rows are deliberately kept: reuse detection needs them.
+   * Returns the number of rows deleted.
+   */
+  deleteExpiredAndRevokedTokens(olderThanDays?: number, now?: Date): Promise<number>;
 }

@@ -230,7 +230,7 @@ describe('authentication, RBAC, semantic and security validation', () => {
     };
     const { app } = buildTestApp({
       agent,
-      env: { NODE_ENV: 'production', CORS_ORIGIN: 'https://app.example.com' },
+      env: { NODE_ENV: 'production', CORS_ORIGIN: 'https://app.example.com', INTERNAL_SERVICE_SECRET: 'internal-service-secret-0123456789abcdef' },
     });
     const res = await request(app)
       .post('/api/v1/queries')

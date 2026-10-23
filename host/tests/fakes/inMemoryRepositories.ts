@@ -109,6 +109,19 @@ export class InMemoryTokenRepository implements ITokenRepository {
     return this.revokeWhere((t) => t.userId === userId, at);
   }
 
+  async deleteExpiredAndRevokedTokens(olderThanDays = 30, now: Date = new Date()): Promise<number> {
+    await tick();
+    const cutoff = now.getTime() - olderThanDays * 86_400_000;
+    let count = 0;
+    for (const [id, token] of this.tokens) {
+      if (token.expiresAt.getTime() < cutoff) {
+        this.tokens.delete(id);
+        count += 1;
+      }
+    }
+    return count;
+  }
+
   active(): RefreshTokenRecord[] {
     return [...this.tokens.values()].filter((t) => !t.isRevoked);
   }

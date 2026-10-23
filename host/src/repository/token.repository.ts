@@ -3,6 +3,8 @@ import type { ITokenRepository, SaveTokenInput } from '../domain/interfaces/ITok
 import type { RefreshToken as PrismaRefreshToken } from './generated/prisma/client.js';
 import type { PrismaClient } from './prisma.service.js';
 
+const DAY_MS = 86_400_000;
+
 const toDomain = (row: PrismaRefreshToken): RefreshTokenRecord => ({
   id: row.id,
   tokenHash: row.tokenHash,
@@ -61,6 +63,19 @@ export class PrismaTokenRepository implements ITokenRepository {
       where: { userId, isRevoked: false },
       data: { isRevoked: true, revokedAt: at },
     });
+    return count;
+  }
+
+  /**
+   * DELETE FROM refresh_tokens WHERE expires_at < $cutoff
+   * (cutoff = now - olderThanDays). Uses refresh_tokens_expires_at_idx.
+   */
+  async deleteExpiredAndRevokedTokens(olderThanDays = 30, now: Date = new Date()): Promise<number> {
+    if (!Number.isInteger(olderThanDays) || olderThanDays < 0) {
+      throw new RangeError('olderThanDays must be a non-negative integer');
+    }
+    const cutoff = new Date(now.getTime() - olderThanDays * DAY_MS);
+    const { count } = await this.prisma.refreshToken.deleteMany({ where: { expiresAt: { lt: cutoff } } });
     return count;
   }
 }
