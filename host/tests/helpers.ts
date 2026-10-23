@@ -6,7 +6,7 @@ import type { AnalyticsAgent } from '../src/application/ports/agent.port.js';
 import { AnalyticsQueryService } from '../src/application/services/analyticsQuery.service.js';
 import { HealthService } from '../src/application/services/health.service.js';
 import { createApp } from '../src/app.js';
-import { JwtAccessTokenVerifier } from '../src/infrastructure/auth/jwtAccessToken.verifier.js';
+import { JwtService } from '../src/infrastructure/security/jwt.service.js';
 import { parseEnv, type AppConfig } from '../src/infrastructure/config/env.js';
 import { InflightTracker } from '../src/infrastructure/lifecycle/inflightTracker.js';
 import { createLogger } from '../src/infrastructure/logging/logger.js';
@@ -77,19 +77,26 @@ export function buildTestApp(options: TestAppOptions = {}) {
     logger: silentLogger(),
     rateLimitStore: store,
     healthService,
-    tokenVerifier: new JwtAccessTokenVerifier({
-      secret: config.jwt.accessSecret,
-      issuer: config.jwt.issuer,
-      audience: config.jwt.audience,
-    }),
+    tokenVerifier: jwtServiceFor(config),
     analyticsQueryService: new AnalyticsQueryService({ maxPromptTokens: config.llm.maxPromptTokens }, options.agent),
     inflight,
   });
   return { app, config, healthService, store, inflight };
 }
 
+export const jwtServiceFor = (config: AppConfig): JwtService =>
+  new JwtService({
+    accessSecret: config.jwt.accessSecret,
+    refreshSecret: config.jwt.refreshSecret,
+    accessExpiresIn: config.jwt.accessExpiresIn,
+    refreshExpiresIn: config.jwt.refreshExpiresIn,
+    issuer: config.jwt.issuer,
+    audience: config.jwt.audience,
+  });
+
+/** Hand-signed access token, so tests can forge invalid variants. */
 export function signAccessToken(userId: string, role: Role, overrides: jwt.SignOptions = {}, extra: object = {}): string {
-  return jwt.sign({ role, typ: 'access', ...extra }, ACCESS_SECRET, {
+  return jwt.sign({ role, email: `${userId}@example.com`, type: 'access', ...extra }, ACCESS_SECRET, {
     algorithm: 'HS256',
     subject: userId,
     issuer: 'datamind-host',

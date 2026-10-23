@@ -159,7 +159,7 @@ describe('authentication, RBAC, semantic and security validation', () => {
     ['expired', signAccessToken('u', 'ADMIN', { expiresIn: -10 })],
     ['wrong audience', signAccessToken('u', 'ADMIN', { audience: 'other' })],
     ['unknown role', signAccessToken('u', 'ADMIN', {}, { role: 'SUPERUSER' })],
-    ['refresh token used as access token', signAccessToken('u', 'ADMIN', {}, { typ: 'refresh' })],
+    ['refresh token used as access token', signAccessToken('u', 'ADMIN', {}, { type: 'refresh' })],
   ])('rejects a token that is %s', async (_label, token) => {
     const { app } = buildTestApp();
     const res = await request(app).post('/api/v1/queries').auth(token, { type: 'bearer' }).send({ prompt: 'churn' });

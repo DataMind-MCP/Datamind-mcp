@@ -12,13 +12,13 @@
  * password that was changed after the first run.
  */
 import 'dotenv/config';
-import argon2 from 'argon2';
 import pg from 'pg';
 import { randomBytes } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
+import { Argon2PasswordHasher } from '../src/infrastructure/security/password-hasher.js';
 import { PrismaClient, type Role } from '../src/repository/generated/prisma/client.js';
 
-const ARGON2_OPTIONS = { type: argon2.argon2id, memoryCost: 65_536, timeCost: 3, parallelism: 4 } as const;
+const hasher = new Argon2PasswordHasher();
 
 const ACCOUNTS: readonly { email: string; role: Role; envVar: string }[] = [
   { email: 'admin@datamind.com', role: 'ADMIN', envVar: 'SEED_ADMIN_PASSWORD' },
@@ -58,7 +58,7 @@ async function main(): Promise<void> {
         create: {
           email: account.email,
           role: account.role,
-          passwordHash: await argon2.hash(password, ARGON2_OPTIONS),
+          passwordHash: await hasher.hash(password),
         },
       });
       console.log(

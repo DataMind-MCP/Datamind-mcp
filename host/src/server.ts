@@ -7,7 +7,7 @@ import { createServer, type Server } from 'node:http';
 import { AnalyticsQueryService } from './application/services/analyticsQuery.service.js';
 import { HealthService } from './application/services/health.service.js';
 import { createApp } from './app.js';
-import { JwtAccessTokenVerifier } from './infrastructure/auth/jwtAccessToken.verifier.js';
+import { JwtService } from './infrastructure/security/jwt.service.js';
 import { closeRedis, connectRedisInBackground, createRedisClient, isRedisReady, redisHealthIndicator } from './infrastructure/cache/redis.js';
 import { loadConfig } from './infrastructure/config/env.js';
 import { closePostgres, createPostgresPool, postgresHealthIndicator } from './infrastructure/database/postgres.js';
@@ -66,17 +66,22 @@ function main(): void {
     mcpHealthIndicator(config.mcp.healthUrl, !config.mcp.demoFallbackMode),
   ]);
 
+  const jwtService = new JwtService({
+    accessSecret: config.jwt.accessSecret,
+    refreshSecret: config.jwt.refreshSecret,
+    accessExpiresIn: config.jwt.accessExpiresIn,
+    refreshExpiresIn: config.jwt.refreshExpiresIn,
+    issuer: config.jwt.issuer,
+    audience: config.jwt.audience,
+  });
+
   const inflight = new InflightTracker();
   const app = createApp({
     config,
     logger,
     rateLimitStore,
     healthService,
-    tokenVerifier: new JwtAccessTokenVerifier({
-      secret: config.jwt.accessSecret,
-      issuer: config.jwt.issuer,
-      audience: config.jwt.audience,
-    }),
+    tokenVerifier: jwtService,
     // The LLM/MCP agent is wired in Phase 3; until then the endpoint answers 501.
     analyticsQueryService: new AnalyticsQueryService({ maxPromptTokens: config.llm.maxPromptTokens }, undefined),
     inflight,
