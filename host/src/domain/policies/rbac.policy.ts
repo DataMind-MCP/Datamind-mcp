@@ -38,12 +38,12 @@ export const isRole = (value: unknown): value is Role =>
 export const isMcpToolName = (value: unknown): value is McpToolName =>
   typeof value === 'string' && (MCP_TOOLS as readonly string[]).includes(value);
 
-export const canInvokeTool = (role: Role, tool: string): boolean =>
+export const canRoleExecuteTool = (role: Role, tool: string): boolean =>
   isMcpToolName(tool) && TOOL_PERMISSIONS[role].has(tool);
 
 /** Throws ForbiddenError unless `role` may call `tool` (unknown tools are always denied). */
 export function assertCanInvokeTool(role: Role, tool: string): asserts tool is McpToolName {
-  if (!canInvokeTool(role, tool)) {
+  if (!canRoleExecuteTool(role, tool)) {
     throw new ForbiddenError(`Role ${role} is not allowed to invoke tool '${tool}'`);
   }
 }

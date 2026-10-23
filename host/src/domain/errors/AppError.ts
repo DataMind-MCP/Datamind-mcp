@@ -14,7 +14,7 @@ export type ErrorCode =
   | 'MALFORMED_REQUEST'
   | 'PAYLOAD_TOO_LARGE'
   | 'UNAUTHORIZED'
-  | 'FORBIDDEN'
+  | 'FORBIDDEN_ROLE'
   | 'NOT_FOUND'
   | 'RATE_LIMIT_EXCEEDED'
   | 'MCP_TOOL_TIMEOUT'
@@ -150,7 +150,7 @@ export class UnauthorizedError extends AppError {
 
 export class ForbiddenError extends AppError {
   constructor(message = 'You do not have permission to perform this action') {
-    super(message, { statusCode: 403, errorCode: 'FORBIDDEN' });
+    super(message, { statusCode: 403, errorCode: 'FORBIDDEN_ROLE' });
   }
 }
 

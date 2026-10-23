@@ -18,6 +18,14 @@ import { MemorySlidingWindowStore } from './infrastructure/rateLimit/memorySlidi
 import { RedisSlidingWindowStore } from './infrastructure/rateLimit/redisSlidingWindow.store.js';
 import { ResilientRateLimitStore } from './infrastructure/rateLimit/resilient.store.js';
 import { PRISMA_POOL_LIMITS, PrismaService } from './repository/prisma.service.js';
+import { PrismaTokenRepository } from './repository/token.repository.js';
+import { PrismaUserRepository } from './repository/user.repository.js';
+import { LoginUseCase } from './application/use-cases/login.use-case.js';
+import { LogoutUseCase } from './application/use-cases/logout.use-case.js';
+import { RefreshTokenUseCase } from './application/use-cases/refresh-token.use-case.js';
+import { Argon2PasswordHasher } from './infrastructure/security/password-hasher.js';
+import { timingSafeCompare } from './infrastructure/security/security.utils.js';
+import { hashToken } from './infrastructure/security/token-hash.util.js';
 
 const SERVICE = 'datamind-host';
 
@@ -75,6 +83,12 @@ function main(): void {
     audience: config.jwt.audience,
   });
 
+  const users = new PrismaUserRepository(prisma.client);
+  const tokens = new PrismaTokenRepository(prisma.client);
+  const hasher = new Argon2PasswordHasher();
+  // Compute the dummy hash now so the first unknown-user login is not measurably faster.
+  hasher.warmUp().catch((error: unknown) => logger.error({ err: error }, 'argon2 warm-up failed'));
+
   const inflight = new InflightTracker();
   const app = createApp({
     config,
@@ -84,6 +98,12 @@ function main(): void {
     tokenVerifier: jwtService,
     // The LLM/MCP agent is wired in Phase 3; until then the endpoint answers 501.
     analyticsQueryService: new AnalyticsQueryService({ maxPromptTokens: config.llm.maxPromptTokens }, undefined),
+    auth: {
+      login: new LoginUseCase({ users, tokens, hasher, tokenService: jwtService, hashToken, logger }),
+      refresh: new RefreshTokenUseCase({ users, tokens, tokenService: jwtService, hashToken, timingSafeCompare, logger }),
+      logout: new LogoutUseCase({ tokens, tokenService: jwtService, hashToken, logger }),
+      users,
+    },
     inflight,
   });
 

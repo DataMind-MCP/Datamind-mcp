@@ -33,7 +33,12 @@ import { globalRateLimiter, ipRateLimiter, userRateLimiter } from './presentatio
 import { requestContextMiddleware } from './presentation/middlewares/requestContext.middleware.js';
 import { requestLoggerMiddleware } from './presentation/middlewares/requestLogger.middleware.js';
 import { analyticsQueryRoutes } from './presentation/routes/analyticsQuery.routes.js';
-import { authRoutes } from './presentation/routes/auth.routes.js';
+import { authRoutes } from './presentation/routes/v1/auth.routes.js';
+import { createAuthController } from './presentation/controllers/auth.controller.js';
+import type { LoginUseCase } from './application/use-cases/login.use-case.js';
+import type { LogoutUseCase } from './application/use-cases/logout.use-case.js';
+import type { RefreshTokenUseCase } from './application/use-cases/refresh-token.use-case.js';
+import type { IUserRepository } from './domain/interfaces/IUserRepository.js';
 import { healthRoutes } from './presentation/routes/health.routes.js';
 
 export const JSON_BODY_LIMIT = '15kb';
@@ -45,6 +50,12 @@ export interface AppDependencies {
   readonly healthService: HealthService;
   readonly tokenVerifier: AccessTokenVerifier;
   readonly analyticsQueryService: AnalyticsQueryService;
+  readonly auth: {
+    readonly login: LoginUseCase;
+    readonly refresh: RefreshTokenUseCase;
+    readonly logout: LogoutUseCase;
+    readonly users: IUserRepository;
+  };
   readonly inflight: InflightTracker;
 }
 
@@ -116,11 +127,18 @@ export function createApp(deps: AppDependencies): Express {
   const ipLimiter: RequestHandler = ipRateLimiter({ store, logger, name: 'auth', ...rateLimit.auth });
   const userLimiter: RequestHandler = userRateLimiter({ store, logger, ...rateLimit.user });
 
-  api.use('/auth', authRoutes({ ipLimiter }));
+  const requireAuth = authenticate(deps.tokenVerifier);
+  const authController = createAuthController({
+    ...deps.auth,
+    isProduction: server.isProduction,
+    cookiePath: `${server.apiPrefix}/auth`,
+  });
+
+  api.use('/auth', authRoutes({ ipLimiter, authenticate: requireAuth, controller: authController }));
   api.use(
     '/queries',
     analyticsQueryRoutes({
-      authenticate: authenticate(deps.tokenVerifier),
+      authenticate: requireAuth,
       userLimiter,
       service: deps.analyticsQueryService,
     }),
