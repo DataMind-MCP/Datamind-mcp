@@ -16,6 +16,9 @@ build/
 coverage/
 *.tsbuildinfo
 
+# Prisma client is generated on install (postinstall: prisma generate)
+host/src/repository/generated/
+
 # ---------- Python ----------
 __pycache__/
 *.pyc

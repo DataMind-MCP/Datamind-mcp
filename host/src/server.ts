@@ -17,6 +17,7 @@ import { mcpHealthIndicator } from './infrastructure/mcp/mcpHealth.indicator.js'
 import { MemorySlidingWindowStore } from './infrastructure/rateLimit/memorySlidingWindow.store.js';
 import { RedisSlidingWindowStore } from './infrastructure/rateLimit/redisSlidingWindow.store.js';
 import { ResilientRateLimitStore } from './infrastructure/rateLimit/resilient.store.js';
+import { PRISMA_POOL_LIMITS, PrismaService } from './repository/prisma.service.js';
 
 const SERVICE = 'datamind-host';
 
@@ -41,7 +42,14 @@ function main(): void {
   // ---- Infrastructure ----
   const redis = createRedisClient({ url: config.redis.url, logger, connectionName: `${SERVICE}:${config.server.instanceId}` });
   connectRedisInBackground(redis, logger);
-  const pgPool = createPostgresPool({ url: config.database.url, logger, applicationName: SERVICE });
+  const pgPool = createPostgresPool({
+    url: config.database.url,
+    logger,
+    applicationName: SERVICE,
+    ...PRISMA_POOL_LIMITS,
+  });
+  // Shares pgPool, so the readiness probe checks the connections Prisma uses.
+  const prisma = PrismaService.create(pgPool);
 
   const memoryStore = new MemorySlidingWindowStore();
   const rateLimitStore = new ResilientRateLimitStore(
@@ -124,7 +132,11 @@ function main(): void {
     await closed;
 
     // 4. Close shared resources.
-    const results = await Promise.allSettled([closeRedis(redis), closePostgres(pgPool)]);
+    // Prisma first (it releases its pool clients), then the shared pool itself.
+    const results = await Promise.allSettled([
+      closeRedis(redis),
+      prisma.disconnect().finally(() => closePostgres(pgPool)),
+    ]);
     memoryStore.dispose();
     for (const result of results) {
       if (result.status === 'rejected') logger.warn({ err: result.reason }, 'resource close failed');
