@@ -9,7 +9,7 @@ import { HealthService } from './application/services/health.service.js';
 import { createApp } from './app.js';
 import { JwtService } from './infrastructure/security/jwt.service.js';
 import { closeRedis, connectRedisInBackground, createRedisClient, isRedisReady, redisHealthIndicator } from './infrastructure/cache/redis.js';
-import { loadConfig } from './infrastructure/config/env.js';
+import { dumpSafeConfig, loadConfig } from './infrastructure/config/env.js';
 import { closePostgres, createPostgresPool, postgresHealthIndicator } from './infrastructure/database/postgres.js';
 import { InflightTracker } from './infrastructure/lifecycle/inflightTracker.js';
 import { createLogger } from './infrastructure/logging/logger.js';
@@ -49,6 +49,8 @@ function main(): void {
     instanceId: config.server.instanceId,
     nodeEnv: config.server.nodeEnv,
   });
+
+  logger.debug({ config: dumpSafeConfig(config) }, 'configuration loaded');
 
   // ---- Infrastructure ----
   const redis = createRedisClient({ url: config.redis.url, logger, connectionName: `${SERVICE}:${config.server.instanceId}` });
