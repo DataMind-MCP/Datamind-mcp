@@ -1,4 +1,17 @@
-import type { ErrorRequestHandler, RequestHandler } from 'express';
+/**
+ * Single exit point for every error.
+ *
+ * 1. Normalize: domain errors pass through; Prisma/pg/driver errors become
+ *    domain errors; body-parser errors become 400/413; anything else is an
+ *    unknown failure.
+ * 2. Log: 4xx as warn, 5xx as error, with code, status, trace and instance
+ *    ids, internal `meta`, and the original error (full detail stays in logs).
+ * 3. Respond with the leak-proof envelope. Operational errors return their
+ *    own (safe) message; non-operational errors and unknown failures always
+ *    return a generic 500. In production nothing internal (stack, SQL, paths,
+ *    driver messages) is ever included.
+ */
+import type { ErrorRequestHandler, RequestHandler, Response } from 'express';
 import {
   AppError,
   MalformedRequestError,
@@ -6,55 +19,62 @@ import {
   PayloadTooLargeError,
   isAppError,
 } from '../../domain/errors/AppError.js';
-import { classifyDatabaseError } from '../../infrastructure/database/dbErrors.js';
+import { normalizeDatabaseError } from '../../infrastructure/database/prismaError.normalizer.js';
 import { sendError } from '../http/response.js';
 
 /** body-parser errors carry a `type` field. */
-interface HttpParserError {
-  readonly type?: string;
-  readonly status?: number;
-}
-
-const isParserError = (error: unknown): error is HttpParserError =>
-  typeof error === 'object' && error !== null && 'type' in error && typeof error.type === 'string';
+const parserErrorType = (error: unknown): string | undefined => {
+  if (typeof error !== 'object' || error === null || !('type' in error)) return undefined;
+  return typeof error.type === 'string' ? error.type : undefined;
+};
 
 export const notFoundHandler: RequestHandler = (req, _res, next) => {
   next(new NotFoundError(`Route ${req.method} ${req.path} not found`));
 };
 
-function normalize(error: unknown, bodyLimit: string): AppError | undefined {
+export function normalizeError(error: unknown, bodyLimit: string): AppError | undefined {
   if (isAppError(error)) return error;
-  // Postgres unreachable / pool exhausted: transient, so 503 (not 500).
-  const dbOutage = classifyDatabaseError(error);
-  if (dbOutage) return dbOutage;
-  if (isParserError(error)) {
-    switch (error.type) {
-      case 'entity.too.large':
-        return new PayloadTooLargeError(bodyLimit);
-      case 'entity.parse.failed':
-        return new MalformedRequestError('Request body is not valid JSON');
-      case 'encoding.unsupported':
-      case 'charset.unsupported':
-        return new MalformedRequestError('Unsupported request encoding');
-      default:
-        return undefined;
-    }
+  switch (parserErrorType(error)) {
+    case 'entity.too.large':
+      return new PayloadTooLargeError(bodyLimit);
+    case 'entity.parse.failed':
+      return new MalformedRequestError('Request body is not valid JSON');
+    case 'encoding.unsupported':
+    case 'charset.unsupported':
+      return new MalformedRequestError('Unsupported request encoding');
+    default:
+      return normalizeDatabaseError(error);
   }
-  return undefined;
 }
 
-/**
- * Single exit point for errors. Operational errors are returned as-is;
- * anything else becomes a generic 500 so stack traces, SQL or library
- * messages never reach the client. Full detail goes to the log with traceId.
- */
+const GENERIC_500 = { code: 'INTERNAL_SERVER_ERROR', message: 'An unexpected error occurred' } as const;
+
+function logError(res: Response, status: number, appError: AppError | undefined, original: unknown): void {
+  const log = res.locals.log;
+  if (!log) return;
+  const context = {
+    status,
+    code: appError?.code ?? GENERIC_500.code,
+    traceId: res.locals.traceId,
+    instanceId: res.locals.instanceId,
+    ...(appError?.meta === undefined ? {} : { errorMeta: appError.meta }),
+  };
+  if (status >= 500) {
+    // Full detail (stack, driver message, cause chain) goes to the log only.
+    log.error({ ...context, err: original }, appError?.message ?? 'unhandled error');
+  } else {
+    // Expected client errors: no stack, they are not bugs.
+    log.warn(context, appError?.message ?? 'request failed');
+  }
+}
+
 export const globalErrorHandler =
   (bodyLimit: string, exposeInternalDetails: boolean): ErrorRequestHandler =>
   (error: unknown, _req, res, next) => {
     if (res.headersSent) {
       // Already answered (e.g. the request timed out while a handler was running).
       if (res.writableEnded) {
-        res.locals.log?.warn({ err: error }, 'error after response was sent');
+        res.locals.log?.warn({ err: error, traceId: res.locals.traceId }, 'error after response was sent');
         return;
       }
       // Mid-stream: delegate so Express destroys the socket.
@@ -62,16 +82,17 @@ export const globalErrorHandler =
       return;
     }
 
-    const appError = normalize(error, bodyLimit);
-    const log = res.locals.log;
+    const appError = normalizeError(error, bodyLimit);
+    const safe = appError !== undefined && appError.isOperational;
+    const status = safe ? appError.statusCode : 500;
+    logError(res, status, appError, error);
 
-    if (appError && appError.isOperational) {
-      // Log the original error (full driver detail); the client gets the safe message only.
-      if (appError.statusCode >= 500) log?.error({ err: error }, appError.message);
-      if (appError.retryAfterSeconds !== undefined && !res.getHeader('Retry-After')) {
-        res.setHeader('Retry-After', String(appError.retryAfterSeconds));
-      }
-      sendError(res, appError.statusCode, {
+    if (appError?.retryAfterSeconds !== undefined && !res.getHeader('Retry-After')) {
+      res.setHeader('Retry-After', String(appError.retryAfterSeconds));
+    }
+
+    if (safe) {
+      sendError(res, status, {
         code: appError.code,
         message: appError.message,
         ...(appError.details === undefined ? {} : { details: appError.details }),
@@ -79,10 +100,12 @@ export const globalErrorHandler =
       return;
     }
 
-    log?.error({ err: error }, 'unhandled error');
+    // Non-operational / unknown: generic body. Outside production only, the
+    // top-level message (never the stack) is included to speed up debugging.
     sendError(res, 500, {
-      code: 'INTERNAL_SERVER_ERROR',
-      message: 'An unexpected error occurred',
-      ...(exposeInternalDetails && error instanceof Error ? { details: { message: error.message } } : {}),
+      ...GENERIC_500,
+      ...(exposeInternalDetails && error instanceof Error
+        ? { details: { debugMessage: error.message, errorCode: appError?.code } }
+        : {}),
     });
   };
