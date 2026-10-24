@@ -1,6 +1,7 @@
 import request from 'supertest';
 import type { AnalyticsAgent } from '../src/application/ports/agent.port.js';
 import { REDACT_PATHS } from '../src/infrastructure/logging/logger.js';
+import { normalizeError } from '../src/presentation/middlewares/errorHandler.middleware.js';
 import { InflightTracker } from '../src/infrastructure/lifecycle/inflightTracker.js';
 import { buildTestApp, captureLogger, indicator, signAccessToken } from './helpers.js';
 
@@ -137,6 +138,33 @@ describe('syntactic validation and body limits', () => {
     const res = await post(app, { prompt: 'a'.repeat(16 * 1024) });
     expect(res.status).toBe(413);
     expect(res.body.error.code).toBe('PAYLOAD_TOO_LARGE');
+  });
+
+  it('malformed JSON on /auth/login: exact envelope, correlation id kept, parser text not leaked', async () => {
+    const { app } = buildTestApp();
+    const res = await request(app)
+      .post('/api/v1/auth/login')
+      .set('Content-Type', 'application/json')
+      .set('X-Correlation-ID', 'trace-malformed-0001')
+      .send('{ invalid-json ');
+
+    expect(res.status).toBe(400);
+    expect(res.headers['x-correlation-id']).toBe('trace-malformed-0001');
+    expect(res.body).toEqual({
+      success: false,
+      data: null,
+      error: { code: 'MALFORMED_REQUEST', message: 'Request body is not valid JSON' },
+      meta: { traceId: 'trace-malformed-0001', instanceId: 'test-instance-1', timestamp: expect.any(String) },
+    });
+    expect(JSON.stringify(res.body)).not.toMatch(/invalid-json|Unexpected token|position/i);
+  });
+
+  it('a SyntaxError carrying status 400 + body (the other parser shape) is normalized the same way', async () => {
+    const syntax = Object.assign(new SyntaxError('Unexpected token i in JSON at position 2'), { status: 400, body: '{ i' });
+    const normalized = normalizeError(syntax, '15kb');
+    expect(normalized).toMatchObject({ statusCode: 400, code: 'MALFORMED_REQUEST', message: 'Request body is not valid JSON' });
+    // A SyntaxError from our own code (no status/body) must NOT be reported as the client's fault.
+    expect(normalizeError(new SyntaxError('bug in our code'), '15kb')).toBeUndefined();
   });
 
   it('rejects malformed JSON with 400', async () => {

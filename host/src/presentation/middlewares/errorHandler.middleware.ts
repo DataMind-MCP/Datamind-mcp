@@ -32,8 +32,20 @@ export const notFoundHandler: RequestHandler = (req, _res, next) => {
   next(new NotFoundError(`Route ${req.method} ${req.path} not found`));
 };
 
+/**
+ * express.json() failures: body-parser sets `type: 'entity.parse.failed'`, and
+ * the error is also a SyntaxError with `status: 400` and the raw `body`.
+ * Either signature means "the client sent invalid JSON".
+ */
+const isJsonSyntaxError = (error: unknown): boolean =>
+  error instanceof SyntaxError &&
+  'body' in error &&
+  (('status' in error && error.status === 400) || ('statusCode' in error && error.statusCode === 400));
+
 export function normalizeError(error: unknown, bodyLimit: string): AppError | undefined {
   if (isAppError(error)) return error;
+  // Never echo the offending body (or the parser's "Unexpected token ..." text).
+  if (isJsonSyntaxError(error)) return new MalformedRequestError('Request body is not valid JSON');
   switch (parserErrorType(error)) {
     case 'entity.too.large':
       return new PayloadTooLargeError(bodyLimit);

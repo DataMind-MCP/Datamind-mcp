@@ -12,6 +12,7 @@ import { closeRedis, connectRedisInBackground, createRedisClient, isRedisReady, 
 import { dumpSafeConfig, loadConfig } from './infrastructure/config/env.js';
 import { closePostgres, createPostgresPool, postgresHealthIndicator } from './infrastructure/database/postgres.js';
 import { InflightTracker } from './infrastructure/lifecycle/inflightTracker.js';
+import { isDatabaseUnavailableError } from './infrastructure/database/dbErrors.js';
 import { installProcessSafetyNet } from './infrastructure/lifecycle/processSafetyNet.js';
 import { createLogger } from './infrastructure/logging/logger.js';
 import { mcpHealthIndicator } from './infrastructure/mcp/mcpHealth.indicator.js';
@@ -108,6 +109,7 @@ function main(): void {
     tokens,
     logger,
     retentionDays: config.maintenance.tokenRetentionDays,
+    isDatabaseUnavailable: isDatabaseUnavailableError,
   });
   const cleanupJob: RecurringJob | undefined =
     config.maintenance.tokenCleanupIntervalMs > 0

@@ -32,7 +32,7 @@ import { instanceIdMiddleware, INSTANCE_HEADER } from './presentation/middleware
 import { globalRateLimiter, ipRateLimiter, userRateLimiter } from './presentation/middlewares/rateLimiter.middleware.js';
 import { requestContextMiddleware } from './presentation/middlewares/requestContext.middleware.js';
 import { requestLoggerMiddleware } from './presentation/middlewares/requestLogger.middleware.js';
-import { analyticsQueryRoutes } from './presentation/routes/analyticsQuery.routes.js';
+import { analyticsQueryRoutes } from './presentation/routes/v1/analyticsQuery.routes.js';
 import { authRoutes } from './presentation/routes/v1/auth.routes.js';
 import { createAuthController } from './presentation/controllers/auth.controller.js';
 import type { LoginUseCase } from './application/use-cases/login.use-case.js';

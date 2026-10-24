@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import request from 'supertest';
 import { CleanupExpiredTokensUseCase } from '../src/application/use-cases/cleanup-tokens.use-case.js';
+
 import type { AnalyticsAgent } from '../src/application/ports/agent.port.js';
 import { DatabaseUnavailableError, UnauthorizedError } from '../src/domain/errors/AppError.js';
 import { classifyDatabaseError, isDatabaseUnavailableError } from '../src/infrastructure/database/dbErrors.js';
@@ -82,6 +83,38 @@ describe('database outage classification', () => {
     expect(JSON.stringify(res.body)).not.toMatch(/hunter2|db\.internal/);
   });
 
+  it.each([
+    ['PrismaClientInitializationError', () => named('PrismaClientInitializationError')],
+    ['P1001', () => named('PrismaClientKnownRequestError', { code: 'P1001' })],
+    ['ECONNREFUSED', () => Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:5432'), { code: 'ECONNREFUSED' })],
+  ])('login with %s -> 503 DATABASE_UNAVAILABLE + Retry-After: 5 + full envelope', async (_label, make) => {
+    const { app, users } = buildTestApp();
+    jest.spyOn(users, 'findByEmail').mockRejectedValue(make());
+    const res = await request(app)
+      .post('/api/v1/auth/login')
+      .set('X-Correlation-ID', 'trace-db-outage-0001')
+      .send({ email: 'admin@datamind.com', password: 'Password123!' });
+
+    expect(res.status).toBe(503);
+    expect(res.headers['retry-after']).toBe('5');
+    expect(res.body).toEqual({
+      success: false,
+      data: null,
+      error: { code: 'DATABASE_UNAVAILABLE', message: 'The database is temporarily unavailable, please retry shortly' },
+      meta: { traceId: 'trace-db-outage-0001', instanceId: 'test-instance-1', timestamp: expect.any(String) },
+    });
+  });
+
+  it('a database outage inside an authenticated query route also yields 503 + Retry-After: 5', async () => {
+    const { app, users } = buildTestApp();
+    // /auth/me reads the user from the database.
+    jest.spyOn(users, 'findById').mockRejectedValue(named('PrismaClientKnownRequestError', { code: 'P1001' }));
+    const res = await request(app).get('/api/v1/auth/me').auth(signAccessToken('u1', 'ADMIN'), { type: 'bearer' });
+    expect(res.status).toBe(503);
+    expect(res.headers['retry-after']).toBe('5');
+    expect(res.body.error.code).toBe('DATABASE_UNAVAILABLE');
+  });
+
   it('login during an outage returns 503, not 500 or a misleading 401', async () => {
     const { app, users } = buildTestApp();
     jest.spyOn(users, 'findByEmail').mockRejectedValue(named('PrismaClientInitializationError'));
@@ -136,14 +169,72 @@ describe('refresh-token retention cleanup', () => {
     await tokens.revokeToken('revoked-active');
     await save('active', new Date(now.getTime() + 5 * DAY_MS));
 
-    const result = await new CleanupExpiredTokensUseCase({ tokens, logger, retentionDays: 30, clock: { now: () => now } }).execute();
+    const result = await new CleanupExpiredTokensUseCase({ tokens, logger, retentionDays: 30, isDatabaseUnavailable: isDatabaseUnavailableError, clock: { now: () => now } }).execute();
 
-    expect(result).toEqual({ deleted: 2 });
+    expect(result).toEqual({ deleted: 2, skipped: false });
     expect([...tokens.tokens.keys()].sort()).toEqual(['active', 'recently-expired', 'revoked-active']);
     expect(logger.info).toHaveBeenCalledWith(
       expect.objectContaining({ event: 'refresh_token_cleanup', deleted: 2, retentionDays: 30 }),
       expect.any(String),
     );
+  });
+
+  describe('database outage during cleanup', () => {
+    const outage = (code: string) => Object.assign(new Error(`db down ${code}`), { code });
+    const brokenRepo = (error: unknown) => {
+      const tokens = new InMemoryTokenRepository();
+      jest.spyOn(tokens, 'deleteExpiredAndRevokedTokens').mockRejectedValue(error);
+      return tokens;
+    };
+    const makeUseCase = (tokens: InMemoryTokenRepository) =>
+      new CleanupExpiredTokensUseCase({
+        tokens,
+        logger,
+        retentionDays: 30,
+        isDatabaseUnavailable: isDatabaseUnavailableError,
+      });
+
+    it.each(['ECONNREFUSED', 'P1001', 'ETIMEDOUT'])(
+      '%s: warns "Token cleanup skipped", returns 0 and never throws or logs an error',
+      async (code) => {
+        logger.warn.mockClear();
+        logger.error.mockClear();
+        await expect(makeUseCase(brokenRepo(outage(code))).execute()).resolves.toEqual({ deleted: 0, skipped: true });
+        expect(logger.warn).toHaveBeenCalledWith(
+          expect.objectContaining({ event: 'refresh_token_cleanup_skipped', reason: 'database_unavailable', dbCode: code }),
+          'Token cleanup skipped: database connection unavailable',
+        );
+        expect(logger.error).not.toHaveBeenCalled();
+      },
+    );
+
+    it('still throws on non-outage failures (bugs must stay loud)', async () => {
+      await expect(makeUseCase(brokenRepo(new TypeError('bug'))).execute()).rejects.toThrow('bug');
+    });
+
+    it('through the scheduler: no "recurring job failed", job keeps running, nothing unhandled', async () => {
+      const unhandled = jest.fn();
+      process.on('unhandledRejection', unhandled);
+      logger.warn.mockClear();
+      logger.error.mockClear();
+      const useCase = makeUseCase(brokenRepo(outage('ECONNREFUSED')));
+      const job = startRecurringJob({ name: 'cleanup', intervalMs: 10, initialDelayMs: 0, jitter: 0, logger, run: () => useCase.execute() });
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      await job.stop();
+      await new Promise((resolve) => setImmediate(resolve));
+      process.off('unhandledRejection', unhandled);
+
+      expect(logger.warn.mock.calls.filter(([, msg]) => msg === 'Token cleanup skipped: database connection unavailable').length).toBeGreaterThanOrEqual(3);
+      expect(logger.error).not.toHaveBeenCalled();
+      expect(unhandled).not.toHaveBeenCalled();
+    });
+
+    it('PrismaTokenRepository itself still rejects, classified as an outage (outage handling lives in the use case)', async () => {
+      const deleteMany = jest.fn().mockRejectedValue(outage('P1001'));
+      const repo = new PrismaTokenRepository({ refreshToken: { deleteMany } } as unknown as PrismaClient);
+      const error = await repo.deleteExpiredAndRevokedTokens(30).catch((e: unknown) => e);
+      expect(isDatabaseUnavailableError(error)).toBe(true);
+    });
   });
 
   it('recurring job runs, never overlaps, survives failures and stops cleanly', async () => {
