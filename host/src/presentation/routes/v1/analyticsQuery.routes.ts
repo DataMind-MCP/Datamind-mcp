@@ -1,9 +1,9 @@
 import { Router, type RequestHandler } from 'express';
-import type { AnalyticsQueryService } from '../../application/services/analyticsQuery.service.js';
-import { createAnalyticsQuery } from '../controllers/analyticsQuery.controller.js';
-import { requireToolAccess } from '../middlewares/rbac.middleware.js';
-import { getValidated, validateRequest } from '../validators/validateRequest.js';
-import { analyticsQuerySchemas } from '../validators/schemas/analyticsQuery.schema.js';
+import type { AnalyticsQueryService } from '../../../application/services/analyticsQuery.service.js';
+import { createAnalyticsQuery } from '../../controllers/analyticsQuery.controller.js';
+import { requireToolAccess } from '../../middlewares/rbac.middleware.js';
+import { getValidated, validateRequest } from '../../validators/validateRequest.js';
+import { analyticsQuerySchemas } from '../../validators/schemas/analyticsQuery.schema.js';
 
 /**
  * Order: authenticate -> per-user limiter -> syntactic validation ->

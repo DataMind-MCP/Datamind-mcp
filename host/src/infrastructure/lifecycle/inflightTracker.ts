@@ -20,6 +20,11 @@ export class InflightTracker {
     return this.count;
   }
 
+  /** Graceful-shutdown drain: wait (bounded) for in-flight requests. Alias of waitForIdle. */
+  drain(timeoutMs: number): Promise<boolean> {
+    return this.waitForIdle(timeoutMs);
+  }
+
   /** Resolves true when idle, false when the timeout expires first. */
   waitForIdle(timeoutMs: number): Promise<boolean> {
     if (this.count === 0) return Promise.resolve(true);

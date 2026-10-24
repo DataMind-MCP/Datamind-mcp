@@ -1,5 +1,5 @@
 import type { Principal } from '../../domain/entities/principal.js';
-import { ForbiddenError, NotImplementedError } from '../../domain/errors/AppError.js';
+import { ForbiddenRoleError, NotImplementedError } from '../../domain/errors/AppError.js';
 import { allowedToolsFor, assertCanInvokeTool, type McpToolName } from '../../domain/policies/rbac.policy.js';
 import type { AnalyticsQueryInput } from '../dto/analyticsQuery.dto.js';
 import type { AnalyticsAgent, AgentRunResult } from '../ports/agent.port.js';
@@ -20,7 +20,7 @@ export class AnalyticsQueryService {
   resolveTools(principal: Principal, requested: readonly McpToolName[] | undefined): McpToolName[] {
     if (!requested || requested.length === 0) {
       const allowed = allowedToolsFor(principal.role);
-      if (allowed.length === 0) throw new ForbiddenError('Your role cannot invoke any MCP tools');
+      if (allowed.length === 0) throw new ForbiddenRoleError('Your role cannot invoke any MCP tools');
       return allowed;
     }
     for (const tool of requested) assertCanInvokeTool(principal.role, tool);

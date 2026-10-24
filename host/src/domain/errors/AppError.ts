@@ -1,28 +1,47 @@
 /**
- * Centralized, framework-agnostic error hierarchy.
+ * Domain error taxonomy. Framework-agnostic: nothing here imports Express,
+ * Node APIs or any library. Every layer throws these; only the presentation
+ * layer turns them into HTTP responses.
  *
- * Nothing in this file imports Express, Node or any library: every layer can
- * throw these errors and only the presentation layer translates them into HTTP.
+ * Two kinds of context, kept apart on purpose:
+ * - `details`: client-safe, returned in the response envelope;
+ * - `meta`: internal only (constraint names, upstream messages...), written to
+ *   logs and never sent to the client.
+ *
+ * `isOperational`:
+ * - true  = expected failure (bad input, auth, outage); the message is safe to return;
+ * - false = a bug or unknown failure; the client only ever sees a generic 500.
  */
 
 export type ErrorCode =
+  // ---- client / validation ----
+  | 'BAD_REQUEST'
+  | 'MALFORMED_REQUEST'
+  | 'PAYLOAD_TOO_LARGE'
   | 'SYNTACTIC_VALIDATION_FAILED'
-  | 'SEMANTIC_VALIDATION_FAILED'
+  | 'SEMANTIC_VALIDATION_ERROR'
   | 'PROMPT_INJECTION_DETECTED'
   | 'INJECTION_DETECTED'
   | 'INVALID_TOOL_ARGUMENTS'
-  | 'MALFORMED_REQUEST'
-  | 'PAYLOAD_TOO_LARGE'
+  // ---- auth ----
   | 'UNAUTHORIZED'
+  | 'TOKEN_REUSE_DETECTED'
   | 'FORBIDDEN_ROLE'
-  | 'NOT_FOUND'
   | 'RATE_LIMIT_EXCEEDED'
-  | 'MCP_TOOL_TIMEOUT'
-  | 'MCP_EXECUTION_FAILED'
+  // ---- resources / database ----
+  | 'RESOURCE_NOT_FOUND'
+  | 'RESOURCE_ALREADY_EXISTS'
+  | 'CONCURRENCY_CONFLICT'
+  | 'DATABASE_UNAVAILABLE'
+  | 'DATABASE_QUERY_ERROR'
+  // ---- upstream MCP / agent ----
+  | 'MCP_UPSTREAM_TIMEOUT'
+  | 'MCP_UPSTREAM_UNAVAILABLE'
+  | 'MCP_TOOL_EXECUTION_FAILED'
   | 'AGENT_MAX_STEPS_EXCEEDED'
+  // ---- generic ----
   | 'NOT_IMPLEMENTED'
   | 'SERVICE_UNAVAILABLE'
-  | 'DATABASE_UNAVAILABLE'
   | 'INTERNAL_SERVER_ERROR';
 
 /** A single field-level validation problem (safe to return to clients). */
@@ -32,22 +51,35 @@ export interface ValidationIssue {
   readonly message: string;
 }
 
+/** Where an injection pattern was found. Values are never echoed back. */
+export interface InjectionFinding {
+  readonly path: string;
+  readonly rule: string;
+}
+
 export interface AppErrorOptions {
   readonly statusCode: number;
-  readonly errorCode: ErrorCode;
-  /** true = expected failure (bad input, auth); false = bug or unknown failure. */
+  readonly code: ErrorCode;
   readonly isOperational?: boolean;
-  /** Client-safe structured context. Never put secrets or raw internals here. */
+  /** Client-safe structured context. */
   readonly details?: unknown;
+  /** Internal context for logs only. */
+  readonly meta?: Record<string, unknown>;
+  /** Sets the Retry-After header (seconds) when present. */
+  readonly retryAfterSeconds?: number;
   /** Original error, kept for logs only. */
   readonly cause?: unknown;
 }
 
 export class AppError extends Error {
   public readonly statusCode: number;
-  public readonly errorCode: ErrorCode;
+  public readonly code: ErrorCode;
   public readonly isOperational: boolean;
-  public readonly details?: unknown;
+  // `declare`: no class-field initializer is emitted, so absent options stay absent
+  // (no `meta: undefined` keys showing up in logs or serialization).
+  declare public readonly details?: unknown;
+  declare public readonly meta?: Record<string, unknown>;
+  declare public readonly retryAfterSeconds?: number;
 
   constructor(message: string, options: AppErrorOptions) {
     super(message, options.cause === undefined ? undefined : { cause: options.cause });
@@ -55,20 +87,50 @@ export class AppError extends Error {
     Object.setPrototypeOf(this, new.target.prototype);
     this.name = new.target.name;
     this.statusCode = options.statusCode;
-    this.errorCode = options.errorCode;
+    this.code = options.code;
     this.isOperational = options.isOperational ?? true;
-    this.details = options.details;
+    if (options.details !== undefined) this.details = options.details;
+    if (options.meta !== undefined) this.meta = options.meta;
+    if (options.retryAfterSeconds !== undefined) this.retryAfterSeconds = options.retryAfterSeconds;
   }
 }
 
 export const isAppError = (value: unknown): value is AppError => value instanceof AppError;
+
+// ===========================================================================
+// Application & logical errors
+// ===========================================================================
+
+/** 400: generic invalid request (e.g. a foreign key that points nowhere). */
+export class BadRequestError extends AppError {
+  constructor(message = 'Bad request', details?: unknown, meta?: Record<string, unknown>) {
+    super(message, {
+      statusCode: 400,
+      code: 'BAD_REQUEST',
+      ...(details === undefined ? {} : { details }),
+      ...(meta === undefined ? {} : { meta }),
+    });
+  }
+}
+
+export class MalformedRequestError extends AppError {
+  constructor(message = 'Malformed request') {
+    super(message, { statusCode: 400, code: 'MALFORMED_REQUEST' });
+  }
+}
+
+export class PayloadTooLargeError extends AppError {
+  constructor(limit: string) {
+    super(`Request body exceeds the ${limit} limit`, { statusCode: 413, code: 'PAYLOAD_TOO_LARGE' });
+  }
+}
 
 /** 400: the request shape is wrong (types, unknown fields, missing fields). */
 export class SyntacticValidationError extends AppError {
   constructor(issues: readonly ValidationIssue[]) {
     super('Request validation failed', {
       statusCode: 400,
-      errorCode: 'SYNTACTIC_VALIDATION_FAILED',
+      code: 'SYNTACTIC_VALIDATION_FAILED',
       details: { issues },
     });
   }
@@ -79,28 +141,22 @@ export class SemanticValidationError extends AppError {
   constructor(issues: readonly ValidationIssue[]) {
     super('Request violates business constraints', {
       statusCode: 422,
-      errorCode: 'SEMANTIC_VALIDATION_FAILED',
+      code: 'SEMANTIC_VALIDATION_ERROR',
       details: { issues },
     });
   }
 }
 
-/** 400: the prompt matched a prompt-injection / payload-injection rule. */
-export class PromptInjectionError extends AppError {
+/** 400: the prompt matched a Prompt Injection Firewall rule. */
+export class PromptFirewallError extends AppError {
   constructor(ruleIds: readonly string[]) {
     super('The prompt was blocked by the security policy', {
       statusCode: 400,
-      errorCode: 'PROMPT_INJECTION_DETECTED',
-      // Only rule ids are returned, never the regexes, so the firewall is not mapped out.
+      code: 'PROMPT_INJECTION_DETECTED',
+      // Rule ids only, never the patterns, so the firewall cannot be mapped out.
       details: { rules: ruleIds },
     });
   }
-}
-
-/** Where an injection pattern was found. Values are never echoed back. */
-export interface InjectionFinding {
-  readonly path: string;
-  readonly rule: string;
 }
 
 /** 400: a request field contained SQL / NoSQL injection syntax or a dangerous key. */
@@ -108,107 +164,166 @@ export class InjectionDetectedError extends AppError {
   constructor(findings: readonly InjectionFinding[]) {
     super('The request was blocked by the injection guard', {
       statusCode: 400,
-      errorCode: 'INJECTION_DETECTED',
+      code: 'INJECTION_DETECTED',
       details: { findings },
     });
   }
 }
 
-/**
- * 422: arguments for an MCP tool (usually LLM-generated) are outside the
- * contract. The agent loop catches this and asks the model to correct itself.
- */
+/** 422: MCP tool arguments (usually LLM-generated) are outside the contract. */
 export class InvalidToolArgumentsError extends AppError {
   constructor(tool: string, issues: readonly ValidationIssue[]) {
     super(`Arguments for tool '${tool}' are invalid`, {
       statusCode: 422,
-      errorCode: 'INVALID_TOOL_ARGUMENTS',
+      code: 'INVALID_TOOL_ARGUMENTS',
       details: { tool, issues },
-    });
-  }
-}
-
-export class MalformedRequestError extends AppError {
-  constructor(message = 'Malformed request') {
-    super(message, { statusCode: 400, errorCode: 'MALFORMED_REQUEST' });
-  }
-}
-
-export class PayloadTooLargeError extends AppError {
-  constructor(limit: string) {
-    super(`Request body exceeds the ${limit} limit`, {
-      statusCode: 413,
-      errorCode: 'PAYLOAD_TOO_LARGE',
     });
   }
 }
 
 export class UnauthorizedError extends AppError {
   constructor(message = 'Authentication required') {
-    super(message, { statusCode: 401, errorCode: 'UNAUTHORIZED' });
+    super(message, { statusCode: 401, code: 'UNAUTHORIZED' });
   }
 }
 
-export class ForbiddenError extends AppError {
+export const TOKEN_REUSE_MESSAGE = 'Token reuse detected. All sessions terminated.';
+
+/** 401: a rotated refresh token was replayed; its whole family has been revoked. */
+export class TokenReuseDetectedError extends AppError {
+  constructor(meta?: Record<string, unknown>) {
+    super(TOKEN_REUSE_MESSAGE, {
+      statusCode: 401,
+      code: 'TOKEN_REUSE_DETECTED',
+      ...(meta === undefined ? {} : { meta }),
+    });
+  }
+}
+
+/** 403: the caller's role may not use this resource or tool. */
+export class ForbiddenRoleError extends AppError {
   constructor(message = 'You do not have permission to perform this action') {
-    super(message, { statusCode: 403, errorCode: 'FORBIDDEN_ROLE' });
-  }
-}
-
-export class NotFoundError extends AppError {
-  constructor(message = 'Resource not found') {
-    super(message, { statusCode: 404, errorCode: 'NOT_FOUND' });
+    super(message, { statusCode: 403, code: 'FORBIDDEN_ROLE' });
   }
 }
 
 export class RateLimitExceededError extends AppError {
-  public readonly retryAfterSeconds: number;
-
   constructor(retryAfterSeconds: number, scope: string) {
     super('Too many requests, please retry later', {
       statusCode: 429,
-      errorCode: 'RATE_LIMIT_EXCEEDED',
+      code: 'RATE_LIMIT_EXCEEDED',
       details: { scope, retryAfterSeconds },
+      retryAfterSeconds,
     });
-    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
 export class NotImplementedError extends AppError {
   constructor(message: string, details?: unknown) {
-    super(message, { statusCode: 501, errorCode: 'NOT_IMPLEMENTED', details });
+    super(message, { statusCode: 501, code: 'NOT_IMPLEMENTED', ...(details === undefined ? {} : { details }) });
   }
 }
 
 export class ServiceUnavailableError extends AppError {
   constructor(message = 'Service temporarily unavailable', details?: unknown) {
-    super(message, { statusCode: 503, errorCode: 'SERVICE_UNAVAILABLE', details });
+    super(message, {
+      statusCode: 503,
+      code: 'SERVICE_UNAVAILABLE',
+      ...(details === undefined ? {} : { details }),
+    });
+  }
+}
+
+// ===========================================================================
+// Database & concurrency errors
+// ===========================================================================
+
+export class NotFoundError extends AppError {
+  constructor(message = 'Resource not found', meta?: Record<string, unknown>) {
+    super(message, { statusCode: 404, code: 'RESOURCE_NOT_FOUND', ...(meta === undefined ? {} : { meta }) });
+  }
+}
+
+/** 409: a unique constraint was violated. Constraint/column names go to `meta` only. */
+export class ConflictError extends AppError {
+  constructor(message = 'Resource already exists', meta?: Record<string, unknown>) {
+    super(message, { statusCode: 409, code: 'RESOURCE_ALREADY_EXISTS', ...(meta === undefined ? {} : { meta }) });
+  }
+}
+
+/** 409: transaction conflict / deadlock / serialization failure. Safe to retry. */
+export class ConcurrencyError extends AppError {
+  constructor(message = 'The resource was modified concurrently, please retry', meta?: Record<string, unknown>) {
+    super(message, { statusCode: 409, code: 'CONCURRENCY_CONFLICT', ...(meta === undefined ? {} : { meta }) });
+  }
+}
+
+/** 503: the database is unreachable or the pool is exhausted. Transient. */
+export class DatabaseUnavailableError extends AppError {
+  constructor(cause?: unknown, retryAfterSeconds = 5) {
+    super('The database is temporarily unavailable, please retry shortly', {
+      statusCode: 503,
+      code: 'DATABASE_UNAVAILABLE',
+      retryAfterSeconds,
+      cause,
+    });
   }
 }
 
 /**
- * 503: the database is unreachable or the connection pool is exhausted.
- * Transient: clients may retry after `retryAfterSeconds`.
+ * 500, non-operational: the query itself is broken (raw query failure, missing
+ * table, engine panic). Signals a bug or a schema/migration mismatch, so the
+ * client only sees a generic 500.
  */
-export class DatabaseUnavailableError extends AppError {
-  public readonly retryAfterSeconds: number;
-
-  constructor(cause?: unknown, retryAfterSeconds = 5) {
-    super('The database is temporarily unavailable, please retry shortly', {
-      statusCode: 503,
-      errorCode: 'DATABASE_UNAVAILABLE',
+export class DatabaseQueryError extends AppError {
+  constructor(cause?: unknown, meta?: Record<string, unknown>) {
+    super('A database error occurred', {
+      statusCode: 500,
+      code: 'DATABASE_QUERY_ERROR',
+      isOperational: false,
       cause,
+      ...(meta === undefined ? {} : { meta }),
     });
-    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
+// ===========================================================================
+// External & upstream (FastMCP) errors
+// ===========================================================================
+
+/** 504: an upstream call (MCP tool, LLM) did not finish within its budget. */
 export class McpTimeoutError extends AppError {
-  constructor(toolName: string, timeoutMs: number) {
-    super(`MCP tool '${toolName}' timed out after ${timeoutMs}ms`, {
+  constructor(operation: string, timeoutMs: number) {
+    super(`'${operation}' timed out after ${timeoutMs}ms`, {
       statusCode: 504,
-      errorCode: 'MCP_TOOL_TIMEOUT',
-      details: { toolName, timeoutMs },
+      code: 'MCP_UPSTREAM_TIMEOUT',
+      details: { operation, timeoutMs },
+    });
+  }
+}
+
+/** 502: the FastMCP server could not be reached or answered with a transport error. */
+export class McpUpstreamUnavailableError extends AppError {
+  constructor(cause?: unknown, meta?: Record<string, unknown>) {
+    super('The analytics engine is temporarily unavailable', {
+      statusCode: 502,
+      code: 'MCP_UPSTREAM_UNAVAILABLE',
+      retryAfterSeconds: 5,
+      cause,
+      ...(meta === undefined ? {} : { meta }),
+    });
+  }
+}
+
+/** 502: the tool ran but failed. The upstream message stays in `meta` (it may contain internals). */
+export class McpToolExecutionError extends AppError {
+  constructor(toolName: string, meta?: Record<string, unknown>, cause?: unknown) {
+    super(`Tool '${toolName}' failed to execute`, {
+      statusCode: 502,
+      code: 'MCP_TOOL_EXECUTION_FAILED',
+      details: { tool: toolName },
+      cause,
+      ...(meta === undefined ? {} : { meta }),
     });
   }
 }

@@ -5,7 +5,7 @@
  * valid. Pure functions only: no I/O, no framework imports.
  */
 import {
-  PromptInjectionError,
+  PromptFirewallError,
   SemanticValidationError,
   type ValidationIssue,
 } from '../../domain/errors/AppError.js';
@@ -148,10 +148,10 @@ export function scanForInjection(text: string): InjectionScanResult {
   return { blocked: matchedRules.length > 0, matchedRules };
 }
 
-/** Throws PromptInjectionError when any firewall rule matches. */
+/** Throws PromptFirewallError when any firewall rule matches. */
 export function assertPromptIsSafe(text: string): void {
   const { blocked, matchedRules } = scanForInjection(text);
-  if (blocked) throw new PromptInjectionError(matchedRules);
+  if (blocked) throw new PromptFirewallError(matchedRules);
 }
 
 // ---------------------------------------------------------------------------

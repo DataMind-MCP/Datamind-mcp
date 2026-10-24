@@ -8,8 +8,12 @@
  */
 import { DatabaseUnavailableError } from '../../domain/errors/AppError.js';
 
-/** Thrown when Prisma cannot start or its engine crashed: always an outage. */
-const OUTAGE_ERROR_NAMES = new Set(['PrismaClientInitializationError', 'PrismaClientRustPanicError']);
+/**
+ * Thrown when Prisma cannot connect / start: an outage. An engine panic
+ * (PrismaClientRustPanicError) is NOT here: it is a query/engine bug, mapped
+ * to DatabaseQueryError (500) by prismaError.normalizer.ts.
+ */
+const OUTAGE_ERROR_NAMES = new Set(['PrismaClientInitializationError']);
 
 /**
  * Prisma connection-level codes (https://www.prisma.io/docs/orm/reference/error-reference):

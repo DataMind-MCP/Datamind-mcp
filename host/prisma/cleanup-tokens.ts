@@ -8,6 +8,7 @@ import 'dotenv/config';
 import pg from 'pg';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { CleanupExpiredTokensUseCase } from '../src/application/use-cases/cleanup-tokens.use-case.js';
+import { isDatabaseUnavailableError } from '../src/infrastructure/database/dbErrors.js';
 import { PrismaTokenRepository } from '../src/repository/token.repository.js';
 import { PrismaClient } from '../src/repository/generated/prisma/client.js';
 
@@ -26,7 +27,14 @@ async function main(): Promise<void> {
     error: (obj: object, msg?: string) => console.error(msg ?? '', JSON.stringify(obj)),
   };
   try {
-    await new CleanupExpiredTokensUseCase({ tokens: new PrismaTokenRepository(prisma), logger, retentionDays }).execute();
+    const result = await new CleanupExpiredTokensUseCase({
+      tokens: new PrismaTokenRepository(prisma),
+      logger,
+      retentionDays,
+      isDatabaseUnavailable: isDatabaseUnavailableError,
+    }).execute();
+    // Cron should see a skipped run as a failure so it can alert.
+    if (result.skipped) process.exitCode = 1;
   } finally {
     await prisma.$disconnect();
     if (!pool.ended) await pool.end();

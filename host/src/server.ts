@@ -9,9 +9,11 @@ import { HealthService } from './application/services/health.service.js';
 import { createApp } from './app.js';
 import { JwtService } from './infrastructure/security/jwt.service.js';
 import { closeRedis, connectRedisInBackground, createRedisClient, isRedisReady, redisHealthIndicator } from './infrastructure/cache/redis.js';
-import { loadConfig } from './infrastructure/config/env.js';
+import { dumpSafeConfig, loadConfig } from './infrastructure/config/env.js';
 import { closePostgres, createPostgresPool, postgresHealthIndicator } from './infrastructure/database/postgres.js';
 import { InflightTracker } from './infrastructure/lifecycle/inflightTracker.js';
+import { isDatabaseUnavailableError } from './infrastructure/database/dbErrors.js';
+import { installProcessSafetyNet } from './infrastructure/lifecycle/processSafetyNet.js';
 import { createLogger } from './infrastructure/logging/logger.js';
 import { mcpHealthIndicator } from './infrastructure/mcp/mcpHealth.indicator.js';
 import { MemorySlidingWindowStore } from './infrastructure/rateLimit/memorySlidingWindow.store.js';
@@ -49,6 +51,8 @@ function main(): void {
     instanceId: config.server.instanceId,
     nodeEnv: config.server.nodeEnv,
   });
+
+  logger.debug({ config: dumpSafeConfig(config) }, 'configuration loaded');
 
   // ---- Infrastructure ----
   const redis = createRedisClient({ url: config.redis.url, logger, connectionName: `${SERVICE}:${config.server.instanceId}` });
@@ -105,6 +109,7 @@ function main(): void {
     tokens,
     logger,
     retentionDays: config.maintenance.tokenRetentionDays,
+    isDatabaseUnavailable: isDatabaseUnavailableError,
   });
   const cleanupJob: RecurringJob | undefined =
     config.maintenance.tokenCleanupIntervalMs > 0
@@ -155,11 +160,8 @@ function main(): void {
   });
 
   // ---- Graceful shutdown ----
-  let shuttingDown = false;
-
-  const shutdown = async (reason: string, exitCode: number): Promise<void> => {
-    if (shuttingDown) return;
-    shuttingDown = true;
+  // Runs once (the safety net guarantees it); exits with getExitCode() at the end.
+  const runShutdown = async (reason: string, getExitCode: () => number): Promise<void> => {
     const drainMs = config.server.shutdownDrainTimeoutMs;
     logger.info({ reason, inflight: inflight.inflight, drainMs }, 'shutdown started');
 
@@ -180,7 +182,7 @@ function main(): void {
     server.closeIdleConnections();
 
     // 3. Let in-flight LLM/MCP requests finish, bounded by the drain window.
-    const drained = await inflight.waitForIdle(drainMs);
+    const drained = await inflight.drain(drainMs);
     if (!drained) logger.warn({ inflight: inflight.inflight }, 'drain window expired; closing remaining connections');
     server.closeAllConnections();
     await closed;
@@ -197,31 +199,14 @@ function main(): void {
       if (result.status === 'rejected') logger.warn({ err: result.reason }, 'resource close failed');
     }
 
+    const exitCode = getExitCode();
     logger.info({ exitCode }, 'shutdown complete');
     logger.flush();
     process.exit(exitCode);
   };
 
-  for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-    process.on(signal, () => {
-      if (shuttingDown) {
-        logger.warn({ signal }, 'second signal received; forcing exit');
-        process.exit(1);
-      }
-      void shutdown(signal, 0);
-    });
-  }
-
-  // After an uncaught exception the process state is unknown: drain what we can, then exit(1)
-  // so the orchestrator replaces this instance.
-  process.on('uncaughtException', (error) => {
-    logger.fatal({ err: error }, 'uncaught exception');
-    void shutdown('uncaughtException', 1);
-  });
-  process.on('unhandledRejection', (reason) => {
-    logger.fatal({ err: reason }, 'unhandled promise rejection');
-    void shutdown('unhandledRejection', 1);
-  });
+  // SIGTERM/SIGINT -> exit 0; uncaughtException/unhandledRejection -> fatal log, drain, exit 1.
+  installProcessSafetyNet({ process, logger, runShutdown });
 }
 
 function closeServer(server: Server): Promise<void> {

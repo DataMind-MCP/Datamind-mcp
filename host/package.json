@@ -19,7 +19,8 @@
     "db:migrate": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
-    "db:cleanup-tokens": "tsx prisma/cleanup-tokens.ts"
+    "db:cleanup-tokens": "tsx prisma/cleanup-tokens.ts",
+    "verify:fixes": "tsx scripts/verify-fixes.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.1",
