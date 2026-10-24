@@ -16,8 +16,9 @@ export function analyticsQueryRoutes(deps: {
   readonly service: AnalyticsQueryService;
 }): Router {
   const router = Router();
+  // Mounted at /analytics -> POST {API_PREFIX}/analytics/query
   router.post(
-    '/',
+    '/query',
     deps.authenticate,
     deps.userLimiter,
     validateRequest(analyticsQuerySchemas),

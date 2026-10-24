@@ -69,7 +69,7 @@ describe('database outage classification', () => {
     };
     const { app } = buildTestApp({ agent });
     const res = await request(app)
-      .post('/api/v1/queries')
+      .post('/api/v1/analytics/query')
       .auth(signAccessToken('analyst-1', 'DATA_ANALYST'), { type: 'bearer' })
       .send({ prompt: 'churn by region' });
 

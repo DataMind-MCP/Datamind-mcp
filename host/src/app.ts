@@ -136,7 +136,7 @@ export function createApp(deps: AppDependencies): Express {
 
   api.use('/auth', authRoutes({ ipLimiter, authenticate: requireAuth, controller: authController }));
   api.use(
-    '/queries',
+    '/analytics',
     analyticsQueryRoutes({
       authenticate: requireAuth,
       userLimiter,

@@ -19,7 +19,7 @@ export interface AuthControllerDeps {
   readonly logout: LogoutUseCase;
   readonly users: IUserRepository;
   readonly isProduction: boolean;
-  /** Cookie is only sent to the auth routes, never to /queries or other APIs. */
+  /** Cookie is only sent to the auth routes, never to /analytics or other APIs. */
   readonly cookiePath: string;
 }
 

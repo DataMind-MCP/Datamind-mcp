@@ -215,7 +215,7 @@ describe('Test 6: dual-gatekeeper RBAC', () => {
     const { accessToken } = await loginAs(app, 'viewer@datamind.com');
 
     const res = await request(app)
-      .post('/api/v1/queries')
+      .post('/api/v1/analytics/query')
       .auth(accessToken, { type: 'bearer' })
       .send({ prompt: 'who is likely to churn?', tools: [tool] });
 
@@ -231,11 +231,11 @@ describe('Test 6: dual-gatekeeper RBAC', () => {
     const analyst = await loginAs(app, 'analyst@datamind.com');
 
     const v = await request(app)
-      .post('/api/v1/queries')
+      .post('/api/v1/analytics/query')
       .auth(viewer.accessToken, { type: 'bearer' })
       .send({ prompt: 'monthly spend by region', tools: ['get_customer_metrics'] });
     const a = await request(app)
-      .post('/api/v1/queries')
+      .post('/api/v1/analytics/query')
       .auth(analyst.accessToken, { type: 'bearer' })
       .send({ prompt: 'who is likely to churn?', tools: ['predict_churn', 'search_activity_logs'] });
 
@@ -251,7 +251,7 @@ describe('Test 6: dual-gatekeeper RBAC', () => {
     }));
     const { app } = await setupWithUsers({ agent: { run } });
     const res = await request(app)
-      .post('/api/v1/queries')
+      .post('/api/v1/analytics/query')
       .auth(signAccessToken('viewer-x', 'VIEWER'), { type: 'bearer' })
       .send({ prompt: 'summarise the customer base' });
     expect(res.body.data.answer).toBe('get_customer_metrics,retrieve_domain_context');
