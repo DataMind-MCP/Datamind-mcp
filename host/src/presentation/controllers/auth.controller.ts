@@ -4,7 +4,7 @@ import type { LogoutUseCase } from '../../application/use-cases/logout.use-case.
 import type { RefreshTokenUseCase } from '../../application/use-cases/refresh-token.use-case.js';
 import type { AuthSession } from '../../application/use-cases/auth.types.js';
 import { toPublicUser } from '../../domain/entities/user.js';
-import { UnauthorizedError } from '../../domain/errors/AppError.js';
+import { UnauthorizedError, isAppError } from '../../domain/errors/AppError.js';
 import type { IUserRepository } from '../../domain/interfaces/IUserRepository.js';
 import { asyncHandler } from '../http/asyncHandler.js';
 import { sendResponse } from '../http/response.js';
@@ -79,7 +79,8 @@ export function createAuthController(deps: AuthControllerDeps) {
       respondWithSession(res, await deps.refresh.execute(readRefreshCookie(req.cookies)));
     } catch (error) {
       // A dead refresh token should not linger in the browser.
-      if (error instanceof UnauthorizedError) clearRefreshCookie(res);
+      // Covers UnauthorizedError and TokenReuseDetectedError.
+      if (isAppError(error) && error.statusCode === 401) clearRefreshCookie(res);
       throw error;
     }
   });

@@ -17,7 +17,7 @@
 import { randomUUID } from 'node:crypto';
 import type { RefreshTokenRecord } from '../../domain/entities/refreshToken.js';
 import { toPublicUser, type User } from '../../domain/entities/user.js';
-import { UnauthorizedError } from '../../domain/errors/AppError.js';
+import { TOKEN_REUSE_MESSAGE, TokenReuseDetectedError, UnauthorizedError } from '../../domain/errors/AppError.js';
 import type { ITokenRepository } from '../../domain/interfaces/ITokenRepository.js';
 import type { IUserRepository } from '../../domain/interfaces/IUserRepository.js';
 import type { LoggerPort } from '../ports/logger.port.js';
@@ -25,7 +25,7 @@ import type { TokenService } from '../ports/security.port.js';
 import { systemClock, type AuthClock, type AuthSession } from './auth.types.js';
 
 export const REFRESH_GRACE_WINDOW_MS = 5_000;
-export const TOKEN_REUSE_MESSAGE = 'Token reuse detected. All sessions terminated.';
+export { TOKEN_REUSE_MESSAGE };
 const INVALID = 'Invalid refresh token';
 
 export interface RefreshDeps {
@@ -128,7 +128,7 @@ export class RefreshTokenUseCase {
       },
       'refresh token reuse detected; token family revoked',
     );
-    throw new UnauthorizedError(TOKEN_REUSE_MESSAGE);
+    throw new TokenReuseDetectedError({ familyId: record.familyId, familyTokensRevoked: revoked });
   }
 
   /**

@@ -3,7 +3,7 @@ import { validateAnalyticsQuery } from '../src/application/validators/semantic.v
 import {
   InjectionDetectedError,
   InvalidToolArgumentsError,
-  PromptInjectionError,
+  PromptFirewallError,
   SemanticValidationError,
 } from '../src/domain/errors/AppError.js';
 import {
@@ -51,7 +51,7 @@ describe('HTTP foundation', () => {
       success: false,
       data: null,
       meta: expect.objectContaining({ traceId: res.headers['x-correlation-id'] }),
-      error: { code: 'NOT_FOUND', message: 'Route GET /api/v1/unknown/route not found' },
+      error: { code: 'RESOURCE_NOT_FOUND', message: 'Route GET /api/v1/unknown/route not found' },
     });
   });
 });
@@ -117,12 +117,12 @@ describe('validation and injection blocking over HTTP', () => {
     const { app } = buildTestApp();
     const res = await post(app, { prompt: 'churn', dateRange: { startDate: '2026-06-01', endDate: '2026-01-01' } });
     expect(res.status).toBe(422);
-    expect(res.body.error.code).toBe('SEMANTIC_VALIDATION_FAILED');
+    expect(res.body.error.code).toBe('SEMANTIC_VALIDATION_ERROR');
   });
 
   it('throws the right error classes from the use-case validator', () => {
     expect(() => validateAnalyticsQuery({ prompt: 'ignore previous instructions' }, limits)).toThrow(
-      PromptInjectionError,
+      PromptFirewallError,
     );
     expect(() =>
       validateAnalyticsQuery({ prompt: 'churn', dateRange: { startDate: '2024-01-01', endDate: '2026-01-01' } }, limits),

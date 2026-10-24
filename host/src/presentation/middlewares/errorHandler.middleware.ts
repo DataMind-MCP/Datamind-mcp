@@ -1,7 +1,6 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import {
   AppError,
-  DatabaseUnavailableError,
   MalformedRequestError,
   NotFoundError,
   PayloadTooLargeError,
@@ -69,11 +68,11 @@ export const globalErrorHandler =
     if (appError && appError.isOperational) {
       // Log the original error (full driver detail); the client gets the safe message only.
       if (appError.statusCode >= 500) log?.error({ err: error }, appError.message);
-      if (appError instanceof DatabaseUnavailableError) {
+      if (appError.retryAfterSeconds !== undefined && !res.getHeader('Retry-After')) {
         res.setHeader('Retry-After', String(appError.retryAfterSeconds));
       }
       sendError(res, appError.statusCode, {
-        code: appError.errorCode,
+        code: appError.code,
         message: appError.message,
         ...(appError.details === undefined ? {} : { details: appError.details }),
       });

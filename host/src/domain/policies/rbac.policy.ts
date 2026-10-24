@@ -4,7 +4,7 @@
  * Deny by default: a role can call a tool only if it is listed explicitly.
  * The Python server enforces its own guardrails too; this is the first gate.
  */
-import { ForbiddenError } from '../errors/AppError.js';
+import { ForbiddenRoleError } from '../errors/AppError.js';
 
 export const ROLES = ['ADMIN', 'DATA_ANALYST', 'VIEWER'] as const;
 export type Role = (typeof ROLES)[number];
@@ -41,10 +41,10 @@ export const isMcpToolName = (value: unknown): value is McpToolName =>
 export const canRoleExecuteTool = (role: Role, tool: string): boolean =>
   isMcpToolName(tool) && TOOL_PERMISSIONS[role].has(tool);
 
-/** Throws ForbiddenError unless `role` may call `tool` (unknown tools are always denied). */
+/** Throws ForbiddenRoleError unless `role` may call `tool` (unknown tools are always denied). */
 export function assertCanInvokeTool(role: Role, tool: string): asserts tool is McpToolName {
   if (!canRoleExecuteTool(role, tool)) {
-    throw new ForbiddenError(`Role ${role} is not allowed to invoke tool '${tool}'`);
+    throw new ForbiddenRoleError(`Role ${role} is not allowed to invoke tool '${tool}'`);
   }
 }
 

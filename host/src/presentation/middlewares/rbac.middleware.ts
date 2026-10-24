@@ -8,7 +8,7 @@
  * every individual tool call the LLM makes.
  */
 import type { RequestHandler, Response } from 'express';
-import { ForbiddenError, UnauthorizedError } from '../../domain/errors/AppError.js';
+import { ForbiddenRoleError, UnauthorizedError } from '../../domain/errors/AppError.js';
 import { canRoleExecuteTool, type Role } from '../../domain/policies/rbac.policy.js';
 
 const principalOf = (res: Response) => {
@@ -23,7 +23,7 @@ export const requireRole =
   (_req, res, next) => {
     try {
       const { role } = principalOf(res);
-      if (!roles.includes(role)) throw new ForbiddenError(`Role ${role} cannot access this resource`);
+      if (!roles.includes(role)) throw new ForbiddenRoleError(`Role ${role} cannot access this resource`);
       next();
     } catch (error) {
       next(error);
@@ -41,7 +41,7 @@ export const requireToolAccess =
       const { role } = principalOf(res);
       const denied = (toolsOf(res) ?? []).filter((tool) => !canRoleExecuteTool(role, tool));
       if (denied.length > 0) {
-        throw new ForbiddenError(`Role ${role} is not allowed to use: ${denied.join(', ')}`);
+        throw new ForbiddenRoleError(`Role ${role} is not allowed to use: ${denied.join(', ')}`);
       }
       next();
     } catch (error) {

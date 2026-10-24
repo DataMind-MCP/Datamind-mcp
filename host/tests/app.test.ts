@@ -50,7 +50,7 @@ describe('envelope, tracing and load-balancer headers', () => {
     const { app } = buildTestApp();
     const res = await request(app).get('/api/v1/does-not-exist');
     expect(res.status).toBe(404);
-    expect(res.body).toMatchObject({ success: false, data: null, error: { code: 'NOT_FOUND' } });
+    expect(res.body).toMatchObject({ success: false, data: null, error: { code: 'RESOURCE_NOT_FOUND' } });
   });
 
   it('only allows configured CORS origins', async () => {
