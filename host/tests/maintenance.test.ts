@@ -29,7 +29,6 @@ describe('database outage classification', () => {
 
   it.each([
     ['PrismaClientInitializationError', named('PrismaClientInitializationError')],
-    ['PrismaClientRustPanicError', named('PrismaClientRustPanicError')],
     ['P1001 cannot reach server', named('PrismaClientKnownRequestError', { code: 'P1001' })],
     ['P2024 pool timeout', named('PrismaClientKnownRequestError', { code: 'P2024' })],
     [
@@ -52,6 +51,7 @@ describe('database outage classification', () => {
   it.each([
     ['unique violation P2002', named('PrismaClientKnownRequestError', { code: 'P2002' })],
     ['record not found P2025', named('PrismaClientKnownRequestError', { code: 'P2025' })],
+    ['engine panic (query bug, not an outage)', named('PrismaClientRustPanicError')],
     ['plain bug', new TypeError('undefined is not a function')],
     ['non-error', 'string'],
   ])('does not treat %s as an outage', (_label, error) => {
