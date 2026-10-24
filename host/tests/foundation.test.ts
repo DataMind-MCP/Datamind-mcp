@@ -62,7 +62,7 @@ describe('HTTP foundation', () => {
 
 describe('validation and injection blocking over HTTP', () => {
   const post = (app: Parameters<typeof request>[0], body: object, query = '') =>
-    request(app).post(`/api/v1/queries${query}`).auth(analyst(), { type: 'bearer' }).send(body);
+    request(app).post(`/api/v1/analytics/query${query}`).auth(analyst(), { type: 'bearer' }).send(body);
 
   it('blocks prompt injection with PROMPT_INJECTION_DETECTED', async () => {
     const { app } = buildTestApp();
@@ -110,7 +110,7 @@ describe('validation and injection blocking over HTTP', () => {
     const res = await request(app)
       .post('/api/v1/auth/login')
       .send({ email: 'analyst@example.com', password: "p@ss' OR 'x'='x --" });
-    expect(res.status).toBe(501); // passed every guard; auth itself is not enabled yet
+    expect(res.status).toBe(401); // passed every guard; rejected only by credential check
   });
 
   it('returns 422 SemanticValidationError for an invalid date range', async () => {

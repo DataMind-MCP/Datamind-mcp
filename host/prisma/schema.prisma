@@ -1,0 +1,98 @@
+// DataMind MCP - host persistence (PostgreSQL)
+//
+// Prisma 7: the connection URL lives in prisma.config.ts (Migrate) and the
+// runtime connection is a driver adapter (@prisma/adapter-pg), so the
+// datasource block only declares the provider.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/repository/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  DATA_ANALYST
+  VIEWER
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  /// Stored lowercased + trimmed by the application.
+  email        String   @unique @db.VarChar(255)
+  /// Argon2id PHC string (includes salt and parameters). Never the password.
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  /// Least privilege: new accounts are viewers unless promoted.
+  role         Role     @default(VIEWER)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  refreshTokens RefreshToken[]
+  querySessions QuerySession[]
+  auditLogs     McpToolAuditLog[]
+
+  @@index([email])
+  @@index([role, isActive])
+  @@map("users")
+}
+
+model RefreshToken {
+  id           String    @id @default(uuid()) @db.Uuid
+  /// SHA-256 hex of the opaque token. The plain token is never stored.
+  tokenHash    String    @unique @map("token_hash") @db.VarChar(64)
+  userId       String    @map("user_id") @db.Uuid
+  /// All tokens descended from one login share a family (rotation chain).
+  familyId     String    @map("family_id") @db.Uuid
+  isRevoked    Boolean   @default(false) @map("is_revoked")
+  /// When the token was revoked; drives the 5-second reuse grace window.
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(6)
+  /// The token this one was rotated into (audit trail of the chain).
+  replacedById String?   @map("replaced_by_id") @db.Uuid
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tokenHash])
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+model QuerySession {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  title     String   @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("query_sessions")
+}
+
+model McpToolAuditLog {
+  id                  String   @id @default(uuid()) @db.Uuid
+  userId              String   @map("user_id") @db.Uuid
+  toolName            String   @map("tool_name") @db.VarChar(100)
+  /// Validated, PII-masked tool arguments.
+  parameters          Json
+  executionDurationMs Int      @map("execution_duration_ms")
+  isSuccess           Boolean  @map("is_success")
+  errorMessage        String?  @map("error_message") @db.Text
+  traceId             String   @map("trace_id") @db.VarChar(64)
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([toolName, isSuccess])
+  @@index([traceId])
+  @@map("mcp_tool_audit_logs")
+}

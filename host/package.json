@@ -13,10 +13,17 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
     "lint": "npm run typecheck",
-    "test": "jest"
+    "test": "jest",
+    "postinstall": "prisma generate",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:migrate:deploy": "prisma migrate deploy",
+    "db:seed": "prisma db seed",
+    "db:cleanup-tokens": "tsx prisma/cleanup-tokens.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.1",
+    "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "argon2": "0.45.1",
     "cookie-parser": "1.4.7",

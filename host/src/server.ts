@@ -7,7 +7,7 @@ import { createServer, type Server } from 'node:http';
 import { AnalyticsQueryService } from './application/services/analyticsQuery.service.js';
 import { HealthService } from './application/services/health.service.js';
 import { createApp } from './app.js';
-import { JwtAccessTokenVerifier } from './infrastructure/auth/jwtAccessToken.verifier.js';
+import { JwtService } from './infrastructure/security/jwt.service.js';
 import { closeRedis, connectRedisInBackground, createRedisClient, isRedisReady, redisHealthIndicator } from './infrastructure/cache/redis.js';
 import { loadConfig } from './infrastructure/config/env.js';
 import { closePostgres, createPostgresPool, postgresHealthIndicator } from './infrastructure/database/postgres.js';
@@ -17,6 +17,18 @@ import { mcpHealthIndicator } from './infrastructure/mcp/mcpHealth.indicator.js'
 import { MemorySlidingWindowStore } from './infrastructure/rateLimit/memorySlidingWindow.store.js';
 import { RedisSlidingWindowStore } from './infrastructure/rateLimit/redisSlidingWindow.store.js';
 import { ResilientRateLimitStore } from './infrastructure/rateLimit/resilient.store.js';
+import { PRISMA_POOL_LIMITS, PrismaService } from './repository/prisma.service.js';
+import { PrismaTokenRepository } from './repository/token.repository.js';
+import { PrismaUserRepository } from './repository/user.repository.js';
+import { LoginUseCase } from './application/use-cases/login.use-case.js';
+import { LogoutUseCase } from './application/use-cases/logout.use-case.js';
+import { RefreshTokenUseCase } from './application/use-cases/refresh-token.use-case.js';
+import { Argon2PasswordHasher } from './infrastructure/security/password-hasher.js';
+import { timingSafeCompare } from './infrastructure/security/security.utils.js';
+import { hashToken } from './infrastructure/security/token-hash.util.js';
+import { CleanupExpiredTokensUseCase } from './application/use-cases/cleanup-tokens.use-case.js';
+import { startRecurringJob, type RecurringJob } from './infrastructure/jobs/recurringJob.js';
+import { InternalTokenService } from './infrastructure/security/internal-token.service.js';
 
 const SERVICE = 'datamind-host';
 
@@ -41,7 +53,14 @@ function main(): void {
   // ---- Infrastructure ----
   const redis = createRedisClient({ url: config.redis.url, logger, connectionName: `${SERVICE}:${config.server.instanceId}` });
   connectRedisInBackground(redis, logger);
-  const pgPool = createPostgresPool({ url: config.database.url, logger, applicationName: SERVICE });
+  const pgPool = createPostgresPool({
+    url: config.database.url,
+    logger,
+    applicationName: SERVICE,
+    ...PRISMA_POOL_LIMITS,
+  });
+  // Shares pgPool, so the readiness probe checks the connections Prisma uses.
+  const prisma = PrismaService.create(pgPool);
 
   const memoryStore = new MemorySlidingWindowStore();
   const rateLimitStore = new ResilientRateLimitStore(
@@ -58,19 +77,60 @@ function main(): void {
     mcpHealthIndicator(config.mcp.healthUrl, !config.mcp.demoFallbackMode),
   ]);
 
+  const jwtService = new JwtService({
+    accessSecret: config.jwt.accessSecret,
+    refreshSecret: config.jwt.refreshSecret,
+    accessExpiresIn: config.jwt.accessExpiresIn,
+    refreshExpiresIn: config.jwt.refreshExpiresIn,
+    issuer: config.jwt.issuer,
+    audience: config.jwt.audience,
+  });
+
+  const users = new PrismaUserRepository(prisma.client);
+  const tokens = new PrismaTokenRepository(prisma.client);
+  const hasher = new Argon2PasswordHasher();
+  // Compute the dummy hash now so the first unknown-user login is not measurably faster.
+  hasher.warmUp().catch((error: unknown) => logger.error({ err: error }, 'argon2 warm-up failed'));
+
+  // Host -> FastMCP service tokens. Consumed by the MCP client in Phase 3; built now so a
+  // bad INTERNAL_SERVICE_SECRET fails at startup rather than on the first tool call.
+  const internalTokens = new InternalTokenService(config.internal.serviceSecret);
+  void internalTokens;
+  if (config.internal.usingFallbackSecret) {
+    logger.warn('INTERNAL_SERVICE_SECRET not set; falling back to JWT_ACCESS_SECRET (development only)');
+  }
+
+  // Refresh-token retention cleanup (idempotent; safe on every instance).
+  const cleanupTokens = new CleanupExpiredTokensUseCase({
+    tokens,
+    logger,
+    retentionDays: config.maintenance.tokenRetentionDays,
+  });
+  const cleanupJob: RecurringJob | undefined =
+    config.maintenance.tokenCleanupIntervalMs > 0
+      ? startRecurringJob({
+          name: 'refresh-token-cleanup',
+          intervalMs: config.maintenance.tokenCleanupIntervalMs,
+          run: () => cleanupTokens.execute(),
+          logger,
+        })
+      : undefined;
+
   const inflight = new InflightTracker();
   const app = createApp({
     config,
     logger,
     rateLimitStore,
     healthService,
-    tokenVerifier: new JwtAccessTokenVerifier({
-      secret: config.jwt.accessSecret,
-      issuer: config.jwt.issuer,
-      audience: config.jwt.audience,
-    }),
+    tokenVerifier: jwtService,
     // The LLM/MCP agent is wired in Phase 3; until then the endpoint answers 501.
     analyticsQueryService: new AnalyticsQueryService({ maxPromptTokens: config.llm.maxPromptTokens }, undefined),
+    auth: {
+      login: new LoginUseCase({ users, tokens, hasher, tokenService: jwtService, hashToken, logger }),
+      refresh: new RefreshTokenUseCase({ users, tokens, tokenService: jwtService, hashToken, timingSafeCompare, logger }),
+      logout: new LogoutUseCase({ tokens, tokenService: jwtService, hashToken, logger }),
+      users,
+    },
     inflight,
   });
 
@@ -112,6 +172,8 @@ function main(): void {
 
     // 1. Readiness flips to 503 and responses carry `Connection: close`.
     healthService.markDraining();
+    // Stop scheduling maintenance; an in-flight run finishes before the DB closes (step 4).
+    const jobStopped = cleanupJob?.stop() ?? Promise.resolve();
 
     // 2. Stop accepting new connections; drop idle keep-alive sockets.
     const closed = closeServer(server);
@@ -124,7 +186,12 @@ function main(): void {
     await closed;
 
     // 4. Close shared resources.
-    const results = await Promise.allSettled([closeRedis(redis), closePostgres(pgPool)]);
+    await jobStopped.catch(() => undefined);
+    // Prisma first (it releases its pool clients), then the shared pool itself.
+    const results = await Promise.allSettled([
+      closeRedis(redis),
+      prisma.disconnect().finally(() => closePostgres(pgPool)),
+    ]);
     memoryStore.dispose();
     for (const result of results) {
       if (result.status === 'rejected') logger.warn({ err: result.reason }, 'resource close failed');

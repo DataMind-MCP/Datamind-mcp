@@ -1,11 +1,13 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import {
   AppError,
+  DatabaseUnavailableError,
   MalformedRequestError,
   NotFoundError,
   PayloadTooLargeError,
   isAppError,
 } from '../../domain/errors/AppError.js';
+import { classifyDatabaseError } from '../../infrastructure/database/dbErrors.js';
 import { sendError } from '../http/response.js';
 
 /** body-parser errors carry a `type` field. */
@@ -23,6 +25,9 @@ export const notFoundHandler: RequestHandler = (req, _res, next) => {
 
 function normalize(error: unknown, bodyLimit: string): AppError | undefined {
   if (isAppError(error)) return error;
+  // Postgres unreachable / pool exhausted: transient, so 503 (not 500).
+  const dbOutage = classifyDatabaseError(error);
+  if (dbOutage) return dbOutage;
   if (isParserError(error)) {
     switch (error.type) {
       case 'entity.too.large':
@@ -62,7 +67,11 @@ export const globalErrorHandler =
     const log = res.locals.log;
 
     if (appError && appError.isOperational) {
-      if (appError.statusCode >= 500) log?.error({ err: appError }, appError.message);
+      // Log the original error (full driver detail); the client gets the safe message only.
+      if (appError.statusCode >= 500) log?.error({ err: error }, appError.message);
+      if (appError instanceof DatabaseUnavailableError) {
+        res.setHeader('Retry-After', String(appError.retryAfterSeconds));
+      }
       sendError(res, appError.statusCode, {
         code: appError.errorCode,
         message: appError.message,

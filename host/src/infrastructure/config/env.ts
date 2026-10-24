@@ -51,6 +51,8 @@ const envSchema = z
     JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be at least 32 characters'),
     JWT_ACCESS_EXPIRES_IN: z.string().regex(DURATION_RE, 'Use a duration like 15m').default('15m'),
     JWT_REFRESH_EXPIRES_IN: z.string().regex(DURATION_RE, 'Use a duration like 7d').default('7d'),
+    // Host -> FastMCP service-to-service HMAC key. Required (and distinct) in production.
+    INTERNAL_SERVICE_SECRET: z.string().min(32, 'INTERNAL_SERVICE_SECRET must be at least 32 characters').optional(),
     JWT_ISSUER: z.string().min(1).default('datamind-host'),
     JWT_AUDIENCE: z.string().min(1).default('datamind-api'),
 
@@ -63,6 +65,12 @@ const envSchema = z
     RATE_LIMIT_USER_ADMIN_MAX: intFromEnv(1, 10_000).default(30),
     RATE_LIMIT_USER_ANALYST_MAX: intFromEnv(1, 10_000).default(10),
     RATE_LIMIT_USER_VIEWER_MAX: intFromEnv(1, 10_000).default(5),
+
+    // ---- Maintenance ----
+    // Days an expired refresh token row is kept (forensics) before deletion.
+    TOKEN_RETENTION_DAYS: intFromEnv(0, 365).default(30),
+    // How often the cleanup job runs; 0 disables it (e.g. when an external cron is used).
+    TOKEN_CLEANUP_INTERVAL_MS: intFromEnv(0, 7 * 86_400_000).default(6 * 3_600_000),
 
     // ---- MCP ----
     MCP_SERVER_URL: z.url({ protocol: /^https?$/, error: 'MCP_SERVER_URL must be an http(s) URL' }),
@@ -84,6 +92,21 @@ const envSchema = z
         code: 'custom',
         path: ['JWT_REFRESH_SECRET'],
         message: 'JWT_REFRESH_SECRET must differ from JWT_ACCESS_SECRET',
+      });
+    }
+    if (env.INTERNAL_SERVICE_SECRET !== undefined &&
+      [env.JWT_ACCESS_SECRET, env.JWT_REFRESH_SECRET].includes(env.INTERNAL_SERVICE_SECRET)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['INTERNAL_SERVICE_SECRET'],
+        message: 'INTERNAL_SERVICE_SECRET must differ from the JWT secrets',
+      });
+    }
+    if (env.NODE_ENV === 'production' && env.INTERNAL_SERVICE_SECRET === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['INTERNAL_SERVICE_SECRET'],
+        message: 'INTERNAL_SERVICE_SECRET is required in production (the JWT_ACCESS_SECRET fallback is dev-only)',
       });
     }
     if (env.NODE_ENV === 'production' && env.CORS_ORIGIN.includes('*')) {
@@ -132,6 +155,14 @@ const toConfig = (env: RawEnv) => ({
         VIEWER: env.RATE_LIMIT_USER_VIEWER_MAX,
       },
     },
+  },
+  internal: {
+    serviceSecret: env.INTERNAL_SERVICE_SECRET ?? env.JWT_ACCESS_SECRET,
+    usingFallbackSecret: env.INTERNAL_SERVICE_SECRET === undefined,
+  },
+  maintenance: {
+    tokenRetentionDays: env.TOKEN_RETENTION_DAYS,
+    tokenCleanupIntervalMs: env.TOKEN_CLEANUP_INTERVAL_MS,
   },
   mcp: {
     serverUrl: env.MCP_SERVER_URL,

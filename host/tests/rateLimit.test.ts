@@ -66,7 +66,7 @@ describe('tier 2: IP limiter on auth endpoints', () => {
     const { app } = buildTestApp();
     for (let i = 0; i < 5; i += 1) {
       const res = await request(app).post('/api/v1/auth/login').set('X-Forwarded-For', '198.51.100.1').send(login);
-      expect(res.status).toBe(501);
+      expect(res.status).toBe(401);
       expect(res.headers['x-ratelimit-remaining']).toBe(String(4 - i));
     }
     const blocked = await request(app).post('/api/v1/auth/login').set('X-Forwarded-For', '198.51.100.1').send(login);
@@ -80,7 +80,7 @@ describe('tier 2: IP limiter on auth endpoints', () => {
     const { app } = buildTestApp({ env: { RATE_LIMIT_AUTH_MAX: '1' } });
     const a = await request(app).post('/api/v1/auth/login').set('X-Forwarded-For', '198.51.100.1').send(login);
     const b = await request(app).post('/api/v1/auth/login').set('X-Forwarded-For', '198.51.100.2').send(login);
-    expect([a.status, b.status]).toEqual([501, 501]);
+    expect([a.status, b.status]).toEqual([401, 401]);
   });
 
   it('ignores spoofed left-most X-Forwarded-For entries', async () => {
@@ -113,10 +113,10 @@ describe('tier 3: per-user limiter by role', () => {
     const { app } = buildTestApp();
     const token = signAccessToken(`user-${role}`, role);
     for (let i = 0; i < max; i += 1) {
-      const res = await request(app).post('/api/v1/queries').auth(token, { type: 'bearer' }).send(body);
+      const res = await request(app).post('/api/v1/analytics/query').auth(token, { type: 'bearer' }).send(body);
       expect(res.status).toBe(501);
     }
-    const blocked = await request(app).post('/api/v1/queries').auth(token, { type: 'bearer' }).send(body);
+    const blocked = await request(app).post('/api/v1/analytics/query').auth(token, { type: 'bearer' }).send(body);
     expect(blocked.status).toBe(429);
     expect(blocked.body.error.details.scope).toBe('user');
   });
@@ -125,8 +125,8 @@ describe('tier 3: per-user limiter by role', () => {
     const { app } = buildTestApp({ env: { RATE_LIMIT_USER_ANALYST_MAX: '1' } });
     const a = signAccessToken('user-a', 'DATA_ANALYST');
     const b = signAccessToken('user-b', 'DATA_ANALYST');
-    await request(app).post('/api/v1/queries').auth(a, { type: 'bearer' }).send(body);
-    const res = await request(app).post('/api/v1/queries').auth(b, { type: 'bearer' }).send(body);
+    await request(app).post('/api/v1/analytics/query').auth(a, { type: 'bearer' }).send(body);
+    const res = await request(app).post('/api/v1/analytics/query').auth(b, { type: 'bearer' }).send(body);
     expect(res.status).toBe(501);
   });
 });

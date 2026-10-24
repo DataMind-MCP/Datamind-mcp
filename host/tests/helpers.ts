@@ -6,12 +6,21 @@ import type { AnalyticsAgent } from '../src/application/ports/agent.port.js';
 import { AnalyticsQueryService } from '../src/application/services/analyticsQuery.service.js';
 import { HealthService } from '../src/application/services/health.service.js';
 import { createApp } from '../src/app.js';
-import { JwtAccessTokenVerifier } from '../src/infrastructure/auth/jwtAccessToken.verifier.js';
+import { JwtService } from '../src/infrastructure/security/jwt.service.js';
 import { parseEnv, type AppConfig } from '../src/infrastructure/config/env.js';
 import { InflightTracker } from '../src/infrastructure/lifecycle/inflightTracker.js';
 import { createLogger } from '../src/infrastructure/logging/logger.js';
 import { MemorySlidingWindowStore } from '../src/infrastructure/rateLimit/memorySlidingWindow.store.js';
 import type { Role } from '../src/domain/policies/rbac.policy.js';
+import type { AuthClock } from '../src/application/use-cases/auth.types.js';
+import { LoginUseCase } from '../src/application/use-cases/login.use-case.js';
+import { LogoutUseCase } from '../src/application/use-cases/logout.use-case.js';
+import { RefreshTokenUseCase } from '../src/application/use-cases/refresh-token.use-case.js';
+import type { Logger } from '../src/infrastructure/logging/logger.js';
+import { Argon2PasswordHasher } from '../src/infrastructure/security/password-hasher.js';
+import { timingSafeCompare } from '../src/infrastructure/security/security.utils.js';
+import { hashToken } from '../src/infrastructure/security/token-hash.util.js';
+import { InMemoryTokenRepository, InMemoryUserRepository } from './fakes/inMemoryRepositories.js';
 
 export const ACCESS_SECRET = 'test-access-secret-0123456789abcdefghij';
 
@@ -65,31 +74,70 @@ export interface TestAppOptions {
   readonly indicators?: readonly HealthIndicator[];
   readonly store?: RateLimitStore;
   readonly agent?: AnalyticsAgent;
+  readonly hasher?: Argon2PasswordHasher;
+  readonly clock?: AuthClock;
+  readonly logger?: Logger;
 }
+
+/** Low-cost argon2 for speed; production parameters are tested in security.test.ts. */
+export const FAST_HASHER = new Argon2PasswordHasher({ memoryCost: 4096, timeCost: 1, parallelism: 1 });
 
 export function buildTestApp(options: TestAppOptions = {}) {
   const config = testConfig(options.env);
+  const logger = options.logger ?? silentLogger();
   const healthService = new HealthService(options.indicators ?? [indicator('postgres', true, true)], 500);
   const store = options.store ?? new MemorySlidingWindowStore();
   const inflight = new InflightTracker();
+  const users = new InMemoryUserRepository();
+  const tokens = new InMemoryTokenRepository();
+  const hasher = options.hasher ?? FAST_HASHER;
+  const tokenService = jwtServiceFor(config);
   const app = createApp({
     config,
-    logger: silentLogger(),
+    logger,
     rateLimitStore: store,
     healthService,
-    tokenVerifier: new JwtAccessTokenVerifier({
-      secret: config.jwt.accessSecret,
-      issuer: config.jwt.issuer,
-      audience: config.jwt.audience,
-    }),
+    tokenVerifier: tokenService,
     analyticsQueryService: new AnalyticsQueryService({ maxPromptTokens: config.llm.maxPromptTokens }, options.agent),
+    auth: {
+      login: new LoginUseCase({ users, tokens, hasher, tokenService, hashToken, logger }),
+      refresh: new RefreshTokenUseCase({
+        users,
+        tokens,
+        tokenService,
+        hashToken,
+        timingSafeCompare,
+        logger,
+        ...(options.clock ? { clock: options.clock } : {}),
+      }),
+      logout: new LogoutUseCase({ tokens, tokenService, hashToken, logger }),
+      users,
+    },
     inflight,
   });
-  return { app, config, healthService, store, inflight };
+
+  /** Seed a user directly into the in-memory repository. */
+  const addUser = async (email: string, password: string, role: Role, isActive = true) => {
+    const user = await users.create({ email, passwordHash: await hasher.hash(password), role });
+    return isActive ? user : ((await users.updateStatus(user.id, false)) ?? user);
+  };
+
+  return { app, config, healthService, store, inflight, users, tokens, tokenService, addUser };
 }
 
+export const jwtServiceFor = (config: AppConfig): JwtService =>
+  new JwtService({
+    accessSecret: config.jwt.accessSecret,
+    refreshSecret: config.jwt.refreshSecret,
+    accessExpiresIn: config.jwt.accessExpiresIn,
+    refreshExpiresIn: config.jwt.refreshExpiresIn,
+    issuer: config.jwt.issuer,
+    audience: config.jwt.audience,
+  });
+
+/** Hand-signed access token, so tests can forge invalid variants. */
 export function signAccessToken(userId: string, role: Role, overrides: jwt.SignOptions = {}, extra: object = {}): string {
-  return jwt.sign({ role, typ: 'access', ...extra }, ACCESS_SECRET, {
+  return jwt.sign({ role, email: `${userId}@example.com`, type: 'access', ...extra }, ACCESS_SECRET, {
     algorithm: 'HS256',
     subject: userId,
     issuer: 'datamind-host',
