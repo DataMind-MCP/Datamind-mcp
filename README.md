@@ -3,7 +3,7 @@
 
 ### An MCP-based agentic analytics platform for natural-language querying across hybrid databases and machine-learning prediction.
 
-DataMind MCP allows authorized users to ask business questions in natural language. The system dynamically selects controlled tools through the Model Context Protocol (MCP), retrieves information from PostgreSQL and MongoDB, runs churn prediction when required, and returns structured insights through an interactive dashboard.
+|| DataMind MCP allows authorized users to ask business questions in natural language. The system dynamically selects controlled tools through the Model Context Protocol (MCP), retrieves information from PostgreSQL and MongoDB, runs churn prediction when required, and returns structured insights through an interactive dashboard.
 
 #### The project is designed as a secure, deployable and evaluatable Final Year Project. It combines agentic AI, backend engineering, hybrid data access, machine learning, Docker deployment and CI/CD.
 
