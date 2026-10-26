@@ -1,4 +1,4 @@
-DataMind MCP
+# DataMind MCP
 
 
 An MCP-based agentic analytics platform for natural-language querying across hybrid databases and machine-learning prediction.
