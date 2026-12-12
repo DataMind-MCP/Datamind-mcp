@@ -1,14 +1,12 @@
 # DataMind MCP
 
-
 #### An MCP-based agentic analytics platform for natural-language querying across hybrid databases and machine-learning prediction.
 
 || DataMind MCP allows authorized users to ask business questions in natural language. The system dynamically selects controlled tools through the Model Context Protocol (MCP), retrieves information from PostgreSQL and MongoDB, runs churn prediction when required, and returns structured insights through an interactive dashboard.
 
 #### The project is designed as a secure, deployable and evaluatable Final Year Project. It combines agentic AI, backend engineering, hybrid data access, machine learning, Docker deployment and CI/CD.
 
-
-
+hello hello
 
 Contents
 
@@ -72,9 +70,6 @@ Limitations
 •
 License
 
-
-
-
 Overview
 
 Business data is often distributed across different systems:
@@ -92,30 +87,21 @@ Traditional workflows require users to request database queries, manually combin
 
 A user can ask:
 
-
 Find enterprise customers whose activity has decreased and predict their churn risk.
 
 The system can then:
 
-1.
-Retrieve customer metrics from PostgreSQL.
+1.  Retrieve customer metrics from PostgreSQL.
 
-2.
-Search activity events in MongoDB.
+2.  Search activity events in MongoDB.
 
-3.
-Prepare the required prediction features.
+3.  Prepare the required prediction features.
 
-4.
-Run the churn model.
+4.  Run the churn model.
 
-5.
-Return a summary, risk table, charts and a trace of executed tools.
+5.  Return a summary, risk table, charts and a trace of executed tools.
 
 The LLM does not receive database credentials and does not receive unrestricted database access. It interacts with approved tools exposed by the MCP Server.
-
-
-
 
 Why DataMind MCP
 
@@ -134,13 +120,7 @@ Dynamic tool selection allows different workflows for different user intents
 It is difficult to evaluate an AI agent
 Tool-selection accuracy, hallucination cases, fallback behaviour and latency are measured
 
-
-
-
 MCP does not automatically make a database secure or remove the need for backend code. Instead, it provides a standard interface through which the AI Host discovers and calls capabilities. DataMind MCP implements the database adapters, business rules, validation and security around that interface.
-
-
-
 
 Core Features
 
@@ -208,9 +188,6 @@ Deployment and CI/CD
 
 The services are containerized with Docker and designed for AWS EC2 deployment through a GitHub Actions pipeline.
 
-
-
-
 System Architecture
 
 <img width="2398" height="1246" alt="image" src="https://github.com/user-attachments/assets/9192dadf-3505-412e-8fb7-b508972c9acb" />
@@ -240,79 +217,58 @@ Prepares features, compares models and predicts churn
 Docker / AWS / CI/CD
 Packages, deploys, tests and updates the system
 
-
-
-
 Runtime Flow
 
 Plain Text
 
-
 User
-  ↓
+↓
 React Dashboard
-  ↓ HTTP API
+↓ HTTP API
 Node.js Host
-  ├── Authentication and authorization
-  ├── LLM orchestration
-  └── MCP Client
-        ↓ MCP
+├── Authentication and authorization
+├── LLM orchestration
+└── MCP Client
+↓ MCP
 Python FastMCP Server
-  ├── PostgreSQL tools
-  ├── MongoDB tools
-  ├── Churn prediction tool
-  └── Domain context
-        ↓
+├── PostgreSQL tools
+├── MongoDB tools
+├── Churn prediction tool
+└── Domain context
+↓
 PostgreSQL + MongoDB + ML Pipeline
-
-
-
-
-
 
 How the System Works
 
 Example question:
 
-
 Find enterprise customers whose activity has decreased and predict their churn risk.
 
 Execution steps:
 
-1.
-The user enters the question in the React dashboard.
+1.  The user enters the question in the React dashboard.
 
-2.
-The Node.js API authenticates the user and validates the request.
+2.  The Node.js API authenticates the user and validates the request.
 
-3.
-The LLM receives the approved MCP tool definitions.
+3.  The LLM receives the approved MCP tool definitions.
 
-4.
-The LLM selects the required tool or tool sequence.
+4.  The LLM selects the required tool or tool sequence.
 
-5.
-The Node.js MCP Client sends the tool call to the Python FastMCP Server.
+5.  The Node.js MCP Client sends the tool call to the Python FastMCP Server.
 
-6.
-The server retrieves approved data from PostgreSQL and MongoDB.
+6.  The server retrieves approved data from PostgreSQL and MongoDB.
 
-7.
-The ML pipeline prepares features and calculates churn probability.
+7.  The ML pipeline prepares features and calculates churn probability.
 
-8.
-The LLM combines the structured results into a clear answer.
+8.  The LLM combines the structured results into a clear answer.
 
-9.
-The Node.js Host transforms the result into a frontend response.
+9.  The Node.js Host transforms the result into a frontend response.
 
-10.
-The React dashboard renders the summary, charts, table and execution trace.
+10. The React dashboard renders the summary, charts, table and execution trace.
 
 The UI displays observable system events such as:
 
 Plain Text
-
 
 Tools discovered
 Schema/context loaded
@@ -322,12 +278,7 @@ Tool executed
 Result received
 Final answer generated
 
-
-
 The UI does not expose private LLM chain-of-thought.
-
-
-
 
 MCP Design
 
@@ -343,20 +294,17 @@ Typical input groups:
 
 JSON
 
-
 {
-  "filter_params": {
-    "segment": "enterprise",
-    "status": "active"
-  },
-  "date_range": {
-    "start_date": "YYYY-MM-DD",
-    "end_date": "YYYY-MM-DD"
-  },
-  "limit": 100
+"filter_params": {
+"segment": "enterprise",
+"status": "active"
+},
+"date_range": {
+"start_date": "YYYY-MM-DD",
+"end_date": "YYYY-MM-DD"
+},
+"limit": 100
 }
-
-
 
 Controls:
 
@@ -386,18 +334,15 @@ Typical input groups:
 
 JSON
 
-
 {
-  "user_id": "optional-id",
-  "event_types": ["login", "purchase", "support"],
-  "timestamp_range": {
-    "start": "ISO-8601 timestamp",
-    "end": "ISO-8601 timestamp"
-  },
-  "limit": 100
+"user_id": "optional-id",
+"event_types": ["login", "purchase", "support"],
+"timestamp_range": {
+"start": "ISO-8601 timestamp",
+"end": "ISO-8601 timestamp"
+},
+"limit": 100
 }
-
-
 
 Controls:
 
@@ -429,15 +374,12 @@ Example output:
 
 JSON
 
-
 {
-  "customer_id": "C101",
-  "churn_probability": 0.87,
-  "risk_level": "High",
-  "model_version": "current-version"
+"customer_id": "C101",
+"churn_probability": 0.87,
+"risk_level": "High",
+"model_version": "current-version"
 }
-
-
 
 retrieve_domain_context
 
@@ -447,13 +389,10 @@ Typical input:
 
 JSON
 
-
 {
-  "query": "What does high churn risk mean?",
-  "topic": "churn"
+"query": "What does high churn risk mean?",
+"topic": "churn"
 }
-
-
 
 MCP Resources
 
@@ -463,13 +402,10 @@ Examples:
 
 Plain Text
 
-
 datamind://schema/postgresql
 datamind://schema/mongodb
 datamind://models/churn/metadata
 datamind://business-rules/analytics
-
-
 
 Resources can describe:
 
@@ -491,11 +427,7 @@ Model version information
 •
 Business rules
 
-
 Tools perform operations. Resources provide information.
-
-
-
 
 Machine-Learning Pipeline
 
@@ -595,9 +527,6 @@ Feature Analysis and Drift
 
 Feature importance may be analysed using model coefficients, tree-based importance, permutation importance or SHAP if practical. An optional offline routine can compare current feature distributions with training data and evaluate a retrained model before promotion.
 
-
-
-
 Tool-Selection Evaluation
 
 The project evaluates whether the LLM selects the correct MCP tool and workflow.
@@ -647,13 +576,7 @@ Completion rate, timeout handling, bounded retries and safe errors
 Latency
 Time from prompt submission to final response
 
-
-
-
 When invalid parameters are generated, JSON-schema validation rejects them. The agent can receive a structured error and make a limited correction attempt. After the retry limit, the system returns a safe clarification or failure message.
-
-
-
 
 Backend Engineering
 
@@ -661,18 +584,15 @@ The Node.js backend is organized into layers:
 
 Plain Text
 
-
 Presentation Layer
-        ↓
+↓
 Application / Service Layer
-        ↓
+↓
 Domain Layer
-        ↓
+↓
 Repository Layer
-        ↓
+↓
 Infrastructure Layer
-
-
 
 Layer Responsibilities
 
@@ -688,9 +608,6 @@ Repository
 PostgreSQL/MongoDB access, filtering, pagination and data abstraction
 Infrastructure
 Database connections, MCP Client, LLM API, configuration, logging and optional Redis
-
-
-
 
 Engineering Requirements
 
@@ -734,9 +651,6 @@ Dockerized services
 Automated tests
 
 The main database interface uses controlled business tools instead of unrestricted execute_sql(query) access.
-
-
-
 
 Security and Reliability
 
@@ -824,15 +738,9 @@ If the LLM provider or network is unavailable during a presentation, the system 
 
 Plain Text
 
-
 Demo fallback mode — this result is preloaded sample data.
 
-
-
 This prevents sample output from being presented as a live result.
-
-
-
 
 Technology Stack
 
@@ -863,50 +771,38 @@ GitHub Actions
 Reverse proxy
 Nginx, if required
 
-
-
-
 Exact package versions should be pinned before implementation and kept consistent across development and deployment environments.
-
-
-
 
 Repository Structure
 
 Plain Text
 
-
 datamind-mcp/
-├── client/                    # React dashboard
-├── host/                      # Node.js API and MCP Host
-│   └── src/
-│       ├── presentation/      # Routes, controllers, middleware
-│       ├── application/       # Services, use cases, DTOs
-│       ├── domain/             # Business rules and interfaces
-│       ├── infrastructure/     # MCP, LLM, repositories, logging
-│       ├── config/             # Validated configuration
-│       └── errors/             # Typed errors and error handler
-├── server/                    # Python FastAPI + FastMCP Server
-│   └── app/
-│       ├── tools/              # MCP tools
-│       ├── resources/          # MCP resources
-│       ├── services/            # Analytics and ML services
-│       ├── repositories/        # PostgreSQL and MongoDB adapters
-│       ├── security/            # Limits, masking and service auth
-│       └── models/              # Trained ML pipeline
-├── infra/                     # Docker, Compose and Nginx files
-├── migrations/                # Database migration files
-├── tests/                     # Unit, integration and E2E tests
-├── docs/                      # Architecture and evaluation notes
-├── .github/workflows/         # CI/CD workflows
-├── .env.example               # Example configuration only
+├── client/ # React dashboard
+├── host/ # Node.js API and MCP Host
+│ └── src/
+│ ├── presentation/ # Routes, controllers, middleware
+│ ├── application/ # Services, use cases, DTOs
+│ ├── domain/ # Business rules and interfaces
+│ ├── infrastructure/ # MCP, LLM, repositories, logging
+│ ├── config/ # Validated configuration
+│ └── errors/ # Typed errors and error handler
+├── server/ # Python FastAPI + FastMCP Server
+│ └── app/
+│ ├── tools/ # MCP tools
+│ ├── resources/ # MCP resources
+│ ├── services/ # Analytics and ML services
+│ ├── repositories/ # PostgreSQL and MongoDB adapters
+│ ├── security/ # Limits, masking and service auth
+│ └── models/ # Trained ML pipeline
+├── infra/ # Docker, Compose and Nginx files
+├── migrations/ # Database migration files
+├── tests/ # Unit, integration and E2E tests
+├── docs/ # Architecture and evaluation notes
+├── .github/workflows/ # CI/CD workflows
+├── .env.example # Example configuration only
 ├── docker-compose.yml
 └── README.md
-
-
-
-
-
 
 Getting Started
 
@@ -939,20 +835,14 @@ Clone the Repository
 
 Bash
 
-
 git clone <repository-url>
 cd datamind-mcp
-
-
 
 Configure Environment Variables
 
 Bash
 
-
 cp .env.example .env
-
-
 
 Fill in the required values locally. Never commit .env or any real secret.
 
@@ -960,28 +850,25 @@ Install Dependencies
 
 Bash
 
-
 # Node.js Host
+
 cd host
 npm install
 
 # Python MCP Server
+
 cd ../server
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
-
-
 Start Development Services
 
 Bash
 
-
 # From the repository root
+
 docker compose up --build
-
-
 
 The exact frontend, Host and MCP Server ports are defined in the project configuration.
 
@@ -989,26 +876,21 @@ Run Tests
 
 Bash
 
-
 # Node.js tests
+
 cd host
 npm test
 
 # Python tests
+
 cd ../server
 pytest
-
-
-
-
-
 
 Environment Variables
 
 Use .env.example as the source of truth. Typical configuration includes:
 
 Plain Text
-
 
 NODE_ENV=development
 HOST_PORT=3000
@@ -1020,8 +902,6 @@ REDIS_URL=optional
 LLM_API_KEY=replace-with-server-side-key
 JWT_SECRET=replace-with-long-local-secret
 MODEL_PATH=./app/models/churn_pipeline.joblib
-
-
 
 Configuration requirements:
 
@@ -1040,23 +920,17 @@ Use a suitable AWS secret-management approach for deployment.
 •
 Do not print tokens, passwords or sensitive records in logs.
 
-
-
-
 Docker
 
 The planned Compose services are:
 
 Plain Text
 
-
 frontend
 host
 mcp-server
 nginx (optional )
 redis (optional)
-
-
 
 PostgreSQL and MongoDB can run through managed services such as Supabase and MongoDB Atlas, or through local containers for development and testing.
 
@@ -1080,9 +954,6 @@ Keep secrets out of images.
 •
 Use restart policies for deployed services.
 
-
-
-
 CI/CD and Deployment
 
 GitHub Actions is responsible for the automated pipeline.
@@ -1091,56 +962,39 @@ Continuous Integration
 
 On a pull request or push:
 
-1.
-Install locked dependencies.
+1.  Install locked dependencies.
 
-2.
-Run formatting, linting and type checks.
+2.  Run formatting, linting and type checks.
 
-3.
-Run Node.js and Python tests.
+3.  Run Node.js and Python tests.
 
-4.
-Run integration tests where available.
+4.  Run integration tests where available.
 
-5.
-Build the frontend and backend.
+5.  Build the frontend and backend.
 
-6.
-Build Docker images.
+6.  Build Docker images.
 
-7.
-Run dependency or container security checks.
+7.  Run dependency or container security checks.
 
 Continuous Deployment
 
 On an approved main-branch release:
 
-1.
-Build and tag Docker images.
+1.  Build and tag Docker images.
 
-2.
-Push images to a registry.
+2.  Push images to a registry.
 
-3.
-Deploy the tested version to AWS EC2.
+3.  Deploy the tested version to AWS EC2.
 
-4.
-Run database migrations.
+4.  Run database migrations.
 
-5.
-Restart or update services.
+5.  Restart or update services.
 
-6.
-Run health and smoke tests.
+6.  Run health and smoke tests.
 
-7.
-Report deployment success or failure.
+7.  Report deployment success or failure.
 
 The first deployment target is a single AWS EC2 instance using Docker Compose. More advanced scaling is outside the first release unless the core system is already stable.
-
-
-
 
 Testing and Evaluation
 
@@ -1233,35 +1087,27 @@ Feature-importance analysis
 
 The project will report measured results only after the test set, dataset and experiments are completed.
 
-
-
-
 Project Scope and Milestones
 
 Phase
 Main work
 Expected result
+
 1. Foundation
-Repository structure, basic React/Node.js API, PostgreSQL tool, dataset and baseline model
-One simple question works end to end
+   Repository structure, basic React/Node.js API, PostgreSQL tool, dataset and baseline model
+   One simple question works end to end
 2. MCP and hybrid data
-FastMCP Server, MCP Client, tool discovery, MongoDB tool and execution trace
-One question can use multiple sources
+   FastMCP Server, MCP Client, tool discovery, MongoDB tool and execution trace
+   One question can use multiple sources
 3. AI/ML evaluation
-Model comparison, imbalance handling, churn tool and tool-selection tests
-Measurable AI contribution
+   Model comparison, imbalance handling, churn tool and tool-selection tests
+   Measurable AI contribution
 4. Backend hardening
-Auth, RBAC, validation, errors, limits, masking, migrations, rate limits and fallback
-Safe demo system
+   Auth, RBAC, validation, errors, limits, masking, migrations, rate limits and fallback
+   Safe demo system
 5. Deployment
-Docker, AWS EC2, CI/CD, health checks and final evaluation
-Deployed and evaluated FYP
-
-
-
-
-
-
+   Docker, AWS EC2, CI/CD, health checks and final evaluation
+   Deployed and evaluated FYP
 
 Team Responsibilities
 
@@ -1379,9 +1225,6 @@ Final demonstration
 
 Each major feature has one primary owner, one reviewing member and a shared integration task. Both members should understand the complete end-to-end workflow.
 
-
-
-
 Limitations and Future Extensions
 
 The first release focuses on secure read-only analytics and churn prediction. The following features may be considered after the core system is stable:
@@ -1409,18 +1252,10 @@ Approved write-back actions with strong audit and human approval
 
 These extensions are not required for the first working release.
 
-
-
-
 License
 
 Add the project license before public release. For an academic project, the team should confirm the preferred license with the supervisor and verify the licenses of all third-party dependencies.
 
-
-
-
 Project Identity
 
-
 DataMind MCP is a secure, deployed and evaluated AI analytics system in which an LLM dynamically coordinates controlled MCP tools across hybrid databases and a machine-learning pipeline.
-
