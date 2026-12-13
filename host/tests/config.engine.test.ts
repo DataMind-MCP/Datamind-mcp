@@ -48,6 +48,16 @@ describe('config engine: required keys and defaults', () => {
     expect(ok.success && ok.config.server.port).toBe(8080);
     expect(keysOf({ ...ENV, PORT: '0' })).toContain('PORT');
   });
+
+  it('defaults AGENT_STREAM_TIMEOUT_MS to 90000 and rejects a value below REQUEST_TIMEOUT_MS', () => {
+    const defaults = parseEnv(ENV);
+    expect(defaults.success && defaults.config.server.agentStreamTimeoutMs).toBe(90_000);
+    const custom = parseEnv({ ...ENV, AGENT_STREAM_TIMEOUT_MS: '120000' });
+    expect(custom.success && custom.config.server.agentStreamTimeoutMs).toBe(120_000);
+    expect(keysOf({ ...ENV, REQUEST_TIMEOUT_MS: '30000', AGENT_STREAM_TIMEOUT_MS: '20000' })).toContain(
+      'AGENT_STREAM_TIMEOUT_MS',
+    );
+  });
 });
 
 describe('config engine: URL validation', () => {

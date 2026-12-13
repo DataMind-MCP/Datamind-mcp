@@ -27,6 +27,7 @@ const toConfig = (env: RawEnv) => {
       trustProxy: env.TRUST_PROXY,
       corsOrigins: env.CORS_ORIGIN,
       requestTimeoutMs: env.REQUEST_TIMEOUT_MS,
+      agentStreamTimeoutMs: env.AGENT_STREAM_TIMEOUT_MS,
       shutdownDrainTimeoutMs: env.SHUTDOWN_DRAIN_TIMEOUT_MS,
       instanceId: env.INSTANCE_ID ?? `${hostname()}:${process.pid}`,
       exposeInstanceId: env.EXPOSE_INSTANCE_ID,

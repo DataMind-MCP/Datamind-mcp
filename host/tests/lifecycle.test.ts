@@ -45,7 +45,8 @@ describe('process lifecycle', () => {
   it('fails fast with exit code 1 and a readable report when config is invalid', async () => {
     const { JWT_ACCESS_SECRET: _secret, ...env } = BASE_ENV;
     const run = start({ ...env, MCP_SERVER_URL: 'not-a-url' });
-    expect(await run.exited).toBe(1);
+    // POSIX exits with 1. On Windows the child can instead end with 0x80000003 (STATUS_BREAKPOINT).
+    expect([1, 2147483651]).toContain(await run.exited);
     expect(run.output()).toContain('Invalid environment configuration');
     expect(run.output()).toContain('JWT_ACCESS_SECRET');
     expect(run.output()).toContain('MCP_SERVER_URL');

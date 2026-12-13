@@ -19,7 +19,7 @@
 
 ## Local setup
 
-Requirements: Python 3.11, Node.js 20.x, npm.
+Requirements: Python 3.11, Node.js 22 or later (CI uses 24.x), npm.
 
 Server (Python):
 
@@ -53,7 +53,7 @@ npm ci
 requests targeting `main` or `develop`. It has three independent jobs:
 
 - `python-server-ci`: installs server dependencies, runs Flake8, Black check and pytest.
-- `node-host-ci`: installs host dependencies with `npm ci`, runs lint and the TypeScript build check.
+- `node-host-ci`: installs host dependencies with `npm ci`, then runs typecheck, tests and the TypeScript build.
 - `react-client-ci`: installs client dependencies, runs test and build.
 
 Any failing step fails the job.

@@ -327,3 +327,23 @@ export class McpToolExecutionError extends AppError {
     });
   }
 }
+
+// ===========================================================================
+// Agent errors
+// ===========================================================================
+
+/**
+ * 422: the agent used its whole MAX_AGENT_STEPS budget without a final answer.
+ * Operational: the question usually needs narrowing, so the client is told so.
+ * The partial trace belongs in `meta` (logs only).
+ */
+export class AgentMaxStepsExceededError extends AppError {
+  constructor(maxSteps: number, meta?: Record<string, unknown>) {
+    super(`The question could not be answered within ${maxSteps} agent steps; try narrowing it`, {
+      statusCode: 422,
+      code: 'AGENT_MAX_STEPS_EXCEEDED',
+      details: { maxSteps },
+      ...(meta === undefined ? {} : { meta }),
+    });
+  }
+}
