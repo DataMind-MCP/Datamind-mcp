@@ -106,6 +106,39 @@ export function maskPII(data: unknown, maxDepth = 20): unknown {
 }
 
 // ---------------------------------------------------------------------------
+// Secret redaction (upstream error text, before it reaches logs or errors)
+// ---------------------------------------------------------------------------
+
+/** Credential shapes that commonly appear in provider error bodies and network errors. */
+const SECRET_PATTERNS: readonly (readonly [RegExp, string])[] = [
+  // Authorization header values: "Bearer abc...", "Basic abc..."
+  [/\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi, `$1 ${MASK}`],
+  // OpenAI / OpenRouter style keys (sk-..., sk-proj-..., sk-or-...)
+  [/\bsk-[A-Za-z0-9_-]{8,}/g, MASK],
+  // Groq keys
+  [/\bgsk_[A-Za-z0-9]{8,}/g, MASK],
+  // Google API keys
+  [/\bAIza[0-9A-Za-z_-]{20,}/g, MASK],
+  // Credentials in query strings: ?key=..., &api_key=..., &access_token=...
+  [/([?&](?:api[_-]?key|key|token|access_token)=)[^&\s"']+/gi, `$1${MASK}`],
+  // Header or JSON pairs: "authorization": "...", x-api-key: ...
+  [/("?(?:authorization|x-api-key|api[_-]?key)"?\s*[:=]\s*"?)[^"\s,}]+/gi, `$1${MASK}`],
+];
+
+/**
+ * Remove credentials from free text. Known secrets (e.g. the configured API
+ * key) are replaced exactly first, then common key/token shapes.
+ */
+export function redactSecretsInText(text: string, knownSecrets: readonly (string | undefined)[] = []): string {
+  let out = text;
+  for (const secret of knownSecrets) {
+    if (secret && secret.length >= 8) out = out.split(secret).join(MASK);
+  }
+  for (const [pattern, replacement] of SECRET_PATTERNS) out = out.replace(pattern, replacement);
+  return out;
+}
+
+// ---------------------------------------------------------------------------
 // Timing-safe comparison
 // ---------------------------------------------------------------------------
 
