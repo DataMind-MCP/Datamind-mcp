@@ -35,6 +35,8 @@ export const envSchema = z
     TRUST_PROXY: intFromEnv(0, 10).default(1),
     CORS_ORIGIN: corsOrigins,
     REQUEST_TIMEOUT_MS: intFromEnv(1_000, 300_000).default(15_000),
+    // Budget for streamed multi-step agent runs; that route uses it instead of REQUEST_TIMEOUT_MS.
+    AGENT_STREAM_TIMEOUT_MS: intFromEnv(1_000, 600_000).default(90_000),
     SHUTDOWN_DRAIN_TIMEOUT_MS: intFromEnv(1_000, 60_000).default(10_000),
     INSTANCE_ID: z.string().trim().min(1).max(128).optional(),
     EXPOSE_INSTANCE_ID: z.stringbool().default(true),
@@ -69,6 +71,7 @@ export const envSchema = z
     TOKEN_CLEANUP_INTERVAL_MS: intFromEnv(0, 7 * 86_400_000).default(6 * 3_600_000),
 
     // ---- MCP ----
+    /** Canonical name. Defaults to DEFAULT_FAST_MCP_SERVER_URL when neither name is set. */
     FAST_MCP_SERVER_URL: httpUrl('FAST_MCP_SERVER_URL').optional(),
     /** Legacy name, still accepted. FAST_MCP_SERVER_URL wins; both set and different is an error. */
     MCP_SERVER_URL: httpUrl('MCP_SERVER_URL').optional(),
@@ -104,6 +107,9 @@ export const envSchema = z
     }
     if (env.NODE_ENV === 'production' && env.CORS_ORIGIN.includes('*')) {
       issue('CORS_ORIGIN', 'CORS_ORIGIN cannot be "*" in production; list explicit origins');
+    }
+    if (env.AGENT_STREAM_TIMEOUT_MS < env.REQUEST_TIMEOUT_MS) {
+      issue('AGENT_STREAM_TIMEOUT_MS', 'AGENT_STREAM_TIMEOUT_MS must be at least REQUEST_TIMEOUT_MS');
     }
     if (env.FAST_MCP_SERVER_URL && env.MCP_SERVER_URL && env.FAST_MCP_SERVER_URL !== env.MCP_SERVER_URL) {
       issue('MCP_SERVER_URL', 'MCP_SERVER_URL (legacy) conflicts with FAST_MCP_SERVER_URL; set only one');

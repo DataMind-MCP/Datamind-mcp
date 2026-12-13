@@ -1,4 +1,5 @@
 import {
+  AgentMaxStepsExceededError,
   AppError,
   BadRequestError,
   ConcurrencyError,
@@ -35,6 +36,8 @@ describe('domain error taxonomy', () => {
     ['McpTimeoutError', new McpTimeoutError('predict_churn', 5000), 504, 'MCP_UPSTREAM_TIMEOUT', true],
     ['McpUpstreamUnavailableError', new McpUpstreamUnavailableError(), 502, 'MCP_UPSTREAM_UNAVAILABLE', true],
     ['McpToolExecutionError', new McpToolExecutionError('predict_churn'), 502, 'MCP_TOOL_EXECUTION_FAILED', true],
+    // Agent
+    ['AgentMaxStepsExceededError', new AgentMaxStepsExceededError(4), 422, 'AGENT_MAX_STEPS_EXCEEDED', true],
   ])('%s -> %d %s (operational=%s)', (name, error, statusCode, code, isOperational) => {
     expect(error).toBeInstanceOf(AppError);
     expect(error).toBeInstanceOf(Error);
@@ -62,6 +65,13 @@ describe('domain error taxonomy', () => {
     const tool = new McpToolExecutionError('search_activity_logs', { upstreamMessage: 'KeyError at /srv/tools.py:42' });
     expect(tool.details).toEqual({ tool: 'search_activity_logs' });
     expect(tool.message).not.toContain('tools.py');
+  });
+
+  it('AgentMaxStepsExceededError returns the step budget and keeps the trace in meta', () => {
+    const error = new AgentMaxStepsExceededError(4, { tools: ['predict_churn'] });
+    expect(error.details).toEqual({ maxSteps: 4 });
+    expect(error.meta).toEqual({ tools: ['predict_churn'] });
+    expect(error.message).toContain('4 agent steps');
   });
 
   it('TokenReuseDetectedError keeps the established client message', () => {

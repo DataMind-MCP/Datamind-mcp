@@ -6,8 +6,6 @@
 
 #### The project is designed as a secure, deployable and evaluatable Final Year Project. It combines agentic AI, backend engineering, hybrid data access, machine learning, Docker deployment and CI/CD.
 
-hello hello
-
 Contents
 
 •
