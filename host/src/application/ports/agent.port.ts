@@ -1,3 +1,4 @@
+import type { StructuredAnalyticsResponse } from '../../domain/analytics/analytics.schemas.js';
 import type { Principal } from '../../domain/entities/principal.js';
 import type { McpToolName } from '../../domain/policies/rbac.policy.js';
 import type { AnalyticsQueryInput } from '../dto/analyticsQuery.dto.js';
@@ -12,13 +13,13 @@ export interface AgentRunRequest {
   readonly signal: AbortSignal;
 }
 
-export interface AgentRunResult {
-  readonly answer: string;
-  readonly toolCalls: readonly { readonly tool: McpToolName; readonly durationMs: number }[];
-  readonly steps: number;
-}
+/**
+ * The agent returns the canonical final shape directly; there is no second
+ * result type to map. Build it with composeAnalyticsResponse().
+ */
+export type AgentRunResult = StructuredAnalyticsResponse;
 
-/** LLM + MCP orchestration loop (implemented in Phase 3). */
+/** LLM + MCP orchestration loop. */
 export interface AnalyticsAgent {
   run(request: AgentRunRequest): Promise<AgentRunResult>;
 }

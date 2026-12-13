@@ -38,6 +38,7 @@ export type ErrorCode =
   | 'MCP_UPSTREAM_TIMEOUT'
   | 'MCP_UPSTREAM_UNAVAILABLE'
   | 'MCP_TOOL_EXECUTION_FAILED'
+  | 'LLM_UPSTREAM_ERROR'
   | 'AGENT_MAX_STEPS_EXCEEDED'
   // ---- generic ----
   | 'NOT_IMPLEMENTED'
@@ -325,6 +326,44 @@ export class McpToolExecutionError extends AppError {
       cause,
       ...(meta === undefined ? {} : { meta }),
     });
+  }
+}
+
+export interface LlmUpstreamErrorInfo {
+  /** Short machine reason: 'http_error', 'network', 'invalid_json', 'empty_completion'... */
+  readonly reason: string;
+  /** HTTP status returned by the provider, when there was a response. */
+  readonly status?: number;
+  /** Provider's Retry-After hint, in milliseconds. */
+  readonly retryAfterMs?: number;
+  /** Provider error text, already redacted by the adapter. Logs only. */
+  readonly upstreamMessage?: string;
+}
+
+/**
+ * 502: the LLM provider failed (HTTP error, network error, unusable response).
+ * The client sees a generic message plus the provider name; status, reason and
+ * the redacted upstream text stay in `meta`.
+ */
+export class LlmUpstreamError extends AppError {
+  declare public readonly upstreamStatus?: number;
+  declare public readonly upstreamRetryAfterMs?: number;
+
+  constructor(provider: string, info: LlmUpstreamErrorInfo) {
+    super('The language model provider is temporarily unavailable', {
+      statusCode: 502,
+      code: 'LLM_UPSTREAM_ERROR',
+      retryAfterSeconds: 5,
+      details: { provider },
+      meta: {
+        provider,
+        reason: info.reason,
+        ...(info.status === undefined ? {} : { status: info.status }),
+        ...(info.upstreamMessage === undefined ? {} : { upstreamMessage: info.upstreamMessage }),
+      },
+    });
+    if (info.status !== undefined) this.upstreamStatus = info.status;
+    if (info.retryAfterMs !== undefined) this.upstreamRetryAfterMs = info.retryAfterMs;
   }
 }
 

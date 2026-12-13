@@ -5,6 +5,7 @@
  * report can be logged without leaking secrets.
  */
 import { z } from 'zod';
+import { LLM_PROVIDERS, requiresApiKey } from '../../domain/analytics/llmProviders.js';
 
 const DURATION_RE = /^\d+(ms|s|m|h|d)$/;
 
@@ -20,6 +21,14 @@ const corsOrigins = z
   .pipe(z.array(z.union([z.literal('*'), z.url({ protocol: /^https?$/ })])).min(1));
 
 const httpUrl = (name: string) => z.url({ protocol: /^https?$/, error: `${name} must be an http(s) URL` });
+
+const llmProvider = z.enum(LLM_PROVIDERS);
+const llmApiKey = z.string().min(1, 'LLM_API_KEY must not be empty');
+/** Just the fields the API-key rule needs, so that rule can run even when other keys are invalid. */
+const llmKeyFields = z.object({ LLM_PROVIDER: llmProvider.default('openai'), LLM_API_KEY: llmApiKey.optional() });
+
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+const isLoopbackUrl = (value: string): boolean => LOOPBACK_HOSTS.has(new URL(value).hostname);
 
 export const envSchema = z
   .object({
@@ -81,8 +90,19 @@ export const envSchema = z
     DEMO_FALLBACK_MODE: z.stringbool().default(false),
 
     // ---- LLM / agent ----
-    LLM_PROVIDER: z.enum(['openai', 'gemini', 'groq']).default('openai'),
-    LLM_API_KEY: z.string().min(1, 'LLM_API_KEY is required'),
+    // Hosted providers share one OpenAI-compatible adapter; 'local-rule' is the offline baseline.
+    LLM_PROVIDER: llmProvider.default('openai'),
+    // Required for hosted providers; optional for 'ollama' and 'local-rule' (rule below).
+    LLM_API_KEY: llmApiKey.optional(),
+    // Overrides for the provider preset (infrastructure/llm/llmProviderPresets.ts).
+    LLM_MODEL: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .regex(/^[\w.:/@+-]+$/, 'LLM_MODEL may contain letters, digits and . : / @ + - _ only')
+      .optional(),
+    LLM_BASE_URL: httpUrl('LLM_BASE_URL').optional(),
     LLM_TIMEOUT_MS: intFromEnv(1_000, 120_000).default(15_000),
     MAX_AGENT_STEPS: intFromEnv(1, 6).default(4),
     MAX_PROMPT_TOKENS: intFromEnv(50, 32_000).default(1000),
@@ -114,6 +134,21 @@ export const envSchema = z
     if (env.FAST_MCP_SERVER_URL && env.MCP_SERVER_URL && env.FAST_MCP_SERVER_URL !== env.MCP_SERVER_URL) {
       issue('MCP_SERVER_URL', 'MCP_SERVER_URL (legacy) conflicts with FAST_MCP_SERVER_URL; set only one');
     }
+    // The key travels in the Authorization header: never over plain HTTP to a remote host.
+    if (
+      env.LLM_API_KEY !== undefined &&
+      env.LLM_BASE_URL?.startsWith('http://') &&
+      !isLoopbackUrl(env.LLM_BASE_URL)
+    ) {
+      issue('LLM_BASE_URL', 'LLM_BASE_URL must use https when LLM_API_KEY is set (http is allowed for localhost only)');
+    }
+  })
+  // Separate from superRefine (which only runs on an otherwise valid env), so a
+  // missing key is reported together with every other problem.
+  .refine((env) => !requiresApiKey(env.LLM_PROVIDER) || env.LLM_API_KEY !== undefined, {
+    path: ['LLM_API_KEY'],
+    message: 'LLM_API_KEY is required for hosted LLM providers (optional only for ollama and local-rule)',
+    when: (payload) => llmKeyFields.safeParse(payload.value).success,
   });
 
 export type RawEnv = z.infer<typeof envSchema>;
