@@ -114,6 +114,50 @@ describe('config engine: secret rules', () => {
   });
 });
 
+describe('config engine: LLM provider', () => {
+  const { LLM_API_KEY: _key, ...NO_KEY } = ENV;
+
+  it.each(['openai', 'groq', 'openrouter', 'gemini'])('requires LLM_API_KEY for hosted provider %s', (provider) => {
+    expect(keysOf({ ...NO_KEY, LLM_PROVIDER: provider })).toContain('LLM_API_KEY');
+  });
+
+  it('reports a missing key together with unrelated errors', () => {
+    const { REDIS_URL: _redis, ...rest } = NO_KEY;
+    expect(keysOf(rest)).toEqual(expect.arrayContaining(['REDIS_URL', 'LLM_API_KEY']));
+  });
+
+  it.each([
+    ['local-rule', 'baseline-keyword-router-v1', undefined],
+    ['ollama', 'llama3.1', 'http://localhost:11434/v1'],
+  ])('%s works without a key (model %s)', (provider, model, baseUrl) => {
+    const result = parseEnv({ ...NO_KEY, LLM_PROVIDER: provider });
+    if (!result.success) throw new Error(result.report);
+    expect(result.config.llm).toMatchObject({ provider, model, apiKey: undefined, baseUrl });
+  });
+
+  it('resolves preset defaults and applies LLM_MODEL / LLM_BASE_URL overrides', () => {
+    const defaults = parseEnv({ ...ENV, LLM_PROVIDER: 'gemini' });
+    expect(defaults.success && defaults.config.llm).toMatchObject({
+      model: 'gemini-4-hydrogen',
+      baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    });
+    const custom = parseEnv({ ...ENV, LLM_MODEL: 'gpt-6-sol', LLM_BASE_URL: 'https://gateway.example.com/v1/' });
+    expect(custom.success && custom.config.llm).toMatchObject({ model: 'gpt-6-sol', baseUrl: 'https://gateway.example.com/v1' });
+  });
+
+  it('rejects unknown providers, odd model ids and http base URLs that would carry the key off-host', () => {
+    expect(keysOf({ ...ENV, LLM_PROVIDER: 'anthropic' })).toContain('LLM_PROVIDER');
+    expect(keysOf({ ...ENV, LLM_MODEL: 'gpt 6; rm -rf' })).toContain('LLM_MODEL');
+    expect(keysOf({ ...ENV, LLM_BASE_URL: 'http://llm.example.com/v1' })).toContain('LLM_BASE_URL');
+    expect(parseEnv({ ...ENV, LLM_BASE_URL: 'http://localhost:8080/v1' }).success).toBe(true);
+  });
+
+  it('never puts the API key into a validation report', () => {
+    const result = parseEnv({ ...ENV, LLM_API_KEY: 'sk-live-do-not-print', LLM_BASE_URL: 'http://llm.example.com/v1' });
+    expect(JSON.stringify(result)).not.toContain('sk-live-do-not-print');
+  });
+});
+
 describe('config engine: immutability', () => {
   it('deep-freezes the whole config tree', () => {
     const result = parseEnv(ENV);

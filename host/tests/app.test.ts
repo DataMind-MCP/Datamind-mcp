@@ -3,7 +3,7 @@ import type { AnalyticsAgent } from '../src/application/ports/agent.port.js';
 import { REDACT_PATHS } from '../src/infrastructure/logging/logger.js';
 import { normalizeError } from '../src/presentation/middlewares/errorHandler.middleware.js';
 import { InflightTracker } from '../src/infrastructure/lifecycle/inflightTracker.js';
-import { buildTestApp, captureLogger, indicator, signAccessToken } from './helpers.js';
+import { agentResult, buildTestApp, captureLogger, indicator, signAccessToken } from './helpers.js';
 
 describe('envelope, tracing and load-balancer headers', () => {
   it('liveness returns the standard envelope with trace and instance ids', async () => {
@@ -235,7 +235,7 @@ describe('authentication, RBAC, semantic and security validation', () => {
 
   it('passes the RBAC-filtered tool list and an abort signal to the agent', async () => {
     const agent: AnalyticsAgent = {
-      run: jest.fn(async (req) => ({ answer: `tools: ${req.allowedTools.join(',')}`, toolCalls: [], steps: 1 })),
+      run: jest.fn(async (req) => agentResult(`tools: ${req.allowedTools.join(',')}`)),
     };
     const { app } = buildTestApp({ agent });
     const res = await request(app)
@@ -244,7 +244,8 @@ describe('authentication, RBAC, semantic and security validation', () => {
       .send({ prompt: 'monthly spend by region' });
 
     expect(res.status).toBe(200);
-    expect(res.body.data.answer).toBe('tools: get_customer_metrics,retrieve_domain_context');
+    expect(res.body.data.summary).toBe('tools: get_customer_metrics,retrieve_domain_context');
+    expect(res.body.data.meta).toEqual({ demoFallbackMode: true, llmProvider: 'local-rule' });
     const call = (agent.run as jest.Mock).mock.calls[0][0];
     expect(call.signal).toBeInstanceOf(AbortSignal);
     expect(call.traceId).toBe(res.headers['x-correlation-id']);

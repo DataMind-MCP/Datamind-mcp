@@ -216,8 +216,9 @@ describe('validateToolArguments (LLM-generated MCP arguments)', () => {
     ['limit over cap', 'get_customer_metrics', { limit: 500 }],
     ['bad user id format', 'search_activity_logs', { user_id: 'CUST 0001/../admin' }],
     ['unknown event type', 'search_activity_logs', { user_id: 'CUST-0001', event_types: ['delete_all'] }],
-    ['both predict inputs', 'predict_churn', { customer_ids: ['CUST-1'], feature_payload: [] }],
-    ['feature out of range', 'predict_churn', { feature_payload: [{ tenure_months: 1, monthly_spend: 1, support_tickets_90d: 1, last_login_days: 1, contract_months: 99, usage_score: 1 }] }],
+    ['ids plus a fabricated feature payload', 'predict_churn', { customer_ids: ['CUST-1'], feature_payload: [] }],
+    ['feature values instead of ids', 'predict_churn', { feature_payload: [{ tenure_months: 1, monthly_spend: 1, support_tickets_90d: 1, last_login_days: 1, contract_months: 12, usage_score: 1 }] }],
+    ['more than 50 customer ids', 'predict_churn', { customer_ids: Array.from({ length: 51 }, (_, i) => `CUST-${i}`) }],
     ['unknown topic', 'retrieve_domain_context', { query: 'churn', topic: 'secrets' }],
   ])('rejects %s', (_label, tool, args) => {
     expect(() => validateToolArguments(tool, args)).toThrow(InvalidToolArgumentsError);

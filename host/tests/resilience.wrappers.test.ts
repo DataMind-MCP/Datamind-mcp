@@ -112,6 +112,13 @@ describe('withRetry', () => {
     expect(fn).toHaveBeenCalledTimes(1);
   });
 
+  it('never waits less than the retryAfterMs hint (e.g. an upstream Retry-After)', async () => {
+    const fn = jest.fn().mockRejectedValueOnce(new DatabaseUnavailableError()).mockResolvedValue('ok');
+    const delays: number[] = [];
+    await withRetry(fn, 1, 1, { retryAfterMs: () => 30, random: () => 0, onRetry: ({ delayMs }) => delays.push(delayMs) });
+    expect(delays).toEqual([30]);
+  });
+
   it('supports a custom shouldRetry predicate', async () => {
     const fn = jest.fn().mockRejectedValueOnce(new Error('flaky')).mockResolvedValue('ok');
     await expect(withRetry(fn, 1, 1, { shouldRetry: (e) => (e as Error).message === 'flaky' })).resolves.toBe('ok');

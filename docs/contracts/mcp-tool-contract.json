@@ -1,0 +1,1013 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DataMind MCP tool contract",
+  "version": "1.0.0",
+  "generatedFrom": "host/src/domain/analytics/analytics.schemas.ts",
+  "rules": [
+    "All objects are strict: unknown keys are rejected in arguments and in results.",
+    "predict_churn accepts customer_ids only; feature values are loaded by the server, never sent by the caller.",
+    "date_range: start <= end and at most 365 days. timestamp_range: start <= end.",
+    "Timestamps without an offset are UTC.",
+    "search_activity_logs: returned must equal events.length; event_counts covers every matching event.",
+    "Results must already be PII-masked (contact_email as x***@domain)."
+  ],
+  "constants": {
+    "CUSTOMER_FILTER_VALUES": {
+      "industry": [
+        "fintech",
+        "healthcare",
+        "retail",
+        "manufacturing",
+        "logistics",
+        "education",
+        "saas"
+      ],
+      "plan_tier": [
+        "starter",
+        "growth",
+        "enterprise"
+      ],
+      "region": [
+        "north_america",
+        "europe",
+        "apac",
+        "middle_east"
+      ],
+      "status": [
+        "active",
+        "at_risk",
+        "churned"
+      ],
+      "churn_risk": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "ACTIVITY_EVENT_TYPES": [
+      "login",
+      "logout",
+      "page_view",
+      "report_export",
+      "dashboard_view",
+      "api_call",
+      "support_ticket",
+      "billing_update",
+      "feature_usage"
+    ],
+    "DOMAIN_TOPICS": [
+      "churn",
+      "schema",
+      "metrics",
+      "guardrails"
+    ],
+    "CHURN_FEATURE_RANGES": {
+      "tenure_months": [
+        0,
+        600
+      ],
+      "monthly_spend": [
+        0,
+        1000000
+      ],
+      "support_tickets_90d": [
+        0,
+        1000
+      ],
+      "last_login_days": [
+        0,
+        3650
+      ],
+      "contract_months": [
+        1,
+        36
+      ],
+      "usage_score": [
+        0,
+        100
+      ]
+    },
+    "ENTITY_ID_PATTERN": "^[A-Za-z0-9_-]{1,64}$",
+    "MAX_TOOL_LIMIT": 50,
+    "DEFAULT_CUSTOMER_LIMIT": 20,
+    "MAX_CHURN_BATCH_SIZE": 50,
+    "MAX_DATE_RANGE_DAYS": 365,
+    "MAX_DOMAIN_MATCHES": 5
+  },
+  "tools": {
+    "get_customer_metrics": {
+      "description": "Customer accounts with spend, usage, status and churn-risk fields, plus aggregate metrics, from PostgreSQL. Filters accept whitelisted values only.",
+      "readOnly": true,
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "filter_params": {
+            "description": "Exact-match filters; whitelisted values only",
+            "type": "object",
+            "properties": {
+              "industry": {
+                "type": "string",
+                "enum": [
+                  "fintech",
+                  "healthcare",
+                  "retail",
+                  "manufacturing",
+                  "logistics",
+                  "education",
+                  "saas"
+                ]
+              },
+              "plan_tier": {
+                "type": "string",
+                "enum": [
+                  "starter",
+                  "growth",
+                  "enterprise"
+                ]
+              },
+              "region": {
+                "type": "string",
+                "enum": [
+                  "north_america",
+                  "europe",
+                  "apac",
+                  "middle_east"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "at_risk",
+                  "churned"
+                ]
+              },
+              "churn_risk": {
+                "type": "string",
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "date_range": {
+            "description": "Signup-date window, at most 365 days",
+            "type": "object",
+            "properties": {
+              "start": {
+                "description": "First day, inclusive (YYYY-MM-DD)",
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "end": {
+                "description": "Last day, inclusive (YYYY-MM-DD)",
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              }
+            },
+            "additionalProperties": false
+          },
+          "limit": {
+            "description": "Customers returned, 1-50 (default 20)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "filters": {
+            "type": "object",
+            "properties": {
+              "industry": {
+                "type": "string",
+                "enum": [
+                  "fintech",
+                  "healthcare",
+                  "retail",
+                  "manufacturing",
+                  "logistics",
+                  "education",
+                  "saas"
+                ]
+              },
+              "plan_tier": {
+                "type": "string",
+                "enum": [
+                  "starter",
+                  "growth",
+                  "enterprise"
+                ]
+              },
+              "region": {
+                "type": "string",
+                "enum": [
+                  "north_america",
+                  "europe",
+                  "apac",
+                  "middle_east"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "at_risk",
+                  "churned"
+                ]
+              },
+              "churn_risk": {
+                "type": "string",
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "date_range": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "start": {
+                    "description": "First day, inclusive (YYYY-MM-DD)",
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "end": {
+                    "description": "Last day, inclusive (YYYY-MM-DD)",
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "customers": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "total_monthly_spend": {
+                "type": "number",
+                "minimum": 0
+              },
+              "avg_monthly_spend": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "avg_usage_score": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "by_status": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "at_risk",
+                    "churned"
+                  ]
+                },
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              }
+            },
+            "required": [
+              "customers",
+              "total_monthly_spend",
+              "avg_monthly_spend",
+              "avg_usage_score",
+              "by_status"
+            ],
+            "additionalProperties": false
+          },
+          "customers": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "customer_id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                },
+                "company_name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "contact_name": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "contact_email": {
+                  "type": "string",
+                  "maxLength": 254,
+                  "pattern": "^[^\\s@]\\*\\*\\*@[^\\s@]+\\.[^\\s@]+$"
+                },
+                "industry": {
+                  "type": "string",
+                  "enum": [
+                    "fintech",
+                    "healthcare",
+                    "retail",
+                    "manufacturing",
+                    "logistics",
+                    "education",
+                    "saas"
+                  ]
+                },
+                "plan_tier": {
+                  "type": "string",
+                  "enum": [
+                    "starter",
+                    "growth",
+                    "enterprise"
+                  ]
+                },
+                "region": {
+                  "type": "string",
+                  "enum": [
+                    "north_america",
+                    "europe",
+                    "apac",
+                    "middle_east"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "at_risk",
+                    "churned"
+                  ]
+                },
+                "churn_risk": {
+                  "type": "string",
+                  "enum": [
+                    "low",
+                    "medium",
+                    "high"
+                  ]
+                },
+                "signup_date": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "seats": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "tenure_months": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 600
+                },
+                "monthly_spend": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "support_tickets_90d": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000
+                },
+                "last_login_days": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 3650
+                },
+                "contract_months": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 36
+                },
+                "usage_score": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              },
+              "required": [
+                "customer_id",
+                "company_name",
+                "contact_name",
+                "contact_email",
+                "industry",
+                "plan_tier",
+                "region",
+                "status",
+                "churn_risk",
+                "signup_date",
+                "seats",
+                "tenure_months",
+                "monthly_spend",
+                "support_tickets_90d",
+                "last_login_days",
+                "contract_months",
+                "usage_score"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "filters",
+          "date_range",
+          "limit",
+          "summary",
+          "customers"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "search_activity_logs": {
+      "description": "Recent activity events (logins, page views, exports, support tickets...) for one account, from MongoDB.",
+      "readOnly": true,
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "description": "Account id, for example CUST-0001"
+          },
+          "event_types": {
+            "minItems": 1,
+            "maxItems": 9,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "login",
+                "logout",
+                "page_view",
+                "report_export",
+                "dashboard_view",
+                "api_call",
+                "support_ticket",
+                "billing_update",
+                "feature_usage"
+              ]
+            }
+          },
+          "timestamp_range": {
+            "type": "object",
+            "properties": {
+              "start": {
+                "description": "ISO-8601 start; no offset means UTC",
+                "type": "string",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d))|(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?)$"
+              },
+              "end": {
+                "description": "ISO-8601 end; no offset means UTC",
+                "type": "string",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d))|(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?)$"
+              }
+            },
+            "additionalProperties": false
+          },
+          "limit": {
+            "description": "Events returned, 1-50 (default 50)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "returned": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "event_counts": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "login",
+                "logout",
+                "page_view",
+                "report_export",
+                "dashboard_view",
+                "api_call",
+                "support_ticket",
+                "billing_update",
+                "feature_usage"
+              ]
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "events": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user_id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                },
+                "event_type": {
+                  "type": "string",
+                  "enum": [
+                    "login",
+                    "logout",
+                    "page_view",
+                    "report_export",
+                    "dashboard_view",
+                    "api_call",
+                    "support_ticket",
+                    "billing_update",
+                    "feature_usage"
+                  ]
+                },
+                "timestamp": {
+                  "type": "string",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d))|(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?)$"
+                },
+                "metadata": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "user_id",
+                "event_type",
+                "timestamp"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "user_id",
+          "returned",
+          "event_counts",
+          "events"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "predict_churn": {
+      "description": "Churn probability and risk band for up to 50 customer ids. Pass ids only: the server loads the model features itself.",
+      "readOnly": true,
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "customer_ids": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "description": "1-50 customer ids, for example from get_customer_metrics"
+          }
+        },
+        "required": [
+          "customer_ids"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "model_version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "predictions": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "customer_id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                },
+                "churn_probability": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "churn_risk": {
+                  "type": "string",
+                  "enum": [
+                    "low",
+                    "medium",
+                    "high"
+                  ]
+                },
+                "will_churn": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "customer_id",
+                "churn_probability",
+                "churn_risk",
+                "will_churn"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "not_found": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          }
+        },
+        "required": [
+          "model_version",
+          "predictions",
+          "not_found"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "retrieve_domain_context": {
+      "description": "Business definitions: churn risk bands, schema fields, metric definitions and guardrails.",
+      "readOnly": true,
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "What to look up, in plain words"
+          },
+          "topic": {
+            "type": "string",
+            "enum": [
+              "churn",
+              "schema",
+              "metrics",
+              "guardrails"
+            ]
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "churn",
+                  "schema",
+                  "metrics",
+                  "guardrails"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "matches": {
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                },
+                "topic": {
+                  "type": "string",
+                  "enum": [
+                    "churn",
+                    "schema",
+                    "metrics",
+                    "guardrails"
+                  ]
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "content": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                }
+              },
+              "required": [
+                "id",
+                "topic",
+                "title",
+                "content"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "query",
+          "topic",
+          "matches"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "finalResponse": {
+    "type": "object",
+    "properties": {
+      "summary": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000
+      },
+      "tableData": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "columns": {
+                "minItems": 1,
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "label"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "rows": {
+                "maxItems": 100,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "required": [
+              "columns",
+              "rows"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "chartConfig": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "bar",
+                  "line",
+                  "pie",
+                  "area",
+                  "scatter"
+                ]
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "xKey": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "yKeys": {
+                "minItems": 1,
+                "maxItems": 5,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              }
+            },
+            "required": [
+              "type",
+              "title",
+              "xKey",
+              "yKeys"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "executionTrace": {
+        "maxItems": 50,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "step": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "tool": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "success",
+                "error",
+                "timeout",
+                "denied",
+                "invalid"
+              ]
+            },
+            "durationMs": {
+              "type": "number",
+              "minimum": 0
+            },
+            "summary": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "required": [
+            "step",
+            "tool",
+            "status",
+            "durationMs",
+            "summary"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "meta": {
+        "type": "object",
+        "properties": {
+          "demoFallbackMode": {
+            "type": "boolean"
+          },
+          "llmProvider": {
+            "type": "string",
+            "enum": [
+              "openai",
+              "groq",
+              "openrouter",
+              "ollama",
+              "gemini",
+              "local-rule"
+            ]
+          }
+        },
+        "required": [
+          "demoFallbackMode",
+          "llmProvider"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "summary",
+      "tableData",
+      "chartConfig",
+      "executionTrace",
+      "meta"
+    ],
+    "additionalProperties": false
+  }
+}

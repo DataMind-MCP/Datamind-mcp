@@ -1,6 +1,14 @@
+import express from 'express';
 import request from 'supertest';
 import type { AnalyticsAgent } from '../src/application/ports/agent.port.js';
-import { McpToolExecutionError, McpUpstreamUnavailableError } from '../src/domain/errors/AppError.js';
+import {
+  AgentMaxStepsExceededError,
+  McpToolExecutionError,
+  McpUpstreamUnavailableError,
+} from '../src/domain/errors/AppError.js';
+import { SSE_CONTENT_TYPE, formatSseEvent } from '../src/presentation/http/sse.js';
+import { correlationIdMiddleware } from '../src/presentation/middlewares/correlationId.middleware.js';
+import { globalErrorHandler } from '../src/presentation/middlewares/errorHandler.middleware.js';
 import { InflightTracker } from '../src/infrastructure/lifecycle/inflightTracker.js';
 import { installProcessSafetyNet, type ProcessLike } from '../src/infrastructure/lifecycle/processSafetyNet.js';
 import { withTimeout } from '../src/infrastructure/resilience/withTimeout.js';
@@ -95,6 +103,77 @@ describe('Test 3: upstream MCP timeout', () => {
       message: "Tool 'predict_churn' failed to execute",
       details: { tool: 'predict_churn' },
     });
+  });
+});
+
+describe('agent step budget', () => {
+  it('AgentMaxStepsExceededError -> 422 AGENT_MAX_STEPS_EXCEEDED with the budget, trace kept internal', async () => {
+    const res = await query({ agent: failingAgent(() => new AgentMaxStepsExceededError(4, { tools: ['predict_churn'] })) });
+    expect(res.status).toBe(422);
+    expectEnvelope(res, 'AGENT_MAX_STEPS_EXCEEDED');
+    expect(res.body.error.details).toEqual({ maxSteps: 4 });
+    expect(JSON.stringify(res.body)).not.toContain('predict_churn');
+  });
+});
+
+describe('errors after an SSE stream has started', () => {
+  /** Tiny app: starts a stream, sends one event, then fails. */
+  const streamingApp = (error: () => unknown) => {
+    const app = express();
+    app.use(correlationIdMiddleware);
+    app.get('/stream', (_req, res, next) => {
+      res.setHeader('Content-Type', `${SSE_CONTENT_TYPE}; charset=utf-8`);
+      res.flushHeaders();
+      res.write(formatSseEvent('progress', { step: 1 }));
+      next(error());
+    });
+    app.use(globalErrorHandler('15kb', false));
+    return app;
+  };
+
+  const readStream = (app: express.Express) =>
+    request(app)
+      .get('/stream')
+      .buffer(true)
+      .parse((res, callback) => {
+        let text = '';
+        res.on('data', (chunk: Buffer) => (text += chunk.toString()));
+        res.on('end', () => callback(null, text));
+      });
+
+  const errorFrame = (body: string) => {
+    const frame = body.split('\n\n').find((block) => block.startsWith('event: error'));
+    return JSON.parse(String(frame?.split('\n').find((line) => line.startsWith('data: '))?.slice(6)));
+  };
+
+  it('ends the stream with an `event: error` frame carrying the safe error body', async () => {
+    const res = await readStream(streamingApp(() => new AgentMaxStepsExceededError(4)));
+    expect(res.status).toBe(200);
+    const body = String(res.body);
+    expect(body.startsWith('event: progress\ndata: {"step":1}\n\n')).toBe(true);
+    expect(errorFrame(body)).toEqual({
+      status: 422,
+      error: {
+        code: 'AGENT_MAX_STEPS_EXCEEDED',
+        message: 'The question could not be answered within 4 agent steps; try narrowing it',
+        details: { maxSteps: 4 },
+      },
+      meta: { traceId: res.headers['x-correlation-id'], timestamp: expect.any(String) },
+    });
+  });
+
+  it('unknown failures become a generic 500 frame (no message, stack or paths)', async () => {
+    const res = await readStream(streamingApp(() => new Error('relation "users" missing at /srv/app/x.js')));
+    const frame = errorFrame(String(res.body));
+    expect(frame.status).toBe(500);
+    expect(frame.error).toEqual({ code: 'INTERNAL_SERVER_ERROR', message: 'An unexpected error occurred' });
+    expect(String(res.body)).not.toMatch(/\/srv\/|users|stack/);
+  });
+
+  it('rejects SSE event names and ids that could inject extra fields', () => {
+    expect(() => formatSseEvent('error\ndata: x', {})).toThrow(RangeError);
+    expect(() => formatSseEvent('ok', {}, '1\nevent: x')).toThrow(RangeError);
+    expect(formatSseEvent('result', { text: 'line1\nline2' }, '7')).toBe('event: result\nid: 7\ndata: {"text":"line1\\nline2"}\n\n');
   });
 });
 

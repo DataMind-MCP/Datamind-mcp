@@ -2,7 +2,7 @@ import jwt from 'jsonwebtoken';
 import { Writable } from 'node:stream';
 import type { HealthIndicator } from '../src/application/ports/health.port.js';
 import type { RateLimitStore } from '../src/application/ports/rateLimit.port.js';
-import type { AnalyticsAgent } from '../src/application/ports/agent.port.js';
+import type { AnalyticsAgent, AgentRunResult } from '../src/application/ports/agent.port.js';
 import { AnalyticsQueryService } from '../src/application/services/analyticsQuery.service.js';
 import { HealthService } from '../src/application/services/health.service.js';
 import { createApp } from '../src/app.js';
@@ -38,6 +38,15 @@ export const BASE_ENV: Record<string, string> = {
   MCP_SERVER_URL: 'http://localhost:8000',
   LLM_API_KEY: 'sk-test-key',
 };
+
+/** Minimal valid canonical agent result (what a fake agent returns). */
+export const agentResult = (summary: string): AgentRunResult => ({
+  summary,
+  tableData: null,
+  chartConfig: null,
+  executionTrace: [],
+  meta: { demoFallbackMode: true, llmProvider: 'local-rule' },
+});
 
 export function testConfig(overrides: Record<string, string> = {}): AppConfig {
   const result = parseEnv({ ...BASE_ENV, ...overrides });

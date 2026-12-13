@@ -7,6 +7,7 @@ import {
   DatabaseQueryError,
   DatabaseUnavailableError,
   ForbiddenRoleError,
+  LlmUpstreamError,
   McpTimeoutError,
   McpToolExecutionError,
   McpUpstreamUnavailableError,
@@ -36,6 +37,7 @@ describe('domain error taxonomy', () => {
     ['McpTimeoutError', new McpTimeoutError('predict_churn', 5000), 504, 'MCP_UPSTREAM_TIMEOUT', true],
     ['McpUpstreamUnavailableError', new McpUpstreamUnavailableError(), 502, 'MCP_UPSTREAM_UNAVAILABLE', true],
     ['McpToolExecutionError', new McpToolExecutionError('predict_churn'), 502, 'MCP_TOOL_EXECUTION_FAILED', true],
+    ['LlmUpstreamError', new LlmUpstreamError('openai', { reason: 'http_error', status: 503 }), 502, 'LLM_UPSTREAM_ERROR', true],
     // Agent
     ['AgentMaxStepsExceededError', new AgentMaxStepsExceededError(4), 422, 'AGENT_MAX_STEPS_EXCEEDED', true],
   ])('%s -> %d %s (operational=%s)', (name, error, statusCode, code, isOperational) => {
