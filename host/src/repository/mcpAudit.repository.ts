@@ -1,5 +1,7 @@
+import type { TraceStatus } from '../domain/analytics/analytics.schemas.js';
 import type { IMcpAuditRepository, McpToolExecutionLog } from '../domain/interfaces/IMcpAuditRepository.js';
 import { maskPII } from '../infrastructure/security/security.utils.js';
+import type { McpCallStatus } from './generated/prisma/enums.js';
 import type { PrismaClient } from './prisma.service.js';
 
 /** Column limits from schema.prisma. */
@@ -10,6 +12,14 @@ const ERROR_MESSAGE_MAX = 2_000;
 /** Serialized parameters above this are replaced by a marker instead of bloating the table. */
 const PARAMETERS_MAX_BYTES = 16_384;
 const INT4_MAX = 2_147_483_647;
+
+const STATUS_TO_DB: Readonly<Record<TraceStatus, McpCallStatus>> = {
+  success: 'SUCCESS',
+  error: 'ERROR',
+  timeout: 'TIMEOUT',
+  denied: 'DENIED',
+  invalid: 'INVALID',
+};
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
@@ -40,6 +50,7 @@ export class PrismaMcpAuditRepository implements IMcpAuditRepository {
     const duration = Number.isFinite(data.executionDurationMs)
       ? Math.min(INT4_MAX, Math.max(0, Math.round(data.executionDurationMs)))
       : 0;
+    const status = data.status ?? (data.isSuccess ? 'success' : 'error');
 
     await this.prisma.mcpToolAuditLog.create({
       data: {
@@ -47,10 +58,12 @@ export class PrismaMcpAuditRepository implements IMcpAuditRepository {
         toolName: truncate(data.toolName, TOOL_NAME_MAX),
         parameters: toAuditParameters(data.parameters) as never,
         executionDurationMs: duration,
-        isSuccess: data.isSuccess,
+        isSuccess: status === 'success',
+        status: STATUS_TO_DB[status],
         errorMessage:
           data.errorMessage === undefined ? null : truncate(String(maskPII(data.errorMessage)), ERROR_MESSAGE_MAX),
         traceId: truncate(data.traceId, TRACE_ID_MAX),
+        ...(data.sessionId === undefined ? {} : { sessionId: data.sessionId }),
       },
     });
   }

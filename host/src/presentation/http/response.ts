@@ -20,7 +20,7 @@ export interface ApiEnvelope<T> {
   readonly error: ApiErrorBody | null;
 }
 
-const buildMeta = (res: Response): ResponseMeta => ({
+export const buildMeta = (res: Response): ResponseMeta => ({
   traceId: res.locals.traceId,
   ...(res.locals.instanceId === undefined ? {} : { instanceId: res.locals.instanceId }),
   timestamp: new Date().toISOString(),

@@ -20,7 +20,8 @@
     "db:migrate:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:cleanup-tokens": "tsx prisma/cleanup-tokens.ts",
-    "verify:fixes": "tsx scripts/verify-fixes.ts"
+    "verify:fixes": "tsx scripts/verify-fixes.ts",
+    "contract:export": "tsx scripts/export-mcp-contract.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.1",

@@ -30,6 +30,8 @@ export interface RetryOptions {
   /** Stops retrying (and the pending wait) when aborted, e.g. on client disconnect. */
   readonly signal?: AbortSignal;
   readonly onRetry?: (info: { readonly attempt: number; readonly delayMs: number; readonly error: unknown }) => void;
+  /** Lower bound for the next delay, e.g. an upstream Retry-After hint (ms). */
+  readonly retryAfterMs?: (error: unknown) => number | undefined;
   /** Injected in tests. */
   readonly random?: () => number;
 }
@@ -55,7 +57,8 @@ const wait = (ms: number, signal: AbortSignal | undefined): Promise<void> =>
  * Runs `fn`, retrying up to `retries` more times on transient errors.
  * Delay before retry n (1-based): backoffMs * 2^(n-1), with "equal jitter"
  * (half fixed, half random) so many instances do not retry in lockstep,
- * capped at maxBackoffMs. The last error is rethrown unchanged.
+ * capped at maxBackoffMs, and never shorter than `retryAfterMs(error)`.
+ * The last error is rethrown unchanged.
  */
 export async function withRetry<T>(
   fn: () => Promise<T>,
@@ -77,7 +80,8 @@ export async function withRetry<T>(
     } catch (error) {
       if (attempt >= retries || !shouldRetry(error, attempt + 1)) throw error;
       const exponential = Math.min(maxBackoff, backoffMs * 2 ** attempt);
-      const delayMs = Math.round(exponential / 2 + random() * (exponential / 2));
+      const jittered = Math.round(exponential / 2 + random() * (exponential / 2));
+      const delayMs = Math.max(jittered, options.retryAfterMs?.(error) ?? 0);
       options.onRetry?.({ attempt: attempt + 1, delayMs, error });
       await wait(delayMs, options.signal);
     }

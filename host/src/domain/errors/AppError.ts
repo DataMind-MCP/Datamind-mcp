@@ -38,7 +38,10 @@ export type ErrorCode =
   | 'MCP_UPSTREAM_TIMEOUT'
   | 'MCP_UPSTREAM_UNAVAILABLE'
   | 'MCP_TOOL_EXECUTION_FAILED'
+  | 'LLM_UPSTREAM_ERROR'
+  | 'LLM_UPSTREAM_TIMEOUT'
   | 'AGENT_MAX_STEPS_EXCEEDED'
+  | 'AGENT_DEADLINE_EXCEEDED'
   // ---- generic ----
   | 'NOT_IMPLEMENTED'
   | 'SERVICE_UNAVAILABLE'
@@ -291,7 +294,7 @@ export class DatabaseQueryError extends AppError {
 // External & upstream (FastMCP) errors
 // ===========================================================================
 
-/** 504: an upstream call (MCP tool, LLM) did not finish within its budget. */
+/** 504: an MCP call (tool, resource, discovery) did not finish within its budget. LLM calls use LlmTimeoutError. */
 export class McpTimeoutError extends AppError {
   constructor(operation: string, timeoutMs: number) {
     super(`'${operation}' timed out after ${timeoutMs}ms`, {
@@ -328,6 +331,59 @@ export class McpToolExecutionError extends AppError {
   }
 }
 
+export interface LlmUpstreamErrorInfo {
+  /** Short machine reason: 'http_error', 'network', 'invalid_json', 'empty_completion'... */
+  readonly reason: string;
+  /** HTTP status returned by the provider, when there was a response. */
+  readonly status?: number;
+  /** Provider's Retry-After hint, in milliseconds. */
+  readonly retryAfterMs?: number;
+  /** Provider error text, already redacted by the adapter. Logs only. */
+  readonly upstreamMessage?: string;
+}
+
+/**
+ * 502: the LLM provider failed (HTTP error, network error, unusable response).
+ * The client sees a generic message plus the provider name; status, reason and
+ * the redacted upstream text stay in `meta`.
+ */
+export class LlmUpstreamError extends AppError {
+  declare public readonly upstreamStatus?: number;
+  declare public readonly upstreamRetryAfterMs?: number;
+
+  constructor(provider: string, info: LlmUpstreamErrorInfo) {
+    super('The language model provider is temporarily unavailable', {
+      statusCode: 502,
+      code: 'LLM_UPSTREAM_ERROR',
+      retryAfterSeconds: 5,
+      details: { provider },
+      meta: {
+        provider,
+        reason: info.reason,
+        ...(info.status === undefined ? {} : { status: info.status }),
+        ...(info.upstreamMessage === undefined ? {} : { upstreamMessage: info.upstreamMessage }),
+      },
+    });
+    if (info.status !== undefined) this.upstreamStatus = info.status;
+    if (info.retryAfterMs !== undefined) this.upstreamRetryAfterMs = info.retryAfterMs;
+  }
+}
+
+/**
+ * 504: an LLM provider call did not finish within LLM_TIMEOUT_MS (retries
+ * included). Separate from McpTimeoutError so dashboards and the evaluation
+ * can tell a slow model from a slow tool server.
+ */
+export class LlmTimeoutError extends AppError {
+  constructor(provider: string, timeoutMs: number) {
+    super(`The language model provider did not answer within ${timeoutMs}ms`, {
+      statusCode: 504,
+      code: 'LLM_UPSTREAM_TIMEOUT',
+      details: { provider, timeoutMs },
+    });
+  }
+}
+
 // ===========================================================================
 // Agent errors
 // ===========================================================================
@@ -344,6 +400,20 @@ export class AgentMaxStepsExceededError extends AppError {
       code: 'AGENT_MAX_STEPS_EXCEEDED',
       details: { maxSteps },
       ...(meta === undefined ? {} : { meta }),
+    });
+  }
+}
+
+/**
+ * 504: the whole question ran past AGENT_STREAM_TIMEOUT_MS. Every LLM and MCP
+ * call (retries included) runs inside this one deadline.
+ */
+export class AgentDeadlineExceededError extends AppError {
+  constructor(timeoutMs: number) {
+    super(`The question could not be answered within ${Math.round(timeoutMs / 1000)} seconds; try narrowing it`, {
+      statusCode: 504,
+      code: 'AGENT_DEADLINE_EXCEEDED',
+      details: { timeoutMs },
     });
   }
 }

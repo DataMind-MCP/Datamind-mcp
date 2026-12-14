@@ -7,25 +7,13 @@
  *   1. HTTP requests (body + query string), via sanitizeAndDetectInjection.
  *   2. MCP tool arguments, usually written by the LLM, via validateToolArguments.
  */
-import { z } from 'zod';
 import { INJECTION_RULES, normalizeForInspection } from '../../application/validators/semantic.validator.js';
+import { parseToolArguments, type McpToolArguments } from '../../domain/analytics/analytics.schemas.js';
 import {
   InjectionDetectedError,
   InvalidToolArgumentsError,
   type InjectionFinding,
-  type ValidationIssue,
 } from '../../domain/errors/AppError.js';
-import {
-  ACTIVITY_EVENT_TYPES,
-  CHURN_FEATURE_RANGES,
-  CUSTOMER_FILTER_VALUES,
-  DOMAIN_TOPICS,
-  ENTITY_ID_PATTERN,
-  MAX_BATCH_SIZE,
-  MAX_TOOL_LIMIT,
-  type ChurnFeatureName,
-  type McpToolArguments,
-} from '../../domain/interfaces/IMcpClient.js';
 import { isMcpToolName, type McpToolName } from '../../domain/policies/rbac.policy.js';
 
 export type { InjectionFinding };
@@ -131,54 +119,11 @@ export function assertNoInjection(input: unknown, options?: SanitizeOptions): vo
 // MCP tool argument guard (field whitelisting)
 // ---------------------------------------------------------------------------
 
-const entityId = z.string().regex(ENTITY_ID_PATTERN, 'Invalid identifier');
-const toolLimit = z.number().int().min(1).max(MAX_TOOL_LIMIT);
-const isoTimestamp = z.iso.datetime({ offset: true, local: true });
-
-const customerFilters = z.strictObject(
-  Object.fromEntries(
-    Object.entries(CUSTOMER_FILTER_VALUES).map(([field, values]) => [
-      field,
-      z.enum(values as unknown as [string, ...string[]]).optional(),
-    ]),
-  ),
-);
-
-const churnFeatures = z.strictObject(
-  Object.fromEntries(
-    (Object.entries(CHURN_FEATURE_RANGES) as [ChurnFeatureName, readonly [number, number]][]).map(
-      ([feature, [min, max]]) => [feature, z.number().finite().min(min).max(max)],
-    ),
-  ),
-);
-
-/** Every tool, every field, every allowed value. Anything else is rejected. */
-const TOOL_ARGUMENT_SCHEMAS: { readonly [T in McpToolName]: z.ZodType } = {
-  get_customer_metrics: z.strictObject({
-    filter_params: customerFilters.optional(),
-    date_range: z.strictObject({ start: z.iso.date().optional(), end: z.iso.date().optional() }).optional(),
-    limit: toolLimit.optional(),
-  }),
-  search_activity_logs: z.strictObject({
-    user_id: entityId,
-    event_types: z.array(z.enum(ACTIVITY_EVENT_TYPES)).min(1).max(ACTIVITY_EVENT_TYPES.length).optional(),
-    timestamp_range: z.strictObject({ start: isoTimestamp.optional(), end: isoTimestamp.optional() }).optional(),
-    limit: toolLimit.optional(),
-  }),
-  predict_churn: z.union([
-    z.strictObject({ customer_ids: z.array(entityId).min(1).max(MAX_BATCH_SIZE) }),
-    z.strictObject({ feature_payload: z.array(churnFeatures).min(1).max(MAX_BATCH_SIZE) }),
-  ]),
-  retrieve_domain_context: z.strictObject({
-    query: z.string().trim().min(1).max(500),
-    topic: z.enum(DOMAIN_TOPICS).optional(),
-  }),
-};
-
 /**
  * Validate (usually LLM-generated) arguments before they are sent to MCP.
- * Order: injection scan on the raw value, then strict whitelist schema.
- * Returns the parsed, typed arguments; the raw object is never forwarded.
+ * Order: injection scan on the raw value, then the canonical strict schema
+ * (domain/analytics/analytics.schemas.ts). Returns the parsed, typed copy;
+ * the raw object is never forwarded.
  */
 export function validateToolArguments<T extends McpToolName>(tool: T, args: unknown): McpToolArguments[T];
 export function validateToolArguments(tool: string, args: unknown): unknown;
@@ -187,15 +132,5 @@ export function validateToolArguments(tool: string, args: unknown): unknown {
     throw new InvalidToolArgumentsError(tool, [{ path: 'tool', code: 'unknown_tool', message: 'Unknown tool' }]);
   }
   assertNoInjection(args);
-
-  const parsed = TOOL_ARGUMENT_SCHEMAS[tool].safeParse(args ?? {});
-  if (!parsed.success) {
-    const issues: ValidationIssue[] = parsed.error.issues.map((issue) => ({
-      path: issue.path.map(String).join('.') || '$',
-      code: issue.code,
-      message: issue.message,
-    }));
-    throw new InvalidToolArgumentsError(tool, issues);
-  }
-  return parsed.data;
+  return parseToolArguments(tool, args);
 }

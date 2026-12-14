@@ -10,6 +10,8 @@
  *    own (safe) message; non-operational errors and unknown failures always
  *    return a generic 500. In production nothing internal (stack, SQL, paths,
  *    driver messages) is ever included.
+ * 4. Streams: if an SSE response has already started, the same safe body is
+ *    sent as a terminal `event: error` frame (the status can no longer change).
  */
 import type { ErrorRequestHandler, RequestHandler, Response } from 'express';
 import {
@@ -20,7 +22,8 @@ import {
   isAppError,
 } from '../../domain/errors/AppError.js';
 import { normalizeDatabaseError } from '../../infrastructure/database/prismaError.normalizer.js';
-import { sendError } from '../http/response.js';
+import { sendError, type ApiErrorBody } from '../http/response.js';
+import { endSseWithError, isEventStream } from '../http/sse.js';
 
 /** body-parser errors carry a `type` field. */
 const parserErrorType = (error: unknown): string | undefined => {
@@ -80,6 +83,50 @@ function logError(res: Response, status: number, appError: AppError | undefined,
   }
 }
 
+export interface ErrorResponse {
+  readonly status: number;
+  readonly body: ApiErrorBody;
+  readonly retryAfterSeconds?: number;
+  /** The normalized domain error, if the failure was recognised. */
+  readonly appError: AppError | undefined;
+}
+
+/**
+ * Pure mapping from any thrown value to the client-safe status + body. Shared
+ * by the JSON envelope and the SSE error frame, so both expose exactly the
+ * same information (e.g. AgentMaxStepsExceededError -> 422 with { maxSteps }).
+ */
+export function buildErrorResponse(error: unknown, bodyLimit: string, exposeInternalDetails: boolean): ErrorResponse {
+  const appError = normalizeError(error, bodyLimit);
+  const retry = appError?.retryAfterSeconds === undefined ? {} : { retryAfterSeconds: appError.retryAfterSeconds };
+
+  if (appError !== undefined && appError.isOperational) {
+    return {
+      status: appError.statusCode,
+      body: {
+        code: appError.code,
+        message: appError.message,
+        ...(appError.details === undefined ? {} : { details: appError.details }),
+      },
+      ...retry,
+      appError,
+    };
+  }
+  // Non-operational / unknown: generic body. Outside production only, the
+  // top-level message (never the stack) is included to speed up debugging.
+  return {
+    status: 500,
+    body: {
+      ...GENERIC_500,
+      ...(exposeInternalDetails && error instanceof Error
+        ? { details: { debugMessage: error.message, errorCode: appError?.code } }
+        : {}),
+    },
+    ...retry,
+    appError,
+  };
+}
+
 export const globalErrorHandler =
   (bodyLimit: string, exposeInternalDetails: boolean): ErrorRequestHandler =>
   (error: unknown, _req, res, next) => {
@@ -89,35 +136,22 @@ export const globalErrorHandler =
         res.locals.log?.warn({ err: error, traceId: res.locals.traceId }, 'error after response was sent');
         return;
       }
-      // Mid-stream: delegate so Express destroys the socket.
+      // SSE stream in progress: finish it with an `event: error` frame.
+      if (isEventStream(res)) {
+        const streamed = buildErrorResponse(error, bodyLimit, exposeInternalDetails);
+        logError(res, streamed.status, streamed.appError, error);
+        endSseWithError(res, streamed.status, streamed.body);
+        return;
+      }
+      // Any other partial response: delegate so Express destroys the socket.
       next(error);
       return;
     }
 
-    const appError = normalizeError(error, bodyLimit);
-    const safe = appError !== undefined && appError.isOperational;
-    const status = safe ? appError.statusCode : 500;
-    logError(res, status, appError, error);
-
-    if (appError?.retryAfterSeconds !== undefined && !res.getHeader('Retry-After')) {
-      res.setHeader('Retry-After', String(appError.retryAfterSeconds));
+    const response = buildErrorResponse(error, bodyLimit, exposeInternalDetails);
+    logError(res, response.status, response.appError, error);
+    if (response.retryAfterSeconds !== undefined && !res.getHeader('Retry-After')) {
+      res.setHeader('Retry-After', String(response.retryAfterSeconds));
     }
-
-    if (safe) {
-      sendError(res, status, {
-        code: appError.code,
-        message: appError.message,
-        ...(appError.details === undefined ? {} : { details: appError.details }),
-      });
-      return;
-    }
-
-    // Non-operational / unknown: generic body. Outside production only, the
-    // top-level message (never the stack) is included to speed up debugging.
-    sendError(res, 500, {
-      ...GENERIC_500,
-      ...(exposeInternalDetails && error instanceof Error
-        ? { details: { debugMessage: error.message, errorCode: appError?.code } }
-        : {}),
-    });
+    sendError(res, response.status, response.body);
   };

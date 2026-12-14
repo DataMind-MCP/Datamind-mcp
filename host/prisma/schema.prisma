@@ -19,6 +19,24 @@ enum Role {
   VIEWER
 }
 
+/// Lifecycle of one analytics question.
+enum QuerySessionStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+  ABORTED
+}
+
+/// Outcome of one tool call the LLM asked for. DENIED = RBAC refused it;
+/// INVALID = unknown tool or arguments outside the contract.
+enum McpCallStatus {
+  SUCCESS
+  ERROR
+  TIMEOUT
+  DENIED
+  INVALID
+}
+
 model User {
   id           String   @id @default(uuid()) @db.Uuid
   /// Stored lowercased + trimmed by the application.
@@ -65,34 +83,46 @@ model RefreshToken {
 }
 
 model QuerySession {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @map("user_id") @db.Uuid
-  title     String   @db.VarChar(255)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id         String             @id @default(uuid()) @db.Uuid
+  userId     String             @map("user_id") @db.Uuid
+  /// The user's question, PII-masked and cut to 255 characters. Never the raw text.
+  title      String             @db.VarChar(255)
+  status     QuerySessionStatus @default(RUNNING)
+  /// Error code of a failed or aborted run (e.g. AGENT_DEADLINE_EXCEEDED, CLIENT_DISCONNECTED).
+  errorCode  String?            @map("error_code") @db.VarChar(64)
+  finishedAt DateTime?          @map("finished_at") @db.Timestamptz(6)
+  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  auditLogs McpToolAuditLog[]
 
   @@index([userId, createdAt(sort: Desc)])
+  @@index([status, createdAt])
   @@map("query_sessions")
 }
 
 model McpToolAuditLog {
-  id                  String   @id @default(uuid()) @db.Uuid
-  userId              String   @map("user_id") @db.Uuid
-  toolName            String   @map("tool_name") @db.VarChar(100)
+  id                  String        @id @default(uuid()) @db.Uuid
+  userId              String        @map("user_id") @db.Uuid
+  toolName            String        @map("tool_name") @db.VarChar(100)
   /// Validated, PII-masked tool arguments.
   parameters          Json
-  executionDurationMs Int      @map("execution_duration_ms")
-  isSuccess           Boolean  @map("is_success")
-  errorMessage        String?  @map("error_message") @db.Text
-  traceId             String   @map("trace_id") @db.VarChar(64)
-  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  executionDurationMs Int           @map("execution_duration_ms")
+  isSuccess           Boolean       @map("is_success")
+  status              McpCallStatus @default(SUCCESS)
+  errorMessage        String?       @map("error_message") @db.Text
+  traceId             String        @map("trace_id") @db.VarChar(64)
+  sessionId           String?       @map("session_id") @db.Uuid
+  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session QuerySession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
 
   @@index([userId, createdAt(sort: Desc)])
   @@index([toolName, isSuccess])
+  @@index([status, createdAt])
+  @@index([sessionId])
   @@index([traceId])
   @@map("mcp_tool_audit_logs")
 }

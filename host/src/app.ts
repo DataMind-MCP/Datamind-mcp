@@ -32,7 +32,8 @@ import { instanceIdMiddleware, INSTANCE_HEADER } from './presentation/middleware
 import { globalRateLimiter, ipRateLimiter, userRateLimiter } from './presentation/middlewares/rateLimiter.middleware.js';
 import { requestContextMiddleware } from './presentation/middlewares/requestContext.middleware.js';
 import { requestLoggerMiddleware } from './presentation/middlewares/requestLogger.middleware.js';
-import { analyticsQueryRoutes } from './presentation/routes/v1/analyticsQuery.routes.js';
+import { ANALYTICS_QUERY_PATH, analyticsQueryRoutes } from './presentation/routes/v1/analyticsQuery.routes.js';
+import type { SseStreamRegistry } from './presentation/http/sseStream.js';
 import { authRoutes } from './presentation/routes/v1/auth.routes.js';
 import { createAuthController } from './presentation/controllers/auth.controller.js';
 import type { LoginUseCase } from './application/use-cases/login.use-case.js';
@@ -42,6 +43,8 @@ import type { IUserRepository } from './domain/interfaces/IUserRepository.js';
 import { healthRoutes } from './presentation/routes/health.routes.js';
 
 export const JSON_BODY_LIMIT = '15kb';
+/** Backstop on the agent route, after its own AGENT_STREAM_TIMEOUT_MS deadline. */
+export const AGENT_ROUTE_GRACE_MS = 5_000;
 
 export interface AppDependencies {
   readonly config: AppConfig;
@@ -57,6 +60,8 @@ export interface AppDependencies {
     readonly users: IUserRepository;
   };
   readonly inflight: InflightTracker;
+  /** Open SSE streams, ended with `event: error` on shutdown. */
+  readonly streams: SseStreamRegistry;
 }
 
 function corsOptions(origins: readonly string[]): CorsOptions {
@@ -96,10 +101,14 @@ export function createApp(deps: AppDependencies): Express {
   app.use(correlationIdMiddleware);
   app.use(instanceIdMiddleware(server.instanceId, server.exposeInstanceId));
   app.use(requestLoggerMiddleware(logger));
+  const agentRoute = `${server.apiPrefix}${ANALYTICS_QUERY_PATH}`;
   app.use(
     requestContextMiddleware({
       inflight: deps.inflight,
       timeoutMs: server.requestTimeoutMs,
+      // The agent route is exempt from REQUEST_TIMEOUT_MS: it runs under AGENT_STREAM_TIMEOUT_MS.
+      timeoutFor: (req) =>
+        req.method === 'POST' && req.path === agentRoute ? server.agentStreamTimeoutMs + AGENT_ROUTE_GRACE_MS : undefined,
       isDraining: () => deps.healthService.isDraining(),
     }),
   );
@@ -141,6 +150,7 @@ export function createApp(deps: AppDependencies): Express {
       authenticate: requireAuth,
       userLimiter,
       service: deps.analyticsQueryService,
+      streams: deps.streams,
     }),
   );
 

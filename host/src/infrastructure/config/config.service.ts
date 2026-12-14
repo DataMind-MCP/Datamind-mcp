@@ -13,11 +13,13 @@
 import dotenv from 'dotenv';
 import { hostname } from 'node:os';
 import { z } from 'zod';
+import { resolveLlmEndpoint } from '../llm/llmProviderPresets.js';
 import { createLogger, type Logger } from '../logging/logger.js';
 import { DEFAULT_FAST_MCP_SERVER_URL, envSchema, type RawEnv } from './env.schema.js';
 
 const toConfig = (env: RawEnv) => {
   const mcpServerUrl = env.FAST_MCP_SERVER_URL ?? env.MCP_SERVER_URL ?? DEFAULT_FAST_MCP_SERVER_URL;
+  const llmEndpoint = resolveLlmEndpoint(env.LLM_PROVIDER, { model: env.LLM_MODEL, baseUrl: env.LLM_BASE_URL });
   return {
     server: {
       nodeEnv: env.NODE_ENV,
@@ -72,7 +74,11 @@ const toConfig = (env: RawEnv) => {
     },
     llm: {
       provider: env.LLM_PROVIDER,
+      /** undefined only for providers that do not need one (ollama, local-rule). */
       apiKey: env.LLM_API_KEY,
+      model: llmEndpoint.model,
+      /** undefined for 'local-rule'. */
+      baseUrl: llmEndpoint.baseUrl,
       timeoutMs: env.LLM_TIMEOUT_MS,
       maxAgentSteps: env.MAX_AGENT_STEPS,
       maxPromptTokens: env.MAX_PROMPT_TOKENS,

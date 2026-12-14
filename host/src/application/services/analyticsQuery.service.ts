@@ -1,21 +1,65 @@
+import type { AgentEvent } from '../../domain/analytics/agentEvents.js';
 import type { Principal } from '../../domain/entities/principal.js';
-import { ForbiddenRoleError, NotImplementedError } from '../../domain/errors/AppError.js';
+import {
+  AgentDeadlineExceededError,
+  ForbiddenRoleError,
+  NotImplementedError,
+  isAppError,
+} from '../../domain/errors/AppError.js';
+import type { IQuerySessionRepository, QuerySessionOutcome } from '../../domain/interfaces/IQuerySessionRepository.js';
 import { allowedToolsFor, assertCanInvokeTool, type McpToolName } from '../../domain/policies/rbac.policy.js';
 import type { AnalyticsQueryInput } from '../dto/analyticsQuery.dto.js';
-import type { AnalyticsAgent, AgentRunResult } from '../ports/agent.port.js';
+import type { AgentRunResult, AnalyticsAgent } from '../ports/agent.port.js';
+import type { LoggerPort } from '../ports/logger.port.js';
 import { validateAnalyticsQuery, type SemanticLimits } from '../validators/semantic.validator.js';
+
+export interface AnalyticsQueryLimits extends SemanticLimits {
+  /** AGENT_STREAM_TIMEOUT_MS: overall budget for one question. */
+  readonly agentTimeoutMs: number;
+}
+
+export interface AnalyticsQueryServiceDependencies {
+  readonly limits: AnalyticsQueryLimits;
+  /** undefined until an agent is wired: the endpoint answers 501. */
+  readonly agent: AnalyticsAgent | undefined;
+  /** Session tracking (running -> completed/failed/aborted). Optional in tests. */
+  readonly sessions?: IQuerySessionRepository;
+  readonly logger?: LoggerPort;
+  readonly now?: () => number;
+}
+
+/** Everything checked and recorded before any response byte is sent. */
+export interface PreparedAnalyticsQuery {
+  readonly principal: Principal;
+  readonly query: AnalyticsQueryInput;
+  readonly allowedTools: readonly McpToolName[];
+  readonly traceId: string;
+  readonly sessionId?: string;
+  /** Overall deadline (epoch ms), fixed when the request was accepted. */
+  readonly deadlineAt: number;
+}
+
+export interface RunContext {
+  /** Aborted on client disconnect or shutdown. */
+  readonly signal: AbortSignal;
+  readonly onEvent?: (event: AgentEvent) => void;
+}
 
 /**
  * Use case: answer a natural-language analytics question.
  *
- * Pipeline: semantic + security validation -> RBAC tool resolution -> agent.
- * The agent (LLM + MCP client loop) is injected and arrives in Phase 3.
+ * prepare(): semantic + security validation -> RBAC tool resolution (gatekeeper 2)
+ *            -> session 'running'. Any failure here is a normal JSON error, because
+ *            the stream has not started yet.
+ * run():     the agent under ONE overall deadline; the session ends 'completed',
+ *            'failed' (errors, deadline) or 'aborted' (client disconnect, shutdown).
  */
 export class AnalyticsQueryService {
-  constructor(
-    private readonly limits: SemanticLimits,
-    private readonly agent: AnalyticsAgent | undefined,
-  ) {}
+  private readonly now: () => number;
+
+  constructor(private readonly deps: AnalyticsQueryServiceDependencies) {
+    this.now = deps.now ?? Date.now;
+  }
 
   resolveTools(principal: Principal, requested: readonly McpToolName[] | undefined): McpToolName[] {
     if (!requested || requested.length === 0) {
@@ -27,17 +71,82 @@ export class AnalyticsQueryService {
     return [...new Set(requested)];
   }
 
+  async prepare(
+    principal: Principal,
+    query: AnalyticsQueryInput,
+    context: { readonly traceId: string },
+  ): Promise<PreparedAnalyticsQuery> {
+    validateAnalyticsQuery(query, this.deps.limits);
+    const allowedTools = this.resolveTools(principal, query.tools);
+    if (!this.deps.agent) {
+      throw new NotImplementedError('The analytics agent is not enabled yet', { allowedTools });
+    }
+    const deadlineAt = this.now() + this.deps.limits.agentTimeoutMs;
+    // The repository masks the question; the raw text is never stored.
+    const session = await this.deps.sessions?.start({ userId: principal.userId, title: query.prompt });
+    return {
+      principal,
+      query,
+      allowedTools,
+      traceId: context.traceId,
+      deadlineAt,
+      ...(session ? { sessionId: session.id } : {}),
+    };
+  }
+
+  async run(prepared: PreparedAnalyticsQuery, context: RunContext): Promise<AgentRunResult> {
+    const agent = this.deps.agent;
+    if (!agent) throw new NotImplementedError('The analytics agent is not enabled yet');
+
+    const timeoutMs = this.deps.limits.agentTimeoutMs;
+    const deadline = new AbortController();
+    const timer = setTimeout(
+      () => deadline.abort(new AgentDeadlineExceededError(timeoutMs)),
+      Math.max(0, prepared.deadlineAt - this.now()),
+    );
+    timer.unref();
+
+    try {
+      const result = await agent.run({
+        ...prepared,
+        signal: AbortSignal.any([context.signal, deadline.signal]),
+        ...(context.onEvent ? { onEvent: context.onEvent } : {}),
+      });
+      await this.finish(prepared, { status: 'completed' });
+      return result;
+    } catch (error) {
+      await this.finish(prepared, classifyFailure(error, context.signal));
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** JSON mode: prepare + run in one call. */
   async execute(
     principal: Principal,
     query: AnalyticsQueryInput,
     context: { readonly traceId: string; readonly signal: AbortSignal },
   ): Promise<AgentRunResult> {
-    validateAnalyticsQuery(query, this.limits);
-    const allowedTools = this.resolveTools(principal, query.tools);
-
-    if (!this.agent) {
-      throw new NotImplementedError('The analytics agent is not enabled yet', { allowedTools });
-    }
-    return this.agent.run({ principal, query, allowedTools, traceId: context.traceId, signal: context.signal });
+    return this.run(await this.prepare(principal, query, context), { signal: context.signal });
   }
+
+  private async finish(prepared: PreparedAnalyticsQuery, outcome: QuerySessionOutcome): Promise<void> {
+    if (!prepared.sessionId || !this.deps.sessions) return;
+    try {
+      await this.deps.sessions.finish(prepared.sessionId, outcome);
+    } catch (error) {
+      this.deps.logger?.error({ err: error, traceId: prepared.traceId, outcome }, 'query session update failed');
+    }
+  }
+}
+
+/** Deadline -> failed; caller went away (disconnect, shutdown) -> aborted; anything else -> failed. */
+export function classifyFailure(error: unknown, callerSignal: AbortSignal): QuerySessionOutcome {
+  if (error instanceof AgentDeadlineExceededError) return { status: 'failed', errorCode: error.code };
+  if (callerSignal.aborted) {
+    const reason: unknown = callerSignal.reason;
+    return { status: 'aborted', errorCode: isAppError(reason) ? reason.code : 'CLIENT_DISCONNECTED' };
+  }
+  return { status: 'failed', errorCode: isAppError(error) ? error.code : 'INTERNAL_SERVER_ERROR' };
 }

@@ -1,8 +1,17 @@
+import express from 'express';
 import request from 'supertest';
 import type { AnalyticsAgent } from '../src/application/ports/agent.port.js';
-import { McpToolExecutionError, McpUpstreamUnavailableError } from '../src/domain/errors/AppError.js';
+import {
+  AgentMaxStepsExceededError,
+  McpToolExecutionError,
+  McpUpstreamUnavailableError,
+} from '../src/domain/errors/AppError.js';
+import { SSE_CONTENT_TYPE, formatSseEvent } from '../src/presentation/http/sse.js';
+import { correlationIdMiddleware } from '../src/presentation/middlewares/correlationId.middleware.js';
+import { globalErrorHandler } from '../src/presentation/middlewares/errorHandler.middleware.js';
 import { InflightTracker } from '../src/infrastructure/lifecycle/inflightTracker.js';
 import { installProcessSafetyNet, type ProcessLike } from '../src/infrastructure/lifecycle/processSafetyNet.js';
+import { OpenAICompatibleLLMAdapter } from '../src/infrastructure/llm/OpenAICompatibleLLMAdapter.js';
 import { withTimeout } from '../src/infrastructure/resilience/withTimeout.js';
 import { buildTestApp, captureLogger, signAccessToken } from './helpers.js';
 
@@ -95,6 +104,106 @@ describe('Test 3: upstream MCP timeout', () => {
       message: "Tool 'predict_churn' failed to execute",
       details: { tool: 'predict_churn' },
     });
+  });
+});
+
+describe('upstream LLM timeout', () => {
+  it('a model call that exceeds LLM_TIMEOUT_MS returns 504 LLM_UPSTREAM_TIMEOUT (never the MCP code)', async () => {
+    // fetch that only settles when aborted: the adapter's own budget must fire.
+    const hangingFetch = ((_url: unknown, init?: RequestInit) =>
+      new Promise((_resolve, reject) =>
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason), { once: true }),
+      )) as typeof fetch;
+    const llm = new OpenAICompatibleLLMAdapter({
+      provider: 'groq',
+      baseUrl: 'https://api.groq.com/openai/v1',
+      model: 'openai/gpt-oss-120b',
+      apiKey: 'gsk_test_key_0123456789',
+      timeoutMs: 40,
+      fetch: hangingFetch,
+    });
+    const agent: AnalyticsAgent = {
+      run: async (req) => {
+        await llm.nextStep({ messages: [{ role: 'user', content: 'q' }], tools: [], traceId: req.traceId, signal: req.signal });
+        throw new Error('unreachable');
+      },
+    };
+    const res = await query({ agent });
+    expect(res.status).toBe(504);
+    expectEnvelope(res, 'LLM_UPSTREAM_TIMEOUT');
+    expect(res.body.error.details).toEqual({ provider: 'groq', timeoutMs: 40 });
+    expect(JSON.stringify(res.body)).not.toMatch(/MCP_UPSTREAM_TIMEOUT|gsk_test/);
+  });
+});
+
+describe('agent step budget', () => {
+  it('AgentMaxStepsExceededError -> 422 AGENT_MAX_STEPS_EXCEEDED with the budget, trace kept internal', async () => {
+    const res = await query({ agent: failingAgent(() => new AgentMaxStepsExceededError(4, { tools: ['predict_churn'] })) });
+    expect(res.status).toBe(422);
+    expectEnvelope(res, 'AGENT_MAX_STEPS_EXCEEDED');
+    expect(res.body.error.details).toEqual({ maxSteps: 4 });
+    expect(JSON.stringify(res.body)).not.toContain('predict_churn');
+  });
+});
+
+describe('errors after an SSE stream has started', () => {
+  /** Tiny app: starts a stream, sends one event, then fails. */
+  const streamingApp = (error: () => unknown) => {
+    const app = express();
+    app.use(correlationIdMiddleware);
+    app.get('/stream', (_req, res, next) => {
+      res.setHeader('Content-Type', `${SSE_CONTENT_TYPE}; charset=utf-8`);
+      res.flushHeaders();
+      res.write(formatSseEvent('progress', { step: 1 }));
+      next(error());
+    });
+    app.use(globalErrorHandler('15kb', false));
+    return app;
+  };
+
+  const readStream = (app: express.Express) =>
+    request(app)
+      .get('/stream')
+      .buffer(true)
+      .parse((res, callback) => {
+        let text = '';
+        res.on('data', (chunk: Buffer) => (text += chunk.toString()));
+        res.on('end', () => callback(null, text));
+      });
+
+  const errorFrame = (body: string) => {
+    const frame = body.split('\n\n').find((block) => block.startsWith('event: error'));
+    return JSON.parse(String(frame?.split('\n').find((line) => line.startsWith('data: '))?.slice(6)));
+  };
+
+  it('ends the stream with an `event: error` frame carrying the safe error body', async () => {
+    const res = await readStream(streamingApp(() => new AgentMaxStepsExceededError(4)));
+    expect(res.status).toBe(200);
+    const body = String(res.body);
+    expect(body.startsWith('event: progress\ndata: {"step":1}\n\n')).toBe(true);
+    expect(errorFrame(body)).toEqual({
+      status: 422,
+      error: {
+        code: 'AGENT_MAX_STEPS_EXCEEDED',
+        message: 'The question could not be answered within 4 agent steps; try narrowing it',
+        details: { maxSteps: 4 },
+      },
+      meta: { traceId: res.headers['x-correlation-id'], timestamp: expect.any(String) },
+    });
+  });
+
+  it('unknown failures become a generic 500 frame (no message, stack or paths)', async () => {
+    const res = await readStream(streamingApp(() => new Error('relation "users" missing at /srv/app/x.js')));
+    const frame = errorFrame(String(res.body));
+    expect(frame.status).toBe(500);
+    expect(frame.error).toEqual({ code: 'INTERNAL_SERVER_ERROR', message: 'An unexpected error occurred' });
+    expect(String(res.body)).not.toMatch(/\/srv\/|users|stack/);
+  });
+
+  it('rejects SSE event names and ids that could inject extra fields', () => {
+    expect(() => formatSseEvent('error\ndata: x', {})).toThrow(RangeError);
+    expect(() => formatSseEvent('ok', {}, '1\nevent: x')).toThrow(RangeError);
+    expect(formatSseEvent('result', { text: 'line1\nline2' }, '7')).toBe('event: result\nid: 7\ndata: {"text":"line1\\nline2"}\n\n');
   });
 });
 

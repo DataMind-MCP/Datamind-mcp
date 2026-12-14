@@ -1,4 +1,4 @@
-import type { RequestHandler } from 'express';
+import type { Request, RequestHandler } from 'express';
 import type { InflightTracker } from '../../infrastructure/lifecycle/inflightTracker.js';
 import { sendError } from '../http/response.js';
 
@@ -6,6 +6,12 @@ export interface RequestContextOptions {
   readonly inflight: InflightTracker;
   readonly timeoutMs: number;
   readonly isDraining: () => boolean;
+  /**
+   * Per-request budget override. The agent route returns AGENT_STREAM_TIMEOUT_MS
+   * plus a grace period: the agent's own deadline fires first and reports
+   * properly, this timer is only a backstop.
+   */
+  readonly timeoutFor?: (req: Request) => number | undefined;
 }
 
 /**
@@ -19,8 +25,9 @@ export interface RequestContextOptions {
  *   to a healthy instance instead of reusing this one.
  */
 export const requestContextMiddleware =
-  ({ inflight, timeoutMs, isDraining }: RequestContextOptions): RequestHandler =>
-  (_req, res, next) => {
+  ({ inflight, timeoutMs, isDraining, timeoutFor }: RequestContextOptions): RequestHandler =>
+  (req, res, next) => {
+    const budgetMs = timeoutFor?.(req) ?? timeoutMs;
     const controller = new AbortController();
     res.locals.signal = controller.signal;
     inflight.start();
@@ -28,10 +35,10 @@ export const requestContextMiddleware =
     const timer = setTimeout(() => {
       controller.abort(new Error('request timeout'));
       if (!res.headersSent) {
-        res.locals.log?.warn({ timeoutMs }, 'request exceeded its time budget');
+        res.locals.log?.warn({ timeoutMs: budgetMs }, 'request exceeded its time budget');
         sendError(res, 503, { code: 'SERVICE_UNAVAILABLE', message: 'Request timed out' });
       }
-    }, timeoutMs);
+    }, budgetMs);
     timer.unref();
 
     let done = false;

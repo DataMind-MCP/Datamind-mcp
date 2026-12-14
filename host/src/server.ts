@@ -31,6 +31,14 @@ import { hashToken } from './infrastructure/security/token-hash.util.js';
 import { CleanupExpiredTokensUseCase } from './application/use-cases/cleanup-tokens.use-case.js';
 import { startRecurringJob, type RecurringJob } from './infrastructure/jobs/recurringJob.js';
 import { InternalTokenService } from './infrastructure/security/internal-token.service.js';
+import { AnalyticsAgentOrchestrator } from './application/orchestrator/AnalyticsAgentOrchestrator.js';
+import { LLMProviderFactory } from './infrastructure/llm/LLMProviderFactory.js';
+import { MockMcpClient } from './infrastructure/mcp/MockMcpClient.js';
+import { validateToolArguments } from './infrastructure/security/injection-guard.js';
+import { maskPII, maskUserQuestion } from './infrastructure/security/security.utils.js';
+import { SseStreamRegistry } from './presentation/http/sseStream.js';
+import { PrismaMcpAuditRepository } from './repository/mcpAudit.repository.js';
+import { PrismaQuerySessionRepository } from './repository/querySession.repository.js';
 
 const SERVICE = 'datamind-host';
 
@@ -121,6 +129,30 @@ function main(): void {
         })
       : undefined;
 
+  // ---- Analytics agent ----
+  // Built at startup so a bad LLM configuration fails here, not on the first question.
+  const llm = LLMProviderFactory.create(config.llm);
+  const sessions = new PrismaQuerySessionRepository(prisma.client);
+  const audit = new PrismaMcpAuditRepository(prisma.client);
+  // The live FastMCP client is not built yet: only demo mode (mock data, labelled as such) answers.
+  const agent = config.mcp.demoFallbackMode
+    ? new AnalyticsAgentOrchestrator({
+        llm,
+        mcp: new MockMcpClient(),
+        audit,
+        guard: validateToolArguments,
+        privacy: { maskQuestion: maskUserQuestion, maskData: maskPII },
+        logger,
+        maxSteps: config.llm.maxAgentSteps,
+        mcpTimeoutMs: config.mcp.timeoutMs,
+      })
+    : undefined;
+  logger.info(
+    { llmProvider: llm.provider, llmModel: llm.model, agent: agent ? 'demo (mock MCP data)' : 'disabled (no live MCP client)' },
+    'analytics agent configured',
+  );
+  const streams = new SseStreamRegistry();
+
   const inflight = new InflightTracker();
   const app = createApp({
     config,
@@ -128,8 +160,12 @@ function main(): void {
     rateLimitStore,
     healthService,
     tokenVerifier: jwtService,
-    // The LLM/MCP agent is wired in Phase 3; until then the endpoint answers 501.
-    analyticsQueryService: new AnalyticsQueryService({ maxPromptTokens: config.llm.maxPromptTokens }, undefined),
+    analyticsQueryService: new AnalyticsQueryService({
+      limits: { maxPromptTokens: config.llm.maxPromptTokens, agentTimeoutMs: config.server.agentStreamTimeoutMs },
+      agent,
+      sessions,
+      logger,
+    }),
     auth: {
       login: new LoginUseCase({ users, tokens, hasher, tokenService: jwtService, hashToken, logger }),
       refresh: new RefreshTokenUseCase({ users, tokens, tokenService: jwtService, hashToken, timingSafeCompare, logger }),
@@ -137,6 +173,7 @@ function main(): void {
       users,
     },
     inflight,
+    streams,
   });
 
   // ---- HTTP server ----
@@ -174,6 +211,10 @@ function main(): void {
 
     // 1. Readiness flips to 503 and responses carry `Connection: close`.
     healthService.markDraining();
+    // Open analytics streams outlive the drain window: end each with `event: error` (503) now,
+    // which also aborts the agent runs behind them (sessions end 'aborted').
+    const closedStreams = streams.closeAll();
+    if (closedStreams > 0) logger.info({ closedStreams }, 'open analytics streams ended for shutdown');
     // Stop scheduling maintenance; an in-flight run finishes before the DB closes (step 4).
     const jobStopped = cleanupJob?.stop() ?? Promise.resolve();
 

@@ -1,11 +1,16 @@
 /**
- * Contract for the LLM provider adapter (OpenAI, Gemini, Groq).
+ * Contract for the LLM provider adapters (OpenAI-compatible, local rule engine).
  *
  * The agent loop calls `nextStep` repeatedly: the model either asks for tool
- * calls (dynamic routing) or returns the final structured answer. The host
- * executes tools itself, so the model never talks to MCP directly.
+ * calls (dynamic routing) or returns its final prose summary. The host runs
+ * the tools itself and builds tables, charts, trace and meta deterministically
+ * (see domain/analytics/composeResponse.ts), so the model never talks to MCP
+ * and never authors structured output.
  */
-import type { McpToolDescriptor, McpToolName } from './IMcpClient.js';
+import type { LlmProviderName } from '../analytics/llmProviders.js';
+import type { McpToolDescriptor } from './IMcpClient.js';
+
+export type { LlmProviderName };
 
 export type LlmRole = 'system' | 'user' | 'assistant' | 'tool';
 
@@ -18,50 +23,17 @@ export interface LlmMessage {
   readonly toolCalls?: readonly LlmToolCall[];
 }
 
+/**
+ * A tool call exactly as the model produced it. Untrusted: `name` may be a tool
+ * that does not exist or was not offered, and `arguments` is either the parsed
+ * JSON or, when it was not valid JSON, the raw string. Both must pass the RBAC
+ * check and the tool-argument guard before anything runs.
+ */
 export interface LlmToolCall {
   readonly id: string;
-  readonly tool: McpToolName;
-  /** Untrusted: produced by the model. Must pass the tool-argument guard before execution. */
+  readonly name: string;
   readonly arguments: unknown;
 }
-
-// ---- Final structured response ----
-
-export type TableCell = string | number | boolean | null;
-
-export interface TableData {
-  readonly columns: readonly { readonly key: string; readonly label: string }[];
-  readonly rows: readonly Readonly<Record<string, TableCell>>[];
-}
-
-export type ChartType = 'bar' | 'line' | 'pie' | 'area' | 'scatter';
-
-export interface ChartConfig {
-  readonly type: ChartType;
-  readonly title: string;
-  /** Column in tableData used for the x axis / categories. */
-  readonly xKey: string;
-  /** Columns in tableData plotted as series. */
-  readonly yKeys: readonly string[];
-}
-
-export interface ExecutionTraceStep {
-  readonly step: number;
-  readonly tool: McpToolName;
-  readonly status: 'success' | 'error' | 'timeout' | 'denied';
-  readonly durationMs: number;
-  /** Short, PII-free description of what was asked (no raw arguments). */
-  readonly summary: string;
-}
-
-export interface StructuredAnalyticsResponse {
-  readonly summary: string;
-  readonly tableData: TableData | null;
-  readonly chartConfig: ChartConfig | null;
-  readonly executionTrace: readonly ExecutionTraceStep[];
-}
-
-// ---- Routing ----
 
 export interface LlmStepRequest {
   readonly messages: readonly LlmMessage[];
@@ -69,11 +41,16 @@ export interface LlmStepRequest {
   readonly tools: readonly McpToolDescriptor[];
   readonly traceId: string;
   readonly signal: AbortSignal;
+  /**
+   * Overall request deadline (epoch ms). Adapters use min(their own timeout,
+   * time left until this), so retries can never run past it.
+   */
+  readonly deadlineAt?: number;
 }
 
 export type LlmStepResult =
   | { readonly type: 'tool_calls'; readonly calls: readonly LlmToolCall[] }
-  | { readonly type: 'final'; readonly response: StructuredAnalyticsResponse };
+  | { readonly type: 'final'; readonly summary: string };
 
 export interface LlmUsage {
   readonly promptTokens: number;
@@ -81,6 +58,8 @@ export interface LlmUsage {
 }
 
 export interface ILLMService {
-  readonly provider: 'openai' | 'gemini' | 'groq';
+  /** Reported as `meta.llmProvider` in every response. */
+  readonly provider: LlmProviderName;
+  readonly model: string;
   nextStep(request: LlmStepRequest): Promise<{ readonly result: LlmStepResult; readonly usage: LlmUsage }>;
 }

@@ -9,10 +9,12 @@ import {
   SemanticValidationError,
   type ValidationIssue,
 } from '../../domain/errors/AppError.js';
+import { MAX_DATE_RANGE_DAYS, MAX_TOOL_LIMIT } from '../../domain/analytics/analytics.schemas.js';
 import type { AnalyticsQueryInput } from '../dto/analyticsQuery.dto.js';
 
-export const MAX_QUERY_WINDOW_DAYS = 365;
-export const MAX_PAGE_LIMIT = 50;
+/** Same limits as the MCP tool contract, so a valid request never produces invalid tool arguments. */
+export const MAX_QUERY_WINDOW_DAYS = MAX_DATE_RANGE_DAYS;
+export const MAX_PAGE_LIMIT = MAX_TOOL_LIMIT;
 const DAY_MS = 86_400_000;
 
 export interface SemanticLimits {

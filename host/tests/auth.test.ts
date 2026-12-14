@@ -7,7 +7,7 @@ import { hashToken } from '../src/infrastructure/security/token-hash.util.js';
 import { REFRESH_COOKIE } from '../src/presentation/controllers/auth.controller.js';
 import { globalErrorHandler } from '../src/presentation/middlewares/errorHandler.middleware.js';
 import { requireRole } from '../src/presentation/middlewares/rbac.middleware.js';
-import { buildTestApp, captureLogger, signAccessToken } from './helpers.js';
+import { agentResult, buildTestApp, captureLogger, signAccessToken } from './helpers.js';
 
 jest.setTimeout(60_000);
 
@@ -225,7 +225,7 @@ describe('Test 6: dual-gatekeeper RBAC', () => {
   });
 
   it('allows VIEWER the tools it owns and DATA_ANALYST the analytical tools', async () => {
-    const run = jest.fn(async () => ({ answer: 'ok', toolCalls: [], steps: 1 }));
+    const run = jest.fn(async () => agentResult('ok'));
     const { app } = await setupWithUsers({ agent: { run } });
     const viewer = await loginAs(app, 'viewer@datamind.com');
     const analyst = await loginAs(app, 'analyst@datamind.com');
@@ -244,17 +244,13 @@ describe('Test 6: dual-gatekeeper RBAC', () => {
   });
 
   it("gatekeeper 2: with no tools requested, the use case gives the agent only the role's tools", async () => {
-    const run = jest.fn(async (req: { allowedTools: readonly string[] }) => ({
-      answer: req.allowedTools.join(','),
-      toolCalls: [],
-      steps: 1,
-    }));
+    const run = jest.fn(async (req: { allowedTools: readonly string[] }) => agentResult(req.allowedTools.join(',')));
     const { app } = await setupWithUsers({ agent: { run } });
     const res = await request(app)
       .post('/api/v1/analytics/query')
       .auth(signAccessToken('viewer-x', 'VIEWER'), { type: 'bearer' })
       .send({ prompt: 'summarise the customer base' });
-    expect(res.body.data.answer).toBe('get_customer_metrics,retrieve_domain_context');
+    expect(res.body.data.summary).toBe('get_customer_metrics,retrieve_domain_context');
   });
 
   it('requireRole rejects roles outside the allow-list', async () => {

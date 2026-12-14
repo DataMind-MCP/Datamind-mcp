@@ -12,6 +12,7 @@ import {
   InternalTokenService,
 } from '../src/infrastructure/security/internal-token.service.js';
 import { PrismaMcpAuditRepository, toAuditParameters } from '../src/repository/mcpAudit.repository.js';
+import { PrismaQuerySessionRepository, toSessionTitle } from '../src/repository/querySession.repository.js';
 import { PrismaTokenRepository } from '../src/repository/token.repository.js';
 import type { PrismaClient } from '../src/repository/prisma.service.js';
 import { parseEnv } from '../src/infrastructure/config/env.js';
@@ -379,9 +380,36 @@ describe('PrismaMcpAuditRepository', () => {
         parameters: { user_id: 'CUST-0013', note: 'ping j***@acme.com', apiKey: '[REDACTED]' },
         executionDurationMs: 124,
         isSuccess: true,
+        status: 'SUCCESS',
         errorMessage: null,
         traceId: 'trace-abc',
       },
+    });
+  });
+
+  it.each([
+    ['denied', 'DENIED'],
+    ['invalid', 'INVALID'],
+    ['timeout', 'TIMEOUT'],
+    ['error', 'ERROR'],
+  ] as const)('records status %s as %s, never as a success, linked to its session', async (status, dbStatus) => {
+    const { repo, create } = setup();
+    await repo.logExecution({
+      userId: 'u',
+      toolName: 'predict_churn',
+      parameters: { customer_ids: ['CUST-1'] },
+      executionDurationMs: 0,
+      isSuccess: false,
+      status,
+      errorMessage: 'FORBIDDEN_ROLE',
+      traceId: 't',
+      sessionId: '6c1f0e1c-0000-4000-8000-000000000009',
+    });
+    expect(create.mock.calls[0][0].data).toMatchObject({
+      status: dbStatus,
+      isSuccess: false,
+      errorMessage: 'FORBIDDEN_ROLE',
+      sessionId: '6c1f0e1c-0000-4000-8000-000000000009',
     });
   });
 
@@ -419,5 +447,50 @@ describe('PrismaMcpAuditRepository', () => {
     await expect(
       repo.logExecution({ userId: 'u', toolName: 't', parameters: {}, executionDurationMs: 1, isSuccess: true, traceId: 't' }),
     ).rejects.toMatchObject({ code: 'P1001' });
+  });
+});
+
+describe('PrismaQuerySessionRepository', () => {
+  const setup = () => {
+    const row = (data: Record<string, unknown>) => ({
+      id: 's1', userId: 'u1', errorCode: null, finishedAt: null, createdAt: new Date(), updatedAt: new Date(), ...data,
+    });
+    const create = jest.fn(async ({ data }: { data: Record<string, unknown> }) => row(data));
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const now = new Date('2026-12-14T10:00:00Z');
+    const repo = new PrismaQuerySessionRepository({ querySession: { create, updateMany } } as unknown as PrismaClient, () => now);
+    return { repo, create, updateMany, now };
+  };
+
+  it('starts RUNNING and stores only the masked question, cut to 255 characters', async () => {
+    const { repo, create } = setup();
+    const question = `Card 4111 1111 1111 1111, SSN 123-45-6789, mail jane@acme.com, key sk-live-abcdef123456 ${'x'.repeat(400)}`;
+    const session = await repo.start({ userId: 'u1', title: question });
+    const stored = String(create.mock.calls[0]?.[0].data.title);
+    expect(create.mock.calls[0]?.[0].data.status).toBe('RUNNING');
+    expect(stored).toHaveLength(255);
+    expect(stored).toContain('[CARD ****1111]');
+    expect(stored).toContain('[SSN]');
+    expect(stored).toContain('j***@acme.com');
+    expect(stored).not.toMatch(/4111 1111|123-45-6789|jane@|sk-live-abcdef/);
+    expect(session.status).toBe('running');
+  });
+
+  it.each([
+    ['completed', 'COMPLETED', undefined],
+    ['failed', 'FAILED', 'AGENT_DEADLINE_EXCEEDED'],
+    ['aborted', 'ABORTED', 'CLIENT_DISCONNECTED'],
+  ] as const)('finishes as %s only if still RUNNING', async (status, dbStatus, errorCode) => {
+    const { repo, updateMany, now } = setup();
+    await repo.finish('s1', { status, ...(errorCode ? { errorCode } : {}) });
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: 's1', status: 'RUNNING' },
+      data: { status: dbStatus, errorCode: errorCode ?? null, finishedAt: now },
+    });
+  });
+
+  it('toSessionTitle masks before cutting, so a cut never exposes half a card number', () => {
+    const title = toSessionTitle(`${'a'.repeat(240)} 4111 1111 1111 1111`);
+    expect(title).not.toMatch(/4111/);
   });
 });
