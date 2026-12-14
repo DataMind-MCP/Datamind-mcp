@@ -1,7 +1,7 @@
 import { McpTimeoutError } from '../../domain/errors/AppError.js';
 
 export interface TimeoutOptions {
-  /** Build a different error (default: McpTimeoutError(contextName, ms)). */
+  /** Build a different error (default: McpTimeoutError(contextName, ms)). LLM calls pass LlmTimeoutError. */
   readonly onTimeout?: (contextName: string, ms: number) => Error;
   /**
    * Aborted when the deadline passes, so fetch() / MCP SDK calls that accept a

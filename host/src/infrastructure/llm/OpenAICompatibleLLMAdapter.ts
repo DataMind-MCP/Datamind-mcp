@@ -7,7 +7,8 @@
  * - builds the request with tool definitions, caps tool outputs and the whole
  *   request, and masks PII in tool outputs (last point before data leaves);
  * - POSTs {baseUrl}/chat/completions under ONE time budget (LLM_TIMEOUT_MS)
- *   that covers every attempt, so retries cannot exceed it;
+ *   that covers every attempt, so retries cannot exceed it; running out of it
+ *   raises LlmTimeoutError (504 LLM_UPSTREAM_TIMEOUT);
  * - retries at most `maxRetries` times, only on 429/502/503, honouring
  *   Retry-After, and only when enough of the budget is left for an attempt;
  * - parses tool calls without trusting them (see LlmToolCall);
@@ -15,7 +16,7 @@
  */
 import { z } from 'zod';
 import { MAX_SUMMARY_CHARS } from '../../domain/analytics/analytics.schemas.js';
-import { LlmUpstreamError, SemanticValidationError } from '../../domain/errors/AppError.js';
+import { LlmTimeoutError, LlmUpstreamError, SemanticValidationError } from '../../domain/errors/AppError.js';
 import type {
   ILLMService,
   LlmMessage,
@@ -176,7 +177,8 @@ export class OpenAICompatibleLLMAdapter implements ILLMService {
       }),
       timeoutMs,
       `llm.${this.provider}.chat_completions`,
-      { controller: budget },
+      // LLM-specific 504 (LLM_UPSTREAM_TIMEOUT), never the MCP timeout code.
+      { controller: budget, onTimeout: (_name, ms) => new LlmTimeoutError(this.provider, ms) },
     );
     return this.toStepResult(completion);
   }

@@ -39,6 +39,7 @@ export type ErrorCode =
   | 'MCP_UPSTREAM_UNAVAILABLE'
   | 'MCP_TOOL_EXECUTION_FAILED'
   | 'LLM_UPSTREAM_ERROR'
+  | 'LLM_UPSTREAM_TIMEOUT'
   | 'AGENT_MAX_STEPS_EXCEEDED'
   // ---- generic ----
   | 'NOT_IMPLEMENTED'
@@ -292,7 +293,7 @@ export class DatabaseQueryError extends AppError {
 // External & upstream (FastMCP) errors
 // ===========================================================================
 
-/** 504: an upstream call (MCP tool, LLM) did not finish within its budget. */
+/** 504: an MCP call (tool, resource, discovery) did not finish within its budget. LLM calls use LlmTimeoutError. */
 export class McpTimeoutError extends AppError {
   constructor(operation: string, timeoutMs: number) {
     super(`'${operation}' timed out after ${timeoutMs}ms`, {
@@ -364,6 +365,21 @@ export class LlmUpstreamError extends AppError {
     });
     if (info.status !== undefined) this.upstreamStatus = info.status;
     if (info.retryAfterMs !== undefined) this.upstreamRetryAfterMs = info.retryAfterMs;
+  }
+}
+
+/**
+ * 504: an LLM provider call did not finish within LLM_TIMEOUT_MS (retries
+ * included). Separate from McpTimeoutError so dashboards and the evaluation
+ * can tell a slow model from a slow tool server.
+ */
+export class LlmTimeoutError extends AppError {
+  constructor(provider: string, timeoutMs: number) {
+    super(`The language model provider did not answer within ${timeoutMs}ms`, {
+      statusCode: 504,
+      code: 'LLM_UPSTREAM_TIMEOUT',
+      details: { provider, timeoutMs },
+    });
   }
 }
 

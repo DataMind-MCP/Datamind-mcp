@@ -11,6 +11,7 @@ import { correlationIdMiddleware } from '../src/presentation/middlewares/correla
 import { globalErrorHandler } from '../src/presentation/middlewares/errorHandler.middleware.js';
 import { InflightTracker } from '../src/infrastructure/lifecycle/inflightTracker.js';
 import { installProcessSafetyNet, type ProcessLike } from '../src/infrastructure/lifecycle/processSafetyNet.js';
+import { OpenAICompatibleLLMAdapter } from '../src/infrastructure/llm/OpenAICompatibleLLMAdapter.js';
 import { withTimeout } from '../src/infrastructure/resilience/withTimeout.js';
 import { buildTestApp, captureLogger, signAccessToken } from './helpers.js';
 
@@ -103,6 +104,35 @@ describe('Test 3: upstream MCP timeout', () => {
       message: "Tool 'predict_churn' failed to execute",
       details: { tool: 'predict_churn' },
     });
+  });
+});
+
+describe('upstream LLM timeout', () => {
+  it('a model call that exceeds LLM_TIMEOUT_MS returns 504 LLM_UPSTREAM_TIMEOUT (never the MCP code)', async () => {
+    // fetch that only settles when aborted: the adapter's own budget must fire.
+    const hangingFetch = ((_url: unknown, init?: RequestInit) =>
+      new Promise((_resolve, reject) =>
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason), { once: true }),
+      )) as typeof fetch;
+    const llm = new OpenAICompatibleLLMAdapter({
+      provider: 'groq',
+      baseUrl: 'https://api.groq.com/openai/v1',
+      model: 'openai/gpt-oss-120b',
+      apiKey: 'gsk_test_key_0123456789',
+      timeoutMs: 40,
+      fetch: hangingFetch,
+    });
+    const agent: AnalyticsAgent = {
+      run: async (req) => {
+        await llm.nextStep({ messages: [{ role: 'user', content: 'q' }], tools: [], traceId: req.traceId, signal: req.signal });
+        throw new Error('unreachable');
+      },
+    };
+    const res = await query({ agent });
+    expect(res.status).toBe(504);
+    expectEnvelope(res, 'LLM_UPSTREAM_TIMEOUT');
+    expect(res.body.error.details).toEqual({ provider: 'groq', timeoutMs: 40 });
+    expect(JSON.stringify(res.body)).not.toMatch(/MCP_UPSTREAM_TIMEOUT|gsk_test/);
   });
 });
 

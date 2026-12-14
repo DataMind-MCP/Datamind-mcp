@@ -1,7 +1,7 @@
 import { composeAnalyticsResponse } from '../src/domain/analytics/composeResponse.js';
 import type { ToolOutputRecord } from '../src/domain/analytics/deterministicVisuals.js';
 import type { ExecutionTraceStep } from '../src/domain/analytics/analytics.schemas.js';
-import { LlmUpstreamError, McpTimeoutError, SemanticValidationError } from '../src/domain/errors/AppError.js';
+import { LlmTimeoutError, LlmUpstreamError, McpTimeoutError, SemanticValidationError } from '../src/domain/errors/AppError.js';
 import type { ILLMService, LlmMessage, LlmStepRequest } from '../src/domain/interfaces/ILLMService.js';
 import type { McpToolDescriptor } from '../src/domain/interfaces/IMcpClient.js';
 import { allowedToolsFor, type McpToolName } from '../src/domain/policies/rbac.policy.js';
@@ -268,6 +268,17 @@ describe('OpenAICompatibleLLMAdapter: bounded retries and time budget', () => {
     expect(fn).toHaveBeenCalledTimes(1);
   });
 
+  it('counts retries inside the same budget: a slow retry ends in LlmTimeoutError, not a 4th attempt', async () => {
+    const hang: Reply = (request) =>
+      new Promise<Response>((_resolve, reject) =>
+        request.signal.addEventListener('abort', () => reject(request.signal.reason), { once: true }),
+      );
+    const { fetch, fn } = fakeFetch(reply(503, { error: 'busy' }, { 'retry-after': '0' }), hang);
+    const error = await failure(adapter(fetch, { timeoutMs: 1_200 }).nextStep(stepRequest(userAsks('q'))));
+    expect(error).toMatchObject({ code: 'LLM_UPSTREAM_TIMEOUT' });
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+
   it('enforces LLM_TIMEOUT_MS over the whole call and aborts the in-flight request', async () => {
     let seen: AbortSignal | undefined;
     const hang: Reply = (request) => {
@@ -278,9 +289,11 @@ describe('OpenAICompatibleLLMAdapter: bounded retries and time budget', () => {
     };
     const { fetch } = fakeFetch(hang);
     const error = await failure(adapter(fetch, { timeoutMs: 50 }).nextStep(stepRequest(userAsks('q'))));
-    expect(error).toBeInstanceOf(McpTimeoutError);
-    expect(error).toMatchObject({ details: { operation: 'llm.openai.chat_completions', timeoutMs: 50 } });
+    expect(error).toBeInstanceOf(LlmTimeoutError);
+    expect(error).not.toBeInstanceOf(McpTimeoutError);
+    expect(error).toMatchObject({ statusCode: 504, code: 'LLM_UPSTREAM_TIMEOUT', details: { provider: 'openai', timeoutMs: 50 } });
     expect(seen?.aborted).toBe(true);
+    expect(seen?.reason).toBe(error);
   });
 
   it('stops immediately (no retry) when the client disconnects', async () => {
