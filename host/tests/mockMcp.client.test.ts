@@ -5,11 +5,11 @@ import {
   TOOL_RESULT_SCHEMAS,
   parseToolArguments,
   parseToolResult,
-  renderMcpContract,
   structuredAnalyticsResponseSchema,
   type McpToolArguments,
 } from '../src/domain/analytics/analytics.schemas.js';
 import { composeAnalyticsResponse } from '../src/domain/analytics/composeResponse.js';
+import { renderMcpContract } from '../src/domain/analytics/contractDocument.js';
 import { NO_VISUALS, buildDeterministicVisuals, selectPrimaryVisuals } from '../src/domain/analytics/deterministicVisuals.js';
 import {
   STRIPPED_FIGURE,

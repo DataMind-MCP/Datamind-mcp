@@ -1,4 +1,5 @@
 import {
+  AgentDeadlineExceededError,
   AgentMaxStepsExceededError,
   AppError,
   BadRequestError,
@@ -42,6 +43,7 @@ describe('domain error taxonomy', () => {
     ['LlmTimeoutError', new LlmTimeoutError('groq', 15_000), 504, 'LLM_UPSTREAM_TIMEOUT', true],
     // Agent
     ['AgentMaxStepsExceededError', new AgentMaxStepsExceededError(4), 422, 'AGENT_MAX_STEPS_EXCEEDED', true],
+    ['AgentDeadlineExceededError', new AgentDeadlineExceededError(90_000), 504, 'AGENT_DEADLINE_EXCEEDED', true],
   ])('%s -> %d %s (operational=%s)', (name, error, statusCode, code, isOperational) => {
     expect(error).toBeInstanceOf(AppError);
     expect(error).toBeInstanceOf(Error);

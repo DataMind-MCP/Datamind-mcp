@@ -138,6 +138,15 @@ export function redactSecretsInText(text: string, knownSecrets: readonly (string
   return out;
 }
 
+/**
+ * Mask a user's question before it leaves the host (LLM provider) or is stored
+ * (QuerySession, audit): emails, card numbers, SSNs, phone numbers and
+ * credential-shaped strings. The prompt firewall still runs on the original.
+ */
+export function maskUserQuestion(text: string): string {
+  return redactSecretsInText(maskPIIInText(text));
+}
+
 // ---------------------------------------------------------------------------
 // Timing-safe comparison
 // ---------------------------------------------------------------------------

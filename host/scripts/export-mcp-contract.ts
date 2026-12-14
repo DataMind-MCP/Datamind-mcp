@@ -9,7 +9,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { renderMcpContract } from '../src/domain/analytics/analytics.schemas.js';
+import { renderMcpContract } from '../src/domain/analytics/contractDocument.js';
 
 const MCP_CONTRACT_PATH = path.resolve(__dirname, '..', '..', 'docs', 'contracts', 'mcp-tool-contract.json');
 

@@ -11,13 +11,13 @@
  */
 import { z } from 'zod';
 import { InvalidToolArgumentsError, McpToolExecutionError, type ValidationIssue } from '../errors/AppError.js';
-import { MCP_TOOLS, isMcpToolName, type McpToolName } from '../policies/rbac.policy.js';
+import { isMcpToolName, type McpToolName } from '../policies/rbac.policy.js';
 import { LLM_PROVIDERS } from './llmProviders.js';
 
 export type { McpToolName };
 
 /** Bump on any breaking change to a schema below (the Python side pins it). */
-export const MCP_CONTRACT_VERSION = '1.0.0';
+export const MCP_CONTRACT_VERSION = '1.1.0';
 
 // ===========================================================================
 // Whitelists and limits
@@ -419,9 +419,9 @@ export type StructuredAnalyticsResponse = z.infer<typeof structuredAnalyticsResp
 // JSON Schema export (contract baseline for the Python server)
 // ===========================================================================
 
-type JsonSchema = Record<string, unknown>;
+export type JsonSchema = Record<string, unknown>;
 
-const toJsonSchema = (schema: z.ZodType, io: 'input' | 'output'): JsonSchema => {
+export const toJsonSchema = (schema: z.ZodType, io: 'input' | 'output'): JsonSchema => {
   const { $schema: _dialect, ...rest } = z.toJSONSchema(schema, { io, unrepresentable: 'any' }) as JsonSchema;
   return rest;
 };
@@ -437,48 +437,3 @@ export function toolArgumentsJsonSchema(tool: McpToolName): JsonSchema {
   }
   return schema;
 }
-
-/** The whole contract as one JSON document (see scripts/export-mcp-contract.ts). */
-export function buildMcpContractDocument(): JsonSchema {
-  return {
-    $schema: 'https://json-schema.org/draft/2020-12/schema',
-    title: 'DataMind MCP tool contract',
-    version: MCP_CONTRACT_VERSION,
-    generatedFrom: 'host/src/domain/analytics/analytics.schemas.ts',
-    rules: [
-      'All objects are strict: unknown keys are rejected in arguments and in results.',
-      'predict_churn accepts customer_ids only; feature values are loaded by the server, never sent by the caller.',
-      `date_range: start <= end and at most ${MAX_DATE_RANGE_DAYS} days. timestamp_range: start <= end.`,
-      'Timestamps without an offset are UTC.',
-      'search_activity_logs: returned must equal events.length; event_counts covers every matching event.',
-      'Results must already be PII-masked (contact_email as x***@domain).',
-    ],
-    constants: {
-      CUSTOMER_FILTER_VALUES,
-      ACTIVITY_EVENT_TYPES,
-      DOMAIN_TOPICS,
-      CHURN_FEATURE_RANGES,
-      ENTITY_ID_PATTERN: ENTITY_ID_PATTERN.source,
-      MAX_TOOL_LIMIT,
-      DEFAULT_CUSTOMER_LIMIT,
-      MAX_CHURN_BATCH_SIZE,
-      MAX_DATE_RANGE_DAYS,
-      MAX_DOMAIN_MATCHES,
-    },
-    tools: Object.fromEntries(
-      MCP_TOOLS.map((tool) => [
-        tool,
-        {
-          description: MCP_TOOL_DESCRIPTIONS[tool],
-          readOnly: true,
-          arguments: toolArgumentsJsonSchema(tool),
-          result: toJsonSchema(TOOL_RESULT_SCHEMAS[tool], 'output'),
-        },
-      ]),
-    ),
-    finalResponse: toJsonSchema(structuredAnalyticsResponseSchema, 'output'),
-  };
-}
-
-/** Stable serialized form (2-space indent, trailing newline). */
-export const renderMcpContract = (): string => `${JSON.stringify(buildMcpContractDocument(), null, 2)}\n`;

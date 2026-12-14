@@ -41,8 +41,9 @@ export function formatSseErrorFrame(res: Response, status: number, error: ApiErr
   return formatSseEvent('error', payload);
 }
 
-/** Write the terminal error frame and close the stream. */
+/** Write the terminal error frame and close the stream (no-op once the client is gone). */
 export function endSseWithError(res: Response, status: number, error: ApiErrorBody): void {
+  if (res.writableEnded || res.destroyed) return;
   res.write(formatSseErrorFrame(res, status, error));
   res.end();
 }

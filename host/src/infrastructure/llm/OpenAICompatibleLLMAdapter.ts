@@ -158,7 +158,9 @@ export class OpenAICompatibleLLMAdapter implements ILLMService {
       ]);
     }
 
-    const { timeoutMs } = this.options;
+    // Per-call budget, capped by the overall request deadline when one is given.
+    const remaining = request.deadlineAt === undefined ? Infinity : request.deadlineAt - this.now();
+    const timeoutMs = Math.max(1, Math.min(this.options.timeoutMs, remaining));
     const deadline = this.now() + timeoutMs;
     const budget = new AbortController();
     const signal = AbortSignal.any([request.signal, budget.signal]);

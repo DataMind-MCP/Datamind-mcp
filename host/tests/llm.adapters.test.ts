@@ -279,6 +279,29 @@ describe('OpenAICompatibleLLMAdapter: bounded retries and time budget', () => {
     expect(fn).toHaveBeenCalledTimes(2);
   });
 
+  it('caps its budget at the overall deadline (deadlineAt) when that comes first', async () => {
+    const hang: Reply = (request) =>
+      new Promise<Response>((_resolve, reject) =>
+        request.signal.addEventListener('abort', () => reject(request.signal.reason), { once: true }),
+      );
+    const { fetch } = fakeFetch(hang);
+    const started = Date.now();
+    const error = await failure(
+      adapter(fetch, { timeoutMs: 60_000 }).nextStep(stepRequest(userAsks('q'), { deadlineAt: started + 60 })),
+    );
+    expect(error).toMatchObject({ code: 'LLM_UPSTREAM_TIMEOUT' });
+    expect(Date.now() - started).toBeLessThan(1_000);
+  });
+
+  it('does not attempt a retry that would cross the overall deadline', async () => {
+    const { fetch, fn } = fakeFetch(reply(503, { error: 'busy' }, { 'retry-after': '0' }), completion({ content: 'too late' }));
+    const error = await failure(
+      adapter(fetch, { timeoutMs: 60_000 }).nextStep(stepRequest(userAsks('q'), { deadlineAt: Date.now() + 500 })),
+    );
+    expect(error).toMatchObject({ upstreamStatus: 503 });
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
   it('enforces LLM_TIMEOUT_MS over the whole call and aborts the in-flight request', async () => {
     let seen: AbortSignal | undefined;
     const hang: Reply = (request) => {

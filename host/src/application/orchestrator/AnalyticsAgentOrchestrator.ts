@@ -1,0 +1,336 @@
+/**
+ * The agent loop (AnalyticsAgent implementation).
+ *
+ *   discover tools (filtered to the caller's allowed set)
+ *   repeat up to maxSteps:
+ *     LLM step -> final summary   => compose the canonical response and return
+ *              -> tool calls      => for each call, in order:
+ *                   unknown tool            -> 'invalid' (never executed)
+ *                   not allowed for role    -> 'denied'  (never executed)
+ *                   arguments fail guard    -> 'invalid' (never executed)
+ *                   execute on MCP          -> 'success' | 'timeout' | 'error'
+ *                 every outcome is traced, audited and returned to the model
+ *                 inside a <tool_data_*> envelope
+ *   no final answer after maxSteps => AgentMaxStepsExceededError
+ *
+ * One overall deadline (request.deadlineAt) bounds everything: LLM calls get
+ * it as deadlineAt, MCP calls get min(MCP_TIMEOUT_MS, time left). Abort
+ * (client disconnect, shutdown, deadline) stops the loop before the next call.
+ */
+import type { AgentEvent } from '../../domain/analytics/agentEvents.js';
+import type { ExecutionTraceStep, McpToolResults, TraceStatus } from '../../domain/analytics/analytics.schemas.js';
+import { composeAnalyticsResponse } from '../../domain/analytics/composeResponse.js';
+import type { ToolOutputRecord } from '../../domain/analytics/deterministicVisuals.js';
+import { collectNumericValues } from '../../domain/analytics/numberVerification.js';
+import { createToolDataTag, wrapToolData } from '../../domain/analytics/toolDataEnvelope.js';
+import {
+  AgentDeadlineExceededError,
+  AgentMaxStepsExceededError,
+  McpTimeoutError,
+  isAppError,
+} from '../../domain/errors/AppError.js';
+import type { ILLMService, LlmMessage, LlmToolCall } from '../../domain/interfaces/ILLMService.js';
+import type { IMcpAuditRepository } from '../../domain/interfaces/IMcpAuditRepository.js';
+import type { IMcpClient, McpToolDescriptor } from '../../domain/interfaces/IMcpClient.js';
+import { canRoleExecuteTool, isMcpToolName, type McpToolName } from '../../domain/policies/rbac.policy.js';
+import type { AgentRunRequest, AgentRunResult, AnalyticsAgent } from '../ports/agent.port.js';
+import type { PrivacyFilter, ToolArgumentGuard } from '../ports/agentSafety.port.js';
+import type { LoggerPort } from '../ports/logger.port.js';
+import { buildSystemPrompt, buildUserMessage } from './systemPrompt.js';
+
+export interface AnalyticsAgentDependencies {
+  readonly llm: ILLMService;
+  readonly mcp: IMcpClient;
+  readonly audit: IMcpAuditRepository;
+  readonly guard: ToolArgumentGuard;
+  readonly privacy: PrivacyFilter;
+  readonly logger: LoggerPort;
+  /** MAX_AGENT_STEPS. */
+  readonly maxSteps: number;
+  /** MCP_TIMEOUT_MS: per-call cap, further limited by the overall deadline. */
+  readonly mcpTimeoutMs: number;
+  /** Calls executed per LLM step; extra calls are rejected as 'invalid'. Default 4. */
+  readonly maxToolCallsPerStep?: number;
+  /** Injected in tests. */
+  readonly now?: () => number;
+  readonly createTag?: () => string;
+}
+
+/** Tool-agnostic payload returned to the model when a call does not run or fails. */
+interface ToolErrorPayload {
+  readonly error: { readonly code: string; readonly message: string; readonly details?: unknown };
+}
+
+const DEFAULT_MAX_CALLS_PER_STEP = 4;
+
+/** Model-supplied tool names are untrusted: keep them short and printable for traces and audit. */
+const traceToolName = (name: string): string => name.replace(/[^\w.-]/g, '_').slice(0, 64) || 'unknown';
+
+/** PII-free one-line description of a successful result (never the arguments). */
+function describeResult(tool: McpToolName, result: unknown): string {
+  switch (tool) {
+    case 'get_customer_metrics':
+      return `${(result as McpToolResults['get_customer_metrics']).customers.length} customers returned`;
+    case 'search_activity_logs':
+      return `${(result as McpToolResults['search_activity_logs']).returned} events returned`;
+    case 'predict_churn': {
+      const { predictions, not_found: notFound } = result as McpToolResults['predict_churn'];
+      return `${predictions.length} customers scored, ${notFound.length} not found`;
+    }
+    case 'retrieve_domain_context':
+      return `${(result as McpToolResults['retrieve_domain_context']).matches.length} definitions matched`;
+  }
+}
+
+export class AnalyticsAgentOrchestrator implements AnalyticsAgent {
+  constructor(private readonly deps: AnalyticsAgentDependencies) {
+    if (!Number.isInteger(deps.maxSteps) || deps.maxSteps < 1) throw new RangeError('maxSteps must be a positive integer');
+  }
+
+  run(request: AgentRunRequest): Promise<AgentRunResult> {
+    return new AgentRun(this.deps, request).execute();
+  }
+}
+
+/** State of one run; never shared between requests. */
+class AgentRun {
+  private readonly now: () => number;
+  private readonly startedAt: number;
+  private readonly allowed: ReadonlySet<McpToolName>;
+  private readonly messages: LlmMessage[] = [];
+  private readonly outputs: ToolOutputRecord[] = [];
+  private readonly trace: ExecutionTraceStep[] = [];
+  private demoDataSeen = false;
+
+  constructor(
+    private readonly deps: AnalyticsAgentDependencies,
+    private readonly request: AgentRunRequest,
+  ) {
+    this.now = deps.now ?? Date.now;
+    this.startedAt = this.now();
+    this.allowed = new Set(request.allowedTools);
+  }
+
+  async execute(): Promise<AgentRunResult> {
+    const { deps, request } = this;
+    this.emit({ type: 'progress', data: { stage: 'started' } });
+
+    const discovered = await this.callMcp('mcp.discover_tools', (signal, timeoutMs) =>
+      deps.mcp.discoverTools({ traceId: request.traceId, signal, timeoutMs }),
+    );
+    // The model only ever sees the tools this caller may use.
+    const tools: McpToolDescriptor[] = discovered.filter((tool) => this.allowed.has(tool.name));
+    this.emit({ type: 'progress', data: { stage: 'tools_discovered', tools: tools.map((tool) => tool.name) } });
+
+    const tag = (deps.createTag ?? createToolDataTag)();
+    const maskedQuestion = deps.privacy.maskQuestion(request.query.prompt);
+    this.messages.push(
+      { role: 'system', content: buildSystemPrompt({ toolDataTag: tag, maxSteps: deps.maxSteps }) },
+      { role: 'user', content: buildUserMessage(maskedQuestion, request.query) },
+    );
+
+    for (let step = 1; step <= deps.maxSteps; step += 1) {
+      this.ensureActive();
+      this.emit({ type: 'progress', data: { stage: 'thinking', step } });
+      const { result } = await this.callLlm(tools);
+
+      if (result.type === 'final') {
+        this.emit({ type: 'progress', data: { stage: 'answering', step } });
+        return this.compose(result.summary, maskedQuestion);
+      }
+
+      this.messages.push({ role: 'assistant', content: '', toolCalls: result.calls });
+      const limit = deps.maxToolCallsPerStep ?? DEFAULT_MAX_CALLS_PER_STEP;
+      for (const [index, call] of result.calls.entries()) {
+        this.ensureActive();
+        const payload =
+          index < limit
+            ? await this.handleCall(step, call)
+            : await this.reject(step, call, 'invalid', 'TOO_MANY_TOOL_CALLS', `At most ${limit} tool calls per step`);
+        this.messages.push({ role: 'tool', toolCallId: call.id, content: wrapToolData(tag, traceToolName(call.name), payload) });
+      }
+    }
+    throw new AgentMaxStepsExceededError(deps.maxSteps, {
+      trace: this.trace.map((entry) => `${entry.step}:${entry.tool}:${entry.status}`),
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // One tool call
+  // -------------------------------------------------------------------------
+
+  private async handleCall(step: number, call: LlmToolCall): Promise<unknown> {
+    const { name } = call;
+    if (!isMcpToolName(name)) {
+      return this.reject(step, call, 'invalid', 'UNKNOWN_TOOL', 'This tool does not exist');
+    }
+    // RBAC is re-checked here for every call, whatever the model saw or was told.
+    if (!this.allowed.has(name) || !canRoleExecuteTool(this.request.principal.role, name)) {
+      return this.reject(step, call, 'denied', 'FORBIDDEN_ROLE', 'This tool is not available for this user');
+    }
+
+    let args: unknown;
+    try {
+      args = this.deps.guard(name, call.arguments);
+    } catch (error) {
+      if (!isAppError(error)) throw error;
+      return this.reject(step, call, 'invalid', error.code, error.message, error.details);
+    }
+
+    const started = this.now();
+    try {
+      const execution = await this.callMcp(`mcp.${name}`, (signal, timeoutMs) =>
+        this.deps.mcp.executeTool(name, args as never, { traceId: this.request.traceId, signal, timeoutMs }),
+      );
+      this.demoDataSeen ||= execution.demoFallbackMode;
+      this.outputs.push({ tool: name, output: execution.result });
+      await this.record(step, call, 'success', this.now() - started, describeResult(name, execution.result), args);
+      return this.deps.privacy.maskData(execution.result);
+    } catch (error) {
+      // Abort and deadline end the whole run; anything else is reported to the model.
+      this.ensureActive();
+      const timedOut = error instanceof McpTimeoutError;
+      const code = isAppError(error) ? error.code : 'INTERNAL_SERVER_ERROR';
+      await this.record(step, call, timedOut ? 'timeout' : 'error', this.now() - started, timedOut ? 'Timed out' : `Failed: ${code}`, args, code);
+      if (!isAppError(error) || !error.isOperational) throw error;
+      return { error: { code, message: timedOut ? 'The tool did not answer in time' : error.message } } satisfies ToolErrorPayload;
+    }
+  }
+
+  /** A call that is never executed: traced, audited, and explained to the model. */
+  private async reject(
+    step: number,
+    call: LlmToolCall,
+    status: Extract<TraceStatus, 'denied' | 'invalid'>,
+    code: string,
+    message: string,
+    details?: unknown,
+  ): Promise<ToolErrorPayload> {
+    await this.record(step, call, status, 0, `Rejected: ${code}`, call.arguments, code);
+    return { error: { code, message, ...(details === undefined ? {} : { details }) } };
+  }
+
+  private async record(
+    step: number,
+    call: LlmToolCall,
+    status: TraceStatus,
+    durationMs: number,
+    summary: string,
+    parameters: unknown,
+    errorCode?: string,
+  ): Promise<void> {
+    const entry: ExecutionTraceStep = {
+      step,
+      tool: traceToolName(call.name),
+      status,
+      durationMs: Math.max(0, Math.round(durationMs)),
+      summary: summary.slice(0, 200),
+    };
+    this.trace.push(entry);
+    this.emit({ type: 'tool', data: entry });
+    try {
+      await this.deps.audit.logExecution({
+        userId: this.request.principal.userId,
+        toolName: entry.tool,
+        parameters,
+        executionDurationMs: entry.durationMs,
+        isSuccess: status === 'success',
+        status,
+        traceId: this.request.traceId,
+        ...(errorCode === undefined ? {} : { errorMessage: errorCode }),
+        ...(this.request.sessionId === undefined ? {} : { sessionId: this.request.sessionId }),
+      });
+    } catch (error) {
+      // Best effort: a failed audit write is logged loudly but does not fail the user's question.
+      this.deps.logger.error({ err: error, traceId: this.request.traceId, tool: entry.tool, status }, 'audit write failed');
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Budgets
+  // -------------------------------------------------------------------------
+
+  private remainingMs(): number {
+    return this.request.deadlineAt - this.now();
+  }
+
+  /** Throws the abort reason (disconnect, shutdown, deadline) or a deadline error once time is up. */
+  private ensureActive(): void {
+    const { signal } = this.request;
+    if (signal.aborted) throw signal.reason ?? new Error('aborted');
+    if (this.remainingMs() <= 0) throw new AgentDeadlineExceededError(this.request.deadlineAt - this.startedAt);
+  }
+
+  private async callLlm(tools: readonly McpToolDescriptor[]) {
+    this.ensureActive();
+    try {
+      return await this.deps.llm.nextStep({
+        messages: this.messages,
+        tools,
+        traceId: this.request.traceId,
+        signal: this.request.signal,
+        deadlineAt: this.request.deadlineAt,
+      });
+    } catch (error) {
+      // An LLM timeout caused by the overall deadline is reported as the deadline.
+      this.ensureActive();
+      throw error;
+    }
+  }
+
+  /** Run an MCP call with min(MCP_TIMEOUT_MS, time left); aborting the run aborts the call. */
+  private async callMcp<T>(operation: string, call: (signal: AbortSignal, timeoutMs: number) => Promise<T>): Promise<T> {
+    this.ensureActive();
+    const timeoutMs = Math.max(1, Math.min(this.deps.mcpTimeoutMs, this.remainingMs()));
+    const controller = new AbortController();
+    const signal = AbortSignal.any([this.request.signal, controller.signal]);
+    let timer: NodeJS.Timeout | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        const error = new McpTimeoutError(operation, timeoutMs);
+        controller.abort(error);
+        reject(error);
+      }, timeoutMs);
+      timer.unref();
+    });
+    try {
+      return await Promise.race([call(signal, timeoutMs), deadline]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+
+  private compose(summary: string, maskedQuestion: string): AgentRunResult {
+    const { response, unsupportedFigures } = composeAnalyticsResponse({
+      summary,
+      toolOutputs: this.outputs,
+      executionTrace: this.trace,
+      meta: {
+        demoFallbackMode: this.deps.mcp.demoFallbackMode || this.demoDataSeen,
+        llmProvider: this.deps.llm.provider,
+      },
+      // Figures the user typed (e.g. "top 5") are legitimate in the answer.
+      extraSupportedNumbers: [
+        ...collectNumericValues(maskedQuestion),
+        ...(this.request.query.limit === undefined ? [] : [this.request.query.limit]),
+      ],
+    });
+    if (unsupportedFigures.length > 0) {
+      this.deps.logger.warn(
+        { traceId: this.request.traceId, unsupportedFigures: unsupportedFigures.length, provider: this.deps.llm.provider },
+        'summary contained figures not supported by tool data',
+      );
+    }
+    return response;
+  }
+
+  private emit(event: AgentEvent): void {
+    try {
+      this.request.onEvent?.(event);
+    } catch (error) {
+      this.deps.logger.warn({ err: error, traceId: this.request.traceId }, 'agent event listener failed');
+    }
+  }
+}

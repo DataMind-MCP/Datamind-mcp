@@ -41,6 +41,7 @@ export type ErrorCode =
   | 'LLM_UPSTREAM_ERROR'
   | 'LLM_UPSTREAM_TIMEOUT'
   | 'AGENT_MAX_STEPS_EXCEEDED'
+  | 'AGENT_DEADLINE_EXCEEDED'
   // ---- generic ----
   | 'NOT_IMPLEMENTED'
   | 'SERVICE_UNAVAILABLE'
@@ -399,6 +400,20 @@ export class AgentMaxStepsExceededError extends AppError {
       code: 'AGENT_MAX_STEPS_EXCEEDED',
       details: { maxSteps },
       ...(meta === undefined ? {} : { meta }),
+    });
+  }
+}
+
+/**
+ * 504: the whole question ran past AGENT_STREAM_TIMEOUT_MS. Every LLM and MCP
+ * call (retries included) runs inside this one deadline.
+ */
+export class AgentDeadlineExceededError extends AppError {
+  constructor(timeoutMs: number) {
+    super(`The question could not be answered within ${Math.round(timeoutMs / 1000)} seconds; try narrowing it`, {
+      statusCode: 504,
+      code: 'AGENT_DEADLINE_EXCEEDED',
+      details: { timeoutMs },
     });
   }
 }

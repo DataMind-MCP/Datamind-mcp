@@ -1,15 +1,16 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "DataMind MCP tool contract",
-  "version": "1.0.0",
-  "generatedFrom": "host/src/domain/analytics/analytics.schemas.ts",
+  "version": "1.1.0",
+  "generatedFrom": "host/src/domain/analytics/analytics.schemas.ts, agentEvents.ts",
   "rules": [
     "All objects are strict: unknown keys are rejected in arguments and in results.",
     "predict_churn accepts customer_ids only; feature values are loaded by the server, never sent by the caller.",
     "date_range: start <= end and at most 365 days. timestamp_range: start <= end.",
     "Timestamps without an offset are UTC.",
     "search_activity_logs: returned must equal events.length; event_counts covers every matching event.",
-    "Results must already be PII-masked (contact_email as x***@domain)."
+    "Results must already be PII-masked (contact_email as x***@domain).",
+    "SSE (Accept: text/event-stream): progress/tool events, then exactly one result or one error; errors before the stream opens are JSON."
   ],
   "constants": {
     "CUSTOMER_FILTER_VALUES": {
@@ -1009,5 +1010,327 @@
       "meta"
     ],
     "additionalProperties": false
+  },
+  "sseEvents": {
+    "progress": {
+      "type": "object",
+      "properties": {
+        "stage": {
+          "type": "string",
+          "enum": [
+            "started",
+            "tools_discovered",
+            "thinking",
+            "answering"
+          ]
+        },
+        "step": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "tools": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 100
+          }
+        }
+      },
+      "required": [
+        "stage"
+      ],
+      "additionalProperties": false
+    },
+    "tool": {
+      "type": "object",
+      "properties": {
+        "step": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "tool": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "success",
+            "error",
+            "timeout",
+            "denied",
+            "invalid"
+          ]
+        },
+        "durationMs": {
+          "type": "number",
+          "minimum": 0
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "step",
+        "tool",
+        "status",
+        "durationMs",
+        "summary"
+      ],
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object",
+      "properties": {
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "tableData": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "columns": {
+                  "minItems": 1,
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "rows": {
+                  "maxItems": 100,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              },
+              "required": [
+                "columns",
+                "rows"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "chartConfig": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "bar",
+                    "line",
+                    "pie",
+                    "area",
+                    "scatter"
+                  ]
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "xKey": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "yKeys": {
+                  "minItems": 1,
+                  "maxItems": 5,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                }
+              },
+              "required": [
+                "type",
+                "title",
+                "xKey",
+                "yKeys"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "executionTrace": {
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "step": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "tool": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "success",
+                  "error",
+                  "timeout",
+                  "denied",
+                  "invalid"
+                ]
+              },
+              "durationMs": {
+                "type": "number",
+                "minimum": 0
+              },
+              "summary": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "step",
+              "tool",
+              "status",
+              "durationMs",
+              "summary"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "meta": {
+          "type": "object",
+          "properties": {
+            "demoFallbackMode": {
+              "type": "boolean"
+            },
+            "llmProvider": {
+              "type": "string",
+              "enum": [
+                "openai",
+                "groq",
+                "openrouter",
+                "ollama",
+                "gemini",
+                "local-rule"
+              ]
+            }
+          },
+          "required": [
+            "demoFallbackMode",
+            "llmProvider"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "summary",
+        "tableData",
+        "chartConfig",
+        "executionTrace",
+        "meta"
+      ],
+      "additionalProperties": false
+    },
+    "error": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "integer",
+          "minimum": 400,
+          "maximum": 599
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "details": {}
+          },
+          "required": [
+            "code",
+            "message"
+          ],
+          "additionalProperties": false
+        },
+        "meta": {
+          "type": "object",
+          "properties": {
+            "traceId": {
+              "type": "string"
+            },
+            "instanceId": {
+              "type": "string"
+            },
+            "timestamp": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "traceId",
+            "timestamp"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "status",
+        "error",
+        "meta"
+      ],
+      "additionalProperties": false
+    }
   }
 }

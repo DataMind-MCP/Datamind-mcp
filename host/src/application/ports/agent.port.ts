@@ -1,3 +1,4 @@
+import type { AgentEvent } from '../../domain/analytics/agentEvents.js';
 import type { StructuredAnalyticsResponse } from '../../domain/analytics/analytics.schemas.js';
 import type { Principal } from '../../domain/entities/principal.js';
 import type { McpToolName } from '../../domain/policies/rbac.policy.js';
@@ -9,8 +10,14 @@ export interface AgentRunRequest {
   /** Tools the agent may use: requested tools ∩ tools allowed for the role. */
   readonly allowedTools: readonly McpToolName[];
   readonly traceId: string;
-  /** Aborted when the client disconnects or the request times out. */
+  /** Aborted on client disconnect, shutdown or when the overall deadline passes. */
   readonly signal: AbortSignal;
+  /** Overall deadline for the whole run (epoch ms); every LLM/MCP call fits inside it. */
+  readonly deadlineAt: number;
+  /** QuerySession id, linked from every audit row. */
+  readonly sessionId?: string;
+  /** Progress callback (SSE). Must not throw. */
+  readonly onEvent?: (event: AgentEvent) => void;
 }
 
 /**

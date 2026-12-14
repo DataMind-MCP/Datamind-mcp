@@ -21,6 +21,8 @@ import { Argon2PasswordHasher } from '../src/infrastructure/security/password-ha
 import { timingSafeCompare } from '../src/infrastructure/security/security.utils.js';
 import { hashToken } from '../src/infrastructure/security/token-hash.util.js';
 import { InMemoryTokenRepository, InMemoryUserRepository } from './fakes/inMemoryRepositories.js';
+import { InMemoryQuerySessionRepository } from './fakes/inMemoryAgentStores.js';
+import { SseStreamRegistry } from '../src/presentation/http/sseStream.js';
 
 export const ACCESS_SECRET = 'test-access-secret-0123456789abcdefghij';
 
@@ -83,6 +85,7 @@ export interface TestAppOptions {
   readonly indicators?: readonly HealthIndicator[];
   readonly store?: RateLimitStore;
   readonly agent?: AnalyticsAgent;
+  readonly sessions?: InMemoryQuerySessionRepository;
   readonly hasher?: Argon2PasswordHasher;
   readonly clock?: AuthClock;
   readonly logger?: Logger;
@@ -101,13 +104,21 @@ export function buildTestApp(options: TestAppOptions = {}) {
   const tokens = new InMemoryTokenRepository();
   const hasher = options.hasher ?? FAST_HASHER;
   const tokenService = jwtServiceFor(config);
+  const sessions = options.sessions ?? new InMemoryQuerySessionRepository();
+  const streams = new SseStreamRegistry();
+  const analyticsQueryService = new AnalyticsQueryService({
+    limits: { maxPromptTokens: config.llm.maxPromptTokens, agentTimeoutMs: config.server.agentStreamTimeoutMs },
+    agent: options.agent,
+    sessions,
+    logger,
+  });
   const app = createApp({
     config,
     logger,
     rateLimitStore: store,
     healthService,
     tokenVerifier: tokenService,
-    analyticsQueryService: new AnalyticsQueryService({ maxPromptTokens: config.llm.maxPromptTokens }, options.agent),
+    analyticsQueryService,
     auth: {
       login: new LoginUseCase({ users, tokens, hasher, tokenService, hashToken, logger }),
       refresh: new RefreshTokenUseCase({
@@ -123,6 +134,7 @@ export function buildTestApp(options: TestAppOptions = {}) {
       users,
     },
     inflight,
+    streams,
   });
 
   /** Seed a user directly into the in-memory repository. */
@@ -131,7 +143,7 @@ export function buildTestApp(options: TestAppOptions = {}) {
     return isActive ? user : ((await users.updateStatus(user.id, false)) ?? user);
   };
 
-  return { app, config, healthService, store, inflight, users, tokens, tokenService, addUser };
+  return { app, config, healthService, store, inflight, users, tokens, tokenService, addUser, sessions, streams };
 }
 
 export const jwtServiceFor = (config: AppConfig): JwtService =>

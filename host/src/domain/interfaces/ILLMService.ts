@@ -41,6 +41,11 @@ export interface LlmStepRequest {
   readonly tools: readonly McpToolDescriptor[];
   readonly traceId: string;
   readonly signal: AbortSignal;
+  /**
+   * Overall request deadline (epoch ms). Adapters use min(their own timeout,
+   * time left until this), so retries can never run past it.
+   */
+  readonly deadlineAt?: number;
 }
 
 export type LlmStepResult =

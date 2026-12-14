@@ -21,6 +21,7 @@ import {
   type DomainContextResult,
   type PredictChurnResult,
 } from '../../domain/analytics/analytics.schemas.js';
+import { unwrapToolData } from '../../domain/analytics/toolDataEnvelope.js';
 import type { ILLMService, LlmMessage, LlmStepRequest, LlmStepResult, LlmToolCall, LlmUsage } from '../../domain/interfaces/ILLMService.js';
 import { isMcpToolName, type McpToolName } from '../../domain/policies/rbac.policy.js';
 import {
@@ -106,7 +107,8 @@ function readProgress(messages: readonly LlmMessage[]): Progress {
   for (const message of recent) {
     const tool = message.role === 'tool' && message.toolCallId ? toolById.get(message.toolCallId) : undefined;
     if (!tool) continue;
-    const parsed = parseJson(message.content);
+    // The agent wraps tool output in a <tool_data_*> envelope; plain JSON is accepted too.
+    const parsed = unwrapToolData(message.content)?.data ?? parseJson(message.content);
     // Failed calls (error payloads) do not parse and are simply not used.
     const valid = TOOL_RESULT_SCHEMAS[tool].safeParse(parsed);
     if (valid.success) (results as Record<McpToolName, unknown>)[tool] = valid.data;
