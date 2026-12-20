@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
     "lint": "npm run typecheck",
     "test": "node --max-old-space-size=4096 ./node_modules/jest/bin/jest.js --runInBand",
+    "test:db": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config jest.db.config.cjs --runInBand",
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
