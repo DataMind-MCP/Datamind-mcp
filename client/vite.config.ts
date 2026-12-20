@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type ProxyOptions } from 'vite';
+import { parseEnv } from './src/config/env';
 
 /** Where the dev and preview servers forward `/api` (the Node.js Host). */
 function hostProxyTarget(mode: string): string {
@@ -15,6 +16,15 @@ function hostProxyTarget(mode: string): string {
 }
 
 export default defineConfig(({ mode }) => {
+  // Fail `vite`, `vite build` and `vite preview` early when a VITE_* setting is
+  // invalid or looks like a secret; the same check runs again in the browser.
+  parseEnv({
+    ...loadEnv(mode, process.cwd(), 'VITE_'),
+    MODE: mode,
+    DEV: mode !== 'production',
+    PROD: mode === 'production',
+  });
+
   // Same-origin in development: the browser talks to :5173 only, so the
   // refresh cookie (path /api/v1/auth) and `connect-src 'self'` just work.
   const proxy: Record<string, ProxyOptions> = {
