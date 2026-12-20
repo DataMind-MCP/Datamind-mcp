@@ -6,6 +6,7 @@
  * docs/contracts/mcp-tool-contract.json for the Python teammate.
  */
 import type { McpToolArguments, McpToolName, McpToolResults } from '../analytics/analytics.schemas.js';
+import type { Principal } from '../entities/principal.js';
 
 export type { McpToolArguments, McpToolName, McpToolResults };
 
@@ -43,6 +44,12 @@ export interface McpCallContext {
   readonly signal: AbortSignal;
   /** Per-call budget; defaults to MCP_TIMEOUT_MS. */
   readonly timeoutMs?: number;
+  /**
+   * The end user the call is made for. The live client puts sub + role into the
+   * internal service token, so the MCP server can re-check RBAC. Absent for
+   * Host-level calls (discovery, health), which use the Host's own identity.
+   */
+  readonly principal?: Principal;
 }
 
 export interface McpToolExecution<T extends McpToolName> {
@@ -57,6 +64,8 @@ export interface McpToolExecution<T extends McpToolName> {
 export interface IMcpClient {
   /** true for the mock client: every result it returns is sample data. */
   readonly demoFallbackMode: boolean;
+  /** Releases connections (graceful shutdown). Safe to call more than once. */
+  close?(): Promise<void>;
   /** Tools the server advertises, filtered to the known whitelist. */
   discoverTools(context: McpCallContext): Promise<readonly McpToolDescriptor[]>;
   /** Arguments must already be validated by the tool-argument guard. */

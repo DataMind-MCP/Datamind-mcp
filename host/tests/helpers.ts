@@ -21,7 +21,12 @@ import { Argon2PasswordHasher } from '../src/infrastructure/security/password-ha
 import { timingSafeCompare } from '../src/infrastructure/security/security.utils.js';
 import { hashToken } from '../src/infrastructure/security/token-hash.util.js';
 import { InMemoryTokenRepository, InMemoryUserRepository } from './fakes/inMemoryRepositories.js';
-import { InMemoryQuerySessionRepository } from './fakes/inMemoryAgentStores.js';
+import { InMemoryAuditRepository, InMemoryQuerySessionRepository } from './fakes/inMemoryAgentStores.js';
+import { AnalyticsAgentOrchestrator } from '../src/application/orchestrator/AnalyticsAgentOrchestrator.js';
+import { LocalRuleLLMAdapter } from '../src/infrastructure/llm/LocalRuleLLMAdapter.js';
+import { MockMcpClient } from '../src/infrastructure/mcp/MockMcpClient.js';
+import { validateToolArguments } from '../src/infrastructure/security/injection-guard.js';
+import { maskPII, maskUserQuestion } from '../src/infrastructure/security/security.utils.js';
 import { SseStreamRegistry } from '../src/presentation/http/sseStream.js';
 
 export const ACCESS_SECRET = 'test-access-secret-0123456789abcdefghij';
@@ -106,9 +111,11 @@ export function buildTestApp(options: TestAppOptions = {}) {
   const tokenService = jwtServiceFor(config);
   const sessions = options.sessions ?? new InMemoryQuerySessionRepository();
   const streams = new SseStreamRegistry();
+  const audit = new InMemoryAuditRepository();
   const analyticsQueryService = new AnalyticsQueryService({
     limits: { maxPromptTokens: config.llm.maxPromptTokens, agentTimeoutMs: config.server.agentStreamTimeoutMs },
-    agent: options.agent,
+    // Default: the real agent in demo mode (offline rule engine + mock MCP data), as server.ts wires it.
+    agent: options.agent ?? demoAgent(audit),
     sessions,
     logger,
   });
@@ -143,7 +150,21 @@ export function buildTestApp(options: TestAppOptions = {}) {
     return isActive ? user : ((await users.updateStatus(user.id, false)) ?? user);
   };
 
-  return { app, config, healthService, store, inflight, users, tokens, tokenService, addUser, sessions, streams };
+  return { app, config, healthService, store, inflight, users, tokens, tokenService, addUser, sessions, streams, audit };
+}
+
+/** The orchestrator with the offline rule engine and mock MCP data (no network, deterministic). */
+export function demoAgent(audit = new InMemoryAuditRepository(), logger: Logger = silentLogger()): AnalyticsAgentOrchestrator {
+  return new AnalyticsAgentOrchestrator({
+    llm: new LocalRuleLLMAdapter(),
+    mcp: new MockMcpClient({ latencyMs: 0 }),
+    audit,
+    guard: validateToolArguments,
+    privacy: { maskQuestion: maskUserQuestion, maskData: maskPII },
+    logger,
+    maxSteps: 4,
+    mcpTimeoutMs: 5_000,
+  });
 }
 
 export const jwtServiceFor = (config: AppConfig): JwtService =>

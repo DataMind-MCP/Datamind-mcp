@@ -27,6 +27,7 @@ import {
   AgentDeadlineExceededError,
   AgentMaxStepsExceededError,
   McpTimeoutError,
+  McpUpstreamUnavailableError,
   isAppError,
 } from '../../domain/errors/AppError.js';
 import type { ILLMService, LlmMessage, LlmToolCall } from '../../domain/interfaces/ILLMService.js';
@@ -90,6 +91,16 @@ export class AnalyticsAgentOrchestrator implements AnalyticsAgent {
   run(request: AgentRunRequest): Promise<AgentRunResult> {
     return new AgentRun(this.deps, request).execute();
   }
+
+  /**
+   * Called before the response starts: an unhealthy MCP server is a clean
+   * 503 MCP_UNAVAILABLE (JSON), never a silent switch to demo data.
+   */
+  async assertReady(signal: AbortSignal): Promise<void> {
+    if (!(await this.deps.mcp.isHealthy(signal))) {
+      throw new McpUpstreamUnavailableError(undefined, { reason: 'health_check_failed' });
+    }
+  }
 }
 
 /** State of one run; never shared between requests. */
@@ -116,7 +127,7 @@ class AgentRun {
     this.emit({ type: 'progress', data: { stage: 'started' } });
 
     const discovered = await this.callMcp('mcp.discover_tools', (signal, timeoutMs) =>
-      deps.mcp.discoverTools({ traceId: request.traceId, signal, timeoutMs }),
+      deps.mcp.discoverTools({ traceId: request.traceId, signal, timeoutMs, principal: request.principal }),
     );
     // The model only ever sees the tools this caller may use.
     const tools: McpToolDescriptor[] = discovered.filter((tool) => this.allowed.has(tool.name));
@@ -180,7 +191,12 @@ class AgentRun {
     const started = this.now();
     try {
       const execution = await this.callMcp(`mcp.${name}`, (signal, timeoutMs) =>
-        this.deps.mcp.executeTool(name, args as never, { traceId: this.request.traceId, signal, timeoutMs }),
+        this.deps.mcp.executeTool(name, args as never, {
+          traceId: this.request.traceId,
+          signal,
+          timeoutMs,
+          principal: this.request.principal,
+        }),
       );
       this.demoDataSeen ||= execution.demoFallbackMode;
       this.outputs.push({ tool: name, output: execution.result });
@@ -192,7 +208,9 @@ class AgentRun {
       const timedOut = error instanceof McpTimeoutError;
       const code = isAppError(error) ? error.code : 'INTERNAL_SERVER_ERROR';
       await this.record(step, call, timedOut ? 'timeout' : 'error', this.now() - started, timedOut ? 'Timed out' : `Failed: ${code}`, args, code);
-      if (!isAppError(error) || !error.isOperational) throw error;
+      // Bugs, and an MCP server that is down (or rejects the Host token), end the run.
+      // Tool-level failures (timeout, tool error, INVALID_TOOL_RESULT) go back to the model without data.
+      if (!isAppError(error) || !error.isOperational || error instanceof McpUpstreamUnavailableError) throw error;
       return { error: { code, message: timedOut ? 'The tool did not answer in time' : error.message } } satisfies ToolErrorPayload;
     }
   }

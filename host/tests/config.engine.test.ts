@@ -18,13 +18,13 @@ const issuesOf = (source: Record<string, string | undefined>): ConfigIssue[] => 
 const keysOf = (source: Record<string, string | undefined>) => issuesOf(source).map((issue) => issue.key);
 
 describe('config engine: required keys and defaults', () => {
-  it('applies defaults: PORT 4000, REQUEST_TIMEOUT_MS 15000, FAST_MCP_SERVER_URL localhost:8000', () => {
+  it('applies defaults: PORT 4000, REQUEST_TIMEOUT_MS 15000, FAST_MCP_SERVER_URL localhost:8000/mcp', () => {
     const { PORT: _p, ...noPort } = ENV;
     const result = parseEnv(noPort);
     if (!result.success) throw new Error(result.report);
     expect(result.config.server.port).toBe(4000);
     expect(result.config.server.requestTimeoutMs).toBe(15_000);
-    expect(result.config.mcp.serverUrl).toBe('http://localhost:8000');
+    expect(result.config.mcp.serverUrl).toBe('http://localhost:8000/mcp');
     expect(result.config.mcp.healthUrl).toBe('http://localhost:8000/health');
   });
 
@@ -223,7 +223,7 @@ describe('dumpSafeConfig', () => {
     }
     // Non-secret values survive.
     expect(dump['server']).toMatchObject({ port: 4000, apiPrefix: '/api/v1' });
-    expect(dump['mcp']).toMatchObject({ serverUrl: 'http://localhost:8000' });
+    expect(dump['mcp']).toMatchObject({ serverUrl: 'http://localhost:8000/mcp' });
   });
 
   it('does not modify the frozen source config', () => {

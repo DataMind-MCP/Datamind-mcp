@@ -36,8 +36,9 @@ export type ErrorCode =
   | 'DATABASE_QUERY_ERROR'
   // ---- upstream MCP / agent ----
   | 'MCP_UPSTREAM_TIMEOUT'
-  | 'MCP_UPSTREAM_UNAVAILABLE'
+  | 'MCP_UNAVAILABLE'
   | 'MCP_TOOL_EXECUTION_FAILED'
+  | 'INVALID_TOOL_RESULT'
   | 'LLM_UPSTREAM_ERROR'
   | 'LLM_UPSTREAM_TIMEOUT'
   | 'AGENT_MAX_STEPS_EXCEEDED'
@@ -305,12 +306,16 @@ export class McpTimeoutError extends AppError {
   }
 }
 
-/** 502: the FastMCP server could not be reached or answered with a transport error. */
+/**
+ * 503: the MCP server cannot be used right now (unreachable, transport error
+ * after retries, or it rejected the Host's service token). Ends the run: the
+ * Host never falls back to demo data silently.
+ */
 export class McpUpstreamUnavailableError extends AppError {
   constructor(cause?: unknown, meta?: Record<string, unknown>) {
     super('The analytics engine is temporarily unavailable', {
-      statusCode: 502,
-      code: 'MCP_UPSTREAM_UNAVAILABLE',
+      statusCode: 503,
+      code: 'MCP_UNAVAILABLE',
       retryAfterSeconds: 5,
       cause,
       ...(meta === undefined ? {} : { meta }),
@@ -326,6 +331,22 @@ export class McpToolExecutionError extends AppError {
       code: 'MCP_TOOL_EXECUTION_FAILED',
       details: { tool: toolName },
       cause,
+      ...(meta === undefined ? {} : { meta }),
+    });
+  }
+}
+
+/**
+ * 502: the tool answered, but its result breaks the contract (wrong shape,
+ * unknown keys, unmasked contact data...). The result is discarded and never
+ * reaches the LLM; the validation issues stay in `meta` (logs only).
+ */
+export class InvalidToolResultError extends AppError {
+  constructor(toolName: string, meta?: Record<string, unknown>) {
+    super(`Tool '${toolName}' returned a result outside the contract`, {
+      statusCode: 502,
+      code: 'INVALID_TOOL_RESULT',
+      details: { tool: toolName },
       ...(meta === undefined ? {} : { meta }),
     });
   }

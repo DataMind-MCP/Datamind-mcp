@@ -34,6 +34,8 @@ import { InternalTokenService } from './infrastructure/security/internal-token.s
 import { AnalyticsAgentOrchestrator } from './application/orchestrator/AnalyticsAgentOrchestrator.js';
 import { LLMProviderFactory } from './infrastructure/llm/LLMProviderFactory.js';
 import { MockMcpClient } from './infrastructure/mcp/MockMcpClient.js';
+import { StreamableHttpMcpClient } from './infrastructure/mcp/StreamableHttpMcpClient.js';
+import type { IMcpClient } from './domain/interfaces/IMcpClient.js';
 import { validateToolArguments } from './infrastructure/security/injection-guard.js';
 import { maskPII, maskUserQuestion } from './infrastructure/security/security.utils.js';
 import { SseStreamRegistry } from './presentation/http/sseStream.js';
@@ -82,12 +84,36 @@ function main(): void {
     logger,
   );
 
-  const healthService = new HealthService([
-    postgresHealthIndicator(pgPool),
-    // Redis down = degraded (per-instance limits), not unready.
-    redisHealthIndicator(redis, false),
-    mcpHealthIndicator(config.mcp.healthUrl, !config.mcp.demoFallbackMode),
-  ]);
+  // Host -> FastMCP service tokens: minted fresh for every MCP HTTP request (60 s TTL).
+  const internalTokens = new InternalTokenService(config.internal.serviceSecret);
+  if (config.internal.usingFallbackSecret) {
+    logger.warn('INTERNAL_SERVICE_SECRET not set; falling back to JWT_ACCESS_SECRET (development only)');
+  }
+
+  // ---- MCP mode (decision: no silent fallback between modes) ----
+  // demo: built-in mock data, every response says meta.demoFallbackMode: true.
+  // live: the real server over Streamable HTTP; if it is down, queries get 503 MCP_UNAVAILABLE.
+  const mcpMode = config.mcp.demoFallbackMode ? 'demo' : 'live';
+  const mcp: IMcpClient = config.mcp.demoFallbackMode
+    ? new MockMcpClient()
+    : new StreamableHttpMcpClient({
+        url: config.mcp.serverUrl,
+        issueToken: (subject, role) => internalTokens.generateInternalMcpToken(subject, role),
+        timeoutMs: config.mcp.timeoutMs,
+        logger,
+      });
+
+  const healthService = new HealthService(
+    [
+      postgresHealthIndicator(pgPool),
+      // Redis down = degraded (per-instance limits), not unready.
+      redisHealthIndicator(redis, false),
+      // The MCP backend in use is critical in both modes (the mock is always up).
+      mcpHealthIndicator(mcp, true),
+    ],
+    undefined,
+    { mcpMode },
+  );
 
   const jwtService = new JwtService({
     accessSecret: config.jwt.accessSecret,
@@ -104,13 +130,6 @@ function main(): void {
   // Compute the dummy hash now so the first unknown-user login is not measurably faster.
   hasher.warmUp().catch((error: unknown) => logger.error({ err: error }, 'argon2 warm-up failed'));
 
-  // Host -> FastMCP service tokens. Consumed by the MCP client in Phase 3; built now so a
-  // bad INTERNAL_SERVICE_SECRET fails at startup rather than on the first tool call.
-  const internalTokens = new InternalTokenService(config.internal.serviceSecret);
-  void internalTokens;
-  if (config.internal.usingFallbackSecret) {
-    logger.warn('INTERNAL_SERVICE_SECRET not set; falling back to JWT_ACCESS_SECRET (development only)');
-  }
 
   // Refresh-token retention cleanup (idempotent; safe on every instance).
   const cleanupTokens = new CleanupExpiredTokensUseCase({
@@ -134,21 +153,18 @@ function main(): void {
   const llm = LLMProviderFactory.create(config.llm);
   const sessions = new PrismaQuerySessionRepository(prisma.client);
   const audit = new PrismaMcpAuditRepository(prisma.client);
-  // The live FastMCP client is not built yet: only demo mode (mock data, labelled as such) answers.
-  const agent = config.mcp.demoFallbackMode
-    ? new AnalyticsAgentOrchestrator({
-        llm,
-        mcp: new MockMcpClient(),
-        audit,
-        guard: validateToolArguments,
-        privacy: { maskQuestion: maskUserQuestion, maskData: maskPII },
-        logger,
-        maxSteps: config.llm.maxAgentSteps,
-        mcpTimeoutMs: config.mcp.timeoutMs,
-      })
-    : undefined;
+  const agent = new AnalyticsAgentOrchestrator({
+    llm,
+    mcp,
+    audit,
+    guard: validateToolArguments,
+    privacy: { maskQuestion: maskUserQuestion, maskData: maskPII },
+    logger,
+    maxSteps: config.llm.maxAgentSteps,
+    mcpTimeoutMs: config.mcp.timeoutMs,
+  });
   logger.info(
-    { llmProvider: llm.provider, llmModel: llm.model, agent: agent ? 'demo (mock MCP data)' : 'disabled (no live MCP client)' },
+    { llmProvider: llm.provider, llmModel: llm.model, mcpMode, mcpUrl: mcpMode === 'live' ? config.mcp.serverUrl : undefined },
     'analytics agent configured',
   );
   const streams = new SseStreamRegistry();
@@ -234,6 +250,8 @@ function main(): void {
     const results = await Promise.allSettled([
       closeRedis(redis),
       prisma.disconnect().finally(() => closePostgres(pgPool)),
+      // Ends the MCP session (DELETE) and the connection; streams were already closed above.
+      mcp.close?.() ?? Promise.resolve(),
     ]);
     memoryStore.dispose();
     for (const result of results) {

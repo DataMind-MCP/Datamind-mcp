@@ -8,6 +8,7 @@ import {
   DatabaseQueryError,
   DatabaseUnavailableError,
   ForbiddenRoleError,
+  InvalidToolResultError,
   LlmTimeoutError,
   LlmUpstreamError,
   McpTimeoutError,
@@ -37,7 +38,8 @@ describe('domain error taxonomy', () => {
     ['TokenReuseDetectedError', new TokenReuseDetectedError(), 401, 'TOKEN_REUSE_DETECTED', true],
     // External & upstream
     ['McpTimeoutError', new McpTimeoutError('predict_churn', 5000), 504, 'MCP_UPSTREAM_TIMEOUT', true],
-    ['McpUpstreamUnavailableError', new McpUpstreamUnavailableError(), 502, 'MCP_UPSTREAM_UNAVAILABLE', true],
+    ['McpUpstreamUnavailableError', new McpUpstreamUnavailableError(), 503, 'MCP_UNAVAILABLE', true],
+    ['InvalidToolResultError', new InvalidToolResultError('predict_churn'), 502, 'INVALID_TOOL_RESULT', true],
     ['McpToolExecutionError', new McpToolExecutionError('predict_churn'), 502, 'MCP_TOOL_EXECUTION_FAILED', true],
     ['LlmUpstreamError', new LlmUpstreamError('openai', { reason: 'http_error', status: 503 }), 502, 'LLM_UPSTREAM_ERROR', true],
     ['LlmTimeoutError', new LlmTimeoutError('groq', 15_000), 504, 'LLM_UPSTREAM_TIMEOUT', true],

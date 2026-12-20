@@ -29,4 +29,6 @@ export type AgentRunResult = StructuredAnalyticsResponse;
 /** LLM + MCP orchestration loop. */
 export interface AnalyticsAgent {
   run(request: AgentRunRequest): Promise<AgentRunResult>;
+  /** Throws (e.g. 503 MCP_UNAVAILABLE) when a run cannot start. Called before any byte is sent. */
+  assertReady?(signal: AbortSignal): Promise<void>;
 }

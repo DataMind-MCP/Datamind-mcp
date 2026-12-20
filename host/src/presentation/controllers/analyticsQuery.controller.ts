@@ -35,7 +35,7 @@ export const createAnalyticsQuery = ({ service, streams }: AnalyticsQueryControl
     const { body } = getValidated(res.locals, analyticsQuerySchemas);
 
     // Throws before any byte is sent: JSON error with the real status.
-    const prepared = await service.prepare(principal, body, { traceId: res.locals.traceId });
+    const prepared = await service.prepare(principal, body, { traceId: res.locals.traceId, signal: res.locals.signal });
 
     if (!wantsEventStream(req)) {
       const result = await service.run(prepared, { signal: res.locals.signal });

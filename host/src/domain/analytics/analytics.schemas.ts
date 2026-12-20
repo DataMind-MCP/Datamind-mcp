@@ -10,7 +10,7 @@
  * outside the contract reaches the LLM or the UI.
  */
 import { z } from 'zod';
-import { InvalidToolArgumentsError, McpToolExecutionError, type ValidationIssue } from '../errors/AppError.js';
+import { InvalidToolArgumentsError, InvalidToolResultError, type ValidationIssue } from '../errors/AppError.js';
 import { isMcpToolName, type McpToolName } from '../policies/rbac.policy.js';
 import { LLM_PROVIDERS } from './llmProviders.js';
 
@@ -323,11 +323,17 @@ export function parseToolArguments<T extends McpToolName>(tool: T, args: unknown
   return parsed.data as McpToolArguments[T];
 }
 
-/** Strictly parse a tool result. A contract violation is a tool failure (502), with issues kept in `meta`. */
+/** Field-level issues of a tool result against the contract (empty when valid). Used by contract:verify. */
+export function toolResultIssues(tool: McpToolName, output: unknown): ValidationIssue[] {
+  const parsed = (TOOL_RESULT_SCHEMAS[tool] as z.ZodType).safeParse(output);
+  return parsed.success ? [] : toIssues(parsed.error);
+}
+
+/** Strictly parse a tool result. A contract violation is INVALID_TOOL_RESULT (502), with issues kept in `meta`. */
 export function parseToolResult<T extends McpToolName>(tool: T, output: unknown): McpToolResults[T] {
   const parsed = (TOOL_RESULT_SCHEMAS[tool] as z.ZodType).safeParse(output);
   if (!parsed.success) {
-    throw new McpToolExecutionError(tool, { reason: 'result_contract_violation', issues: toIssues(parsed.error).slice(0, 20) });
+    throw new InvalidToolResultError(tool, { reason: 'result_contract_violation', issues: toIssues(parsed.error).slice(0, 20) });
   }
   return parsed.data as McpToolResults[T];
 }

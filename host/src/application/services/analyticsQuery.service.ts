@@ -1,11 +1,6 @@
 import type { AgentEvent } from '../../domain/analytics/agentEvents.js';
 import type { Principal } from '../../domain/entities/principal.js';
-import {
-  AgentDeadlineExceededError,
-  ForbiddenRoleError,
-  NotImplementedError,
-  isAppError,
-} from '../../domain/errors/AppError.js';
+import { AgentDeadlineExceededError, ForbiddenRoleError, isAppError } from '../../domain/errors/AppError.js';
 import type { IQuerySessionRepository, QuerySessionOutcome } from '../../domain/interfaces/IQuerySessionRepository.js';
 import { allowedToolsFor, assertCanInvokeTool, type McpToolName } from '../../domain/policies/rbac.policy.js';
 import type { AnalyticsQueryInput } from '../dto/analyticsQuery.dto.js';
@@ -20,8 +15,8 @@ export interface AnalyticsQueryLimits extends SemanticLimits {
 
 export interface AnalyticsQueryServiceDependencies {
   readonly limits: AnalyticsQueryLimits;
-  /** undefined until an agent is wired: the endpoint answers 501. */
-  readonly agent: AnalyticsAgent | undefined;
+  /** Always wired: demo mode (mock MCP) or live mode (real MCP). There is no 501 path. */
+  readonly agent: AnalyticsAgent;
   /** Session tracking (running -> completed/failed/aborted). Optional in tests. */
   readonly sessions?: IQuerySessionRepository;
   readonly logger?: LoggerPort;
@@ -74,13 +69,12 @@ export class AnalyticsQueryService {
   async prepare(
     principal: Principal,
     query: AnalyticsQueryInput,
-    context: { readonly traceId: string },
+    context: { readonly traceId: string; readonly signal?: AbortSignal },
   ): Promise<PreparedAnalyticsQuery> {
     validateAnalyticsQuery(query, this.deps.limits);
     const allowedTools = this.resolveTools(principal, query.tools);
-    if (!this.deps.agent) {
-      throw new NotImplementedError('The analytics agent is not enabled yet', { allowedTools });
-    }
+    // Live mode: an unhealthy MCP server is a JSON 503 here, before the stream opens.
+    await this.deps.agent.assertReady?.(context.signal ?? new AbortController().signal);
     const deadlineAt = this.now() + this.deps.limits.agentTimeoutMs;
     // The repository masks the question; the raw text is never stored.
     const session = await this.deps.sessions?.start({ userId: principal.userId, title: query.prompt });
@@ -95,9 +89,7 @@ export class AnalyticsQueryService {
   }
 
   async run(prepared: PreparedAnalyticsQuery, context: RunContext): Promise<AgentRunResult> {
-    const agent = this.deps.agent;
-    if (!agent) throw new NotImplementedError('The analytics agent is not enabled yet');
-
+    const { agent } = this.deps;
     const timeoutMs = this.deps.limits.agentTimeoutMs;
     const deadline = new AbortController();
     const timer = setTimeout(

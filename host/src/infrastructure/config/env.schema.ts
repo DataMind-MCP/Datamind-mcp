@@ -9,7 +9,8 @@ import { LLM_PROVIDERS, requiresApiKey } from '../../domain/analytics/llmProvide
 
 const DURATION_RE = /^\d+(ms|s|m|h|d)$/;
 
-export const DEFAULT_FAST_MCP_SERVER_URL = 'http://localhost:8000';
+/** Streamable HTTP endpoint of the FastMCP server (the older /sse transport is not supported). */
+export const DEFAULT_FAST_MCP_SERVER_URL = 'http://localhost:8000/mcp';
 
 const intFromEnv = (min: number, max: number) => z.coerce.number().int().min(min).max(max);
 
