@@ -1,0 +1,16 @@
+# Line endings: the repository stores LF for every text file (it already does).
+# Checking out LF on every OS stops tools that write LF (Prisma, npm, formatters)
+# from showing files as modified on Windows, where core.autocrlf=true would use CRLF.
+* text=auto eol=lf
+
+# Never touch binary files.
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.pdf  binary
+*.zip  binary
+*.joblib binary
+*.pkl  binary
+*.h5   binary
