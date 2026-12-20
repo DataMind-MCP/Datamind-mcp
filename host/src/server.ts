@@ -4,7 +4,9 @@
  * The only file that reads the environment, opens connections and listens.
  */
 import { createServer, type Server } from 'node:http';
+import { AnalyticsInfoService } from './application/services/analyticsInfo.service.js';
 import { AnalyticsQueryService } from './application/services/analyticsQuery.service.js';
+import { MAX_QUESTION_CHARS } from './presentation/validators/schemas/analyticsQuery.schema.js';
 import { HealthService } from './application/services/health.service.js';
 import { createApp } from './app.js';
 import { JwtService } from './infrastructure/security/jwt.service.js';
@@ -182,6 +184,17 @@ function main(): void {
       sessions,
       logger,
     }),
+    analyticsInfoService: new AnalyticsInfoService(
+      {
+        mode: mcpMode,
+        llmProvider: llm.provider,
+        maxQuestionChars: MAX_QUESTION_CHARS,
+        maxQuestionTokens: config.llm.maxPromptTokens,
+        maxAgentSteps: config.llm.maxAgentSteps,
+        streamTimeoutMs: config.server.agentStreamTimeoutMs,
+      },
+      sessions,
+    ),
     auth: {
       login: new LoginUseCase({ users, tokens, hasher, tokenService: jwtService, hashToken, logger }),
       refresh: new RefreshTokenUseCase({ users, tokens, tokenService: jwtService, hashToken, timingSafeCompare, logger }),

@@ -3,6 +3,7 @@ import { Writable } from 'node:stream';
 import type { HealthIndicator } from '../src/application/ports/health.port.js';
 import type { RateLimitStore } from '../src/application/ports/rateLimit.port.js';
 import type { AnalyticsAgent, AgentRunResult } from '../src/application/ports/agent.port.js';
+import { AnalyticsInfoService } from '../src/application/services/analyticsInfo.service.js';
 import { AnalyticsQueryService } from '../src/application/services/analyticsQuery.service.js';
 import { HealthService } from '../src/application/services/health.service.js';
 import { createApp } from '../src/app.js';
@@ -126,6 +127,17 @@ export function buildTestApp(options: TestAppOptions = {}) {
     healthService,
     tokenVerifier: tokenService,
     analyticsQueryService,
+    analyticsInfoService: new AnalyticsInfoService(
+      {
+        mode: 'demo',
+        llmProvider: 'local-rule',
+        maxQuestionChars: 8_000,
+        maxQuestionTokens: config.llm.maxPromptTokens,
+        maxAgentSteps: config.llm.maxAgentSteps,
+        streamTimeoutMs: config.server.agentStreamTimeoutMs,
+      },
+      sessions,
+    ),
     auth: {
       login: new LoginUseCase({ users, tokens, hasher, tokenService, hashToken, logger }),
       refresh: new RefreshTokenUseCase({

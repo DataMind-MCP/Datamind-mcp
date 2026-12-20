@@ -8,9 +8,12 @@ import { isoDate, safeText } from '../validateRequest.js';
  * so the same rules apply to any future transport (WebSocket, queue, CLI).
  * The bounds here are generous outer walls that stop absurd payloads early.
  */
+/** Hard cap on the question length (characters); the token budget is checked separately. */
+export const MAX_QUESTION_CHARS = 8_000;
+
 export const analyticsQuerySchemas = {
   body: z.strictObject({
-    prompt: safeText(8_000),
+    prompt: safeText(MAX_QUESTION_CHARS),
     dateRange: z.strictObject({ startDate: isoDate, endDate: isoDate }).optional(),
     limit: z.number().int().optional(),
     tools: z

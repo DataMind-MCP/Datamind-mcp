@@ -1,7 +1,9 @@
 import {
+  MAX_SESSION_PAGE_SIZE,
   MAX_SESSION_TITLE_CHARS,
   type IQuerySessionRepository,
   type QuerySessionOutcome,
+  type QuerySessionPage,
   type QuerySessionRecord,
   type QuerySessionStatus,
 } from '../domain/interfaces/IQuerySessionRepository.js';
@@ -49,6 +51,28 @@ export class PrismaQuerySessionRepository implements IQuerySessionRepository {
       data: { userId: input.userId, title: toSessionTitle(input.title), status: 'RUNNING' },
     });
     return toDomain(row);
+  }
+
+  async listForUser(userId: string, page: { readonly limit: number; readonly cursor?: string }): Promise<QuerySessionPage> {
+    const limit = Math.min(Math.max(1, Math.trunc(page.limit)), MAX_SESSION_PAGE_SIZE);
+    // Keyset pagination on (createdAt, id): stable while new sessions are being added.
+    // The cursor row must belong to the same user, otherwise it is ignored (no cross-user probing).
+    const anchor = page.cursor
+      ? await this.prisma.querySession.findFirst({ where: { id: page.cursor, userId }, select: { id: true, createdAt: true } })
+      : null;
+    const rows = await this.prisma.querySession.findMany({
+      where: {
+        userId,
+        ...(anchor
+          ? { OR: [{ createdAt: { lt: anchor.createdAt } }, { createdAt: anchor.createdAt, id: { lt: anchor.id } }] }
+          : {}),
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+    });
+    const items = rows.slice(0, limit).map(toDomain);
+    const last = items.at(-1);
+    return rows.length > limit && last ? { items, nextCursor: last.id } : { items };
   }
 
   async finish(id: string, outcome: QuerySessionOutcome): Promise<void> {
