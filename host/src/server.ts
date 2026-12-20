@@ -180,7 +180,11 @@ function main(): void {
     healthService,
     tokenVerifier: jwtService,
     analyticsQueryService: new AnalyticsQueryService({
-      limits: { maxPromptTokens: config.llm.maxPromptTokens, agentTimeoutMs: config.server.agentStreamTimeoutMs },
+      limits: {
+        maxPromptTokens: config.llm.maxPromptTokens,
+        agentTimeoutMs: config.server.agentStreamTimeoutMs,
+        maxConcurrentPerUser: config.llm.maxConcurrentQueriesPerUser,
+      },
       agent,
       sessions,
       logger,

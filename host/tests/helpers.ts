@@ -114,7 +114,11 @@ export function buildTestApp(options: TestAppOptions = {}) {
   const streams = new SseStreamRegistry();
   const audit = new InMemoryAuditRepository();
   const analyticsQueryService = new AnalyticsQueryService({
-    limits: { maxPromptTokens: config.llm.maxPromptTokens, agentTimeoutMs: config.server.agentStreamTimeoutMs },
+    limits: {
+      maxPromptTokens: config.llm.maxPromptTokens,
+      agentTimeoutMs: config.server.agentStreamTimeoutMs,
+      maxConcurrentPerUser: config.llm.maxConcurrentQueriesPerUser,
+    },
     // Default: the real agent in demo mode (offline rule engine + mock MCP data), as server.ts wires it.
     agent: options.agent ?? demoAgent(audit),
     sessions,
@@ -162,7 +166,7 @@ export function buildTestApp(options: TestAppOptions = {}) {
     return isActive ? user : ((await users.updateStatus(user.id, false)) ?? user);
   };
 
-  return { app, config, healthService, store, inflight, users, tokens, tokenService, addUser, sessions, streams, audit };
+  return { app, config, healthService, store, inflight, users, tokens, tokenService, addUser, sessions, streams, audit, analyticsQueryService };
 }
 
 /** The orchestrator with the offline rule engine and mock MCP data (no network, deterministic). */

@@ -118,6 +118,8 @@ export const envSchema = z
     LLM_TIMEOUT_MS: intFromEnv(1_000, 120_000).default(15_000),
     MAX_AGENT_STEPS: intFromEnv(1, 6).default(4),
     MAX_PROMPT_TOKENS: intFromEnv(50, 32_000).default(1000),
+    // Agent runs one user may have in flight at once, per process (streams and JSON alike).
+    MAX_CONCURRENT_QUERIES_PER_USER: intFromEnv(1, 20).default(2),
   })
   .superRefine((env, ctx) => {
     const issue = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });

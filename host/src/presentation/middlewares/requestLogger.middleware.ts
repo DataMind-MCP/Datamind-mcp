@@ -3,9 +3,19 @@ import { randomUUID } from 'node:crypto';
 import type { RequestHandler } from 'express';
 import { pinoHttp } from 'pino-http';
 import type { Logger } from '../../infrastructure/logging/logger.js';
+import { maskPIIInText, redactSecretsInText } from '../../infrastructure/security/security.utils.js';
 import { CORRELATION_HEADER } from './correlationId.middleware.js';
 
 const isProbe = (url: string | undefined): boolean => url !== undefined && url.includes('/health/');
+
+/** Percent-decode so "%40" is seen as "@" by the masking; malformed escapes are kept as is. */
+const decodeSafely = (url: string): string => {
+  try {
+    return decodeURIComponent(url);
+  } catch {
+    return url;
+  }
+};
 
 /**
  * One structured access-log line per request, bound to the trace id.
@@ -29,7 +39,8 @@ export function requestLoggerMiddleware(logger: Logger): RequestHandler {
     serializers: {
       req: (req: { method?: string; url?: string; remoteAddress?: string; headers?: Record<string, unknown> }) => ({
         method: req.method,
-        url: req.url,
+        // The URL is user-controlled (query strings): mask PII and credentials, cap the length.
+        url: req.url === undefined ? undefined : maskPIIInText(redactSecretsInText(decodeSafely(req.url))).slice(0, 512),
         remoteAddress: req.remoteAddress,
         userAgent: req.headers?.['user-agent'],
       }),

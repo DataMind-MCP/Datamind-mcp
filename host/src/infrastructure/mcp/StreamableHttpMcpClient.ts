@@ -53,7 +53,7 @@ import {
 } from '../../domain/interfaces/IMcpClient.js';
 import { MCP_TOOLS, isMcpToolName, type McpToolName, type Role } from '../../domain/policies/rbac.policy.js';
 import type { LoggerPort } from '../../application/ports/logger.port.js';
-import { redactSecretsInText } from '../security/security.utils.js';
+import { maskPIIInText, redactSecretsInText } from '../security/security.utils.js';
 
 /** Identity used for connection-level requests that do not belong to a user. */
 export const HOST_SERVICE_SUBJECT = 'datamind-host';
@@ -120,7 +120,7 @@ const NETWORK_CODES = new Set([
 
 const round2 = (value: number): number => Math.round(value * 100) / 100;
 const upstreamText = (value: unknown): string =>
-  redactSecretsInText(value instanceof Error ? value.message : String(value)).slice(0, MAX_UPSTREAM_MESSAGE_CHARS);
+  maskPIIInText(redactSecretsInText(value instanceof Error ? value.message : String(value))).slice(0, MAX_UPSTREAM_MESSAGE_CHARS);
 
 /**
  * A fetch/socket failure. undici nests the system error (ECONNREFUSED...) in

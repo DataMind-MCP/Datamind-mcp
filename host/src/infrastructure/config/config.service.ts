@@ -85,6 +85,7 @@ const toConfig = (env: RawEnv) => {
       timeoutMs: env.LLM_TIMEOUT_MS,
       maxAgentSteps: env.MAX_AGENT_STEPS,
       maxPromptTokens: env.MAX_PROMPT_TOKENS,
+      maxConcurrentQueriesPerUser: env.MAX_CONCURRENT_QUERIES_PER_USER,
     },
   };
 };

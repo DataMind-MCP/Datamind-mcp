@@ -44,6 +44,7 @@ export type ErrorCode =
   | 'AGENT_MAX_STEPS_EXCEEDED'
   | 'AGENT_DEADLINE_EXCEEDED'
   | 'AUDIT_UNAVAILABLE'
+  | 'CONCURRENT_QUERY_LIMIT'
   // ---- generic ----
   | 'NOT_IMPLEMENTED'
   | 'SERVICE_UNAVAILABLE'
@@ -450,6 +451,22 @@ export class AuditUnavailableError extends AppError {
       statusCode: 503,
       code: 'AUDIT_UNAVAILABLE',
       retryAfterSeconds: 5,
+    });
+  }
+}
+
+/**
+ * 429: the user already has the maximum number of analytics questions running
+ * (MAX_CONCURRENT_QUERIES_PER_USER). Checked before the stream opens, so it is
+ * a JSON response. Per process: with several instances the total is N x limit.
+ */
+export class ConcurrentQueryLimitError extends AppError {
+  constructor(limit: number) {
+    super(`You already have ${limit} question(s) running; wait for one to finish`, {
+      statusCode: 429,
+      code: 'CONCURRENT_QUERY_LIMIT',
+      details: { limit },
+      retryAfterSeconds: 2,
     });
   }
 }
