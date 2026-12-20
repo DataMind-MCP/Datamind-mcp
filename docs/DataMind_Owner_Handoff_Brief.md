@@ -109,6 +109,10 @@ Severity: 🔴 CRITICAL (can sink the project or make results meaningless), 🟠
 | R17 | **Hygiene gaps:** commits made directly to `main` (several named "testing"), no branch protection, seed credentials stored in a local file, an old unpushed local commit that deletes `host/` and `server/` (must never be pushed), several stale merged branches. | Never push `feature/project-foundation`. Use PRs. Suggest branch protection to the owner. Do not commit the seed credentials file or `.env`. |
 | R18 | **Environment gaps on the owner's laptop:** Docker not installed, Redis not running, `psql` not on PATH. | Do not assume Docker or Redis exist locally. Tests must pass without them. Docker work (Phase C) may need the owner to install Docker first. |
 | R19 | **CI tests only Node 24.x** while `engines` says `>=22`; `@types/node` is still 20.x. | Note it; do not silently change versions without a separate PR. |
+| R20 | **No email/phone lookup in the tool contract** (added 2026-12-20). The Host can pass a user-typed email to MCP through a controlled path, but no tool accepts one. | Agree an exact-match lookup field with the teammate (contract change, R2) before promising "churn for john@acme.com". |
+| R21 | **The figure check matches numbers without context** (added 2026-12-20). An invented figure passes if the same number appears anywhere in the data (measured: 2 of 10 invented sentences). | Keep `[unverified]` visible in the UI; do not describe the check as proof of correctness in the report. |
+| R22 | **Prisma 7.10.1 depends on `effect` with a high-severity ReDoS advisory** (added 2026-12-20). `npm audit` only offers a downgrade to Prisma 6. | Track a Prisma 7 patch release; do not downgrade silently. |
+| R23 | **Concurrency limits are per process** (added 2026-12-20). The concurrent-question limit, and rate limits while Redis is down, multiply with the number of instances. | Keep one instance for the demo, or move the counters to Redis before scaling out. |
 
 ### How to use this register
 - Mention every risk you touch (mitigated, partly mitigated, or untouched) in your report-back.
