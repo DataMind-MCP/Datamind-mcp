@@ -40,7 +40,10 @@ const record = (name: string, ok: boolean, detail: string): boolean => {
   return ok;
 };
 
-/** Replace secrets and volatile ids so samples are safe to commit and stable to read. */
+/** Keys whose values are credentials (tokenType and accessTokenExpiresAt are not). */
+const SECRET_KEYS = /^(accessToken|refreshToken|token|password|secret|cookie|authorization|apiKey)$/i;
+
+/** Replace secrets, machine names and volatile ids so samples are safe to commit and stable to read. */
 function redact(value: unknown): unknown {
   if (typeof value === 'string') {
     return value.replace(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g, '<jwt>').replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '<uuid>');
@@ -48,7 +51,7 @@ function redact(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(redact);
   if (value && typeof value === 'object') {
     return Object.fromEntries(
-      Object.entries(value).map(([key, child]) => [key, /token|cookie|password|secret/i.test(key) ? '<redacted>' : redact(child)]),
+      Object.entries(value).map(([key, child]) => [key, SECRET_KEYS.test(key) ? '<redacted>' : key === 'instanceId' ? '<instance-id>' : redact(child)]),
     );
   }
   return value;

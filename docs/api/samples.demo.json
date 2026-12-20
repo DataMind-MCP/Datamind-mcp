@@ -1,0 +1,298 @@
+{
+  "capturedAt": "2026-12-20T13:13:07.338Z",
+  "base": "http://localhost:4100/api/v1",
+  "question": "Total monthly spend for enterprise customers",
+  "samples": {
+    "GET /health/ready": {
+      "success": true,
+      "data": {
+        "status": "ready",
+        "components": {
+          "postgres": {
+            "status": "up",
+            "critical": true,
+            "latencyMs": 93
+          },
+          "redis": {
+            "status": "down",
+            "critical": false,
+            "latencyMs": 1,
+            "error": "status=reconnecting"
+          },
+          "mcp_server": {
+            "status": "up",
+            "critical": true,
+            "latencyMs": 0
+          }
+        },
+        "info": {
+          "mcpMode": "demo"
+        }
+      },
+      "meta": {
+        "traceId": "<uuid>",
+        "instanceId": "<instance-id>",
+        "timestamp": "2026-12-20T13:13:06.562Z"
+      },
+      "error": null
+    },
+    "POST /auth/login": {
+      "success": true,
+      "data": {
+        "user": {
+          "id": "<uuid>",
+          "email": "viewer@datamind.com",
+          "role": "VIEWER"
+        },
+        "accessToken": "<redacted>",
+        "tokenType": "Bearer",
+        "accessTokenExpiresAt": "2026-12-20T13:28:07.000Z"
+      },
+      "meta": {
+        "traceId": "<uuid>",
+        "instanceId": "<instance-id>",
+        "timestamp": "2026-12-20T13:13:07.112Z"
+      },
+      "error": null
+    },
+    "GET /auth/me": {
+      "success": true,
+      "data": {
+        "user": {
+          "id": "<uuid>",
+          "email": "viewer@datamind.com",
+          "role": "VIEWER"
+        }
+      },
+      "meta": {
+        "traceId": "<uuid>",
+        "instanceId": "<instance-id>",
+        "timestamp": "2026-12-20T13:13:07.121Z"
+      },
+      "error": null
+    },
+    "GET /analytics/capabilities": {
+      "success": true,
+      "data": {
+        "role": "VIEWER",
+        "allowedTools": [
+          "get_customer_metrics",
+          "retrieve_domain_context"
+        ],
+        "mode": "demo",
+        "demoFallbackMode": true,
+        "llmProvider": "local-rule",
+        "contractVersion": "1.1.0",
+        "limits": {
+          "maxQuestionChars": 8000,
+          "maxQuestionTokens": 1000,
+          "maxAgentSteps": 4,
+          "streamTimeoutMs": 90000,
+          "maxRows": 50,
+          "maxDateRangeDays": 365
+        }
+      },
+      "meta": {
+        "traceId": "<uuid>",
+        "instanceId": "<instance-id>",
+        "timestamp": "2026-12-20T13:13:07.124Z"
+      },
+      "error": null
+    },
+    "POST /analytics/query (SSE frames)": [
+      {
+        "event": "progress",
+        "data": {
+          "stage": "started"
+        }
+      },
+      {
+        "event": "progress",
+        "data": {
+          "stage": "tools_discovered",
+          "tools": [
+            "get_customer_metrics",
+            "retrieve_domain_context"
+          ]
+        }
+      },
+      {
+        "event": "progress",
+        "data": {
+          "stage": "thinking",
+          "step": 1
+        }
+      },
+      {
+        "event": "tool",
+        "data": {
+          "step": 1,
+          "tool": "get_customer_metrics",
+          "status": "success",
+          "durationMs": 51,
+          "summary": "5 customers returned"
+        }
+      },
+      {
+        "event": "progress",
+        "data": {
+          "stage": "thinking",
+          "step": 2
+        }
+      },
+      {
+        "event": "progress",
+        "data": {
+          "stage": "answering",
+          "step": 2
+        }
+      },
+      {
+        "event": "result",
+        "data": {
+          "summary": "Found 5 customers (enterprise) with total monthly spend of 36,900 (average 7,380).",
+          "tableData": {
+            "columns": [
+              {
+                "key": "customer_id",
+                "label": "Customer"
+              },
+              {
+                "key": "company_name",
+                "label": "Company"
+              },
+              {
+                "key": "plan_tier",
+                "label": "Plan"
+              },
+              {
+                "key": "region",
+                "label": "Region"
+              },
+              {
+                "key": "status",
+                "label": "Status"
+              },
+              {
+                "key": "churn_risk",
+                "label": "Churn risk"
+              },
+              {
+                "key": "monthly_spend",
+                "label": "Monthly spend"
+              },
+              {
+                "key": "usage_score",
+                "label": "Usage score"
+              },
+              {
+                "key": "last_login_days",
+                "label": "Days since last login"
+              }
+            ],
+            "rows": [
+              {
+                "customer_id": "CUST-0001",
+                "company_name": "Northwind Analytics",
+                "plan_tier": "enterprise",
+                "region": "north_america",
+                "status": "active",
+                "churn_risk": "low",
+                "monthly_spend": 8400,
+                "usage_score": 88,
+                "last_login_days": 1
+              },
+              {
+                "customer_id": "CUST-0002",
+                "company_name": "Bluepeak Health",
+                "plan_tier": "enterprise",
+                "region": "europe",
+                "status": "at_risk",
+                "churn_risk": "high",
+                "monthly_spend": 6100,
+                "usage_score": 31,
+                "last_login_days": 34
+              },
+              {
+                "customer_id": "CUST-0006",
+                "company_name": "Ironbridge Manufacturing",
+                "plan_tier": "enterprise",
+                "region": "middle_east",
+                "status": "active",
+                "churn_risk": "low",
+                "monthly_spend": 9900,
+                "usage_score": 81,
+                "last_login_days": 2
+              },
+              {
+                "customer_id": "CUST-0007",
+                "company_name": "Quantia Pay",
+                "plan_tier": "enterprise",
+                "region": "europe",
+                "status": "at_risk",
+                "churn_risk": "high",
+                "monthly_spend": 5200,
+                "usage_score": 42,
+                "last_login_days": 27
+              },
+              {
+                "customer_id": "CUST-0011",
+                "company_name": "Orbit Logistics",
+                "plan_tier": "enterprise",
+                "region": "apac",
+                "status": "at_risk",
+                "churn_risk": "medium",
+                "monthly_spend": 7300,
+                "usage_score": 47,
+                "last_login_days": 18
+              }
+            ]
+          },
+          "chartConfig": {
+            "type": "bar",
+            "title": "Monthly spend by customer",
+            "xKey": "company_name",
+            "yKeys": [
+              "monthly_spend"
+            ]
+          },
+          "executionTrace": [
+            {
+              "step": 1,
+              "tool": "get_customer_metrics",
+              "status": "success",
+              "durationMs": 51,
+              "summary": "5 customers returned"
+            }
+          ],
+          "meta": {
+            "demoFallbackMode": true,
+            "llmProvider": "local-rule"
+          }
+        }
+      }
+    ],
+    "GET /analytics/sessions?limit=5": {
+      "success": true,
+      "data": {
+        "items": [
+          {
+            "id": "<uuid>",
+            "question": "Total monthly spend for enterprise customers",
+            "status": "completed",
+            "errorCode": null,
+            "createdAt": "2026-12-20T13:13:07.135Z",
+            "finishedAt": "2026-12-20T13:13:07.307Z"
+          }
+        ],
+        "nextCursor": null
+      },
+      "meta": {
+        "traceId": "<uuid>",
+        "instanceId": "<instance-id>",
+        "timestamp": "2026-12-20T13:13:07.337Z"
+      },
+      "error": null
+    }
+  }
+}
