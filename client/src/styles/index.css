@@ -1,0 +1,98 @@
+@import 'tailwindcss';
+@import './tokens.css';
+
+/* `dark:` utilities follow <html data-theme="dark">, not only the OS setting. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/*
+ * Theme scales. Tailwind's default colour palette is removed so components can
+ * only use the design tokens; spacing, type, radius and fonts are set here.
+ */
+@theme {
+  --color-*: initial;
+
+  /* 4 px spacing grid: p-1 = 4px, p-2 = 8px, p-4 = 16px ... */
+  --spacing: 0.25rem;
+
+  /* Type scale (rem, with matching line heights). */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 2.25rem;
+
+  /* System fonts only: no font downloads, nothing to allow in the CSP. */
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-full: 9999px;
+
+  --container-content: 72rem;
+}
+
+/* Colour and elevation come from tokens.css and change with the theme. */
+@theme inline {
+  --color-canvas: var(--dm-color-canvas);
+  --color-surface: var(--dm-color-surface);
+  --color-surface-muted: var(--dm-color-surface-muted);
+  --color-line: var(--dm-color-line);
+  --color-line-strong: var(--dm-color-line-strong);
+  --color-fg: var(--dm-color-fg);
+  --color-fg-muted: var(--dm-color-fg-muted);
+  --color-primary: var(--dm-color-primary);
+  --color-primary-hover: var(--dm-color-primary-hover);
+  --color-on-primary: var(--dm-color-on-primary);
+  --color-focus: var(--dm-color-focus);
+  --color-success: var(--dm-color-success);
+  --color-success-surface: var(--dm-color-success-surface);
+  --color-warning: var(--dm-color-warning);
+  --color-warning-surface: var(--dm-color-warning-surface);
+  --color-danger: var(--dm-color-danger);
+  --color-danger-surface: var(--dm-color-danger-surface);
+  --color-info: var(--dm-color-info);
+  --color-info-surface: var(--dm-color-info-surface);
+
+  --shadow-sm: var(--dm-shadow-sm);
+  --shadow-md: var(--dm-shadow-md);
+  --shadow-lg: var(--dm-shadow-lg);
+}
+
+@layer base {
+  html {
+    @apply bg-canvas font-sans text-fg antialiased;
+  }
+
+  body {
+    @apply min-h-screen;
+  }
+
+  /* One visible focus style for every focusable element (WCAG 2.4.7). */
+  :focus-visible {
+    outline: 2px solid var(--dm-color-focus);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

@@ -1,0 +1,70 @@
+/*
+ * DataMind design tokens: the single source for colour and elevation.
+ * Components use them through Tailwind utilities (index.css maps them with
+ * `@theme inline`), e.g. `bg-surface text-fg border-line shadow-md`.
+ *
+ * Contrast rules (checked by tokens.test.ts for both themes):
+ *   text tokens on every background  >= 4.5:1 (WCAG AA, normal text)
+ *   status colour on its surface     >= 4.5:1
+ *   line-strong and focus on surfaces >= 3:1  (WCAG 1.4.11, UI components)
+ *
+ * The theme is set on <html data-theme="light|dark"> before first paint by
+ * public/theme-init.js, then kept in sync by src/lib/theme.ts.
+ */
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  --dm-color-canvas: #f8fafc;
+  --dm-color-surface: #ffffff;
+  --dm-color-surface-muted: #f1f5f9;
+  --dm-color-line: #e2e8f0;
+  --dm-color-line-strong: #64748b;
+  --dm-color-fg: #0f172a;
+  --dm-color-fg-muted: #475569;
+  --dm-color-primary: #1d4ed8;
+  --dm-color-primary-hover: #1e40af;
+  --dm-color-on-primary: #ffffff;
+  --dm-color-focus: #2563eb;
+  --dm-color-success: #15803d;
+  --dm-color-success-surface: #f0fdf4;
+  --dm-color-warning: #854d0e;
+  --dm-color-warning-surface: #fefce8;
+  --dm-color-danger: #b91c1c;
+  --dm-color-danger-surface: #fef2f2;
+  --dm-color-info: #0369a1;
+  --dm-color-info-surface: #f0f9ff;
+
+  --dm-shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.06);
+  --dm-shadow-md: 0 4px 8px -2px rgb(15 23 42 / 0.1), 0 2px 4px -2px rgb(15 23 42 / 0.06);
+  --dm-shadow-lg: 0 12px 24px -6px rgb(15 23 42 / 0.14), 0 4px 8px -4px rgb(15 23 42 / 0.08);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --dm-color-canvas: #020617;
+  --dm-color-surface: #0f172a;
+  --dm-color-surface-muted: #1e293b;
+  --dm-color-line: #334155;
+  --dm-color-line-strong: #94a3b8;
+  --dm-color-fg: #f1f5f9;
+  --dm-color-fg-muted: #94a3b8;
+  --dm-color-primary: #60a5fa;
+  --dm-color-primary-hover: #93c5fd;
+  --dm-color-on-primary: #0f172a;
+  --dm-color-focus: #93c5fd;
+  --dm-color-success: #4ade80;
+  --dm-color-success-surface: #052e16;
+  --dm-color-warning: #facc15;
+  --dm-color-warning-surface: #422006;
+  --dm-color-danger: #f87171;
+  --dm-color-danger-surface: #450a0a;
+  --dm-color-info: #38bdf8;
+  --dm-color-info-surface: #082f49;
+
+  --dm-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.5);
+  --dm-shadow-md: 0 4px 8px -2px rgb(0 0 0 / 0.55), 0 2px 4px -2px rgb(0 0 0 / 0.4);
+  --dm-shadow-lg: 0 12px 24px -6px rgb(0 0 0 / 0.6), 0 4px 8px -4px rgb(0 0 0 / 0.45);
+}

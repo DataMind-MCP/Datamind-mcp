@@ -4,6 +4,7 @@ import { App } from './app/App';
 import { ConfigErrorScreen } from './app/ConfigErrorScreen';
 import { ConfigError } from './config/env';
 import { getEnv } from './config/runtime';
+import './styles/index.css';
 
 const container = document.getElementById('root');
 if (!container) throw new Error('index.html is missing the #root element');

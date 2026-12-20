@@ -77,6 +77,12 @@ export default defineConfig(
     languageOptions: { globals: globals.browser },
   },
 
+  // Tests may inspect web storage, e.g. to prove that no token was written there.
+  {
+    files: ['src/**/*.test.{ts,tsx}', 'src/test/**/*.{ts,tsx}'],
+    rules: { 'no-restricted-globals': 'off', 'no-restricted-properties': 'off' },
+  },
+
   // Node-side config, build helpers and end-to-end tests.
   {
     files: ['*.config.ts', 'config/**/*.ts', 'e2e/**/*.ts'],
@@ -88,6 +94,12 @@ export default defineConfig(
     files: ['**/*.js'],
     extends: [tseslint.configs.disableTypeChecked],
     languageOptions: { globals: globals.node },
+  },
+
+  // Classic scripts served as-is from public/ (run in the browser before the bundle).
+  {
+    files: ['public/**/*.js'],
+    languageOptions: { globals: globals.browser, sourceType: 'script' },
   },
 
   // Must stay last: turns off style rules that Prettier owns.

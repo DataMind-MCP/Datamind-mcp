@@ -10,5 +10,7 @@ export default defineConfig({
     restoreMocks: true,
     unstubEnvs: true,
     unstubGlobals: true,
+    // tokens.test.ts reads tokens.css with ?raw; other CSS stays stubbed.
+    css: { include: [/tokens\.css/] },
   },
 });
