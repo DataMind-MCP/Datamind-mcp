@@ -1,0 +1,6 @@
+# Build and test output (node_modules/, dist/ and coverage/ are ignored at the repo root)
+.vite/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
