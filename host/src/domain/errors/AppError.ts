@@ -43,6 +43,7 @@ export type ErrorCode =
   | 'LLM_UPSTREAM_TIMEOUT'
   | 'AGENT_MAX_STEPS_EXCEEDED'
   | 'AGENT_DEADLINE_EXCEEDED'
+  | 'AUDIT_UNAVAILABLE'
   // ---- generic ----
   | 'NOT_IMPLEMENTED'
   | 'SERVICE_UNAVAILABLE'
@@ -435,6 +436,20 @@ export class AgentDeadlineExceededError extends AppError {
       statusCode: 504,
       code: 'AGENT_DEADLINE_EXCEEDED',
       details: { timeoutMs },
+    });
+  }
+}
+
+/**
+ * 503: the audit log could not be written and AUDIT_STRICT is on, so the tool
+ * result is withheld and the run stops. Transient: the client may retry.
+ */
+export class AuditUnavailableError extends AppError {
+  constructor() {
+    super('The request could not be recorded in the audit log; please retry', {
+      statusCode: 503,
+      code: 'AUDIT_UNAVAILABLE',
+      retryAfterSeconds: 5,
     });
   }
 }

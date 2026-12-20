@@ -17,7 +17,7 @@ import {
   type StructuredAnalyticsResponse,
 } from './analytics.schemas.js';
 import { selectPrimaryVisuals, type ToolOutputRecord } from './deterministicVisuals.js';
-import { collectNumericValues, verifySummaryNumbersAgainstData } from './numberVerification.js';
+import { collectDerivedValues, collectNumericValues, verifySummaryNumbersAgainstData } from './numberVerification.js';
 
 export const EMPTY_SUMMARY = 'No summary was produced for this question.';
 
@@ -43,6 +43,8 @@ export function composeAnalyticsResponse(input: ComposeAnalyticsResponseInput): 
   const visuals = selectPrimaryVisuals(input.toolOutputs);
   const supported = [
     ...collectNumericValues(input.toolOutputs.map((record) => record.output)),
+    // Simple figures derived inside ONE result (shares, column sums/means...); see collectDerivedValues.
+    ...input.toolOutputs.flatMap((record) => collectDerivedValues(record.output)),
     ...collectNumericValues(visuals.tableData?.rows ?? []),
     ...(input.extraSupportedNumbers ?? []),
   ];

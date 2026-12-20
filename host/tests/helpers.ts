@@ -27,7 +27,7 @@ import { AnalyticsAgentOrchestrator } from '../src/application/orchestrator/Anal
 import { LocalRuleLLMAdapter } from '../src/infrastructure/llm/LocalRuleLLMAdapter.js';
 import { MockMcpClient } from '../src/infrastructure/mcp/MockMcpClient.js';
 import { validateToolArguments } from '../src/infrastructure/security/injection-guard.js';
-import { maskPII, maskUserQuestion } from '../src/infrastructure/security/security.utils.js';
+import { hostPrivacyFilter } from '../src/infrastructure/security/security.utils.js';
 import { SseStreamRegistry } from '../src/presentation/http/sseStream.js';
 
 export const ACCESS_SECRET = 'test-access-secret-0123456789abcdefghij';
@@ -172,7 +172,7 @@ export function demoAgent(audit = new InMemoryAuditRepository(), logger: Logger 
     mcp: new MockMcpClient({ latencyMs: 0 }),
     audit,
     guard: validateToolArguments,
-    privacy: { maskQuestion: maskUserQuestion, maskData: maskPII },
+    privacy: hostPrivacyFilter,
     logger,
     maxSteps: 4,
     mcpTimeoutMs: 5_000,

@@ -12,7 +12,7 @@ import { mcpHealthIndicator } from '../src/infrastructure/mcp/mcpHealth.indicato
 import { StreamableHttpMcpClient } from '../src/infrastructure/mcp/StreamableHttpMcpClient.js';
 import { validateToolArguments } from '../src/infrastructure/security/injection-guard.js';
 import { InternalTokenService } from '../src/infrastructure/security/internal-token.service.js';
-import { maskPII, maskUserQuestion } from '../src/infrastructure/security/security.utils.js';
+import { hostPrivacyFilter } from '../src/infrastructure/security/security.utils.js';
 import { FakeMcpServer } from '../tools/fake-mcp-server/FakeMcpServer.js';
 import { InMemoryAuditRepository } from './fakes/inMemoryAgentStores.js';
 import { buildTestApp, signAccessToken, silentLogger } from './helpers.js';
@@ -71,7 +71,7 @@ const liveAgent = (llm: ILLMService, audit = new InMemoryAuditRepository()) =>
     mcp,
     audit,
     guard: validateToolArguments,
-    privacy: { maskQuestion: maskUserQuestion, maskData: maskPII },
+    privacy: hostPrivacyFilter,
     logger: silentLogger(),
     maxSteps: 4,
     mcpTimeoutMs: 3_000,

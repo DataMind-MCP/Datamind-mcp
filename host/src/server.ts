@@ -39,7 +39,7 @@ import { MockMcpClient } from './infrastructure/mcp/MockMcpClient.js';
 import { StreamableHttpMcpClient } from './infrastructure/mcp/StreamableHttpMcpClient.js';
 import type { IMcpClient } from './domain/interfaces/IMcpClient.js';
 import { validateToolArguments } from './infrastructure/security/injection-guard.js';
-import { maskPII, maskUserQuestion } from './infrastructure/security/security.utils.js';
+import { hostPrivacyFilter } from './infrastructure/security/security.utils.js';
 import { SseStreamRegistry } from './presentation/http/sseStream.js';
 import { PrismaMcpAuditRepository } from './repository/mcpAudit.repository.js';
 import { PrismaQuerySessionRepository } from './repository/querySession.repository.js';
@@ -160,10 +160,11 @@ function main(): void {
     mcp,
     audit,
     guard: validateToolArguments,
-    privacy: { maskQuestion: maskUserQuestion, maskData: maskPII },
+    privacy: hostPrivacyFilter,
     logger,
     maxSteps: config.llm.maxAgentSteps,
     mcpTimeoutMs: config.mcp.timeoutMs,
+    auditStrict: config.audit.strict,
   });
   logger.info(
     { llmProvider: llm.provider, llmModel: llm.model, mcpMode, mcpUrl: mcpMode === 'live' ? config.mcp.serverUrl : undefined },

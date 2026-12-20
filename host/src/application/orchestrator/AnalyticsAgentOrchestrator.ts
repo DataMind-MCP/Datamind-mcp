@@ -26,16 +26,17 @@ import { createToolDataTag, wrapToolData } from '../../domain/analytics/toolData
 import {
   AgentDeadlineExceededError,
   AgentMaxStepsExceededError,
+  AuditUnavailableError,
   McpTimeoutError,
   McpUpstreamUnavailableError,
   isAppError,
 } from '../../domain/errors/AppError.js';
 import type { ILLMService, LlmMessage, LlmToolCall } from '../../domain/interfaces/ILLMService.js';
 import type { IMcpAuditRepository } from '../../domain/interfaces/IMcpAuditRepository.js';
-import type { IMcpClient, McpToolDescriptor } from '../../domain/interfaces/IMcpClient.js';
+import type { IMcpClient, McpToolDescriptor, McpToolExecution } from '../../domain/interfaces/IMcpClient.js';
 import { canRoleExecuteTool, isMcpToolName, type McpToolName } from '../../domain/policies/rbac.policy.js';
 import type { AgentRunRequest, AgentRunResult, AnalyticsAgent } from '../ports/agent.port.js';
-import type { PrivacyFilter, ToolArgumentGuard } from '../ports/agentSafety.port.js';
+import type { PrivacyFilter, ProtectedQuestion, ToolArgumentGuard } from '../ports/agentSafety.port.js';
 import type { LoggerPort } from '../ports/logger.port.js';
 import { buildSystemPrompt, buildUserMessage } from './systemPrompt.js';
 
@@ -50,6 +51,8 @@ export interface AnalyticsAgentDependencies {
   readonly maxSteps: number;
   /** MCP_TIMEOUT_MS: per-call cap, further limited by the overall deadline. */
   readonly mcpTimeoutMs: number;
+  /** AUDIT_STRICT: a failed audit write fails the run (true) or is only logged (false, default). */
+  readonly auditStrict?: boolean;
   /** Calls executed per LLM step; extra calls are rejected as 'invalid'. Default 4. */
   readonly maxToolCallsPerStep?: number;
   /** Injected in tests. */
@@ -112,6 +115,7 @@ class AgentRun {
   private readonly outputs: ToolOutputRecord[] = [];
   private readonly trace: ExecutionTraceStep[] = [];
   private demoDataSeen = false;
+  private question: ProtectedQuestion = { text: '', placeholders: 0, restore: (value) => value };
 
   constructor(
     private readonly deps: AnalyticsAgentDependencies,
@@ -134,7 +138,9 @@ class AgentRun {
     this.emit({ type: 'progress', data: { stage: 'tools_discovered', tools: tools.map((tool) => tool.name) } });
 
     const tag = (deps.createTag ?? createToolDataTag)();
-    const maskedQuestion = deps.privacy.maskQuestion(request.query.prompt);
+    // R9: the LLM sees placeholders for emails/phones and nothing of cards, SSNs or credentials.
+    this.question = deps.privacy.protectQuestion(request.query.prompt);
+    const maskedQuestion = this.question.text;
     this.messages.push(
       { role: 'system', content: buildSystemPrompt({ toolDataTag: tag, maxSteps: deps.maxSteps }) },
       { role: 'user', content: buildUserMessage(maskedQuestion, request.query) },
@@ -147,7 +153,8 @@ class AgentRun {
 
       if (result.type === 'final') {
         this.emit({ type: 'progress', data: { stage: 'answering', step } });
-        return this.compose(result.summary, maskedQuestion);
+        // The answer goes back to the same user, so their own identifiers are restored in it.
+        return this.compose(this.question.restore(result.summary), maskedQuestion);
       }
 
       this.messages.push({ role: 'assistant', content: '', toolCalls: result.calls });
@@ -182,15 +189,18 @@ class AgentRun {
 
     let args: unknown;
     try {
-      args = this.deps.guard(name, call.arguments);
+      // Controlled path: placeholders such as [EMAIL_1] become the real values here,
+      // then the guard validates exactly what is sent to the MCP server.
+      args = this.deps.guard(name, this.question.restore(call.arguments));
     } catch (error) {
       if (!isAppError(error)) throw error;
       return this.reject(step, call, 'invalid', error.code, error.message, error.details);
     }
 
     const started = this.now();
+    let execution: McpToolExecution<McpToolName>;
     try {
-      const execution = await this.callMcp(`mcp.${name}`, (signal, timeoutMs) =>
+      execution = await this.callMcp(`mcp.${name}`, (signal, timeoutMs) =>
         this.deps.mcp.executeTool(name, args as never, {
           traceId: this.request.traceId,
           signal,
@@ -198,10 +208,6 @@ class AgentRun {
           principal: this.request.principal,
         }),
       );
-      this.demoDataSeen ||= execution.demoFallbackMode;
-      this.outputs.push({ tool: name, output: execution.result });
-      await this.record(step, call, 'success', this.now() - started, describeResult(name, execution.result), args);
-      return this.deps.privacy.maskData(execution.result);
     } catch (error) {
       // Abort and deadline end the whole run; anything else is reported to the model.
       this.ensureActive();
@@ -213,6 +219,12 @@ class AgentRun {
       if (!isAppError(error) || !error.isOperational || error instanceof McpUpstreamUnavailableError) throw error;
       return { error: { code, message: timedOut ? 'The tool did not answer in time' : error.message } } satisfies ToolErrorPayload;
     }
+    // Audit before the result is used: with AUDIT_STRICT a failed write ends the run here,
+    // so an unaudited result never reaches the model or the user.
+    await this.record(step, call, 'success', this.now() - started, describeResult(name, execution.result), args);
+    this.demoDataSeen ||= execution.demoFallbackMode;
+    this.outputs.push({ tool: name, output: execution.result });
+    return this.deps.privacy.maskData(execution.result);
   }
 
   /** A call that is never executed: traced, audited, and explained to the model. */
@@ -244,8 +256,6 @@ class AgentRun {
       durationMs: Math.max(0, Math.round(durationMs)),
       summary: summary.slice(0, 200),
     };
-    this.trace.push(entry);
-    this.emit({ type: 'tool', data: entry });
     try {
       await this.deps.audit.logExecution({
         userId: this.request.principal.userId,
@@ -259,9 +269,16 @@ class AgentRun {
         ...(this.request.sessionId === undefined ? {} : { sessionId: this.request.sessionId }),
       });
     } catch (error) {
-      // Best effort: a failed audit write is logged loudly but does not fail the user's question.
-      this.deps.logger.error({ err: error, traceId: this.request.traceId, tool: entry.tool, status }, 'audit write failed');
+      this.deps.logger.error(
+        { err: error, traceId: this.request.traceId, tool: entry.tool, status, strict: this.deps.auditStrict === true },
+        'audit write failed',
+      );
+      // Fail closed (AUDIT_STRICT, the production default): no audit row, no result.
+      // Fail open (development default): logged, the question continues.
+      if (this.deps.auditStrict) throw new AuditUnavailableError();
     }
+    this.trace.push(entry);
+    this.emit({ type: 'tool', data: entry });
   }
 
   // -------------------------------------------------------------------------

@@ -139,12 +139,97 @@ export function redactSecretsInText(text: string, knownSecrets: readonly (string
 }
 
 /**
- * Mask a user's question before it leaves the host (LLM provider) or is stored
- * (QuerySession, audit): emails, card numbers, SSNs, phone numbers and
- * credential-shaped strings. The prompt firewall still runs on the original.
+ * Mask a user's question for STORAGE (QuerySession title, audit): emails,
+ * card numbers, SSNs, phone numbers and credential-shaped strings, all
+ * irreversibly. The prompt firewall still runs on the original.
  */
 export function maskUserQuestion(text: string): string {
   return redactSecretsInText(maskPIIInText(text));
+}
+
+// ---------------------------------------------------------------------------
+// Question protection for the LLM (R9), see docs/design/R9_question_privacy.md
+// ---------------------------------------------------------------------------
+
+export interface ProtectedQuestion {
+  /**
+   * Text that may go to the LLM provider: cards, SSNs and credentials are
+   * masked for good; emails and phone numbers are replaced by per-request
+   * placeholders such as [EMAIL_1] and [PHONE_1].
+   */
+  readonly text: string;
+  /** How many placeholders were created (log this, never the values). */
+  readonly placeholders: number;
+  /**
+   * Put the original emails/phones back into strings (deeply, returns a copy).
+   * Only the Host calls this: on LLM tool arguments before they are validated
+   * and sent to the MCP server, and on the final summary shown to the same user.
+   */
+  restore<T>(value: T): T;
+}
+
+const QUESTION_PLACEHOLDER_RE = /\[(EMAIL|PHONE)_(\d{1,3})\]/g;
+const MAX_PLACEHOLDERS = 50;
+
+const maskCardMatch = (match: string): string => {
+  const digits = match.replace(/\D/g, '');
+  return passesLuhn(digits) ? `[CARD ****${digits.slice(-4)}]` : match;
+};
+
+/** Copy of a JSON-like value with every string mapped by `fn` (bounded depth, prototype-safe). */
+function mapStrings(value: unknown, fn: (text: string) => string, depth = 0): unknown {
+  if (typeof value === 'string') return fn(value);
+  if (value === null || typeof value !== 'object' || depth > 20) return value;
+  if (Array.isArray(value)) return value.map((item) => mapStrings(item, fn, depth + 1));
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(value)) {
+    Object.defineProperty(out, key, {
+      value: mapStrings((value as Record<string, unknown>)[key], fn, depth + 1),
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+  }
+  return out;
+}
+
+/**
+ * R9 for the user's question. High-risk values (cards, SSNs, credentials) never
+ * leave the Host. Emails and phone numbers are identifiers a question may need
+ * ("churn for customer john@acme.com"), so they are pseudonymized instead of
+ * destroyed: the LLM sees [EMAIL_1], and the Host maps it back only on the
+ * controlled path to the MCP server, where the tool-argument guard then
+ * validates the real value. The same value gets the same placeholder.
+ */
+export function pseudonymizeQuestion(question: string): ProtectedQuestion {
+  const originals = new Map<string, string>();
+  const byValue = new Map<string, string>();
+  const counters = { EMAIL: 0, PHONE: 0 };
+  const placeholderFor = (kind: 'EMAIL' | 'PHONE', value: string): string => {
+    const key = `${kind}:${value.toLowerCase()}`;
+    const existing = byValue.get(key);
+    if (existing) return existing;
+    if (originals.size >= MAX_PLACEHOLDERS) return kind === 'EMAIL' ? maskPIIInText(value) : '[PHONE]';
+    counters[kind] += 1;
+    const placeholder = `[${kind}_${counters[kind]}]`;
+    byValue.set(key, placeholder);
+    originals.set(placeholder, value);
+    return placeholder;
+  };
+
+  // Irreversible first. Cards before phones: a card number contains phone-like runs.
+  const irreversible = redactSecretsInText(question.replace(CARD_CANDIDATE_RE, maskCardMatch).replace(SSN_RE, '[SSN]'));
+  const text = irreversible
+    .replace(EMAIL_RE, (match: string) => placeholderFor('EMAIL', match))
+    .replace(PHONE_RE, (match: string) => placeholderFor('PHONE', match));
+
+  const restoreText = (value: string): string =>
+    value.replace(QUESTION_PLACEHOLDER_RE, (placeholder) => originals.get(placeholder) ?? placeholder);
+  return {
+    text,
+    placeholders: originals.size,
+    restore: <T>(value: T): T => (originals.size === 0 ? value : (mapStrings(value, restoreText) as T)),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -168,3 +253,9 @@ export function timingSafeCompare(a: string, b: string): boolean {
   const digestB = createHmac('sha256', COMPARE_KEY).update(b, 'utf8').digest();
   return timingSafeEqual(digestA, digestB);
 }
+
+/** The Host's PrivacyFilter (application/ports/agentSafety.port.ts). */
+export const hostPrivacyFilter = {
+  protectQuestion: pseudonymizeQuestion,
+  maskData: maskPII,
+} as const;

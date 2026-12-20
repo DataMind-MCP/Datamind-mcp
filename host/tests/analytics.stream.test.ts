@@ -12,7 +12,7 @@ import type { McpToolName } from '../src/domain/policies/rbac.policy.js';
 import { LocalRuleLLMAdapter } from '../src/infrastructure/llm/LocalRuleLLMAdapter.js';
 import { MockMcpClient } from '../src/infrastructure/mcp/MockMcpClient.js';
 import { validateToolArguments } from '../src/infrastructure/security/injection-guard.js';
-import { maskPII, maskUserQuestion } from '../src/infrastructure/security/security.utils.js';
+import { hostPrivacyFilter } from '../src/infrastructure/security/security.utils.js';
 import { InMemoryAuditRepository } from './fakes/inMemoryAgentStores.js';
 import { buildTestApp, signAccessToken, silentLogger } from './helpers.js';
 
@@ -88,7 +88,7 @@ const orchestrator = (llm: ILLMService, mcp: IMcpClient = new MockMcpClient({ la
     mcp,
     audit: new InMemoryAuditRepository(),
     guard: validateToolArguments,
-    privacy: { maskQuestion: maskUserQuestion, maskData: maskPII },
+    privacy: hostPrivacyFilter,
     logger: silentLogger(),
     maxSteps,
     mcpTimeoutMs: 5_000,
