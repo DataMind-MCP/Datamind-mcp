@@ -115,13 +115,7 @@ export class MockMcpClient implements IMcpClient {
   // -------------------------------------------------------------------------
 
   private run<T extends McpToolName>(tool: T, args: McpToolArguments[T]): McpToolResults[T] {
-    const handlers: { readonly [K in McpToolName]: (input: McpToolArguments[K]) => McpToolResults[K] } = {
-      get_customer_metrics: customerMetrics,
-      search_activity_logs: activityLogs,
-      predict_churn: predictChurn,
-      retrieve_domain_context: domainContext,
-    };
-    return (handlers[tool] as (input: McpToolArguments[T]) => McpToolResults[T])(args);
+    return runDemoTool(tool, args);
   }
 
   private simulateLatency(signal: AbortSignal): Promise<void> {
@@ -146,6 +140,21 @@ export class MockMcpClient implements IMcpClient {
 // ---------------------------------------------------------------------------
 // Tool handlers (pure functions over the dataset)
 // ---------------------------------------------------------------------------
+
+/**
+ * Run one tool over the demo dataset. Arguments must already be parsed with
+ * the contract schema. Shared with the fake MCP server used in tests, so the
+ * mock and the fake server always return the same data.
+ */
+export function runDemoTool<T extends McpToolName>(tool: T, args: McpToolArguments[T]): McpToolResults[T] {
+  const handlers: { readonly [K in McpToolName]: (input: McpToolArguments[K]) => McpToolResults[K] } = {
+    get_customer_metrics: customerMetrics,
+    search_activity_logs: activityLogs,
+    predict_churn: predictChurn,
+    retrieve_domain_context: domainContext,
+  };
+  return (handlers[tool] as (input: McpToolArguments[T]) => McpToolResults[T])(args);
+}
 
 function customerMetrics(args: GetCustomerMetricsArgs): CustomerMetricsResult {
   const filters = args.filter_params ?? {};

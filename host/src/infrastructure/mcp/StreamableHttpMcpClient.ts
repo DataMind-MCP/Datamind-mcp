@@ -122,11 +122,18 @@ const round2 = (value: number): number => Math.round(value * 100) / 100;
 const upstreamText = (value: unknown): string =>
   redactSecretsInText(value instanceof Error ? value.message : String(value)).slice(0, MAX_UPSTREAM_MESSAGE_CHARS);
 
-/** A fetch failure (undici puts the system error code on `cause`). */
-function isNetworkError(error: unknown): boolean {
-  if (!(error instanceof Error)) return false;
-  const code = (error as { code?: unknown }).code ?? (error.cause as { code?: unknown } | undefined)?.code;
-  return (typeof code === 'string' && NETWORK_CODES.has(code)) || (error instanceof TypeError && /fetch failed/i.test(error.message));
+/**
+ * A fetch/socket failure. undici nests the system error (ECONNREFUSED...) in
+ * `cause`, sometimes inside an AggregateError. Checked by name and code, not
+ * instanceof, because errors can come from another realm (e.g. test runners).
+ */
+export function isNetworkError(error: unknown, depth = 0): boolean {
+  if (depth > 4 || typeof error !== 'object' || error === null) return false;
+  const { code, name, message, cause, errors } = error as { code?: unknown; name?: unknown; message?: unknown; cause?: unknown; errors?: unknown };
+  if (typeof code === 'string' && NETWORK_CODES.has(code)) return true;
+  if (name === 'TypeError' && typeof message === 'string' && /fetch failed|terminated|other side closed/i.test(message)) return true;
+  if (Array.isArray(errors) && errors.some((inner) => isNetworkError(inner, depth + 1))) return true;
+  return isNetworkError(cause, depth + 1);
 }
 
 function wait(ms: number, signal: AbortSignal): Promise<void> {
