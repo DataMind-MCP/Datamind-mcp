@@ -33,6 +33,7 @@ Sources: [`docs/api/README.md`](../api/README.md), [`docs/api/sse-protocol.md`](
 | D13 | **CSP and security headers are sent as HTTP headers**, built in one place (`client/security-headers.ts`) and used by `vite preview`. The production policy has no `unsafe-inline` or `unsafe-eval`, sets `frame-ancestors 'none'` and requires Trusted Types. The dev server uses a looser policy that Vite's hot reload needs. The reverse proxy must send the production set (`docs/frontend/SECURITY_HEADERS.md`). | `frame-ancestors` cannot be set from a `<meta>` tag, so the proxy has to send it. |
 | D14 | ESLint bans `dangerouslySetInnerHTML`, `console`, and direct `localStorage`/`sessionStorage` access outside the theme module. | Mechanical guard for the token and XSS rules. |
 | D15 | UI hiding is not authorization. The UI hides tools the role cannot use (from `/analytics/capabilities`), but the Host decides; 403 is still handled. | RBAC lives in the Host (two gates). |
+| D19 | Zod runs in jitless mode (`src/lib/zodConfig.ts`). | Zod 4 otherwise probes `new Function`, which the production CSP reports as a violation (found by the end-to-end console check). Parsing is slower than with compiled parsers but still fast for payloads capped at 100 rows. |
 
 ## 4. Process
 
@@ -56,3 +57,4 @@ Sources: [`docs/api/README.md`](../api/README.md), [`docs/api/sse-protocol.md`](
 |---|---|---|
 | O1 | `/auth/refresh` shares the login bucket: 5 calls per 15 minutes per IP. A user who logs in and reloads the page four times is locked out of refresh **and** login for up to 15 minutes. Everyone behind one NAT (a demo room) shares the same bucket. | Give `/auth/refresh` its own limiter with a larger budget (for example 30 per 15 minutes), or key it by token family instead of IP. |
 | O2 | `origin/main` is behind `develop` (the backend completion is only on `develop`). | Merge `develop` into `main` when the owner is ready. |
+| O3 | The CI job `react-client-ci` ("React Client CI") is renamed to `client-ci` ("Client CI (React dashboard)"). | If branch protection lists the old check as required, replace it with the new name. |

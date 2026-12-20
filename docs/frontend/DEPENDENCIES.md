@@ -56,4 +56,6 @@
 Results from the F1 branch (`feat/fe-foundation`), 2026-12-20:
 
 - Age: all 299 entries in `package-lock.json` were published on or before 2026-12-06T12:00:00Z (checked against the registry `time` field; newest: `tldts@7.6.6`, 2026-12-06T10:41Z).
-- `npm audit`: see the F1 report; updated in this file at the end of each branch.
+- `npm audit` (all 264 installed packages): `found 0 vulnerabilities`.
+- `npm audit --omit=dev`: `found 0 vulnerabilities`. The runtime tree has 12 lockfile entries: the 5 packages above plus `@tanstack/query-core`, `scheduler`, `cookie-es`, `@remix-run/route-pattern` (React Router), and `@types/react`, `@types/react-dom`, `csstype` (type-only peers of React Router; nothing reaches the bundle).
+- npm marked no installed package as deprecated (ESLint 9.39.5 was, which is why ESLint 10 is used; DECISIONS D2).

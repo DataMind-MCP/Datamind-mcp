@@ -1,0 +1,38 @@
+# DataMind dashboard (`client/`)
+
+React 19 + TypeScript + Vite single-page app for the DataMind Host. Design and decisions: [`docs/frontend/`](../docs/frontend/).
+
+## Run locally
+
+Requires Node `>=22.22.0` (CI uses Node 24). Start the Host first (`host/`, default `http://localhost:4000`).
+
+```powershell
+npm ci
+npm run dev        # http://localhost:5173, /api is proxied to the Host
+```
+
+Optional settings: copy `.env.example` to `.env.local`. Never put a secret in a `VITE_*` variable; the build refuses names that look like one.
+
+## Scripts
+
+| Script                            | What it does                                                                                      |
+| --------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `npm run dev`                     | Dev server with hot reload and the `/api` proxy                                                   |
+| `npm run build`                   | Production build into `dist/`                                                                     |
+| `npm run preview`                 | Serves `dist/` on http://localhost:4173 with the production security headers and the `/api` proxy |
+| `npm run lint`                    | ESLint, zero warnings allowed                                                                     |
+| `npm run format` / `format:check` | Prettier write / check                                                                            |
+| `npm run typecheck`               | TypeScript for the app and for the Node-side config                                               |
+| `npm test`                        | Vitest unit and component tests                                                                   |
+| `npm run e2e:install`             | Downloads Playwright's Chromium (once)                                                            |
+| `npm run e2e`                     | Builds, starts `preview`, runs Playwright + axe-core                                              |
+
+## Adding a dependency
+
+Exact version, at least 14 days old, whole tree included:
+
+```powershell
+npm install --save-exact --before=<UTC date 14 days ago> <name>@<version>
+```
+
+Then add one line to [`docs/frontend/DEPENDENCIES.md`](../docs/frontend/DEPENDENCIES.md).
