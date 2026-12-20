@@ -119,8 +119,8 @@ jobs:
       - name: Database-backed tests
         run: npm run test:db
 
-  react-client-ci:
-    name: React Client CI
+  client-ci:
+    name: Client CI (React dashboard)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -139,8 +139,21 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Format check
+        run: npm run format:check
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
       - name: Test
         run: npm test
 
       - name: Build
         run: npm run build
+
+      # Only packages that ship to the browser; a dev-tool advisory does not block unrelated work.
+      - name: Audit runtime dependencies
+        run: npm audit --omit=dev --audit-level=high
