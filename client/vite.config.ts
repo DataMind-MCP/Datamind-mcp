@@ -1,8 +1,8 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type ProxyOptions } from 'vite';
-import { buildSecurityHeaders } from './config/security-headers';
-import { parseEnv } from './src/config/env';
+import { buildSecurityHeaders } from './config/security-headers.ts';
+import { parseEnv } from './src/config/env.ts';
 
 /** Where the dev and preview servers forward `/api` (the Node.js Host). */
 function hostProxyTarget(mode: string): string {
