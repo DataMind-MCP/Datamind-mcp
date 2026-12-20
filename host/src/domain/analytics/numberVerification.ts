@@ -110,6 +110,87 @@ export function collectNumericValues(value: unknown, limit = 10_000): number[] {
   return out;
 }
 
+/**
+ * Figures a summary may legitimately DERIVE from one tool result, with fixed
+ * and narrow rules (so an invented number does not pass by chance):
+ *
+ * - rows (arrays of objects), per numeric column: sum, mean, min, max, max - min;
+ *   per text/boolean column: how many rows have each value, and that count's
+ *   share of the rows (as a ratio and a percentage);
+ * - breakdowns (objects whose values are all numbers, e.g. by_status): their
+ *   total, each value's share of the total, and the sum and difference of any
+ *   two values in the same breakdown.
+ *
+ * Arbitrary pairs of unrelated numbers are never combined. Call once per tool
+ * output: values from different results are not mixed.
+ */
+export function collectDerivedValues(value: unknown, limit = 5_000): number[] {
+  const out: number[] = [];
+  const push = (n: number): void => {
+    if (Number.isFinite(n) && out.length < limit) out.push(n);
+  };
+  const share = (part: number, whole: number): void => {
+    if (whole > 0) {
+      push(part / whole);
+      push((100 * part) / whole);
+    }
+  };
+  const seen = new WeakSet<object>();
+
+  const walk = (node: unknown, depth: number): void => {
+    if (node === null || typeof node !== 'object' || depth > 20 || seen.has(node) || out.length >= limit) return;
+    seen.add(node);
+
+    if (Array.isArray(node)) {
+      const rows = node.filter(
+        (item): item is Record<string, unknown> => typeof item === 'object' && item !== null && !Array.isArray(item),
+      );
+      for (const field of new Set(rows.flatMap((row) => Object.keys(row)))) {
+        const cells = rows.map((row) => row[field]);
+        const numbers = cells.filter((cell): cell is number => typeof cell === 'number' && Number.isFinite(cell));
+        if (numbers.length > 0) {
+          const sum = numbers.reduce((total, n) => total + n, 0);
+          const min = Math.min(...numbers);
+          const max = Math.max(...numbers);
+          push(sum);
+          push(sum / numbers.length);
+          push(min);
+          push(max);
+          push(max - min);
+        }
+        const counts = new Map<string, number>();
+        for (const cell of cells) {
+          if (typeof cell === 'string' || typeof cell === 'boolean') counts.set(String(cell), (counts.get(String(cell)) ?? 0) + 1);
+        }
+        for (const count of counts.values()) {
+          push(count);
+          share(count, rows.length);
+        }
+      }
+      for (const item of node) walk(item, depth + 1);
+      return;
+    }
+
+    const children = Object.values(node);
+    if (children.length >= 2 && children.every((child) => typeof child === 'number' && Number.isFinite(child))) {
+      const parts = children as number[];
+      const total = parts.reduce((sum, n) => sum + n, 0);
+      push(total);
+      for (const [i, a] of parts.entries()) {
+        share(a, total);
+        for (const b of parts.slice(i + 1)) {
+          push(a + b);
+          push(Math.abs(a - b));
+        }
+      }
+    }
+    for (const child of children) walk(child, depth + 1);
+  };
+
+  walk(value, 0);
+  return out;
+}
+
 function isSupported(figure: SummaryFigure, values: readonly number[], relativeTolerance: number): boolean {
   const tolerance = Math.max(figure.roundingTolerance, relativeTolerance * Math.abs(figure.value));
   return values.some((raw) => {

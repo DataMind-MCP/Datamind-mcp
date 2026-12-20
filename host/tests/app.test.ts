@@ -43,7 +43,7 @@ describe('envelope, tracing and load-balancer headers', () => {
     const token = signAccessToken('analyst-1', 'DATA_ANALYST');
     const current = await request(app).post('/api/v1/analytics/query').auth(token, { type: 'bearer' }).send({ prompt: 'churn' });
     const legacy = await request(app).post('/api/v1/queries').auth(token, { type: 'bearer' }).send({ prompt: 'churn' });
-    expect(current.status).toBe(501); // reached the use case; agent not wired yet
+    expect(current.status).toBe(200); // reached the use case and the (demo) agent
     expect(legacy.status).toBe(404);
   });
 
@@ -251,13 +251,14 @@ describe('authentication, RBAC, semantic and security validation', () => {
     expect(call.traceId).toBe(res.headers['x-correlation-id']);
   });
 
-  it('returns 501 while the agent is not wired (no fake answers)', async () => {
+  it('has no 501 path: the demo agent answers, and labels its data as sample data', async () => {
     const { app } = buildTestApp();
     const res = await request(app)
       .post('/api/v1/analytics/query')
       .auth(signAccessToken('analyst-1', 'DATA_ANALYST'), { type: 'bearer' })
       .send({ prompt: 'churn by region' });
-    expect(res.status).toBe(501);
+    expect(res.status).toBe(200);
+    expect(res.body.data.meta).toEqual({ demoFallbackMode: true, llmProvider: 'local-rule' });
   });
 
   it('hides internal error details in production', async () => {

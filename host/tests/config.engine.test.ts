@@ -18,14 +18,16 @@ const issuesOf = (source: Record<string, string | undefined>): ConfigIssue[] => 
 const keysOf = (source: Record<string, string | undefined>) => issuesOf(source).map((issue) => issue.key);
 
 describe('config engine: required keys and defaults', () => {
-  it('applies defaults: PORT 4000, REQUEST_TIMEOUT_MS 15000, FAST_MCP_SERVER_URL localhost:8000', () => {
+  it('applies defaults: PORT 4000, REQUEST_TIMEOUT_MS 15000, FAST_MCP_SERVER_URL localhost:8000/mcp', () => {
     const { PORT: _p, ...noPort } = ENV;
     const result = parseEnv(noPort);
     if (!result.success) throw new Error(result.report);
     expect(result.config.server.port).toBe(4000);
     expect(result.config.server.requestTimeoutMs).toBe(15_000);
-    expect(result.config.mcp.serverUrl).toBe('http://localhost:8000');
-    expect(result.config.mcp.healthUrl).toBe('http://localhost:8000/health');
+    expect(result.config.mcp.serverUrl).toBe('http://localhost:8000/mcp');
+    // MCP_HEALTH_PATH was removed (readiness pings over MCP); an old .env that still sets it keeps working.
+    expect(result.config.mcp).not.toHaveProperty('healthUrl');
+    expect(parseEnv({ ...noPort, MCP_HEALTH_PATH: '/health' }).success).toBe(true);
   });
 
   it.each(['DATABASE_URL', 'REDIS_URL', 'JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'LLM_API_KEY', 'CORS_ORIGIN'])(
@@ -223,7 +225,7 @@ describe('dumpSafeConfig', () => {
     }
     // Non-secret values survive.
     expect(dump['server']).toMatchObject({ port: 4000, apiPrefix: '/api/v1' });
-    expect(dump['mcp']).toMatchObject({ serverUrl: 'http://localhost:8000' });
+    expect(dump['mcp']).toMatchObject({ serverUrl: 'http://localhost:8000/mcp' });
   });
 
   it('does not modify the frozen source config', () => {

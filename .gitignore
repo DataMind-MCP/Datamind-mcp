@@ -26,8 +26,9 @@ __pycache__/
 venv/
 .pytest_cache/
 
-# ---------- Logs ----------
+# ---------- Logs and local notes ----------
 *.log
+*.local.md
 
 # ---------- Machine learning model files ----------
 *.joblib

@@ -22,7 +22,18 @@ export interface QuerySessionOutcome {
   readonly errorCode?: string;
 }
 
+export const MAX_SESSION_PAGE_SIZE = 50;
+
+export interface QuerySessionPage {
+  /** Newest first. */
+  readonly items: readonly QuerySessionRecord[];
+  /** Pass back as `cursor` to get the next page; absent on the last page. */
+  readonly nextCursor?: string;
+}
+
 export interface IQuerySessionRepository {
+  /** One user's sessions, newest first. `cursor` is the id of the last item of the previous page. */
+  listForUser(userId: string, page: { readonly limit: number; readonly cursor?: string }): Promise<QuerySessionPage>;
   /** Creates a 'running' session. Implementations mask the title and cut it to 255 characters. */
   start(input: { readonly userId: string; readonly title: string }): Promise<QuerySessionRecord>;
   /** Moves a running session to its terminal status. A session that already finished is left unchanged. */

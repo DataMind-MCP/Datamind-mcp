@@ -17,7 +17,7 @@ import { LocalRuleLLMAdapter } from '../src/infrastructure/llm/LocalRuleLLMAdapt
 import { OpenAICompatibleLLMAdapter } from '../src/infrastructure/llm/OpenAICompatibleLLMAdapter.js';
 import { MockMcpClient } from '../src/infrastructure/mcp/MockMcpClient.js';
 import { validateToolArguments } from '../src/infrastructure/security/injection-guard.js';
-import { maskPII, maskUserQuestion } from '../src/infrastructure/security/security.utils.js';
+import { hostPrivacyFilter } from '../src/infrastructure/security/security.utils.js';
 import { InMemoryAuditRepository, InMemoryQuerySessionRepository } from './fakes/inMemoryAgentStores.js';
 import { silentLogger } from './helpers.js';
 
@@ -110,7 +110,7 @@ const makeAgent = (overrides: Partial<AnalyticsAgentDependencies> & Pick<Analyti
   const agent = new AnalyticsAgentOrchestrator({
     audit,
     guard: validateToolArguments,
-    privacy: { maskQuestion: maskUserQuestion, maskData: maskPII },
+    privacy: hostPrivacyFilter,
     logger: silentLogger(),
     maxSteps: 4,
     mcpTimeoutMs: 5_000,
@@ -315,21 +315,22 @@ describe('M2-6: QuerySession statuses and masked question (via AnalyticsQuerySer
     expect(sessions.all()[0]).toMatchObject({ status: 'aborted', errorCode: code });
   });
 
-  it('R9: the stored question and the question sent to the model are masked; the raw text goes nowhere', async () => {
+  it('R9: cards, SSNs and credentials never reach the model or the database; emails reach the model only as placeholders', async () => {
     const llm = new ObedientLlm();
     const { agent } = makeAgent({ llm, mcp: new SpyMcp() });
     const { svc, sessions } = service(agent);
-    const prompt = 'Which customers paid with card 4111 1111 1111 1111 or have SSN 123-45-6789? mail jane@acme.com';
+    const prompt =
+      'Which customers paid with card 4111 1111 1111 1111 or have SSN 123-45-6789? key sk-live-abcdef123456 mail jane@acme.com';
     await svc.execute(principal, { prompt }, { traceId: 't', signal: new AbortController().signal });
-
     const sentToModel = String(llm.requests[0]?.messages.find((message) => message.role === 'user')?.content);
     const stored = sessions.all()[0]?.title ?? '';
     for (const text of [sentToModel, stored]) {
       expect(text).toContain('[CARD ****1111]');
       expect(text).toContain('[SSN]');
-      expect(text).toContain('j***@acme.com');
-      expect(text).not.toMatch(/4111 1111 1111 1111|123-45-6789|jane@acme/);
+      expect(text).not.toMatch(/4111 1111 1111 1111|123-45-6789|sk-live-abcdef|jane@acme/);
     }
+    expect(sentToModel).toContain('[EMAIL_1]');
+    expect(stored).toContain('j***@acme.com');
   });
 });
 

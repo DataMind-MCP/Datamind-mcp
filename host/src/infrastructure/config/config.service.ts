@@ -62,13 +62,16 @@ const toConfig = (env: RawEnv) => {
       serviceSecret: env.INTERNAL_SERVICE_SECRET ?? env.JWT_ACCESS_SECRET,
       usingFallbackSecret: env.INTERNAL_SERVICE_SECRET === undefined,
     },
+    audit: {
+      strict: env.AUDIT_STRICT ?? env.NODE_ENV === 'production',
+    },
     maintenance: {
       tokenRetentionDays: env.TOKEN_RETENTION_DAYS,
       tokenCleanupIntervalMs: env.TOKEN_CLEANUP_INTERVAL_MS,
     },
     mcp: {
       serverUrl: mcpServerUrl,
-      healthUrl: new URL(env.MCP_HEALTH_PATH, mcpServerUrl).toString(),
+
       timeoutMs: env.MCP_TIMEOUT_MS,
       demoFallbackMode: env.DEMO_FALLBACK_MODE,
     },
@@ -82,6 +85,7 @@ const toConfig = (env: RawEnv) => {
       timeoutMs: env.LLM_TIMEOUT_MS,
       maxAgentSteps: env.MAX_AGENT_STEPS,
       maxPromptTokens: env.MAX_PROMPT_TOKENS,
+      maxConcurrentQueriesPerUser: env.MAX_CONCURRENT_QUERIES_PER_USER,
     },
   };
 };

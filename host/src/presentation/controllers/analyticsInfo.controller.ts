@@ -1,0 +1,26 @@
+import type { RequestHandler } from 'express';
+import type { AnalyticsInfoService } from '../../application/services/analyticsInfo.service.js';
+import { UnauthorizedError } from '../../domain/errors/AppError.js';
+import { asyncHandler } from '../http/asyncHandler.js';
+import { sendResponse } from '../http/response.js';
+import { getValidated } from '../validators/validateRequest.js';
+import { sessionListSchemas } from '../validators/schemas/analyticsInfo.schema.js';
+
+/** GET {API_PREFIX}/analytics/capabilities */
+export const createCapabilities = (info: AnalyticsInfoService): RequestHandler => (_req, res, next) => {
+  const principal = res.locals.principal;
+  if (!principal) {
+    next(new UnauthorizedError());
+    return;
+  }
+  sendResponse(res, 200, info.capabilities(principal));
+};
+
+/** GET {API_PREFIX}/analytics/sessions?limit=20&cursor=<id> */
+export const createSessionList = (info: AnalyticsInfoService): RequestHandler =>
+  asyncHandler(async (_req, res) => {
+    const principal = res.locals.principal;
+    if (!principal) throw new UnauthorizedError();
+    const { query } = getValidated(res.locals, sessionListSchemas);
+    sendResponse(res, 200, await info.listSessions(principal, query));
+  });

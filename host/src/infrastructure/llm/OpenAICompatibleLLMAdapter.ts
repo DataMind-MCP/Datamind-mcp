@@ -287,7 +287,10 @@ export class OpenAICompatibleLLMAdapter implements ILLMService {
       ...rest,
       ...(upstreamMessage === undefined
         ? {}
-        : { upstreamMessage: truncate(redactSecretsInText(upstreamMessage, [this.options.apiKey]), MAX_ERROR_TEXT_CHARS) }),
+        : {
+            // Provider errors can echo request content: redact credentials and mask PII before logging.
+            upstreamMessage: truncate(maskPIIInText(redactSecretsInText(upstreamMessage, [this.options.apiKey])), MAX_ERROR_TEXT_CHARS),
+          }),
     });
   }
 

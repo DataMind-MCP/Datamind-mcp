@@ -114,7 +114,7 @@ describe('tier 3: per-user limiter by role', () => {
     const token = signAccessToken(`user-${role}`, role);
     for (let i = 0; i < max; i += 1) {
       const res = await request(app).post('/api/v1/analytics/query').auth(token, { type: 'bearer' }).send(body);
-      expect(res.status).toBe(501);
+      expect(res.status).toBe(200);
     }
     const blocked = await request(app).post('/api/v1/analytics/query').auth(token, { type: 'bearer' }).send(body);
     expect(blocked.status).toBe(429);
@@ -127,7 +127,7 @@ describe('tier 3: per-user limiter by role', () => {
     const b = signAccessToken('user-b', 'DATA_ANALYST');
     await request(app).post('/api/v1/analytics/query').auth(a, { type: 'bearer' }).send(body);
     const res = await request(app).post('/api/v1/analytics/query').auth(b, { type: 'bearer' }).send(body);
-    expect(res.status).toBe(501);
+    expect(res.status).toBe(200);
   });
 });
 

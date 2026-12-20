@@ -17,6 +17,7 @@ import cors, { type CorsOptions } from 'cors';
 import express, { type Express, type RequestHandler } from 'express';
 import helmet from 'helmet';
 import hpp from 'hpp';
+import type { AnalyticsInfoService } from './application/services/analyticsInfo.service.js';
 import type { AnalyticsQueryService } from './application/services/analyticsQuery.service.js';
 import type { HealthService } from './application/services/health.service.js';
 import type { RateLimitStore } from './application/ports/rateLimit.port.js';
@@ -53,6 +54,7 @@ export interface AppDependencies {
   readonly healthService: HealthService;
   readonly tokenVerifier: AccessTokenVerifier;
   readonly analyticsQueryService: AnalyticsQueryService;
+  readonly analyticsInfoService: AnalyticsInfoService;
   readonly auth: {
     readonly login: LoginUseCase;
     readonly refresh: RefreshTokenUseCase;
@@ -73,7 +75,8 @@ function corsOptions(origins: readonly string[]): CorsOptions {
     // Credentials (refresh cookie) are only possible with explicit origins.
     credentials: !wildcard,
     methods: ['GET', 'POST', 'OPTIONS'],
-    allowedHeaders: ['Authorization', 'Content-Type', CORRELATION_HEADER],
+    // Accept is listed explicitly for the SSE request (Accept: text/event-stream).
+    allowedHeaders: ['Authorization', 'Content-Type', 'Accept', CORRELATION_HEADER],
     exposedHeaders: [
       CORRELATION_HEADER,
       INSTANCE_HEADER,
@@ -150,6 +153,7 @@ export function createApp(deps: AppDependencies): Express {
       authenticate: requireAuth,
       userLimiter,
       service: deps.analyticsQueryService,
+      info: deps.analyticsInfoService,
       streams: deps.streams,
     }),
   );

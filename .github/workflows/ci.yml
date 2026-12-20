@@ -76,6 +76,49 @@ jobs:
       - name: Build
         run: npm run build
 
+  node-host-db-ci:
+    name: Node Host DB tests (PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          # Throwaway credentials for the CI container only.
+          POSTGRES_USER: datamind
+          POSTGRES_PASSWORD: datamind_ci
+          POSTGRES_DB: datamind_host_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U datamind -d datamind_host_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://datamind:datamind_ci@localhost:5432/datamind_host_test
+    defaults:
+      run:
+        working-directory: host
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js 24.x
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24.x"
+          cache: npm
+          cache-dependency-path: host/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Apply all migrations from scratch
+        run: npx prisma migrate deploy
+
+      - name: Database-backed tests
+        run: npm run test:db
+
   react-client-ci:
     name: React Client CI
     runs-on: ubuntu-latest

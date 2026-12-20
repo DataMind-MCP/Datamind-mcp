@@ -1,6 +1,9 @@
 import { Router, type RequestHandler } from 'express';
+import type { AnalyticsInfoService } from '../../../application/services/analyticsInfo.service.js';
 import type { AnalyticsQueryService } from '../../../application/services/analyticsQuery.service.js';
+import { createCapabilities, createSessionList } from '../../controllers/analyticsInfo.controller.js';
 import { createAnalyticsQuery } from '../../controllers/analyticsQuery.controller.js';
+import { sessionListSchemas } from '../../validators/schemas/analyticsInfo.schema.js';
 import type { SseStreamRegistry } from '../../http/sseStream.js';
 import { requireToolAccess } from '../../middlewares/rbac.middleware.js';
 import { getValidated, validateRequest } from '../../validators/validateRequest.js';
@@ -19,9 +22,13 @@ export function analyticsQueryRoutes(deps: {
   readonly authenticate: RequestHandler;
   readonly userLimiter: RequestHandler;
   readonly service: AnalyticsQueryService;
+  readonly info: AnalyticsInfoService;
   readonly streams: SseStreamRegistry;
 }): Router {
   const router = Router();
+  // Read-only metadata: authenticated, outside the per-user query budget (the global limiter still applies).
+  router.get('/capabilities', deps.authenticate, validateRequest({}), createCapabilities(deps.info));
+  router.get('/sessions', deps.authenticate, validateRequest(sessionListSchemas), createSessionList(deps.info));
   // Mounted at /analytics -> POST {API_PREFIX}/analytics/query
   router.post(
     '/query',

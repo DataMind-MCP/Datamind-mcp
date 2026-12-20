@@ -4,6 +4,7 @@ import type { IMcpAuditRepository, McpToolExecutionLog } from '../../src/domain/
 import type {
   IQuerySessionRepository,
   QuerySessionOutcome,
+  QuerySessionPage,
   QuerySessionRecord,
 } from '../../src/domain/interfaces/IQuerySessionRepository.js';
 import { toSessionTitle } from '../../src/repository/querySession.repository.js';
@@ -24,6 +25,20 @@ export class InMemoryQuerySessionRepository implements IQuerySessionRepository {
     };
     this.sessions.set(record.id, record);
     return record;
+  }
+
+  async listForUser(userId: string, page: { readonly limit: number; readonly cursor?: string }): Promise<QuerySessionPage> {
+    // Newest first; sessions created in the same millisecond keep insertion order (deterministic).
+    const own = this.all()
+      .map((session, index) => ({ session, index }))
+      .filter(({ session }) => session.userId === userId)
+      .sort((a, b) => b.session.createdAt.getTime() - a.session.createdAt.getTime() || b.index - a.index)
+      .map(({ session }) => session);
+    const anchor = page.cursor ? own.findIndex((session) => session.id === page.cursor) : -1;
+    const rest = anchor >= 0 ? own.slice(anchor + 1) : own;
+    const items = rest.slice(0, page.limit);
+    const last = items.at(-1);
+    return rest.length > page.limit && last ? { items, nextCursor: last.id } : { items };
   }
 
   async finish(id: string, outcome: QuerySessionOutcome): Promise<void> {

@@ -1,90 +1,108 @@
 # DataMind MCP: Agent Orchestrator Handoff Brief
 
-Last updated: 2026-12-14. Branch: `feat/mcp-agent-orchestrator`. Scope: the Node.js host (`host/`).
+Last updated: 2026-12-20. Branch: `feat/backend-completion` (from `develop` at `97bcd8d`). Scope: the Node.js host (`host/`). The owner's brief with the full risk register is [DataMind_Owner_Handoff_Brief.md](DataMind_Owner_Handoff_Brief.md).
 
-This brief is for whoever continues the agent orchestrator. It records what is built, the risk register status, and the evidence for each Milestone 2 item.
+This brief records what is built, the risk register status, and the evidence behind it.
 
 ## 1. Current state
 
-- Phase A Part 1 (A1-A3) and Milestone 2 (M2-1 to M2-7) are on the branch.
-- `POST /api/v1/analytics/query` works end to end **in demo mode** (`DEMO_FALLBACK_MODE=true`): agent loop + mock MCP data, labelled `meta.demoFallbackMode: true`. With `DEMO_FALLBACK_MODE=false` it still answers `501`, because the live FastMCP client is not built yet.
-- Content negotiation: `Accept: text/event-stream` streams SSE; any other `Accept` gets one JSON envelope.
-- Verification on 2026-12-14: `npm run typecheck` clean; `npm test` 20/20 suites, 481 passed, 1 skipped (POSIX-only signal test, runs in CI); `npm run build` clean. Local smoke run against Postgres: login, SSE stream, session `COMPLETED`, 2 audit rows linked to the session, stored question masked.
+- The Host backend is complete in **both modes**:
+  - **Demo** (`DEMO_FALLBACK_MODE=true`): built-in mock MCP data; every answer says `meta.demoFallbackMode: true`.
+  - **Live** (`DEMO_FALLBACK_MODE=false`): the real MCP client (official SDK, Streamable HTTP, service token per request) talks to `FAST_MCP_SERVER_URL`. Proven against the in-repo fake MCP server; not yet against the Python server, which does not exist yet.
+  - There is no silent fallback between modes and no `501` path. In live mode an unreachable server is a JSON `503 MCP_UNAVAILABLE` and readiness reports not ready.
+- Frontend API: `GET /auth/me`, `GET /analytics/capabilities`, `GET /analytics/sessions`, SSE or JSON on `POST /analytics/query`. Documented in [api/README.md](api/README.md) and [api/sse-protocol.md](api/sse-protocol.md).
+- Verification on 2026-12-20, from a fresh clone with Node 24.24.0 (CI's line): `npm ci`, `npm run typecheck`, `npm test` (28 suites, 554 passed, 1 skipped: the POSIX-only signal test) and `npm run build` all exit 0. The suite passed 3 times in a row with parallel workers and once with `--runInBand`. `npm run test:db` (4 tests) passed after `prisma migrate deploy` on an empty database.
 
 ## 2. Code map
 
-| Area | File (under `host/src/`) | Role |
+| Area | File (under `host/`) | Role |
 |---|---|---|
-| Tool contract | `domain/analytics/analytics.schemas.ts` | Strict Zod schemas for tool arguments, results and the final response. |
-| SSE events | `domain/analytics/agentEvents.ts` | `progress`, `tool`, `result`, `error` payload schemas. |
-| Contract export | `domain/analytics/contractDocument.ts` | Builds `docs/contracts/mcp-tool-contract.json` (v1.1.0). |
-| Tool-data envelope | `domain/analytics/toolDataEnvelope.ts` | Per-request random `<tool_data_*>` tag + delimiter neutralization. |
-| Final response | `domain/analytics/composeResponse.ts`, `deterministicVisuals.ts`, `numberVerification.ts` | Canonical response; host-built tables/charts; figure check. |
-| Agent loop | `application/orchestrator/AnalyticsAgentOrchestrator.ts`, `systemPrompt.ts` | RBAC + guard per call, overall deadline, audit, envelope. |
-| Use case | `application/services/analyticsQuery.service.ts` | `prepare()` (validation, RBAC, session) then `run()` (deadline, session outcome). |
-| HTTP | `presentation/controllers/analyticsQuery.controller.ts`, `presentation/http/sseStream.ts`, `sse.ts` | JSON/SSE negotiation, stream registry, terminal error frame. |
-| Persistence | `repository/querySession.repository.ts`, `repository/mcpAudit.repository.ts` | Session statuses; audit with status and session link. |
-| Migration | `prisma/migrations/20261214093513_m2_audit_status_query_session/` | `QuerySessionStatus`, `McpCallStatus`, new columns, backfill. |
-| Mock MCP | `infrastructure/mcp/MockMcpClient.ts` | Deterministic sample data. |
-| LLM adapters | `infrastructure/llm/*` | OpenAI-compatible adapter (5 providers), `local-rule`, baseline router. |
-| Not wired yet | `infrastructure/security/internal-token.service.ts` | Host-to-FastMCP HMAC token, for the live client. |
+| Tool contract | `src/domain/analytics/analytics.schemas.ts` | Strict Zod schemas for tool arguments, results and the final response. |
+| SSE events | `src/domain/analytics/agentEvents.ts` | `progress`, `tool`, `result`, `error` payload schemas. |
+| Contract export | `src/domain/analytics/contractDocument.ts` | Builds `docs/contracts/mcp-tool-contract.json` (v1.1.0). |
+| Tool-data envelope | `src/domain/analytics/toolDataEnvelope.ts` | Per-request random `<tool_data_*>` tag + delimiter neutralization. |
+| Final response | `src/domain/analytics/composeResponse.ts`, `deterministicVisuals.ts`, `numberVerification.ts` | Host-built tables/charts; figure check incl. simple derived values. |
+| Agent loop | `src/application/orchestrator/AnalyticsAgentOrchestrator.ts`, `systemPrompt.ts` | RBAC + guard per call, overall deadline, audit (strict or not), envelope, question placeholders. |
+| Use cases | `src/application/services/analyticsQuery.service.ts`, `analyticsInfo.service.ts` | prepare/run with sessions and the concurrent-question limit; capabilities and session history. |
+| Live MCP client | `src/infrastructure/mcp/StreamableHttpMcpClient.ts` | SDK client, token per request, result validation, retries, reconnect, close. |
+| Mock MCP | `src/infrastructure/mcp/MockMcpClient.ts` | Deterministic sample data (also used by the fake server). |
+| LLM adapters | `src/infrastructure/llm/*` | OpenAI-compatible adapter (5 providers), `local-rule`, baseline router. |
+| Privacy | `src/infrastructure/security/security.utils.ts` | `maskUserQuestion` (storage), `pseudonymizeQuestion` (LLM), `hostPrivacyFilter`. |
+| HTTP | `src/presentation/controllers/*`, `src/presentation/http/sseStream.ts`, `sse.ts` | JSON/SSE negotiation, stream registry, terminal error frame. |
+| Persistence | `src/repository/querySession.repository.ts`, `mcpAudit.repository.ts` | Session statuses and keyset pagination; audit with status and session link. |
+| Fake MCP server | `tools/fake-mcp-server/` | Test/dev only; real MCP over Streamable HTTP with failure switches. |
+| Contract verifier | `tools/contract/verifyContract.ts`, `scripts/verify-mcp-contract.ts` | `npm run contract:verify -- --url <mcp-url>` for the teammate. |
+| DB tests | `tests-db/`, `jest.db.config.cjs` | `npm run test:db` against a migrated `*_test` database (CI job `node-host-db-ci`). |
 
 ## 3. Contract status (R2)
 
-- Source: `analytics.schemas.ts` + `agentEvents.ts`, `MCP_CONTRACT_VERSION = 1.1.0` (1.1.0 added `sseEvents`).
-- Export: `npm run contract:export` writes `docs/contracts/mcp-tool-contract.json`; a test fails when it is stale.
-- **Status: exported only, not frozen.** Freezing needs the Python teammate's approval, recorded here with name and date; after that every schema change is a version bump agreed by both sides.
-- Points to confirm with the teammate:
-  - `predict_churn` takes `customer_ids` only (1-50); the server loads features itself.
-  - `contact_email` arrives masked as `x***@domain`; results with unknown keys are rejected.
-  - `search_activity_logs`: `returned` equals `events.length`; `event_counts` covers every matching event.
-  - Timestamps without an offset are UTC; `date_range` at most 365 days with start <= end.
-  - Transport (`/mcp` Streamable HTTP or `/sse`) and the `fastmcp` version; local `.env` points at `http://localhost:8000/mcp`.
-  - How the server verifies the 60-second HS256 internal token signed with `INTERNAL_SERVICE_SECRET`.
+- Source: `analytics.schemas.ts` + `agentEvents.ts`, `MCP_CONTRACT_VERSION = 1.1.0`. No schema changed on this branch.
+- Teammate guide: [contracts/README.md](contracts/README.md): transport, exact token header and claims, tool rules, error shape, and how to run `contract:verify`.
+- **Status: exported only, not frozen.** Freezing needs the teammate's approval, recorded here with names and date.
+- `contract:verify` result against the in-repo fake server: 26 checks passed, 0 failed, 0 warnings. It has not been run against the Python server.
 
-## 4. Risk register
+## 4. Risk register (R1-R19 from the owner's brief, plus new risks)
 
-Only R2-R10 are mapped here. The owner's full register (R1-R19) has not been added to the repo yet; R1 and R11-R19 still need mapping.
-
-| ID | Risk | Status | Handled by |
+| ID | Risk | Status after this branch | Evidence / what is left |
 |---|---|---|---|
-| R2 | Tool contracts frozen jointly | **Open** | Exported (section 3); needs teammate approval. |
-| R3 | Indirect prompt injection via tool output | **Done (M2-1, M2-2)** | Random-tag envelope with neutralized data; RBAC and the argument guard re-checked on every model call; denials/rejections audited. |
-| R4 | `predict_churn` accepts `customer_ids` only | **Done** | Strict schema; rejected in the loop as `invalid` (M2-2 test). |
-| R5 | End-to-end vertical slice | **Done (demo mode)** | M2-7. Live FastMCP client still to build. |
-| R6 | Timeout budget | **Done (M2-3)** | One overall deadline (`AGENT_STREAM_TIMEOUT_MS`) through the loop; per-call budgets capped by it; agent route exempt from `REQUEST_TIMEOUT_MS`. |
-| R7 | LLM-invented numbers | **Done** | Host-built tables/charts; `verifySummaryNumbersAgainstData`. |
-| R8 | SSE edge cases | **Done (M2-4, M2-5)** | JSON before the stream, one `event: error` after; disconnect aborts; shutdown ends streams with `event: error`. |
-| R9 | PII sent to an external LLM | **Done** | Question masked (cards, SSNs, emails, phones, credentials) before the LLM; tool output masked in the loop and again in the adapter; only the masked question is stored. |
-| R10 | Baseline router for evaluation | **Done** | `BaselineKeywordRouter`, `LocalRuleLLMAdapter`. |
+| R1 | Churn dataset and label undecided | **Untouched (teammate)** | The Host makes no claim about model quality; demo predictions are a fixed formula labelled as demo. |
+| R2 | Python server empty, contracts not frozen | **Partly mitigated** | Real client built and proven against a fake server (`mcp.live.client.test.ts`, `analytics.live.test.ts`); `contract:verify` ready. Approval and the Python server are still open. Building A6 before the contract was frozen deviates from the register's advice; the owner's prompt asked for it. |
+| R3 | Indirect prompt injection via tool output | **Mitigated** | Envelope + per-call RBAC/guard; live test with injected text in real MCP data (`analytics.live.test.ts` "R3"), and a real-DB run: injected `predict_churn` audited `DENIED`. |
+| R4 | `predict_churn` with LLM-supplied features | **Mitigated (Host side)** | Strict schema; `contract:verify` checks the server refuses `feature_payload`. Same feature code for training/inference is the teammate's. |
+| R5 | No vertical slice | **Mitigated** | Demo and live smoke runs 7/7 (`npm run smoke:dev`). React client not started. |
+| R6 | Time budget | **Mitigated** | Overall deadline through the loop; MCP calls get `min(MCP_TIMEOUT_MS, time left)` in the live client too. |
+| R7 | LLM-invented numbers | **Mitigated, with a known limit** | Host-built visuals; derived figures (W4.4). See R21. |
+| R8 | SSE edge cases | **Mitigated (Host side)** | Error frames, disconnect, shutdown with the real MCP client (`security.hardening.test.ts`), cross-origin SSE test. Nginx config is Phase C. |
+| R9 | PII to an external LLM | **Mitigated** | Cards/SSNs/credentials never leave the Host; emails/phones go to the LLM as placeholders, restored only on the controlled path ([design/R9_question_privacy.md](design/R9_question_privacy.md)). Python-side masking not verified. See R20. |
+| R10 | Evaluation without baseline | **Untouched on this branch** | Baseline router exists; the evaluation harness is a later prompt. |
+| R11 | Scope too large | **Noted** | This branch stayed within the Host; no Docker, React or evaluation work. |
+| R12 | MCP transport disagreement | **Partly mitigated** | Host, `.env.example`, README and docs say Streamable HTTP at `/mcp`; teammate confirmation and the `fastmcp` version are open. |
+| R13 | Data-access boundary | **Kept** | Node DB holds users, tokens, sessions and audit only; analytics data only through MCP. |
+| R14 | Internal token and audit not wired | **Mitigated** | Token minted per MCP request (`mcp.live.client.test.ts` checks unique `jti`, user vs Host identity); audit wired, with `AUDIT_STRICT`. Python verification is open. |
+| R15 | MongoDB justification thin | **Untouched** | Report topic. |
+| R16 | Work dependency on the Python server | **Partly mitigated** | Fake server + `contract:verify` let both sides work in parallel. |
+| R17 | Hygiene gaps | **Partly mitigated** | Small named commits, `.gitattributes`, no push, secrets not committed. Branch protection still to be enabled by the owner. |
+| R18 | Laptop environment gaps | **Respected** | No Docker or Redis needed: tests pass without them; DB tests run in CI's service container (and locally against Postgres). |
+| R19 | CI Node 24 vs `@types/node` 20 | **Mitigated** | `@types/node` 24.19.5 in its own commit; `engines` stays `>=22.0.0` (CI does not test Node 22). |
+| R20 (new) | No email/phone lookup in the contract | **Open** | Restored identifiers can only reach free-text fields; a real lookup needs a contract field agreed with the teammate. |
+| R21 (new) | Figure check matches values without context | **Open** | Measured on a scripted 10-sentence corpus: 2 invented figures passed because the same number exists elsewhere in the data (42 = a usage score, 9 = a ticket count). |
+| R22 (new) | Prisma 7.10.1 pulls `effect` with a high ReDoS advisory | **Open** | `npm audit` offers only a downgrade to Prisma 6. Not applied; reachability from user input not analysed. |
+| R23 (new) | Per-process limits | **Open** | The concurrent-question limit (and the rate limiter while Redis is down) count per process; N instances allow N x the limit. |
+
+The new risks R20-R23 are also appended to the owner's register.
 
 ## 5. Decisions recorded
 
-- LLM timeouts use `LlmTimeoutError` (504 `LLM_UPSTREAM_TIMEOUT`); `McpTimeoutError` is MCP only. An LLM call cut short by the overall deadline is reported as `AGENT_DEADLINE_EXCEEDED` (504).
-- DB migrations allowed for audit status and session statuses (owner decision, 2026-12-14).
-- R9: mask high-risk patterns in the question before the LLM; the database stores the masked question only.
-- The analytics route is exempt from the 15 s `REQUEST_TIMEOUT_MS`; it uses `AGENT_STREAM_TIMEOUT_MS` plus a 5 s backstop.
-- Streams still open at shutdown end with `event: error` (503 `SERVICE_UNAVAILABLE`); their sessions end `aborted`.
-- Audit writes are best effort: a failed write is logged at error level and does not fail the user's question.
+- Everything from the previous milestones still holds (LLM timeout codes, M2 migration, route budget, shutdown frames).
+- **Mode selection:** demo = mock only, live = real only, no fallback; the mock and the live server are both critical for readiness in their mode (owner decision in the backend-completion prompt).
+- **Service token:** `Authorization: Bearer`, fresh per HTTP request; tool calls carry the end user (`sub`, `role`), connection-level requests carry `sub=datamind-host`, `role=VIEWER`.
+- **Live-client retries:** 1 retry for network errors, 5xx, 429 and lost sessions (404), only with at least 200 ms of budget left; never for auth rejections or tool errors. All tools are read-only.
+- **Discovery:** the LLM sees the contract's schemas, not the server's; missing contract tools are hidden, extra tools ignored; cached 30 s per role.
+- **Audit:** `AUDIT_STRICT` defaults to on in production (fail closed, 503 `AUDIT_UNAVAILABLE`, result withheld) and off elsewhere. This replaces the earlier best-effort rule.
+- **R9:** two copies of the question (see the design note).
+- **Concurrency:** `MAX_CONCURRENT_QUERIES_PER_USER` = 2 by default, checked before the stream opens.
+- **Placeholder keys:** a template `LLM_API_KEY` with a hosted provider is a startup config error.
+- **Session history:** every role, including ADMIN, sees only its own sessions.
+- **`MCP_HEALTH_PATH`** is no longer read; readiness pings over MCP. Old `.env` files that set it still load.
 
-## 6. Milestone 2: delivered, with evidence
+## 6. Evidence index
 
-| Item | What was built | Proving tests |
-|---|---|---|
-| M2-1 Tool-data delimiting | Per-request `tool_data_<16 hex>` tag from Web Crypto; strings NFKC-normalized, invisible characters removed, `<`, `>` and look-alikes written as JSON `\uXXXX` escapes. One `wrapToolData`/`unwrapToolData` pair used by the loop and by `LocalRuleLLMAdapter`. | `toolDataEnvelope.test.ts`: 9 closer variants cannot end the block; round trip; full-width quote cannot break JSON; 200 unique tags; guessed tag still escaped. |
-| M2-2 Injection with an obedient fake LLM | `ObedientLlm` follows text planted in `company_name`. | `agent.orchestrator.test.ts` "M2-2": VIEWER's injected calls are `denied`, MCP runs only the legitimate call, both denials audited `FORBIDDEN_ROLE`; ANALYST's fabricated `feature_payload` is `invalid` and never sent; hallucinated tool and extra calls are `invalid`. |
-| M2-3 Overall deadline | `prepare()` fixes `deadlineAt`; `run()` aborts at it; loop checks it before every call; LLM gets `deadlineAt`, MCP gets `min(MCP_TIMEOUT_MS, time left)`; adapter retries fit inside it. Agent route exempt from `REQUEST_TIMEOUT_MS`. | `agent.orchestrator.test.ts` "M2-3"; `llm.adapters.test.ts` "caps its budget at the overall deadline" and "does not attempt a retry that would cross the overall deadline"; `analytics.stream.test.ts` "M2-3" (1.3 s run passes with 1 s `REQUEST_TIMEOUT_MS`, JSON and SSE; 504 `AGENT_DEADLINE_EXCEEDED` frame). |
-| M2-4 Pre-stream errors are JSON | `prepare()` runs before `streams.open()`. | `analytics.stream.test.ts` "M2-4": 401, 403, 422, 400 (firewall), 429 return `application/json`; a failure after the first event yields exactly one `event: error` and no `result`. |
-| M2-5 Client disconnect | `res 'close'` before the end aborts `res.locals.signal`; the controller stops writing; session `aborted`. | `analytics.stream.test.ts` "M2-5": real TCP client destroys the request after the first event; agent signal aborted; no MCP call after the abort; session `aborted` `CLIENT_DISCONNECTED`. |
-| M2-6 Audit and QuerySession | Migration adds `McpCallStatus` (`SUCCESS/ERROR/TIMEOUT/DENIED/INVALID`), `session_id`, `QuerySessionStatus` (`RUNNING/COMPLETED/FAILED/ABORTED`), `finished_at`, `error_code`. Every executed, denied or rejected call audited. Masked question stored, 255 characters max. | `maintenance.test.ts` (repository mapping, masking before cutting); `agent.orchestrator.test.ts` "M2-6" (completed, failed x3, aborted x2, R9 masking in DB title and model prompt); M2-2 tests for audit rows. |
-| M2-7 Vertical slice | `AnalyticsAgentOrchestrator` wired in `server.ts` (demo mode) with `LLMProviderFactory`, `MockMcpClient`, Prisma audit and sessions, SSE registry; events added to the contract. | `analytics.stream.test.ts` "M2-7": event order, each frame valid against `SSE_EVENT_SCHEMAS`, schema-valid `result`, session `completed`; JSON mode for the same agent; shutdown test. |
+| Workstream | Tests / runs |
+|---|---|
+| W1 live client | `mcp.live.client.test.ts` (14 client tests), `analytics.live.test.ts` (5) |
+| W2 fake server, contract:verify | `mcp.live.client.test.ts` "contract:verify" (3); standalone run 26/26 |
+| W3 frontend API | `frontend.api.test.ts` (15) |
+| W4 decisions | `questionPrivacy.test.ts`, `audit.strict.test.ts`, `llm.fakeProvider.test.ts`, `numberVerification.derived.test.ts` |
+| W5 hygiene | `.gitattributes` (no renormalization needed), `smoke:dev` 7/7 demo and live |
+| W7 CI | `tests-db/repositories.db.test.ts`; job `node-host-db-ci` |
+| W8 hardening | `security.hardening.test.ts` (8) |
 
 ## 7. Open items
 
-- Live FastMCP client (transport, `fastmcp` version, internal token verification) and R2 sign-off.
-- R1 and R11-R19 mapping once the owner's register is in `docs/`.
-- `@types/node` is still 20.x while CI runs Node 24.
-- The local `.env` has a placeholder `LLM_API_KEY`; set a real key, or use `LLM_PROVIDER=local-rule`, before a demo.
+- R2: teammate approval of contract v1.1.0, the Python server, and a `contract:verify` run against it.
+- The real LLM providers have not been called; only a local fake chat-completions server was tested.
+- Remaining `npm audit` findings (R22 and the dev-only Jest chain).
+- The local `.env` has a placeholder `LLM_API_KEY`: with a hosted provider the Host now refuses to start; use `LLM_PROVIDER=local-rule` or set a real key.
 - The activity chart counts only the returned events (at most 50).
 
 ## 8. Commands (from `host/`)
@@ -94,6 +112,10 @@ npm ci
 npm run typecheck
 npm test
 npm run build
-npm run db:migrate        # applies prisma/migrations (includes the M2 migration)
-npm run contract:export   # after any schema change; commit the JSON
+npm run db:migrate                     # applies prisma/migrations
+npm run test:db                        # needs DATABASE_URL to a *_test database
+npm run contract:export                # after any schema change; commit the JSON
+npm run contract:verify -- --url http://localhost:8000/mcp
+npm run mcp:fake                       # fake MCP server on 127.0.0.1:8000/mcp
+SMOKE_PASSWORD=... npm run smoke:dev   # against a running host
 ```

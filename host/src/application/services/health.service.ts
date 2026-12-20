@@ -12,6 +12,8 @@ export interface ComponentReport {
 export interface ReadinessReport {
   readonly status: 'ready' | 'not_ready';
   readonly components: Readonly<Record<string, ComponentReport>>;
+  /** Static facts about this instance, e.g. { mcpMode: 'demo' | 'live' }. */
+  readonly info?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -24,6 +26,7 @@ export class HealthService {
   constructor(
     private readonly indicators: readonly HealthIndicator[],
     private readonly checkTimeoutMs = 2_000,
+    private readonly info?: Readonly<Record<string, string>>,
   ) {}
 
   /** Called on SIGTERM so the LB stops routing new traffic here immediately. */
@@ -67,7 +70,11 @@ export class HealthService {
 
     const components = Object.fromEntries(entries);
     const criticalDown = entries.some(([, report]) => report.critical && report.status === 'down');
-    return { status: this.draining || criticalDown ? 'not_ready' : 'ready', components };
+    return {
+      status: this.draining || criticalDown ? 'not_ready' : 'ready',
+      components,
+      ...(this.info === undefined ? {} : { info: this.info }),
+    };
   }
 }
 

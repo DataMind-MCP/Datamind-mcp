@@ -17,7 +17,7 @@ import {
   extractFigures,
   verifySummaryNumbersAgainstData,
 } from '../src/domain/analytics/numberVerification.js';
-import { InvalidToolArgumentsError, McpToolExecutionError } from '../src/domain/errors/AppError.js';
+import { InvalidToolArgumentsError, InvalidToolResultError } from '../src/domain/errors/AppError.js';
 import { MCP_RESOURCE_URIS } from '../src/domain/interfaces/IMcpClient.js';
 import { MCP_TOOLS, type McpToolName } from '../src/domain/policies/rbac.policy.js';
 import { MockMcpClient } from '../src/infrastructure/mcp/MockMcpClient.js';
@@ -164,8 +164,8 @@ describe('strict argument rules for the other tools', () => {
     expect(TOOL_RESULT_SCHEMAS.get_customer_metrics.safeParse(extraField).success).toBe(false);
   });
 
-  it('parseToolResult turns a contract violation into McpToolExecutionError', () => {
-    expect(() => parseToolResult('predict_churn', { predictions: 'nope' })).toThrow(McpToolExecutionError);
+  it('parseToolResult turns a contract violation into INVALID_TOOL_RESULT', () => {
+    expect(() => parseToolResult('predict_churn', { predictions: 'nope' })).toThrow(InvalidToolResultError);
   });
 });
 

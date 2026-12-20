@@ -88,11 +88,11 @@ describe('Test 3: upstream MCP timeout', () => {
     expect(res.body.error.details).toEqual({ operation: 'predict_churn', timeoutMs: 30 });
   });
 
-  it('other upstream failures: 502 MCP_UPSTREAM_UNAVAILABLE (with Retry-After) and MCP_TOOL_EXECUTION_FAILED', async () => {
+  it('other upstream failures: 503 MCP_UNAVAILABLE (with Retry-After) and 502 MCP_TOOL_EXECUTION_FAILED', async () => {
     const down = await query({ agent: failingAgent(() => new McpUpstreamUnavailableError(new Error('ECONNREFUSED 10.0.0.9:8000'))) });
-    expect(down.status).toBe(502);
+    expect(down.status).toBe(503);
     expect(down.headers['retry-after']).toBe('5');
-    expectEnvelope(down, 'MCP_UPSTREAM_UNAVAILABLE');
+    expectEnvelope(down, 'MCP_UNAVAILABLE');
     expect(JSON.stringify(down.body)).not.toContain('10.0.0.9');
 
     const failed = await query({

@@ -2,8 +2,8 @@ import type { AgentEvent } from '../../domain/analytics/agentEvents.js';
 import type { Principal } from '../../domain/entities/principal.js';
 import {
   AgentDeadlineExceededError,
+  ConcurrentQueryLimitError,
   ForbiddenRoleError,
-  NotImplementedError,
   isAppError,
 } from '../../domain/errors/AppError.js';
 import type { IQuerySessionRepository, QuerySessionOutcome } from '../../domain/interfaces/IQuerySessionRepository.js';
@@ -16,12 +16,14 @@ import { validateAnalyticsQuery, type SemanticLimits } from '../validators/seman
 export interface AnalyticsQueryLimits extends SemanticLimits {
   /** AGENT_STREAM_TIMEOUT_MS: overall budget for one question. */
   readonly agentTimeoutMs: number;
+  /** MAX_CONCURRENT_QUERIES_PER_USER (per process). Default 2. */
+  readonly maxConcurrentPerUser?: number;
 }
 
 export interface AnalyticsQueryServiceDependencies {
   readonly limits: AnalyticsQueryLimits;
-  /** undefined until an agent is wired: the endpoint answers 501. */
-  readonly agent: AnalyticsAgent | undefined;
+  /** Always wired: demo mode (mock MCP) or live mode (real MCP). There is no 501 path. */
+  readonly agent: AnalyticsAgent;
   /** Session tracking (running -> completed/failed/aborted). Optional in tests. */
   readonly sessions?: IQuerySessionRepository;
   readonly logger?: LoggerPort;
@@ -56,6 +58,8 @@ export interface RunContext {
  */
 export class AnalyticsQueryService {
   private readonly now: () => number;
+  /** Runs in flight per user id (released when run() ends or prepare() fails). */
+  private readonly running = new Map<string, number>();
 
   constructor(private readonly deps: AnalyticsQueryServiceDependencies) {
     this.now = deps.now ?? Date.now;
@@ -74,30 +78,52 @@ export class AnalyticsQueryService {
   async prepare(
     principal: Principal,
     query: AnalyticsQueryInput,
-    context: { readonly traceId: string },
+    context: { readonly traceId: string; readonly signal?: AbortSignal },
   ): Promise<PreparedAnalyticsQuery> {
     validateAnalyticsQuery(query, this.deps.limits);
     const allowedTools = this.resolveTools(principal, query.tools);
-    if (!this.deps.agent) {
-      throw new NotImplementedError('The analytics agent is not enabled yet', { allowedTools });
+    // One user cannot hold more than N agent runs (LLM + MCP work) at a time.
+    this.acquire(principal.userId);
+    try {
+      // Live mode: an unhealthy MCP server is a JSON 503 here, before the stream opens.
+      await this.deps.agent.assertReady?.(context.signal ?? new AbortController().signal);
+      const deadlineAt = this.now() + this.deps.limits.agentTimeoutMs;
+      // The repository masks the question; the raw text is never stored.
+      const session = await this.deps.sessions?.start({ userId: principal.userId, title: query.prompt });
+      return {
+        principal,
+        query,
+        allowedTools,
+        traceId: context.traceId,
+        deadlineAt,
+        ...(session ? { sessionId: session.id } : {}),
+      };
+    } catch (error) {
+      this.release(principal.userId);
+      throw error;
     }
-    const deadlineAt = this.now() + this.deps.limits.agentTimeoutMs;
-    // The repository masks the question; the raw text is never stored.
-    const session = await this.deps.sessions?.start({ userId: principal.userId, title: query.prompt });
-    return {
-      principal,
-      query,
-      allowedTools,
-      traceId: context.traceId,
-      deadlineAt,
-      ...(session ? { sessionId: session.id } : {}),
-    };
+  }
+
+  /** Runs currently in flight for this user (for tests and diagnostics). */
+  runningFor(userId: string): number {
+    return this.running.get(userId) ?? 0;
+  }
+
+  private acquire(userId: string): void {
+    const limit = this.deps.limits.maxConcurrentPerUser ?? 2;
+    const current = this.running.get(userId) ?? 0;
+    if (current >= limit) throw new ConcurrentQueryLimitError(limit);
+    this.running.set(userId, current + 1);
+  }
+
+  private release(userId: string): void {
+    const current = this.running.get(userId) ?? 0;
+    if (current <= 1) this.running.delete(userId);
+    else this.running.set(userId, current - 1);
   }
 
   async run(prepared: PreparedAnalyticsQuery, context: RunContext): Promise<AgentRunResult> {
-    const agent = this.deps.agent;
-    if (!agent) throw new NotImplementedError('The analytics agent is not enabled yet');
-
+    const { agent } = this.deps;
     const timeoutMs = this.deps.limits.agentTimeoutMs;
     const deadline = new AbortController();
     const timer = setTimeout(
@@ -119,6 +145,7 @@ export class AnalyticsQueryService {
       throw error;
     } finally {
       clearTimeout(timer);
+      this.release(prepared.principal.userId);
     }
   }
 
