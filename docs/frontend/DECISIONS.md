@@ -1,0 +1,58 @@
+# Frontend decisions (`client/`)
+
+Decisions for the React dashboard, recorded before and during each build branch (F1 to F7). Each entry says what was decided, why, and what would change it. The owner can overrule any entry marked **default**; the rest follow from the Host API or the dependency rules.
+
+Sources: [`docs/api/README.md`](../api/README.md), [`docs/api/sse-protocol.md`](../api/sse-protocol.md), [`docs/contracts/`](../contracts/), the Host code in `host/src`, and the risk register in [`DataMind_Owner_Handoff_Brief.md`](../DataMind_Owner_Handoff_Brief.md) (section 2A).
+
+## 1. Stack
+
+| ID | Decision | Why |
+|---|---|---|
+| D1 | React 19, TypeScript (strict, `noUncheckedIndexedAccess`), Vite, React Router, TanStack Query, Zod. React Hook Form, Radix UI and a chart library are added in the branch that first uses them, not before. | Owner defaults. Adding a dependency only when code uses it keeps the audit surface small. |
+| D2 | **ESLint 9.39**, not ESLint 10. | `eslint-plugin-jsx-a11y` 6.10.2 (the newest release) declares `eslint ^3 \|\| ... \|\| ^9` as its peer range. ESLint 10 would need `--legacy-peer-deps` or a fork. Revisit when jsx-a11y supports ESLint 10. |
+| D3 | **TypeScript 6.0**, not TypeScript 7. | `typescript-eslint` 8.74 requires `typescript >=4.8.4 <6.1.0`. Revisit when typescript-eslint supports 7.x. |
+| D4 | Tailwind CSS 4 with design tokens as CSS custom properties (`src/styles/tokens.css`), mapped into Tailwind with `@theme inline`. Light and dark values; dark follows the system unless the user picks a theme (stored in `localStorage` under `dm-theme`, the only thing the app stores there). | One source of truth for colour, spacing, type, radius and elevation, readable without Tailwind. |
+| D5 | `engines.node` is `>=22.22.0`; CI runs Node 24. | `react-router` 8 declares `node >=22.22.0`. The Host stays on `>=22` (R19: no silent version changes elsewhere). |
+
+## 2. Talking to the Host
+
+| ID | Decision | Why |
+|---|---|---|
+| D6 | **Same-origin in development (default):** the Vite dev server and `vite preview` proxy `/api` to the Host (`HOST_PROXY_TARGET`, default `http://localhost:4000`). The app calls `VITE_API_BASE_URL`, default `/api/v1`. | The refresh cookie (`dm_rt`, path `/api/v1/auth`) and `connect-src 'self'` work without cross-origin rules. Real CORS was still checked against the Host (F1 report): a preflight from `http://localhost:5173` returns 204 with `Access-Control-Allow-Origin: http://localhost:5173` and credentials; another origin gets no CORS headers. In production the cookie is `SameSite=Strict`, so the dashboard and `/api` should also be served from one site (one reverse proxy). |
+| D7 | `VITE_*` variables hold public configuration only. The env schema refuses any `VITE_*` key it does not know, and the build refuses names that look like secrets. | Vite inlines every `VITE_*` value into the public bundle. |
+| D8 | **Access token in memory only; refresh token only in the `httpOnly` cookie `dm_rt`.** No token in `localStorage`, `sessionStorage`, IndexedDB or the URL. | The Host already sets the cookie and returns only the access token in the body (`host/src/presentation/controllers/auth.controller.ts`), so the "refresh token in the body" fallback is not needed. |
+| D9 | Refresh is single-flight (one refresh at a time per tab, coordinated across tabs in F2), at most one retry per request, then logout. Session restore on page load costs exactly one `/auth/refresh`. | The Host limits `/auth/login` **and** `/auth/refresh` with one shared bucket per IP: 5 requests per 15 minutes (`RATE_LIMIT_AUTH_MAX`, key `ip:auth:<ip>`, successful calls count too). See open issue O1. |
+| D10 | Every response body and every SSE frame is parsed with Zod schemas that mirror the Host; a contract-drift test compares them with `docs/contracts/mcp-tool-contract.json` and `docs/api/samples.demo.json`. | A changed or broken payload must fail loudly in tests, not render half a result. |
+| D11 | The live trace shows only the events the Host really sends: `progress` (`started`, `tools_discovered`, `thinking`, `answering`), `tool`, `result`, `error`. | See discrepancy X1. Showing `parameters_validated` would invent an event. |
+| D12 | MSW is used in tests only. The running app never shows sample data unless the Host says so (`meta.demoFallbackMode`), and then it always shows the demo label. | Owner rule: no mock data in the running app. |
+
+## 3. Security
+
+| ID | Decision | Why |
+|---|---|---|
+| D13 | **CSP and security headers are sent as HTTP headers**, built in one place (`client/security-headers.ts`) and used by `vite preview`. The production policy has no `unsafe-inline` or `unsafe-eval`, sets `frame-ancestors 'none'` and requires Trusted Types. The dev server uses a looser policy that Vite's hot reload needs. The reverse proxy must send the production set (`docs/frontend/SECURITY_HEADERS.md`). | `frame-ancestors` cannot be set from a `<meta>` tag, so the proxy has to send it. |
+| D14 | ESLint bans `dangerouslySetInnerHTML`, `console`, and direct `localStorage`/`sessionStorage` access outside the theme module. | Mechanical guard for the token and XSS rules. |
+| D15 | UI hiding is not authorization. The UI hides tools the role cannot use (from `/analytics/capabilities`), but the Host decides; 403 is still handled. | RBAC lives in the Host (two gates). |
+
+## 4. Process
+
+| ID | Decision | Why |
+|---|---|---|
+| D16 | Dependencies are pinned to exact versions, installed with `npm install --save-exact --before=<date 14 days ago>` so transitive packages are also at least 14 days old, and listed one per line in `DEPENDENCIES.md`. | Owner rule; `--before` applies the age rule to the whole tree, not just direct dependencies. |
+| D17 | The CI job `react-client-ci` is replaced by `client-ci`: `npm ci`, format check, lint, typecheck, test, build, and `npm audit --omit=dev --audit-level=high` (runtime dependencies only). Node 24, no `continue-on-error`. | Owner gate. The audit step covers only code that ships to browsers, so a dev-tool advisory does not block unrelated work. |
+| D18 | End-to-end tests (Playwright + axe-core) run against the production build served by `vite preview`, so they also exercise the production CSP. They run locally in F1 and join CI in a later branch. | A CSP that breaks the app should fail a test, not a demo. |
+
+## 5. Docs, code and prompt disagreements
+
+| ID | Where | What differs | Handling |
+|---|---|---|---|
+| X1 | Frontend prompt and owner brief (section 3, A5) vs Host code | The brief lists `tools_discovered`, `tool_selected`, `parameters_validated`, `tool_executed`, `result_received`. The Host emits `progress` stages and one `tool` event per call (`host/src/domain/analytics/agentEvents.ts`); `sse-protocol.md` matches the code. | Follow the code (D11). The UI maps `tools_discovered` to "tools discovered", `tool` to "tool executed" with its status, `result` to "result received". There is no separate "parameters validated" event; an `invalid` tool status covers rejected arguments. |
+| X2 | Prompt (login "lockout") vs Host | The Host has no account lockout, only the per-IP rate limit (429 with `Retry-After`). | The login page shows the wait time from `Retry-After`; it does not claim the account is locked. |
+| X3 | Prompt (session filters) vs Host | `GET /analytics/sessions` accepts only `limit` and `cursor`; unknown query keys get 400. | Filtering by status or text is done client-side on the loaded pages and labelled as such. |
+
+## 6. Open issues for the owner
+
+| ID | Issue | Suggested fix (Host side, not done here) |
+|---|---|---|
+| O1 | `/auth/refresh` shares the login bucket: 5 calls per 15 minutes per IP. A user who logs in and reloads the page four times is locked out of refresh **and** login for up to 15 minutes. Everyone behind one NAT (a demo room) shares the same bucket. | Give `/auth/refresh` its own limiter with a larger budget (for example 30 per 15 minutes), or key it by token family instead of IP. |
+| O2 | `origin/main` is behind `develop` (the backend completion is only on `develop`). | Merge `develop` into `main` when the owner is ready. |
