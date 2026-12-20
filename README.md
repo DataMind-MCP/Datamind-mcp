@@ -892,7 +892,7 @@ Plain Text
 
 NODE_ENV=development
 HOST_PORT=3000
-MCP_SERVER_URL=http://mcp-server:8000/mcp
+FAST_MCP_SERVER_URL=http://mcp-server:8000/mcp
 MCP_SERVICE_TOKEN=replace-with-local-secret
 POSTGRES_URL=replace-with-postgres-url
 MONGODB_URI=replace-with-mongodb-uri

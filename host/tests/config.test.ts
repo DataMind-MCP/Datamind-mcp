@@ -8,7 +8,7 @@ describe('fail-fast environment config', () => {
 
     expect(result.config.server.port).toBe(4000);
     expect(result.config.server.trustProxy).toBe(1);
-    expect(result.config.mcp.healthUrl).toBe('http://localhost:8000/health');
+    expect(result.config.mcp.serverUrl).toBe('http://localhost:8000');
     expect(Object.isFrozen(result.config)).toBe(true);
     expect(Object.isFrozen(result.config.rateLimit.user.maxByRole)).toBe(true);
     expect(Object.isFrozen(result.config.server.corsOrigins)).toBe(true);

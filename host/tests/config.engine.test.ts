@@ -25,7 +25,9 @@ describe('config engine: required keys and defaults', () => {
     expect(result.config.server.port).toBe(4000);
     expect(result.config.server.requestTimeoutMs).toBe(15_000);
     expect(result.config.mcp.serverUrl).toBe('http://localhost:8000/mcp');
-    expect(result.config.mcp.healthUrl).toBe('http://localhost:8000/health');
+    // MCP_HEALTH_PATH was removed (readiness pings over MCP); an old .env that still sets it keeps working.
+    expect(result.config.mcp).not.toHaveProperty('healthUrl');
+    expect(parseEnv({ ...noPort, MCP_HEALTH_PATH: '/health' }).success).toBe(true);
   });
 
   it.each(['DATABASE_URL', 'REDIS_URL', 'JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'LLM_API_KEY', 'CORS_ORIGIN'])(

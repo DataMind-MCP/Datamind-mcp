@@ -71,7 +71,7 @@ const toConfig = (env: RawEnv) => {
     },
     mcp: {
       serverUrl: mcpServerUrl,
-      healthUrl: new URL(env.MCP_HEALTH_PATH, mcpServerUrl).toString(),
+
       timeoutMs: env.MCP_TIMEOUT_MS,
       demoFallbackMode: env.DEMO_FALLBACK_MODE,
     },

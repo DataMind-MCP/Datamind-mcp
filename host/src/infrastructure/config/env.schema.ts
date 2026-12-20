@@ -96,7 +96,7 @@ export const envSchema = z
     FAST_MCP_SERVER_URL: httpUrl('FAST_MCP_SERVER_URL').optional(),
     /** Legacy name, still accepted. FAST_MCP_SERVER_URL wins; both set and different is an error. */
     MCP_SERVER_URL: httpUrl('MCP_SERVER_URL').optional(),
-    MCP_HEALTH_PATH: z.string().startsWith('/').default('/health'),
+
     MCP_TIMEOUT_MS: intFromEnv(100, 120_000).default(5000),
     // stringbool: "false" -> false. (z.coerce.boolean would turn "false" into true.)
     DEMO_FALLBACK_MODE: z.stringbool().default(false),

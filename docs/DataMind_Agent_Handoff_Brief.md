@@ -39,7 +39,7 @@ This brief is for whoever continues the agent orchestrator. It records what is b
   - `contact_email` arrives masked as `x***@domain`; results with unknown keys are rejected.
   - `search_activity_logs`: `returned` equals `events.length`; `event_counts` covers every matching event.
   - Timestamps without an offset are UTC; `date_range` at most 365 days with start <= end.
-  - Transport (`/mcp` Streamable HTTP or `/sse`) and the `fastmcp` version; local `.env` points at `http://localhost:8000/mcp`.
+  - Transport: the Host implements Streamable HTTP at `/mcp` only (`FAST_MCP_SERVER_URL=http://localhost:8000/mcp`); the teammate still has to confirm it and the `fastmcp` version (R12).
   - How the server verifies the 60-second HS256 internal token signed with `INTERNAL_SERVICE_SECRET`.
 
 ## 4. Risk register
