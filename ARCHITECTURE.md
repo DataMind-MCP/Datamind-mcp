@@ -1,20 +1,21 @@
 # DataMind MCP: Architecture
 
 Last updated: 2026-12-22
+Ownership: one Project Owner (the sole developer) directs the work; the Coding Agent (Kiro) implements and verifies it. The "Area" column names a part of the repository, not a person.
 Status: the Host architecture exists on `develop`. The Python, data, ML and frontend blocks follow `CONTRACT_DECISIONS.md` (D1 to D10) and are planned.
 
 ## 1. Components
 
-| Component | State | Owner | Responsibility | Must not |
+| Component | State | Area | Responsibility | Must not |
 |---|---|---|---|---|
-| Node.js Host (`host/`) | **Implemented on `develop`** | H | REST API, login, JWT, refresh rotation, RBAC, rate limits, validation, LLM orchestration, SSE/JSON, sessions, audit | Read business databases (D9) |
-| `StreamableHttpMcpClient` | **Implemented** | H | MCP session, per-request service token, discovery, call/read/ping, result validation, bounded retry | Fall back silently to mock data in live mode |
-| Host PostgreSQL | **Implemented** | H | `users`, `refresh_tokens`, `query_sessions`, `mcp_tool_audit_logs`; planned `query_session_events` (D10) | Hold business data |
-| React client (`client/`) | Foundation on unmerged `feat/fe-foundation`; `develop` has a placeholder | H | The eight Stitch screens, auth state, POST SSE consumer | Call MCP, the LLM or databases; show unlabelled sample data |
-| Python service (`server/`) | `/health` stub | P | FastAPI + FastMCP at `/mcp`; internal REST at `/internal/v1/*` (D10) | Accept a request without a valid service token (except `/health`) |
-| Business PostgreSQL `datamind_business` | Planned | P | Accounts, subscriptions, transactions, materialised metrics, predictions, dataset metadata | Be written by the runtime server (read-only role) |
-| MongoDB `datamind_activity` | Planned | P | Validated `activity_events` | Accept writes from the runtime server |
-| ML pipeline (`ml/`, `server/app/ml/`) | Planned | P | Training, evaluation, artifact, serving features, `predict_churn`, batch scoring | Accept caller-supplied features (D3) |
+| Node.js Host (`host/`) | **Implemented on `develop`** | Host | REST API, login, JWT, refresh rotation, RBAC, rate limits, validation, LLM orchestration, SSE/JSON, sessions, audit | Read business databases (D9) |
+| `StreamableHttpMcpClient` | **Implemented** | Host | MCP session, per-request service token, discovery, call/read/ping, result validation, bounded retry | Fall back silently to mock data in live mode |
+| Host PostgreSQL | **Implemented** | Host | `users`, `refresh_tokens`, `query_sessions`, `mcp_tool_audit_logs`; planned `query_session_events` (D10) | Hold business data |
+| React client (`client/`) | `develop` has a placeholder; a foundation exists on the unmerged `feat/fe-foundation` and is reused selectively (P6-08) | Frontend | The eight Stitch screens, auth state, POST SSE consumer | Call MCP, the LLM or databases; show unlabelled sample data |
+| Python service (`server/`) | `/health` stub | Python | FastAPI + FastMCP at `/mcp`; internal REST at `/internal/v1/*` (D10) | Accept a request without a valid service token (except `/health`) |
+| Business PostgreSQL `datamind_business` | Planned | Data | Accounts, subscriptions, transactions, materialised metrics, predictions, dataset metadata | Be written by the runtime server (read-only role) |
+| MongoDB `datamind_activity` | Planned | Data | Validated `activity_events` | Accept writes from the runtime server |
+| ML pipeline (`ml/`, `server/app/ml/`) | Planned | ML | Training, evaluation, artifact, serving features, `predict_churn`, batch scoring | Accept caller-supplied features (D3) |
 
 ## 2. Runtime view
 
@@ -286,23 +287,33 @@ The foundation (on `origin/feat/fe-foundation`, not yet in `develop`):
 
 The final client implements all eight Stitch screens (Login, Overview Dashboard, AI Analytics Workspace, Customer Analytics, Churn Prediction, Execution Traces, Query History, Settings) on the D10 endpoints.
 
-Open design item for the Host owner: the branch's tokens use light and dark themes with system fonts. The Stitch `DESIGN.md` is dark-first, with Inter and JetBrains Mono.
+Open design item for the Project Owner: the foundation branch's tokens use light and dark themes with system fonts, while the Stitch `DESIGN.md` is dark-first with Inter and JetBrains Mono. The Stitch HTML also loads Google Fonts and the Tailwind CDN, which the foundation's strict CSP forbids, so the final client self-hosts the fonts and builds Tailwind locally. The reuse decision is in `IMPLEMENTATION_PLAN.md` section 1.5.
 
 Illustrative Stitch values must be replaced by API data. Examples: "14 tools", three separate MCP servers, other tool names, full email addresses, fixed provider names, invented runtime versions, and the "LIVE STREAM" panel (real-time streaming is outside the PRD MVP).
 
-## 10. Branch and ownership flow
+## 10. Branch flow
+
+`develop` is the primary development and integration branch. `main` is the production branch and is not touched until the whole project is complete.
 
 ```mermaid
 flowchart LR
-    FEB[feat/backend-completion - merged] --> D[develop]
-    DOC[docs/contract-decisions-and-roadmap] -->|PR| D
-    FE[feat/fe-foundation - H, unmerged] -->|PR by H| D
-    D -->|after docs merge| PYB[feat/python-mcp-server - P]
-    PYB -->|PRs| D
-    M[main: design-preference + old plans] -.->|separate approved sync PR| D
-    D -->|release PR when approved| M
+    BC[feat/backend-completion - merged] --> D[develop f911736]
+    DOC[PR 9 docs - merged] --> D
+    D -->|created from origin/develop| PYB[feat/python-mcp-server - active]
+    PYB -->|PR, merge after verification| D
+    D -->|new branch per feature| FEAT[feat/* and docs/* branches]
+    FEAT -->|PR, merge after verification| D
+    FE[feat/fe-foundation - old branch, never edited or merged] -.->|files copied selectively in P6-08| FEAT
+    M[main - frozen] -.->|read only: design-preference copied in P2-09| FEAT
+    D ==>|final release PR, P8-10, after all phases| M
 ```
 
+Rules:
+- Every feature branch starts from the latest `origin/develop` and returns to `develop` through a pull request. Nothing is committed to `develop` or `main` directly.
+- No branch is created from `main`. `main` is read only until the final release PR.
+- One feature branch is active at a time unless a real technical reason requires a split.
+- The older branches (`feat/fe-foundation` and the others) are kept as they are: not edited, not deleted, not merged automatically.
+- The final PR from `develop` into `main` follows a review of every commit that exists on `main` and not on `develop`.
 ## 11. Deployment boundary (Phase 8)
 
 - Local HTTP between Host and Python is acceptable only on loopback or a private network. Production uses HTTPS or a private network.

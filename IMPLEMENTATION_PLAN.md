@@ -1,8 +1,8 @@
 # DataMind MCP: Implementation Plan
 
 Last updated: 2026-12-22
-Status: **planning complete; implementation waits for the documentation PR merge and the contract approvals**
-Verified baseline: `origin/develop` `3fc73f3`, `origin/main` `1922ef6`, `origin/feat/backend-completion` `6af8194`, `origin/feat/fe-foundation` `ef879e7`
+Status: **planning complete; documentation PR #9 is merged; Phase 2 implementation is next, on `feat/python-mcp-server`**
+Verified baseline: `origin/develop` `f911736` (PR #9 merged), `origin/main` `1922ef6` (not touched during development), `origin/feat/backend-completion` `6af8194`, `origin/feat/fe-foundation` `ef879e7`
 
 Related documents: `CONTRACT_DECISIONS.md` (D1 to D10), `TASK_BREAKDOWN.md` (tasks, weights, status), `ARCHITECTURE.md`, `PROGRESS_LOG.md`, `prd.md` (requirements, primary source), `design-preference/` (UI reference, read only).
 
@@ -14,11 +14,11 @@ Related documents: `CONTRACT_DECISIONS.md` (D1 to D10), `TASK_BREAKDOWN.md` (tas
 
 | Ref | Commit | State |
 |---|---|---|
-| `origin/develop` | `3fc73f3` | Integration branch. Contains all backend-completion work and `prd.md`. Does **not** contain `design-preference/` or the planning documents. |
-| `origin/main` | `1922ef6` | Older Host state plus two commits that are not in `develop`: `abfb518` (design-preference) and `1922ef6` (first planning documents). Behind `develop` by 15 commits. |
+| `origin/develop` | `f911736` | **Primary development and integration branch.** Contains all backend-completion work, `prd.md` and the five planning documents (PR #9). Does **not** yet contain `design-preference/` (task P2-09). |
+| `origin/main` | `1922ef6` | **Production branch; frozen until the project is complete.** Older Host state plus two commits that are not in `develop`: `abfb518` (design-preference) and `1922ef6` (first planning documents). Behind `develop`. Reviewed only in the final release task (P8-10). |
 | `origin/feat/backend-completion` | `6af8194` | Ancestor of `develop`. Nothing left to merge. |
-| `origin/feat/fe-foundation` | `ef879e7` | **13 commits not in `develop`**: Vite + React 19 scaffold, tokens, app shell, ESLint, Playwright skeleton, `client-ci` job, `docs/frontend/*`. Owned by Member H; base `8aa3c8e`. |
-| Other remote branches | n/a | `chore/infra-ci-and-env-hardening`, `database-and-auth`, `feat/core-config-and-error-engine`, `feat/database-and-auth`, `feat/mcp-agent-orchestrator`, `feat/node-core-architecture`, `feature/project-foundation`, `project-setup`: no commits beyond `develop`. Owner-brief risk R17: never push the stale local `feature/project-foundation`. |
+| `origin/feat/fe-foundation` | `ef879e7` | **13 commits not in `develop`**: Vite + React 19 scaffold, tokens, app shell, ESLint, Playwright skeleton, `client-ci` job, `docs/frontend/*`. Written by the former Host/frontend developer, who no longer contributes; base `8aa3c8e`. Assessment in section 1.5. |
+| Other remote branches | n/a | `chore/infra-ci-and-env-hardening`, `database-and-auth`, `feat/core-config-and-error-engine`, `feat/database-and-auth`, `feat/mcp-agent-orchestrator`, `feat/node-core-architecture`, `feature/project-foundation`, `project-setup`: no commits beyond `develop`. They are kept; none is deleted or merged. Owner-brief risk R17: never push the stale local `feature/project-foundation`. |
 
 ### 1.2 Already implemented (counted once, Phase 1)
 
@@ -58,18 +58,45 @@ This is one continuous project. The roadmap ends only when DataMind MCP has all 
 
 Phase numbers express dependency order, not deferred scope.
 
-## 2. Team ownership
+### 1.5 Assessment of `origin/feat/fe-foundation` (not merged, not edited)
 
-Names and roles are pending confirmation (CONTRACT_DECISIONS D2).
+Checked with read-only Git commands. The branch has 13 commits, is 5 commits behind `develop`, and a trial merge (`git merge-tree --write-tree`) against `origin/develop` reports no conflicts. Its tests, lint and build were **not run** here; the results in its own documents are the author's claims.
 
-| Member | Lane | Owns | Must not |
-|---|---|---|---|
-| H | Host and frontend | `host/**`, `client/**`, `docs/api/**`, `docs/frontend/**`, Host Prisma migrations, Host and client CI | n/a |
-| P | Python, data, ML | `server/**`, `ml/**`, `docs/data/**`, `docs/ml/**`, Python CI | Rebuild or rewrite Host auth, JWT, refresh, RBAC, rate limits, LLM adapters, orchestration, SSE, MCP client, sessions, audit or tests. Edit H's branches. |
-| Joint | n/a | `docs/contracts/**`, root Compose, `infra/**`, root `.env.example`, `README.md`, shared CI sections, the five planning documents | Edit the same shared file in parallel; one PR owner at a time |
+| Part | Reusable? | Notes |
+|---|---|---|
+| Vite + React 19 + strict TypeScript scaffold, `tsconfig*`, `vite.config.ts`, `vitest.config.ts` | Yes, after re-verification | Exact-pinned dependencies (14-day rule) |
+| Zod-validated public env config, error boundaries, route shell, lazy routes | Yes | Matches the planned `fetch`-based client |
+| `client/config/security-headers.ts` and tests (strict CSP, Trusted Types) | Yes | Production proxy must send the same headers (P8-02). The Stitch HTML loads Google Fonts and the Tailwind CDN, which this CSP forbids, so fonts must be self-hosted and Tailwind built locally |
+| ESLint (strict, jsx-a11y, security rules), Prettier | Yes | Review rule set before adopting |
+| Playwright + axe-core skeleton | Yes | Re-run before relying on it |
+| `docs/frontend/DECISIONS.md` (same-origin `/api` proxy, token in memory, refresh cookie, Zod on every response, SSE over `fetch`) | Yes | Consistent with `docs/api/` |
+| `client-ci` workflow job | Partly | It replaces `react-client-ci`; reconcile with the current `develop` CI file |
+| Design tokens (`tokens.css`) | **No** | Light and dark slate palette with system fonts. Stitch `DESIGN.md` is dark-first (charcoal `#0B0D12`, navy `#111520`, card `#161B26`, blue/violet accents) with Inter and JetBrains Mono |
+| Screens | **No** | Only Ask and History placeholders exist. Six of the eight Stitch screens have no code |
+| TanStack Query | Optional | Not in the PRD stack list; keep only if the Project Owner approves |
 
-Any Host change required by integration is proposed first, with its impact, and Member H reviews and merges it.
+**Decision (proposed, Project Owner to confirm):** do not merge the branch and never edit it. In task P6-08, create a new feature branch from the latest `develop`, copy the reusable files from `origin/feat/fe-foundation`, re-run `npm ci`, format check, lint, typecheck, tests and build, and then replace the tokens and fonts with the Stitch design in P6-09. The original branch stays untouched on the remote.
 
+## 2. Ownership and roles
+
+The project has one developer. Roles are not tied to personal names, and no names or signatures are recorded.
+
+| Role | Holder | Responsibility |
+|---|---|---|
+| Project Owner | The sole developer | Directs the work, makes and approves all technical decisions, reviews and merges every pull request |
+| Coding Agent | Kiro | Implements, tests, debugs, documents and integrates under the Project Owner's direction; proposes decisions and never self-approves |
+| Supervisor | External | Approves only where the academic programme requires it (for example synthetic data, D8) |
+
+The Host is an established component and is reused as is. A change to it needs a specific integration reason, is explained first, and goes through a normal feature branch. These are not rewritten: authentication, JWT and refresh rotation, RBAC, rate limits, injection protection, LLM adapters, agent orchestration, SSE, the MCP client, sessions, audit and the existing tests.
+
+Work is organised by area, not by person. The areas keep the earlier file boundaries so changes stay reviewable:
+
+| Area | Files |
+|---|---|
+| Host | `host/**`, Host Prisma migrations, `docs/api/**` |
+| Frontend | `client/**`, `docs/frontend/**` |
+| Python, Data, ML | `server/**`, `ml/**`, `docs/data/**`, `docs/ml/**` |
+| Integration and Infrastructure | `docs/contracts/**`, root Compose, `infra/**`, root `.env.example`, `README.md`, `.github/workflows/**`, the five planning documents |
 ## 3. Contract decisions (summary)
 
 The full decisions are in `CONTRACT_DECISIONS.md`. In short:
@@ -77,7 +104,7 @@ The full decisions are in `CONTRACT_DECISIONS.md`. In short:
 | ID | Decision |
 |---|---|
 | D1 | Implement contract v1.1.0 exactly: Streamable HTTP `/mcp`, per-request HS256 token, strict schemas, safe errors, Python RBAC |
-| D2 | Freeze on the date of the second approval; names proposed from Git evidence, pending confirmation |
+| D2 | Single Project Owner; the freeze is dated when the Project Owner records approval; no names or signatures are invented |
 | D3 | `predict_churn` takes ids only; unknown and already-churned ids go to `not_found`; not advertised before a trained model |
 | D4 | Three resources; business rules through `retrieve_domain_context` |
 | D5 | `user_id` on the wire = business customer id = `customer_id` in MongoDB |
@@ -117,14 +144,14 @@ A dependent phase starts only after its prerequisites pass their acceptance chec
 - **Verification:** `npm ci`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:db` in `host/` (recorded; rerun at integration).
 - **Dependencies:** all later Host-facing work.
 
-### Phase 2: Contract agreement, branch setup, Python transport and service auth (P2-01 to P2-08)
+### Phase 2: Contract agreement, branch setup, Python transport and service auth (P2-01 to P2-09)
 
 - **Objective:** a secure Python MCP peer that the unmodified Host can initialize and ping.
-- **Prerequisites:** the documentation PR is merged into `develop` (P2-01), the working tree is clean, and D1 is approved (P2-02) before conformance is claimed.
+- **Prerequisites:** the documentation PR is merged into `develop` (P2-01, done), the working tree is clean, and the Project Owner has approved D1 (P2-02) before conformance is claimed.
 - **Steps:**
-  1. Merge the documentation PR.
-  2. Record the two-person approval and freeze.
-  3. Create `feat/python-mcp-server` from the updated `develop`.
+  1. Documentation PR #9 is merged (done).
+  2. The Project Owner records approval and the freeze date.
+  3. Create `feat/python-mcp-server` from the updated `origin/develop` (done, at `f911736`).
   4. Create `server/app/` and validated settings.
   5. Mount FastMCP at `/mcp`.
   6. Verify the token on every request and re-check RBAC.
@@ -203,15 +230,15 @@ A dependent phase starts only after its prerequisites pass their acceptance chec
 ### Phase 6: Remaining Host APIs and all eight Stitch screens (P6-01 to P6-18)
 
 - **Objective:** a complete UI on real data, without changing the established Host internals.
-- **Prerequisites:** D10 approved; Phase 4 live run; Phase 5 for churn views; `feat/fe-foundation` reviewed by its owner; `design-preference/` available in `develop` (separate PR; see section 9).
+- **Prerequisites:** D10 approved; Phase 4 live run; Phase 5 for churn views; `feat/fe-foundation` assessed and selectively reused (section 1.5); `design-preference/` copied unchanged into `develop` (P2-09).
 - **Steps:**
   1. Hosted-LLM tuning with the real Python server.
   2. Conformance in CI.
   3. REST contract documents.
   4. Python `/internal/v1/*` endpoints.
   5. Host data, session-detail, trace, status and admin endpoints.
-  6. Merge the frontend foundation.
-  7. Align its tokens with the Stitch `DESIGN.md` (dark-first, Inter and JetBrains Mono). This is the Host owner's decision: the branch currently has light and dark themes with system fonts.
+  6. Reuse the reviewable parts of the frontend foundation through a new feature branch (section 1.5).
+  7. Align its tokens with the Stitch `DESIGN.md` (dark-first, Inter and JetBrains Mono). The Project Owner decides; the existing branch has light and dark themes with system fonts, and the Stitch screens need self-hosted fonts.
   8. Auth and API client, SSE client and components.
   9. The eight screens.
   10. Responsive and accessibility pass, then tests.
@@ -241,7 +268,7 @@ A dependent phase starts only after its prerequisites pass their acceptance chec
 - **Verification:** clean-checkout smoke run, CI, saved harness CSV and JSON.
 - **Dependencies:** Phase 8.
 
-### Phase 8: Containers, AWS deployment and production operation (P8-01 to P8-09)
+### Phase 8: Containers, AWS deployment and production operation (P8-01 to P8-10)
 
 - **Objective:** a secure, monitored, repeatable AWS deployment.
 - **Prerequisites:** Phase 7 accepted.
@@ -255,9 +282,10 @@ A dependent phase starts only after its prerequisites pass their acceptance chec
   7. Continuous deployment with smoke test and rollback.
   8. Logs and alarms.
   9. TLS.
+  10. Final production release: review every commit that exists on `main` and not on `develop`, then open one PR from `develop` into `main` (P8-10). `main` is untouched until this step.
 - **Files:** service Dockerfiles, `infra/docker-compose.prod.yml`, `infra/nginx/**`, `.github/workflows/**`, deployment runbook.
 - **Deliverable:** a monitored production URL.
-- **Acceptance:** P8 checks; a backup restore is demonstrated; no secrets in images or logs.
+- **Acceptance:** P8 checks; a backup restore is demonstrated; no secrets in images or logs; `main` receives only the reviewed final release PR.
 - **Verification:** deployment workflow run, smoke output, restart and restore tests.
 - **Dependencies:** final gate.
 
@@ -267,7 +295,7 @@ A dependent phase starts only after its prerequisites pass their acceptance chec
 flowchart TD
     P1[Phase 1 Host baseline] --> P2A[P2-01 docs PR merged]
     P2A --> P2C[P2-03 feat/python-mcp-server]
-    P2B[P2-02 contract approval] --> P2T[P2-05..P2-08 transport and auth]
+    P2B[P2-02 Project Owner approval] --> P2T[P2-05..P2-08 transport and auth]
     P2C --> P2T
     P2T --> P3[Phase 3 data]
     P3 --> P4[Phase 4 tools and live run]
@@ -280,67 +308,73 @@ flowchart TD
 ```
 
 Parallel opportunities without shared-file conflicts:
-- Member H can review and merge `feat/fe-foundation`, record the D2 approval, and start P6-06 (trace persistence) and P6-10 (auth client) while Member P runs Phases 2 and 3.
+- Work normally runs on one feature branch at a time. Independent tasks are split into a second branch only for a genuine technical reason, for example a Host migration that blocks nothing in Python.
 - In Phase 3, PostgreSQL and MongoDB work proceed in parallel after P3-05 produces the shared generator output.
 - In Phase 4, `get_customer_metrics` and `search_activity_logs` are independent.
 - Phase 5 EDA can start once P3-07 passes, while Phase 4 integration continues.
 - In Phase 6, P6-04 (Python) and P6-05 (Host) proceed in parallel after P6-03 fixes the REST contract.
-- Shared files (contracts, Compose, CI, root docs) have one PR owner at a time.
+- Shared files (contracts, Compose, CI, root docs) change on one branch at a time, so two open PRs never edit the same file.
 
 ## 7. Git and pull-request workflow
 
-**Rules:**
-- New branches start from the latest `develop`.
-- Never commit to `main` or `develop`, force-push, reset or clean destructively, or merge automatically.
-- Never edit a teammate's branch.
-- Keep the working tree clean before switching branches.
-- Make small, descriptive commits.
-- Open PRs against `develop`.
-- No secrets or `.env` files are committed.
+### 7.1 Branch roles
 
-**Integration sequence:**
-1. `docs/contract-decisions-and-roadmap` (the five planning documents) goes to `develop` by PR. **Prepared; waits for review and merge.**
-2. Member H records the D2 freeze in Host-owned docs (separate PR).
-3. Refresh `develop`, then create `feat/python-mcp-server`.
-4. Python PRs from `feat/python-mcp-server`, or short child branches of it, into `develop`, in order: transport and auth (Phase 2); data (Phase 3); tools and resources (Phase 4); ML and `predict_churn` (Phase 5); internal REST (P6-04).
-5. Host and frontend PRs by Member H (P6-*), including the `feat/fe-foundation` merge.
-6. Later, a `develop` to `main` release PR when the owner decides.
+| Branch | Role | Rules |
+|---|---|---|
+| `develop` | Primary development and integration branch | All application code, documentation and finished features end up here, only through merged pull requests |
+| `main` | Production branch | **Not touched during development.** No commits, no branches created from it, no testing, no unfinished work, no development merges |
+| `feat/*`, `docs/*` | Short-lived work branches | Created from the latest `origin/develop` |
 
-**Commands to create the Python branch, only after P2-01 is merged:**
+### 7.2 Procedure for every feature
 
-```powershell
-git status --short          # must print nothing
-git fetch origin --prune
-git switch --create develop --track origin/develop   # or: git switch develop
-git pull --ff-only origin develop
-git merge-base --is-ancestor <P2-01 merge commit> HEAD   # exit code 0 = the docs are included
-git switch --create feat/python-mcp-server
-git push --set-upstream origin feat/python-mcp-server
-```
+1. `git fetch origin --prune`. Confirm the working tree is clean (`git status --short` prints nothing).
+2. Create the feature branch from `origin/develop`. Never from `main`, a stale local branch or an old feature branch.
+3. Implement the complete feature in small, descriptive commits.
+4. Run the relevant tests and checks, and record real results.
+5. Commit and push the branch (never force-push).
+6. Open a pull request into `develop`.
+7. Merge it only after verification passes.
+8. Fetch again before starting the next feature.
 
+One feature branch is active at a time unless there is a genuine technical reason to split work. Nothing is merged automatically; the Project Owner approves each merge. No secrets or `.env` files are committed. Old branches are never deleted or reset by the Coding Agent.
+
+### 7.3 Current state
+
+- PR #9 (documentation and contract decisions) is merged. `origin/develop` is `f9117363113962157d24f304da2f9e5b9593a617`.
+- `feat/python-mcp-server` was created from that exact commit (`--no-track`, then pushed with upstream tracking). It is the active feature branch for Phase 2.
+- This workflow update is its first commit.
+
+### 7.4 Planned pull-request sequence
+
+1. `feat/python-mcp-server`: the workflow update, then Phase 2 transport and service authentication (P2-02 to P2-08, with P2-09 as a separate small PR). Later Python work (Phases 3 to 5) continues here or on short branches created from the latest `develop` after each merge.
+2. A small PR that copies `design-preference/` unchanged from `origin/main` into `develop` (P2-09). Reading `main` does not modify it.
+3. Host and frontend branches from Phase 6, including the selective reuse of `feat/fe-foundation` (P6-08).
+4. Deployment branches from Phase 8.
+5. **Final production release (P8-10):** only after the whole product is complete and tested, review every commit that is on `main` and not on `develop` (currently `abfb518` and `1922ef6`), then open one PR from `develop` into `main`. The old planning documents on `main` will conflict with the `develop` versions; the `develop` versions win. Nothing is merged into `main` before then.
 ## 8. Progress calculation
 
 - Progress = completed points ÷ total points × 100, over the complete project only.
 - S = 1, M = 3, L = 5. Partial, unmerged or unreviewed work counts as 0.
-- The existing Host is counted once (P1-01 to P1-11). Documentation counts only as P2-01, and only once merged.
-- **Current: 43 of 304 points = 14.1%** (86 tasks: 11 Completed, 1 In Progress, 2 Blocked, 72 Not Started).
-- Changes since the previous plan (logged in `PROGRESS_LOG.md`):
-  - Added P6-04, Python internal REST endpoints (+5); it was missing.
-  - Added P3-01, local database environment (+3).
-  - Raised P3-07 materialisation and consistency from S to M (+2).
-  - Reclassified P2-01 to In Progress until merged (−3 completed).
-
+- The existing Host is counted once (P1-01 to P1-11). Documentation counts only as P2-01, now merged.
+- **Current: 47 of 306 points = 15.4%** (88 tasks: 13 Completed, 0 In Progress, 0 Blocked, 75 Not Started).
+- Changes in this update (logged in `PROGRESS_LOG.md`):
+  - P2-01 Completed: PR #9 is merged (+3).
+  - P2-03 Completed: `feat/python-mcp-server` exists on `origin` at `f911736` (+1).
+  - Added P2-09: copy `design-preference/` into `develop` (+1 total). Needed because `main` is frozen.
+  - Added P8-10: final production PR from `develop` into `main` (+1 total). Required by the new branching strategy.
+  - P2-02 reworded for a single approver and P6-08 reworded to selective reuse of the frontend foundation. Their weights are unchanged.
 ## 9. Risks and open items
 
 | Risk | Effect | Handling |
 |---|---|---|
-| Contract not frozen (R2) | Conformance cannot be claimed | P2-02 sign-off; Phase 2 transport work may proceed |
-| `main` and `develop` both add the four planning documents | The future `main` → `develop` sync or `develop` → `main` release hits add/add conflicts on those four files | Resolve by keeping the `develop` versions; or, with approval, first merge `main` into `develop` through a sync PR, as PR #8 did |
-| `design-preference/` is only on `main` | Frontend work on `develop` cannot see the Stitch reference | Separate approved PR to bring `design-preference/` into `develop` before P6-09 |
-| `feat/fe-foundation` unmerged; tokens differ from Stitch; renames the CI job | Possible rework and CI conflict | Host owner decides token alignment (P6-09) and merges; shared CI edits coordinated |
-| Python 3.11 not installed locally (3.12, 3.14, 3.15 present) | Dependency wheels and CI mismatch | Install 3.11 or approve a version change through CI in a separate PR |
-| Docker, `psql`, `mongod` not on PATH (R18) | Phase 3 cannot start | P3-01 decides between Compose and native setup |
+| Contract not frozen (R2) | Conformance cannot be claimed | P2-02: the Project Owner records approval and the freeze date. Phase 2 transport work may proceed |
+| `main` and `develop` both contain the four planning documents (different versions) | Conflicts in the final PR | P8-10: review main-only commits, keep the `develop` versions |
+| `design-preference/` exists only on `main` | Frontend work on `develop` cannot see the Stitch reference | P2-09 copies it unchanged into `develop` through a PR |
+| `feat/fe-foundation` unmerged; tokens differ from Stitch; fonts and Tailwind CDN in the Stitch HTML conflict with its strict CSP | Rework | Section 1.5: selective reuse in P6-08; self-hosted fonts and local Tailwind in P6-09 |
+| Python 3.11 is not installed locally (3.12, 3.14 and 3.15 are) while CI uses 3.11 | Dependency and CI mismatch | Install 3.11, or change the CI version in a separate, reviewed PR |
+| Docker, `psql` and `mongod` are not on PATH (R18) | Phase 3 cannot start | P3-01 decides between Compose and native setup |
 | `fastmcp==2.3.4` pin may be outdated (R12) | Transport API mismatch | Verify against official docs in P2-05; pin the tested version |
 | Synthetic-data limits (R1) | Metrics do not reflect real performance | D8 controls; always stated in reports |
-| Figure check is context-blind (R21) | `[unverified]` markers must stay visible | UI keeps the marker; never claimed as proof |
-| Prisma advisory (R22), per-process limits (R23), refresh shares the login rate bucket (frontend O1) | Host-owned | Tracked by Member H |
+| Figure check is context-blind (R21) | `[unverified]` markers must stay visible | The UI keeps the marker; never claimed as proof |
+| Prisma advisory (R22), per-process limits (R23), refresh shares the login rate bucket (frontend O1) | Host hardening items | Tracked; change the Host only through a justified feature branch |
+| A single developer has no second reviewer | Fewer independent checks | Every PR runs CI; the Coding Agent reports real verification output; the Project Owner reviews before each merge |
