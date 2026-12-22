@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-22
 Status: single source of truth for task status and weights
-Baseline: `origin/develop` at `f911736` (PR #9 merged)
+Baseline: `origin/develop` at `a4365c6` (PR #9 and PR #10 merged)
 Decisions referenced: `CONTRACT_DECISIONS.md` (D1 to D10)
 
 ## 1. Rules
@@ -181,7 +181,7 @@ Status counts: 13 Completed, 0 In Progress, 0 Blocked, 75 Not Started.
 
 **P2-01 Planning documents merged.** The five planning documents are in `develop` through PR #9 (merge commit `f911736`). The PR changed only those five files, and no application file.
 
-**P2-02 Contract approval.** The Project Owner approves v1.1.0 and D3 to D10 (or records amendments) by filling the approval record in `CONTRACT_DECISIONS.md` D2. No name or signature is invented. The freeze is then recorded in `docs/DataMind_Agent_Handoff_Brief.md` section 3, and the status line and "both members" wording in `docs/contracts/README.md` are updated, in a normal PR into `develop`.
+**P2-02 Contract approval.** The Project Owner approves v1.1.0 and D3 to D10 (or records amendments) by filling the approval record in `CONTRACT_DECISIONS.md` D2. No name or signature is invented. The approval date is then recorded in `docs/DataMind_Agent_Handoff_Brief.md` section 3 and in the status line of `docs/contracts/README.md`, in a normal PR into `develop`. Their wording already names a single Project Owner. Contract v1.1.0 stays proposed until that record exists.
 
 **P2-03 Branch.** `feat/python-mcp-server` starts at `f9117363113962157d24f304da2f9e5b9593a617` (the `develop` commit that contains P2-01). The working tree was clean before the switch. The upstream is `origin/feat/python-mcp-server`. Nothing was committed to `main` or `develop`. Verified with `git ls-remote` and `git rev-parse --abbrev-ref @{upstream}`.
 

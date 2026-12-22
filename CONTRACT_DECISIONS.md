@@ -79,7 +79,7 @@ This document changes nothing in contract v1.1.0. It records how the Python serv
 | Coding Agent | Kiro | Implements, tests, debugs, documents and integrates under the Project Owner's direction; proposes, never self-approves |
 | Supervisor | External, as required by the academic programme | Approves only where the programme requires it (for example use of synthetic data, D8) |
 
-No personal names or signatures are recorded in this repository for these roles. Contract v1.1.0 is frozen on the date the Project Owner records approval in the record below. The earlier two-person sign-off requirement is withdrawn. The contract README and the Host handoff brief still say "both members approve"; that wording is updated in the same PR that records the freeze (P2-02).
+No personal names or signatures are recorded in this repository for these roles. Contract v1.1.0 is frozen on the date the Project Owner records approval in the record below. The earlier multi-person sign-off requirement no longer applies. The contract README and both handoff briefs were updated to the single-approver wording in the documentation cleanup that followed PR #10. Kiro implements and proposes changes and never approves its own work.
 
 **Approval record (the Project Owner fills this in; nothing is pre-filled):**
 
@@ -91,7 +91,7 @@ No personal names or signatures are recorded in this repository for these roles.
 
 **Reasoning.** A frozen contract still protects the Host, the Python server and the tests from drifting apart, even with one developer. A dated approval record keeps changes deliberate. It also avoids recording an approval that nobody gave.
 
-**Technical implications.** Until the freeze, Python work against v1.1.0 may proceed (Phase 2), but no task that claims contract conformance can be marked Completed. After the freeze, section 2 applies. Updating `docs/contracts/README.md` (status line) and `docs/DataMind_Agent_Handoff_Brief.md` section 3 (approval record) is part of P2-02 and goes through a normal feature-branch PR into `develop`.
+**Technical implications.** Until the freeze, Python work against v1.1.0 may proceed (Phase 2), but no task that claims contract conformance can be marked Completed. After the freeze, section 2 applies. When the Project Owner approves, P2-02 records only the approval date here, in `docs/contracts/README.md` (status line) and in `docs/DataMind_Agent_Handoff_Brief.md` section 3, through a normal feature-branch PR into `develop`. Later contract changes need the Project Owner's approval and a version bump.
 
 **Relevant files.** `CONTRACT_DECISIONS.md` (this table), `PROGRESS_LOG.md` (agreement register), `docs/contracts/README.md`, `docs/DataMind_Agent_Handoff_Brief.md`.
 

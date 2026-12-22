@@ -143,7 +143,7 @@ MCP v1.1.0 is unchanged. The LLM never sees these endpoints. The tools and the i
 | Item | Value |
 |---|---|
 | Header | `Authorization: Bearer <JWT>`, fresh for every HTTP request |
-| Algorithm and key | HS256 only, `INTERNAL_SERVICE_SECRET` (at least 32 characters, same on both sides) |
+| Algorithm and key | HS256 only, `INTERNAL_SERVICE_SECRET` (at least 32 characters, the same value on the Host and the Python server) |
 | Claims | `sub`, `role`, `iat`, `exp` (at most 60 s after `iat`), `iss = datamind-host`, `aud = datamind-mcp`, `jti` |
 | Leeway | 5 s |
 | Connection requests | `sub = datamind-host`, `role = VIEWER` |

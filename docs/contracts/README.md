@@ -2,7 +2,7 @@
 
 `mcp-tool-contract.json` in this folder is the machine-readable contract (JSON Schema, version 1.1.0). It is generated from `host/src/domain/analytics/analytics.schemas.ts` with `npm run contract:export` (run in `host/`); a Host test fails if the file is out of date.
 
-**Status: proposal, not frozen (risk R2).** It becomes frozen when both members approve it; record the approval (names and date) in `docs/DataMind_Agent_Handoff_Brief.md`, section 3. After that, every change is a version bump agreed by both sides.
+**Status: proposed, not frozen (risk R2).** Contract v1.1.0 stays proposed until the Project Owner records approval. The Project Owner is the single approver. Kiro, the coding agent, implements and proposes changes but does not approve its own work. Record the approval date in `CONTRACT_DECISIONS.md` (D2) and in `docs/DataMind_Agent_Handoff_Brief.md`, section 3; no names or signatures are required. After approval, every change needs the Project Owner's approval and a version bump, and is made in the Host first and then in the Python server.
 
 ## 1. Transport
 
@@ -18,7 +18,7 @@ The token is a compact JWS (JWT) made by `host/src/infrastructure/security/inter
 | Part | Value |
 |---|---|
 | Header | `{"alg":"HS256","typ":"JWT"}` |
-| Key | `INTERNAL_SERVICE_SECRET` (UTF-8 bytes), the same value on both sides; at least 32 characters |
+| Key | `INTERNAL_SERVICE_SECRET` (UTF-8 bytes), the same value on the Host and on the Python server; at least 32 characters |
 | `sub` | the end user's id for tool calls and discovery; `datamind-host` for connection-level requests |
 | `role` | `ADMIN`, `DATA_ANALYST` or `VIEWER` (`VIEWER` for `datamind-host`) |
 | `iss` | `datamind-host` |

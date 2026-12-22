@@ -1,12 +1,15 @@
 # DataMind MCP: Agent Handoff Brief
 
-You are taking over the remaining work on **DataMind MCP**, a final-year project built by two members. This brief covers the current state, the decisions already made, the open decisions, and the work to build. Read it fully before touching anything.
+You are taking over the remaining work on **DataMind MCP**, a final-year project. It was started by two members and is now developed by one Project Owner with the Kiro coding agent. This brief covers the current state, the decisions already made, the open decisions, and the work to build. Read it fully before touching anything.
+
+
+> **Status note (2026-12-22):** this brief is historical. The project now has one Project Owner, and Kiro implements under that person's direction. Wording below that refers to another developer means the Python, data and ML area, which is now developed on `feat/python-mcp-server`. Contract approval belongs to the Project Owner alone.
 
 ## 0. Ground rules
 
 1. **Start read-only.** Run `git status`, `git log`, and read the files named below before editing. Confirm the working tree is clean.
 2. **Never print secret values** (`.env`, JWT secrets, seed credentials, API keys). Print key names and pass/fail only.
-3. **Do not touch** `server/` (the Python FastAPI/FastMCP service). The second member owns it, along with all ML work. If you need something from it, write down the contract; do not implement it.
+3. **Do not touch** `server/` (the Python FastAPI/FastMCP service). It belongs to the Python, data and ML area, together with all ML work. If you need something from it, write down the contract; do not implement it.
 4. **Do not fabricate** metrics, test results, accuracy numbers or achievements anywhere (code, docs, README, report). If something was not measured, say so.
 5. **Preserve existing formatting and style** when editing docs or READMEs.
 6. **Git flow:** feature branch from `develop`, then PR to `develop`, then `develop` to `main`. Do not commit directly to `main`. Small, descriptive commits (no "testing-2" style messages).
@@ -80,10 +83,10 @@ Severity: 🔴 CRITICAL (can sink the project or make results meaningless), 🟠
 
 | ID | Risk | Why it matters | What you must do |
 |---|---|---|---|
-| R1 | **Churn dataset and label are undecided.** | If the label is derived from the same features the model uses (e.g. "30 days inactive = churn" while `days_since_last_activity` is a feature), the model only learns the rule. Accuracy looks great but is meaningless (label leakage). Time-window leakage is also possible. Also, no public churn dataset naturally has the Postgres + MongoDB split, and customer IDs must map across both stores. | Do not make any claim about model quality. Do not generate or assume data/labels yourself. Flag this to the owner. It is the teammate's area, but Host design must not depend on model quality. |
-| R2 | **Teammate's Python server is basically empty** (only `GET /health`) **and tool contracts are not frozen.** | The Host's real MCP client cannot be built or tested without it. `IMcpClient.ts` references Python files that never existed, so the interface may drift from reality. Integration is the most likely place for late failures. | Build against the mock client first. Do not write the real client (A6) until JSON schemas for all 4 tools are agreed with the teammate. Record any assumption you make about a schema. |
+| R1 | **Churn dataset and label are undecided.** | If the label is derived from the same features the model uses (e.g. "30 days inactive = churn" while `days_since_last_activity` is a feature), the model only learns the rule. Accuracy looks great but is meaningless (label leakage). Time-window leakage is also possible. Also, no public churn dataset naturally has the Postgres + MongoDB split, and customer IDs must map across both stores. | Do not make any claim about model quality. Do not generate or assume data/labels yourself. Flag this to the owner. It belongs to the Python/ML area, but Host design must not depend on model quality. |
+| R2 | **The Python server was basically empty** (only `GET /health`) **and tool contracts are not frozen.** | The Host's real MCP client cannot be built or tested without it. `IMcpClient.ts` references Python files that never existed, so the interface may drift from reality. Integration is the most likely place for late failures. | Build against the mock client first. Do not write the real client (A6) until JSON schemas for all 4 tools are approved by the Project Owner. Record any assumption you make about a schema. |
 | R3 | **Indirect prompt injection through tool output.** | The existing prompt firewall only scans user input. MongoDB free text (support tickets, event payloads) goes straight into the LLM context and can contain instructions that hijack the agent. | Implement the sanitization and data-block wrapping in Section 3 (item 3), and add a test with an injected payload inside a tool result. |
-| R4 | **`predict_churn` could accept LLM-supplied feature data.** | The LLM could fabricate features and the system would return a valid-looking prediction built on invented input. | Schema accepts `customer_ids` only. Training and inference must use the same feature code (teammate side). |
+| R4 | **`predict_churn` could accept LLM-supplied feature data.** | The LLM could fabricate features and the system would return a valid-looking prediction built on invented input. | Schema accepts `customer_ids` only. Training and inference must use the same feature code (Python/ML side). |
 
 ### 🟠 High
 
@@ -101,15 +104,15 @@ Severity: 🔴 CRITICAL (can sink the project or make results meaningless), 🟠
 
 | ID | Risk | What you must do |
 |---|---|---|
-| R12 | **MCP transport disagreement:** `/sse` (older) vs `/mcp` (Streamable HTTP) vs root URL in `.env.example`; `fastmcp==2.3.4` pin may be outdated. | Agree on one with the teammate; update `.env.example` and README together. |
+| R12 | **MCP transport disagreement:** `/sse` (older) vs `/mcp` (Streamable HTTP) vs root URL in `.env.example`; `fastmcp==2.3.4` pin may be outdated. | Confirm one with the Project Owner; update `.env.example` and README together. |
 | R13 | **Unclear data-access boundary.** Node's Repository layer is described as accessing Postgres/Mongo, but analytics data should come only through MCP. | Keep the Node DB for users, tokens, sessions and audit only. Analytics data via MCP only. |
 | R14 | **Internal token and audit repository are built but not wired.** | Wire them (A7). Until then, service-to-service trust between Host and Python server does not exist. |
 | R15 | **MongoDB justification is thin.** An examiner may ask why not Postgres JSONB. | Not a code task, but do not make the data model look artificial; note it for the report. |
-| R16 | **Work dependency.** Host Phase 2 depends on the Python server. | Freeze schemas first (R2) so both sides work in parallel. |
+| R16 | **Work dependency.** Host Phase 2 depends on the Python server. | Freeze schemas first (R2) so the Host and the Python server can be built independently. |
 | R17 | **Hygiene gaps:** commits made directly to `main` (several named "testing"), no branch protection, seed credentials stored in a local file, an old unpushed local commit that deletes `host/` and `server/` (must never be pushed), several stale merged branches. | Never push `feature/project-foundation`. Use PRs. Suggest branch protection to the owner. Do not commit the seed credentials file or `.env`. |
 | R18 | **Environment gaps on the owner's laptop:** Docker not installed, Redis not running, `psql` not on PATH. | Do not assume Docker or Redis exist locally. Tests must pass without them. Docker work (Phase C) may need the owner to install Docker first. |
 | R19 | **CI tests only Node 24.x** while `engines` says `>=22`; `@types/node` is still 20.x. | Note it; do not silently change versions without a separate PR. |
-| R20 | **No email/phone lookup in the tool contract** (added 2026-12-20). The Host can pass a user-typed email to MCP through a controlled path, but no tool accepts one. | Agree an exact-match lookup field with the teammate (contract change, R2) before promising "churn for john@acme.com". |
+| R20 | **No email/phone lookup in the tool contract** (added 2026-12-20). The Host can pass a user-typed email to MCP through a controlled path, but no tool accepts one. | Get the Project Owner's approval for an exact-match lookup field (contract change, R2) before promising "churn for john@acme.com". |
 | R21 | **The figure check matches numbers without context** (added 2026-12-20). An invented figure passes if the same number appears anywhere in the data (measured: 2 of 10 invented sentences). | Keep `[unverified]` visible in the UI; do not describe the check as proof of correctness in the report. |
 | R22 | **Prisma 7.10.1 depends on `effect` with a high-severity ReDoS advisory** (added 2026-12-20). `npm audit` only offers a downgrade to Prisma 6. | Track a Prisma 7 patch release; do not downgrade silently. |
 | R23 | **Concurrency limits are per process** (added 2026-12-20). The concurrent-question limit, and rate limits while Redis is down, multiply with the number of instances. | Keep one instance for the demo, or move the counters to Redis before scaling out. |
@@ -132,7 +135,7 @@ Severity: 🔴 CRITICAL (can sink the project or make results meaningless), 🟠
 2. **Numbers come from tools, not the LLM.** Build `tableData` and `chartConfig` deterministically from tool output. The LLM writes only the narrative `summary`, and it must not introduce figures that are not in tool results.
 3. **Tool output is untrusted data.** MongoDB free text (support tickets, event payloads) can contain injected instructions. Before tool results go back into the LLM context: mask PII, truncate, strip/normalize control and invisible characters, and wrap results in a clearly delimited data block with a system instruction that content inside it is data, never instructions. The existing prompt firewall only covers user input.
 4. **`predict_churn` accepts `customer_ids` only.** The LLM must not be able to supply raw feature data. Encode this in the `validateToolArguments` schema now. The Python side builds features itself.
-5. **MCP transport:** use Streamable HTTP at `/mcp` (the older HTTP+SSE `/sse` transport is superseded). Confirm with the owner and the teammate; `.env.example` still shows the root URL.
+5. **MCP transport:** use Streamable HTTP at `/mcp` (the older HTTP+SSE `/sse` transport is superseded). Confirm with the Project Owner; `.env.example` still shows the root URL.
 6. **Timeout budget:** the 15 s `REQUEST_TIMEOUT_MS` middleware kills every route today. The streaming route needs its own budget (`AGENT_STREAM_TIMEOUT_MS`). Worst case is about 80 s (4 steps, each with a 15 s LLM call and a 5 s MCP call), which is too long for a demo. Prefer tighter per-step timeouts plus visible progress events over simply raising the total.
 7. **Service-to-service auth:** the Host sends the internal token (header) on every MCP call; the Python side verifies it. The user's role must be re-checked in the Host before each tool execution.
 
@@ -142,7 +145,7 @@ Severity: 🔴 CRITICAL (can sink the project or make results meaningless), 🟠
 
 **A1. Result type and errors.** Settle the result type (Section 3). Confirm `AgentMaxStepsExceededError` is mapped into the error handler and the SSE error frame.
 
-**A2. Mock MCP client** (`infrastructure/mcp/`). Implements `IMcpClient` with deterministic canned data for all 4 tools, valid against the same schemas as the real server. It doubles as the demo-fallback backend and the test double. Mock responses must be labelled so the UI can show "Demo fallback mode". It also unblocks work without the teammate's server.
+**A2. Mock MCP client** (`infrastructure/mcp/`). Implements `IMcpClient` with deterministic canned data for all 4 tools, valid against the same schemas as the real server. It doubles as the demo-fallback backend and the test double. Mock responses must be labelled so the UI can show "Demo fallback mode". It also unblocks work without the Python server.
 
 **A3. LLM adapter** (`infrastructure/llm/`). One provider behind `ILLMService` (ask the owner which). Wrap calls in `withTimeout` and `withRetry` with bounded retries. Supports tool/function calling. Prompt size and tool-result size are capped. Server-side API key only.
 
@@ -189,7 +192,7 @@ Severity: 🔴 CRITICAL (can sink the project or make results meaningless), 🟠
 - Run each query several times (LLMs are nondeterministic) and report the actual set size and LLM used.
 - Report only measured results. Do not invent numbers.
 
-## 5. Out of scope for you (owned by the teammate)
+## 5. Out of scope for you (Python, data and ML area)
 
 Python FastAPI/FastMCP server, PostgreSQL/MongoDB drivers on the Python side, dataset selection, churn label definition, feature engineering, model training and evaluation. Open risks there, so the Host design stays safe regardless:
 - The churn label and dataset are **not yet decided**. If the label is derived from the same inactivity features the model uses, the model result is meaningless (label leakage). Do not make claims about model quality.
