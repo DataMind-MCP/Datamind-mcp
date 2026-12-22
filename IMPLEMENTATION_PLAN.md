@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-22
 Status: **planning complete; documentation PR #9 is merged; Phase 2 implementation is next, on `feat/python-mcp-server`**
-Verified baseline: `origin/develop` `a4365c6` (PR #9 and PR #10 merged), `origin/main` `1922ef6` (not touched during development), `origin/feat/backend-completion` `6af8194`, `origin/feat/fe-foundation` `ef879e7`
+Verified baseline: `origin/develop` `a3121f4` (PRs #9 to #12 merged), `origin/main` `1922ef6` (not touched during development), `origin/feat/backend-completion` `6af8194`, `origin/feat/fe-foundation` `ef879e7`
 
 Related documents: `CONTRACT_DECISIONS.md` (D1 to D10), `TASK_BREAKDOWN.md` (tasks, weights, status), `ARCHITECTURE.md`, `PROGRESS_LOG.md`, `prd.md` (requirements, primary source), `design-preference/` (UI reference, read only).
 
@@ -14,7 +14,7 @@ Related documents: `CONTRACT_DECISIONS.md` (D1 to D10), `TASK_BREAKDOWN.md` (tas
 
 | Ref | Commit | State |
 |---|---|---|
-| `origin/develop` | `a4365c6` | **Primary development and integration branch.** Contains all backend-completion work, `prd.md`, the five planning documents (PR #9) and the single-developer workflow update (PR #10). Does **not** yet contain `design-preference/` (task P2-09). |
+| `origin/develop` | `a3121f4` | **Primary development and integration branch.** Contains all backend-completion work, `prd.md`, the five planning documents (PR #9), the single-developer workflow update (PR #10), the wording cleanup (PR #11) and the Python package layout with validated settings (PR #12, P2-04). Does **not** yet contain `design-preference/` (task P2-09). |
 | `origin/main` | `1922ef6` | **Production branch; frozen until the project is complete.** Older Host state plus two commits that are not in `develop`: `abfb518` (design-preference) and `1922ef6` (first planning documents). Behind `develop`. Reviewed only in the final release task (P8-10). |
 | `origin/feat/backend-completion` | `6af8194` | Ancestor of `develop`. Nothing left to merge. |
 | `origin/feat/fe-foundation` | `ef879e7` | **13 commits not in `develop`**: Vite + React 19 scaffold, tokens, app shell, ESLint, Playwright skeleton, `client-ci` job, `docs/frontend/*`. Written by the former Host/frontend developer, who no longer contributes; base `8aa3c8e`. Assessment in section 1.5. |
@@ -35,7 +35,7 @@ The Node.js Host on `develop`:
 - `/analytics/capabilities` and own-session `/analytics/sessions`.
 - Host and database CI jobs.
 
-The completion brief records 28 suites with 554 passed, 1 skipped, and 4 database tests. These were not rerun for this plan. The Python side is a FastAPI `/health` stub.
+The completion brief records 28 suites with 554 passed, 1 skipped, and 4 database tests. These were not rerun for this plan. The Python side has its package layout, validated settings and a public `/health` route (P2-04, verified by CI on Python 3.11); it has no MCP transport, tool, resource or database access yet.
 
 ### 1.3 Not implemented
 
@@ -340,9 +340,9 @@ One feature branch is active at a time unless there is a genuine technical reaso
 
 ### 7.3 Current state
 
-- PR #9 (documentation and contract decisions) and PR #10 (single-developer workflow) are merged. `origin/develop` is `a4365c6689a6be3fe0ed3575e44566f14dd74286`.
+- PRs #9 to #12 are merged (documentation and decisions, single-developer workflow, wording cleanup, and P2-04). `origin/develop` is `a3121f460dd079a995fcdc62481e5c0dedadabe7`.
 - `feat/python-mcp-server` was created from that exact commit (`--no-track`, then pushed with upstream tracking). It is the active feature branch for Phase 2.
-- This workflow update is its first commit.
+- The branch is kept current with `develop` by fast-forward only. P2-04 is complete; P2-05 is next.
 
 ### 7.4 Planned pull-request sequence
 
@@ -356,10 +356,11 @@ One feature branch is active at a time unless there is a genuine technical reaso
 - Progress = completed points ÷ total points × 100, over the complete project only.
 - S = 1, M = 3, L = 5. Partial, unmerged or unreviewed work counts as 0.
 - The existing Host is counted once (P1-01 to P1-11). Documentation counts only as P2-01, now merged.
-- **Current: 47 of 306 points = 15.4%** (88 tasks: 13 Completed, 1 In Progress, 0 Blocked, 74 Not Started).
+- **Current: 50 of 306 points = 16.3%** (88 tasks: 14 Completed, 0 In Progress, 0 Blocked, 74 Not Started).
 - Changes in this update (logged in `PROGRESS_LOG.md`):
   - P2-01 Completed: PR #9 is merged (+3).
   - P2-03 Completed: `feat/python-mcp-server` exists on `origin` at `f911736` (+1).
+  - P2-04 Completed: PR #12 merged as `a3121f4`; Python 3.11 CI passed (+3). Total weight unchanged at 306.
   - Added P2-09: copy `design-preference/` into `develop` (+1 total). Needed because `main` is frozen.
   - Added P8-10: final production PR from `develop` into `main` (+1 total). Required by the new branching strategy.
   - P2-02 reworded for a single approver and P6-08 reworded to selective reuse of the frontend foundation. Their weights are unchanged.

@@ -10,18 +10,19 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 47 | 306 | **15.4%** |
+| Complete project | 50 | 306 | **16.3%** |
 
-There are 88 tasks: 13 Completed, 1 In Progress (P2-04), 0 Blocked, 74 Not Started. The completed points are:
+There are 88 tasks: 14 Completed, 0 In Progress, 0 Blocked, 74 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
+- 3 for P2-04 (PR #12 merged; Python 3.11 CI passed).
 
 ## 2. Verified branch state (after `git fetch origin --prune`, 2026-12-22)
 
 | Ref | Commit | Notes |
 |---|---|---|
-| `origin/develop` | `282e68e865930ebe61cf0e7e10c5d902b14e8a0b` | Merge of PR #11 (`feat/python-mcp-server`), after PR #10 (`a4365c6`) and PR #9 (`f911736`); primary development and integration branch |
+| `origin/develop` | `a3121f460dd079a995fcdc62481e5c0dedadabe7` | Merge of PR #12 (P2-04), after PR #11 (`282e68e`), PR #10 (`a4365c6`) and PR #9 (`f911736`); primary development and integration branch |
 | `origin/feat/python-mcp-server` | created at `f9117363113962157d24f304da2f9e5b9593a617`; carried the workflow commit `a6db7b6` into PR #10 | Active feature branch, kept up to date with `develop` by fast-forward only |
 | `origin/main` | `1922ef6` | Production branch, frozen until the final release PR (P8-10). 2 commits not in `develop` (`abfb518`, `1922ef6`) |
 | `origin/feat/backend-completion` | `6af8194` | Ancestor of `develop`; nothing unmerged |
@@ -85,6 +86,24 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-22: P2-04 completed after Python 3.11 CI passed
+
+- Branch/ref: `feat/python-mcp-server`, fast-forwarded from `85351cf` to `origin/develop` `a3121f460dd079a995fcdc62481e5c0dedadabe7` (the merge of PR #12). No force push and no reset.
+- Tasks and new status: P2-04 In Progress -> **Completed** (+3 points). Progress moved from 47/306 (15.4%) to **50/306 (16.3%)**. Status counts: 14 Completed, 0 In Progress, 0 Blocked, 74 Not Started. Total weight unchanged.
+- Evidence (read from the GitHub API; not produced locally in this session):
+  - PR #12 `feat(server): add package layout and validated settings (P2-04)`: closed, merged at 2026-12-22T19:47:26Z, merge commit `a3121f460dd079a995fcdc62481e5c0dedadabe7`, one commit (`85351cf6230ac72ec403555c9fe1863ee9412173`), 32 files, base `develop`.
+  - Workflow run 51152618321 on head `85351cf`, four jobs, all `success`: Python Server CI, Node Host CI, Node Host DB tests (PostgreSQL), React Client CI.
+  - Python Server CI steps, all `success`: Set up Python 3.11, Install dependencies, Flake8, Black check, Mypy, Pytest.
+  - Locally: `git merge-base --is-ancestor 85351cf origin/develop` exited 0, and `origin/develop` resolves to `a3121f4`.
+  - No tests or builds were run in this session; the local Python 3.12.10 results in the previous entry are unchanged.
+- Files changed: `TASK_BREAKDOWN.md`, `IMPLEMENTATION_PLAN.md`, `PROGRESS_LOG.md`, and two state facts in `ARCHITECTURE.md` (Python service row; branch-diagram label). `CONTRACT_DECISIONS.md` needed no change: no decision changed, and its baseline line records the commit the decisions were written against. No source, dependency, contract JSON, `prd.md`, `design-preference/` or `main` change.
+- Decisions: none. Contract v1.1.0 is unchanged and still awaits the Project Owner's recorded approval (P2-02).
+- Issues and blockers:
+  - P2-02 is still open and must be recorded before any conformance claim.
+  - P2-05 must check `fastmcp` (pinned `2.3.4`) against the official documentation before building the transport.
+- Next steps: open the PR for this documentation update; start P2-05 (FastAPI + FastMCP Streamable HTTP at `/mcp`) as the next task.
+- Progress after entry: complete project 16.3% (50/306 points).
 
 ### 2026-12-22: P2-04 Python package layout and validated settings (implemented, CI on 3.11 pending)
 

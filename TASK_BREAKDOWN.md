@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-22
 Status: single source of truth for task status and weights
-Baseline: `origin/develop` at `a4365c6` (PR #9 and PR #10 merged)
+Baseline: `origin/develop` at `a3121f4` (PRs #9 to #12 merged)
 Decisions referenced: `CONTRACT_DECISIONS.md` (D1 to D10)
 
 ## 1. Rules
@@ -53,7 +53,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | P2-01 | Reconciled planning documents and `CONTRACT_DECISIONS.md` merged into `develop` | 3 | Integration | PR #9 (`docs/contract-decisions-and-roadmap`) | P1-* | Completed (PR #9 merged, `develop` at `f911736`) |
 | P2-02 | Project Owner approval of v1.1.0 and D3 to D10; freeze date recorded; contract README and Host brief wording updated for one approver | 3 | Integration | `feat/python-mcp-server` (or a short docs branch) | P2-01 | Not Started (waiting for the Project Owner's approval) |
 | P2-03 | Create `feat/python-mcp-server` from the updated `develop` | 1 | Python | `feat/python-mcp-server` | P2-01 merged | Completed (created at `f911736`, pushed, upstream tracking verified) |
-| P2-04 | Python package layout and validated settings | 3 | Python | `feat/python-mcp-server` | P2-03 | In Progress (implemented; 79 tests, black, flake8 and mypy pass on Python 3.12.10; waiting for the Python 3.11 CI run on the PR) |
+| P2-04 | Python package layout and validated settings | 3 | Python | `feat/python-mcp-server` | P2-03 | Completed (PR #12 merged as `a3121f4`; GitHub Actions run 51152618321 on `85351cf`: Python Server CI on Python 3.11 passed Flake8, Black, Mypy and Pytest) |
 | P2-05 | FastAPI + FastMCP Streamable HTTP at `/mcp` | 5 | Python | `feat/python-mcp-server` | P2-04, D1 | Not Started |
 | P2-06 | Per-request service-token verification and Python RBAC gate | 5 | Python | `feat/python-mcp-server` | P2-05 | Not Started |
 | P2-07 | Transport, authentication and shared-session identity tests | 3 | Python | `feat/python-mcp-server` | P2-05, P2-06 | Not Started |
@@ -163,16 +163,16 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | Phase | Tasks | Points | Completed points | Progress |
 |---|---:|---:|---:|---:|
 | 1 Existing Host baseline | 11 | 43 | 43 | 100.0% |
-| 2 Contract, branch, transport and auth | 9 | 27 | 4 | 14.8% |
+| 2 Contract, branch, transport and auth | 9 | 27 | 7 | 25.9% |
 | 3 Business data | 12 | 42 | 0 | 0.0% |
 | 4 MCP tools and integration | 9 | 35 | 0 | 0.0% |
 | 5 Churn ML | 10 | 36 | 0 | 0.0% |
 | 6 Host APIs and eight screens | 18 | 68 | 0 | 0.0% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **47** | **15.4%** |
+| **Complete project** | **88** | **306** | **50** | **16.3%** |
 
-Status counts: 13 Completed, 1 In Progress, 0 Blocked, 74 Not Started.
+Status counts: 14 Completed, 0 In Progress, 0 Blocked, 74 Not Started.
 
 ---
 ## 5. Acceptance checks
@@ -185,7 +185,7 @@ Status counts: 13 Completed, 1 In Progress, 0 Blocked, 74 Not Started.
 
 **P2-03 Branch.** `feat/python-mcp-server` starts at `f9117363113962157d24f304da2f9e5b9593a617` (the `develop` commit that contains P2-01). The working tree was clean before the switch. The upstream is `origin/feat/python-mcp-server`. Nothing was committed to `main` or `develop`. Verified with `git ls-remote` and `git rev-parse --abbrev-ref @{upstream}`.
 
-**P2-04 Package and settings.** The package has `server/app/{config,mcp,security,tools,resources,repositories,services,models,domain_context,api}/`, with `server/main.py` kept as a thin entry point. Settings fail fast on a missing or short `INTERNAL_SERVICE_SECRET` and on malformed database URLs (once P3-08 adds them). `GET /health` still returns 200 without a token. The Python version matches CI (3.11).
+**P2-04 Package and settings.** The package has `server/app/{config,mcp,security,tools,resources,repositories,services,models,domain_context,api}/`, with `server/main.py` kept as a thin entry point. Settings fail fast on a missing or short `INTERNAL_SERVICE_SECRET` and on malformed database URLs (once P3-08 adds them). `GET /health` still returns 200 without a token. The Python version matches CI (3.11). **Verified:** on PR #12, the GitHub Actions job "Python Server CI" (run 51152618321, head `85351cf`) succeeded in Set up Python 3.11, Install dependencies, Flake8, Black check, Mypy and Pytest; the PR merged into `develop` as `a3121f4`.
 
 **P2-05 Streamable HTTP.** FastMCP is mounted at exactly `/mcp`, with no `/sse`. Initialize, session-bearing POST, GET stream, DELETE termination and `ping` all work. The FastMCP and MCP SDK versions are checked against official documentation, pinned, and recorded in `PROGRESS_LOG.md`.
 

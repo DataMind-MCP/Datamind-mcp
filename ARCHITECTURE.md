@@ -12,7 +12,7 @@ Status: the Host architecture exists on `develop`. The Python, data, ML and fron
 | `StreamableHttpMcpClient` | **Implemented** | Host | MCP session, per-request service token, discovery, call/read/ping, result validation, bounded retry | Fall back silently to mock data in live mode |
 | Host PostgreSQL | **Implemented** | Host | `users`, `refresh_tokens`, `query_sessions`, `mcp_tool_audit_logs`; planned `query_session_events` (D10) | Hold business data |
 | React client (`client/`) | `develop` has a placeholder; a foundation exists on the unmerged `feat/fe-foundation` and is reused selectively (P6-08) | Frontend | The eight Stitch screens, auth state, POST SSE consumer | Call MCP, the LLM or databases; show unlabelled sample data |
-| Python service (`server/`) | `/health` stub | Python | FastAPI + FastMCP at `/mcp`; internal REST at `/internal/v1/*` (D10) | Accept a request without a valid service token (except `/health`) |
+| Python service (`server/`) | Package layout, validated settings and public `/health` on `develop` (P2-04); no MCP transport yet | Python | FastAPI + FastMCP at `/mcp`; internal REST at `/internal/v1/*` (D10) | Accept a request without a valid service token (except `/health`) |
 | Business PostgreSQL `datamind_business` | Planned | Data | Accounts, subscriptions, transactions, materialised metrics, predictions, dataset metadata | Be written by the runtime server (read-only role) |
 | MongoDB `datamind_activity` | Planned | Data | Validated `activity_events` | Accept writes from the runtime server |
 | ML pipeline (`ml/`, `server/app/ml/`) | Planned | ML | Training, evaluation, artifact, serving features, `predict_churn`, batch scoring | Accept caller-supplied features (D3) |
@@ -297,7 +297,7 @@ Illustrative Stitch values must be replaced by API data. Examples: "14 tools", t
 
 ```mermaid
 flowchart LR
-    BC[feat/backend-completion - merged] --> D[develop f911736]
+    BC[feat/backend-completion - merged] --> D[develop]
     DOC[PR 9 docs - merged] --> D
     D -->|created from origin/develop| PYB[feat/python-mcp-server - active]
     PYB -->|PR, merge after verification| D
