@@ -1,0 +1,312 @@
+# DataMind MCP: Architecture
+
+Last updated: 2026-12-22
+Status: the Host architecture exists on `develop`. The Python, data, ML and frontend blocks follow `CONTRACT_DECISIONS.md` (D1 to D10) and are planned.
+
+## 1. Components
+
+| Component | State | Owner | Responsibility | Must not |
+|---|---|---|---|---|
+| Node.js Host (`host/`) | **Implemented on `develop`** | H | REST API, login, JWT, refresh rotation, RBAC, rate limits, validation, LLM orchestration, SSE/JSON, sessions, audit | Read business databases (D9) |
+| `StreamableHttpMcpClient` | **Implemented** | H | MCP session, per-request service token, discovery, call/read/ping, result validation, bounded retry | Fall back silently to mock data in live mode |
+| Host PostgreSQL | **Implemented** | H | `users`, `refresh_tokens`, `query_sessions`, `mcp_tool_audit_logs`; planned `query_session_events` (D10) | Hold business data |
+| React client (`client/`) | Foundation on unmerged `feat/fe-foundation`; `develop` has a placeholder | H | The eight Stitch screens, auth state, POST SSE consumer | Call MCP, the LLM or databases; show unlabelled sample data |
+| Python service (`server/`) | `/health` stub | P | FastAPI + FastMCP at `/mcp`; internal REST at `/internal/v1/*` (D10) | Accept a request without a valid service token (except `/health`) |
+| Business PostgreSQL `datamind_business` | Planned | P | Accounts, subscriptions, transactions, materialised metrics, predictions, dataset metadata | Be written by the runtime server (read-only role) |
+| MongoDB `datamind_activity` | Planned | P | Validated `activity_events` | Accept writes from the runtime server |
+| ML pipeline (`ml/`, `server/app/ml/`) | Planned | P | Training, evaluation, artifact, serving features, `predict_churn`, batch scoring | Accept caller-supplied features (D3) |
+
+## 2. Runtime view
+
+```mermaid
+flowchart LR
+    U[User] --> C[React client]
+    C -- "REST + POST SSE, access JWT" --> H
+
+    subgraph Host[Node Host - existing]
+        H[Express API: auth, RBAC, validation, rate limits]
+        O[Agent orchestrator: LLM loop, deadline, trace]
+        MC[StreamableHttpMcpClient]
+        RC[Internal REST client - planned, D10]
+        HP[(Host PostgreSQL: users, tokens, sessions, audit, trace events)]
+        H --> O --> MC
+        H --> RC
+        H --> HP
+        O --> HP
+    end
+
+    O -- "masked question + canonical tool schemas" --> L[(LLM provider)]
+    MC -- "MCP Streamable HTTP /mcp, Bearer service JWT per request" --> PY
+    RC -- "GET/POST /internal/v1/*, same service JWT" --> PY
+
+    subgraph Python[Python service - planned]
+        PY[FastAPI + FastMCP]
+        A[Token verification + Python RBAC]
+        T[MCP tools and resources v1.1.0]
+        I[Internal read-only REST]
+        S[Shared service layer]
+        R[Repositories: allowlists, parameters, limits]
+        ML[Feature builder + model]
+        PY --> A
+        A --> T --> S
+        A --> I --> S
+        S --> R
+        S --> ML
+    end
+
+    R -- "datamind_analytics_ro" --> BP[(PostgreSQL datamind_business)]
+    R -- "activity_reader" --> MG[(MongoDB datamind_activity)]
+```
+
+Trust boundaries:
+1. Browser to Host: user JWT, Host RBAC.
+2. Host to LLM: model output is untrusted; every call is validated and authorised again.
+3. Host to Python: service JWT checked per request, then Python RBAC.
+4. Python to databases: read-only credentials at runtime.
+
+The LLM never receives credentials, SQL or MongoDB operators.
+
+## 3. Natural-language question flow (existing Host, real Python)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant C as Client
+    participant H as Host
+    participant L as LLM
+    participant M as Python /mcp
+    participant P as PostgreSQL
+    participant G as MongoDB
+
+    U->>C: Business question
+    C->>H: POST /api/v1/analytics/query (Accept: text/event-stream)
+    H->>H: JWT, rate limit, validation, firewall, RBAC, masking
+    H->>H: query_sessions row RUNNING
+    H-->>C: progress started
+    H->>M: tools/list (fresh service JWT, user sub/role)
+    M-->>H: advertised tools
+    H-->>C: progress tools_discovered
+    H->>L: masked question + allowed canonical schemas
+    H-->>C: progress thinking(step)
+    L-->>H: tool call
+    H->>H: strict argument check + RBAC
+    H->>M: tools/call
+    alt get_customer_metrics
+        M->>P: parameterised read-only SQL
+    else search_activity_logs
+        M->>G: validated filter + projection
+    else predict_churn
+        M->>P: load features at the as-of date
+        M->>M: model inference
+    end
+    M-->>H: structuredContent or {code, message}
+    H->>H: validate, mask, audit row
+    H-->>C: tool event
+    H->>L: random-tagged untrusted tool data
+    L-->>H: final narrative
+    H->>H: host-built table/chart, figure check
+    H-->>C: progress answering, then result
+    H->>H: session COMPLETED / FAILED / ABORTED
+```
+
+Errors before the stream opens are JSON. After the stream opens, exactly one `error` frame is sent. Planned (D10): every `progress` and `tool` payload, plus a terminal marker, is appended to `query_session_events` for the Execution Traces screen.
+
+## 4. Deterministic screen-data flow (planned, D10)
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant H as Host
+    participant I as Python /internal/v1
+    participant S as Shared services
+    participant D as Business stores
+
+    C->>H: GET /api/v1/customers?status=at_risk&sort=monthlySpend&page=1
+    H->>H: JWT, RBAC, strict query validation
+    H->>I: GET /internal/v1/customers (service JWT with user role)
+    I->>I: verify token, apply role field rules
+    I->>S: list_customers(...)
+    S->>D: allowlisted parameterised read
+    D-->>S: rows + total
+    S-->>I: masked page
+    I-->>H: camelCase data
+    H->>H: strict Zod validation
+    H-->>C: { success, data, meta, error }
+```
+
+MCP v1.1.0 is unchanged. The LLM never sees these endpoints. The tools and the internal endpoints share the same service functions, so each query has one implementation.
+
+## 5. Service authentication
+
+| Item | Value |
+|---|---|
+| Header | `Authorization: Bearer <JWT>`, fresh for every HTTP request |
+| Algorithm and key | HS256 only, `INTERNAL_SERVICE_SECRET` (at least 32 characters, same on both sides) |
+| Claims | `sub`, `role`, `iat`, `exp` (at most 60 s after `iat`), `iss = datamind-host`, `aud = datamind-mcp`, `jti` |
+| Leeway | 5 s |
+| Connection requests | `sub = datamind-host`, `role = VIEWER` |
+| Failure | HTTP 401 before MCP or REST handling |
+| Python RBAC | `VIEWER`: `get_customer_metrics`, `retrieve_domain_context`. `DATA_ANALYST`, `ADMIN`: all four. REST field rules per D10. |
+
+Identity is per request, never per MCP session.
+
+## 6. MCP surface (contract v1.1.0, D1)
+
+| Tool | Data | Key rules |
+|---|---|---|
+| `get_customer_metrics` | PostgreSQL | Whitelisted filters, signup window ≤ 365 days, 1 to 50 rows, summary over the full match, masked email |
+| `search_activity_logs` | MongoDB | `user_id` = customer id (D5), contract event types (D6), `event_counts` over the full match, `returned == len(events)` |
+| `predict_churn` | Model + both stores | Ids only (D3); unknown and already-churned ids in `not_found`; advertised only when a trained model exists |
+| `retrieve_domain_context` | Curated files | At most 5 matches; business rules (D4) |
+
+| Resource | MIME type | Source |
+|---|---|---|
+| `datamind://schema/postgresql` | `text/markdown` | Generated from migrations and `dataset_metadata` |
+| `datamind://schema/mongodb` | `text/markdown` | Generated from the validator and D6 |
+| `datamind://models/churn/metadata` | `application/json` | Model metadata JSON, or `{"status":"not_trained"}` |
+
+`datamind://business/rules` is deferred to proposal FC-02.
+
+## 7. Data architecture (D7 to D9)
+
+```mermaid
+erDiagram
+    customers ||--o{ subscriptions : has
+    customers ||--o{ transactions : makes
+    subscriptions ||--o{ transactions : bills
+    customers ||--|| customer_metrics : summarised_by
+    customers ||--o{ churn_predictions : scored_as
+
+    customers {
+        text id PK "CUST-0001"
+        text name "company_name"
+        text contact_name
+        text email "masked on output"
+        text segment "plan_tier"
+        text industry
+        text region
+        int seats
+        text status "active, at_risk, churned"
+        timestamptz created_at "signup_date"
+        timestamptz churned_at "label only"
+    }
+    subscriptions {
+        text id PK
+        text customer_id FK
+        text subscription_type "monthly, annual, multi_year"
+        smallint term_months "contract_months"
+        numeric monthly_price "monthly_spend"
+        date start_date
+        date end_date
+        text status
+        timestamptz cancelled_at
+    }
+    transactions {
+        text id PK
+        text customer_id FK
+        text subscription_id FK
+        numeric amount
+        timestamptz transaction_date
+        text transaction_status
+    }
+    customer_metrics {
+        text id PK
+        text customer_id FK
+        date as_of_date
+        int purchase_count
+        numeric total_spending
+        date last_activity_date
+        date last_login_date
+        numeric login_frequency
+        int support_requests "support_tickets_90d"
+        numeric usage_score
+        text rule_churn_risk "rule-v1"
+    }
+    churn_predictions {
+        text customer_id PK
+        text model_version PK
+        numeric churn_probability
+        text churn_risk
+        boolean will_churn
+        timestamptz scored_at
+    }
+```
+
+`dataset_metadata` records the dataset version, generator version, seed, as-of date, snapshot date, row counts and checksum. Every derived "days" or "months" field is computed against that as-of date.
+
+MongoDB `activity_events` document:
+
+```json
+{
+  "event_id": "EVT-00012345",
+  "customer_id": "CUST-0001",
+  "event_type": "billing_update",
+  "timestamp": "2026-11-03T08:15:00Z",
+  "metadata": { "billing_action": "purchase", "transaction_id": "TXN-000981", "amount": 1450 }
+}
+```
+
+`event_id` is internal and never output. Output events contain `user_id`, `event_type`, `timestamp` and `metadata`.
+
+| Store | Who connects | Runtime credential |
+|---|---|---|
+| Host PostgreSQL | Host only | `DATABASE_URL` |
+| `datamind_business` | Python only | `datamind_analytics_ro` (loader and scoring roles used by scripts only) |
+| `datamind_activity` | Python only | `activity_reader` (loader used by scripts only) |
+
+## 8. ML architecture (D8)
+
+```mermaid
+flowchart LR
+    G[Seeded generator: seed + as-of date] --> DB[(Both business stores)]
+    DB --> F[Feature builder: data at or before T]
+    F --> SP[Customer-level stratified split]
+    SP --> PP[Preprocessing fitted on train only]
+    PP --> CM[Baseline, Logistic Regression, Random Forest, optional XGBoost]
+    CM --> TH[Imbalance handling, threshold on validation]
+    TH --> EV[One test evaluation, script output]
+    EV --> AR[Versioned artifact + metadata JSON]
+    AR --> SV[Serving features at the as-of date, same code]
+    SV --> PC[predict_churn]
+    SV --> BS[Batch scoring into churn_predictions]
+    AR --> RS[Model metadata resource and /churn/model-metrics]
+```
+
+- Label: churned within 90 days after T, where T = as-of − 90 days. Eligible customers were active at T with at least 30 days of history.
+- Excluded from features: `status`, `churned_at`, `rule_churn_risk`, existing predictions, cancellation events, and anything after T.
+- Artifacts (`*.joblib`) are git-ignored and rebuilt by a documented command. Metadata and reports are committed.
+- All reports state that the data is synthetic.
+
+## 9. Frontend architecture
+
+The foundation (on `origin/feat/fe-foundation`, not yet in `develop`):
+- Built: React 19, strict TypeScript, Vite, React Router, TanStack Query, Zod, Tailwind 4 with CSS-variable tokens, a strict production CSP, an app shell with Ask and History placeholder routes, and a Playwright + axe-core skeleton.
+- Decided but not built yet: access token in memory, refresh cookie `dm_rt`, single-flight refresh, Zod validation of every response and SSE frame, fetch-based SSE reader.
+
+The final client implements all eight Stitch screens (Login, Overview Dashboard, AI Analytics Workspace, Customer Analytics, Churn Prediction, Execution Traces, Query History, Settings) on the D10 endpoints.
+
+Open design item for the Host owner: the branch's tokens use light and dark themes with system fonts. The Stitch `DESIGN.md` is dark-first, with Inter and JetBrains Mono.
+
+Illustrative Stitch values must be replaced by API data. Examples: "14 tools", three separate MCP servers, other tool names, full email addresses, fixed provider names, invented runtime versions, and the "LIVE STREAM" panel (real-time streaming is outside the PRD MVP).
+
+## 10. Branch and ownership flow
+
+```mermaid
+flowchart LR
+    FEB[feat/backend-completion - merged] --> D[develop]
+    DOC[docs/contract-decisions-and-roadmap] -->|PR| D
+    FE[feat/fe-foundation - H, unmerged] -->|PR by H| D
+    D -->|after docs merge| PYB[feat/python-mcp-server - P]
+    PYB -->|PRs| D
+    M[main: design-preference + old plans] -.->|separate approved sync PR| D
+    D -->|release PR when approved| M
+```
+
+## 11. Deployment boundary (Phase 8)
+
+- Local HTTP between Host and Python is acceptable only on loopback or a private network. Production uses HTTPS or a private network.
+- TLS terminates at Nginx or a managed endpoint.
+- Nginx does not buffer the analytics route, and its read timeout exceeds `AGENT_STREAM_TIMEOUT_MS`.
+- Secrets come from GitHub and AWS secret stores, never from images or git.
+- Only ports 80 and 443 are public. Databases are reachable from the application containers only.

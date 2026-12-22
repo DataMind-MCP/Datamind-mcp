@@ -1,0 +1,264 @@
+# DataMind MCP: Task Breakdown
+
+Last updated: 2026-12-22
+Status: single source of truth for task status and weights
+Baseline: `origin/develop` at `3fc73f3`
+Decisions referenced: `CONTRACT_DECISIONS.md` (D1 to D10)
+
+## 1. Rules
+
+- **Statuses:** `Not Started`, `In Progress`, `Completed`, `Blocked`. A `Blocked` task names its blocker.
+- **Weights:** S = 1, M = 3, L = 5. Weights measure relative scope, not hours.
+- **Completion:** a task is `Completed` only when its acceptance check has passed, the work is merged into `develop`, and `PROGRESS_LOG.md` records the evidence. Work that is in progress, waiting for review or not yet merged counts as 0.
+- **One project:** all tasks belong to one continuous product roadmap that ends with the AWS deployment. No task is deferred to a later stage.
+- **No double counting:** the existing Host is counted once, in Phase 1 (P1-01 to P1-11). Later tasks only add new behaviour, so they never recount Host features. Documentation counts only through P2-01, and only once it is merged.
+- **Recorded evidence:** "Completed (recorded)" means the work is in `develop` with committed test evidence that was not rerun in this planning session.
+- **Owners:** **H** = Host and frontend owner. **P** = Python, data and ML owner. **J** = joint (one PR owner, the other reviews). Names are pending confirmation (CONTRACT_DECISIONS D2).
+
+## 2. Ownership of files
+
+| Owner | Files |
+|---|---|
+| H | `host/**`, Host Prisma migrations, `client/**`, `docs/api/**`, `docs/frontend/**`, Host tests and tooling, Host and client CI jobs |
+| P | `server/**` (including `server/migrations/**`, `server/scripts/**`), `ml/**`, `docs/data/**`, `docs/ml/**`, Python tests and CI job |
+| J | `docs/contracts/**`, root Compose and `infra/**`, root `.env.example`, `README.md`, shared parts of `.github/workflows/ci.yml`, the five planning documents |
+
+## 3. Status tables
+
+### Phase 1: Existing Host baseline (11 tasks, 43 points, 43 complete)
+
+| ID | Task | Pts | Owner | Evidence | Status |
+|---|---|---:|---|---|---|
+| P1-01 | Monorepo structure, branch flow and CI foundation | 1 | J | `docs/foundation.md` | Completed (recorded) |
+| P1-02 | Host config, errors, health, logging and lifecycle | 5 | H | `host/src/**`, Host tests | Completed (recorded) |
+| P1-03 | Login, JWT, refresh rotation, logout, `/auth/me`, RBAC | 5 | H | auth source and tests | Completed (recorded) |
+| P1-04 | Rate limits, injection protection, timeouts, graceful shutdown | 5 | H | hardening tests | Completed (recorded) |
+| P1-05 | LLM adapters, agent loop, SSE/JSON, deterministic response composition | 5 | H | orchestrator and stream tests | Completed (recorded) |
+| P1-06 | Masked query sessions, audit statuses, privacy, strict audit | 5 | H | Prisma migrations, tests | Completed (recorded) |
+| P1-07 | `StreamableHttpMcpClient` and live-mode wiring | 5 | H | `mcp.live.client.test.ts`, `analytics.live.test.ts` | Completed (recorded) |
+| P1-08 | Fake MCP server, contract verifier, live integration tests | 5 | H | `host/tools/**`, 26/26 checks against the fake server | Completed (recorded) |
+| P1-09 | `/analytics/capabilities`, own-session `/analytics/sessions`, API docs | 3 | H | `frontend.api.test.ts`, `docs/api/**` | Completed (recorded) |
+| P1-10 | Host CI and PostgreSQL repository CI job | 3 | H | `.github/workflows/ci.yml` | Completed (recorded) |
+| P1-11 | Python FastAPI health stub and Python CI baseline | 1 | P | `server/main.py`, `server/tests/test_health.py` | Completed (recorded) |
+
+### Phase 2: Contract agreement, branch setup, Python transport and service auth (8 tasks, 26 points)
+
+| ID | Task | Pts | Owner | Branch | Depends on | Status |
+|---|---|---:|---|---|---|---|
+| P2-01 | Reconciled planning documents and `CONTRACT_DECISIONS.md` merged into `develop` | 3 | J | `docs/contract-decisions-and-roadmap` | P1-* | In Progress (PR prepared, not merged) |
+| P2-02 | Two-person approval of v1.1.0 and D3 to D10; names and freeze date recorded | 3 | J | docs PR (Host-owned brief and README updated by H) | P2-01 review | Blocked (names and approvals not yet confirmed) |
+| P2-03 | Create `feat/python-mcp-server` from the updated `develop` | 1 | P | `feat/python-mcp-server` | P2-01 merged | Blocked (waiting for the P2-01 merge) |
+| P2-04 | Python package layout and validated settings | 3 | P | `feat/python-mcp-server` | P2-03 | Not Started |
+| P2-05 | FastAPI + FastMCP Streamable HTTP at `/mcp` | 5 | P | `feat/python-mcp-server` | P2-04, D1 | Not Started |
+| P2-06 | Per-request service-token verification and Python RBAC gate | 5 | P | `feat/python-mcp-server` | P2-05 | Not Started |
+| P2-07 | Transport, authentication and shared-session identity tests | 3 | P | `feat/python-mcp-server` | P2-05, P2-06 | Not Started |
+| P2-08 | Live Host initialize, ping and readiness smoke check | 3 | J | `feat/python-mcp-server` | P2-07 | Not Started |
+
+### Phase 3: Business data and repositories (12 tasks, 42 points)
+
+| ID | Task | Pts | Owner | Depends on | Status |
+|---|---|---:|---|---|---|
+| P3-01 | Local PostgreSQL 16 and MongoDB development environment (Compose dev file or documented native setup) | 3 | J | P2-03 | Not Started |
+| P3-02 | Data dictionary and generator specification (D5 to D8) | 3 | P | P2-02 | Not Started |
+| P3-03 | PostgreSQL business migrations and constraints (D7) | 5 | P | P3-01, P3-02 | Not Started |
+| P3-04 | PostgreSQL roles: owner, loader, scoring, analytics read-only (D9) | 1 | P | P3-03 | Not Started |
+| P3-05 | Deterministic synthetic generator and PostgreSQL loader (D8) | 5 | P | P3-02, P3-03 | Not Started |
+| P3-06 | MongoDB validator, indexes, users and event loader (D6, D9) | 5 | P | P3-01, P3-05 | Not Started |
+| P3-07 | Materialised `customer_metrics`, reset command and cross-database consistency check | 3 | P | P3-05, P3-06 | Not Started |
+| P3-08 | Connection lifecycle, timeouts and dependency health | 3 | P | P2-04, P3-01 | Not Started |
+| P3-09 | Parameterised customer and metrics repository | 5 | P | P3-03, P3-04, P3-08 | Not Started |
+| P3-10 | Validated MongoDB activity repository | 3 | P | P3-06, P3-08 | Not Started |
+| P3-11 | PostgreSQL migration and repository integration tests | 3 | P | P3-09 | Not Started |
+| P3-12 | MongoDB and cross-database integration tests | 3 | P | P3-07, P3-10 | Not Started |
+
+### Phase 4: MCP tools, resources and live Host integration (9 tasks, 35 points)
+
+| ID | Task | Pts | Owner | Depends on | Status |
+|---|---|---:|---|---|---|
+| P4-01 | Strict Pydantic models mirroring v1.1.0 | 3 | P | P2-02 | Not Started |
+| P4-02 | `get_customer_metrics` | 5 | P | P2-06, P3-09, P4-01 | Not Started |
+| P4-03 | `search_activity_logs` | 5 | P | P2-06, P3-10, P4-01 | Not Started |
+| P4-04 | `retrieve_domain_context` with curated business rules (D4) | 3 | P | P4-01 | Not Started |
+| P4-05 | Three MCP resources (D4) | 3 | P | P3-02, P4-01 | Not Started |
+| P4-06 | Result masking, limits and safe error mapping | 3 | P | P4-02 | Not Started |
+| P4-07 | Python tool, resource, schema and RBAC tests | 3 | P | P4-02 to P4-06 | Not Started |
+| P4-08 | Full `contract:verify` pass against Python (all four tools) | 5 | J | P4-07, P5-09 | Not Started |
+| P4-09 | Live Host multi-tool run (PostgreSQL + MongoDB) | 5 | J | P2-08, P4-07 | Not Started |
+
+### Phase 5: Churn ML pipeline and prediction integration (10 tasks, 36 points)
+
+| ID | Task | Pts | Owner | Depends on | Status |
+|---|---|---:|---|---|---|
+| P5-01 | Snapshot, label, EDA and leakage report (D8) | 3 | P | P3-07 | Not Started |
+| P5-02 | Shared preprocessing and feature builder (training and serving) | 5 | P | P5-01 | Not Started |
+| P5-03 | Baseline, Logistic Regression, Random Forest, optional XGBoost | 5 | P | P5-02 | Not Started |
+| P5-04 | Class-imbalance experiments and threshold selection | 3 | P | P5-03 | Not Started |
+| P5-05 | Evaluation report: metrics, confusion matrix, ROC and PR curves | 3 | P | P5-04 | Not Started |
+| P5-06 | Feature importance analysis | 3 | P | P5-03 | Not Started |
+| P5-07 | Versioned model artifact and metadata JSON | 3 | P | P5-05, P5-06 | Not Started |
+| P5-08 | Serving feature extraction at the as-of date from approved data | 3 | P | P3-09, P3-10, P5-02 | Not Started |
+| P5-09 | Prediction service, `predict_churn` (ids only) and batch scoring into `churn_predictions` | 5 | P | P4-01, P5-07, P5-08 | Not Started |
+| P5-10 | ML and prediction tests | 3 | P | P5-09 | Not Started |
+
+### Phase 6: Remaining Host APIs and all eight Stitch screens (18 tasks, 68 points)
+
+| ID | Task | Pts | Owner | Depends on | Status |
+|---|---|---:|---|---|---|
+| P6-01 | Hosted LLM smoke run and prompt/tool-description tuning with the real Python server | 3 | H/J | P4-09 | Not Started |
+| P6-02 | Real-Python and resource conformance in CI | 3 | H/J | P4-08 | Not Started |
+| P6-03 | Finalise the deterministic REST contract from D10 in `docs/api/` and `docs/contracts/` | 3 | H/J | P2-02 | Not Started |
+| P6-04 | Python internal read-only REST endpoints (`/internal/v1/*`, D10) | 5 | P | P6-03, P3-09, P3-10 (churn routes also P5-09) | Not Started |
+| P6-05 | Host overview, customer, churn and system-status APIs | 5 | H | P6-03, P6-04 | Not Started |
+| P6-06 | Session detail and persisted observable trace (Host migration) | 3 | H | P6-03 | Not Started |
+| P6-07 | Admin user management (API and Settings section) | 3 | H | P6-03 | Not Started |
+| P6-08 | Integrate the existing frontend foundation (`origin/feat/fe-foundation`) into `develop` | 3 | H | Host owner review | Not Started |
+| P6-09 | Align tokens with the Stitch `DESIGN.md`; app shell and routes for the eight screens | 3 | H | P6-08, `design-preference/` in `develop` | Not Started |
+| P6-10 | API client, single-flight refresh, protected routes, Login screen | 5 | H | P6-08, P1-03 | Not Started |
+| P6-11 | Reusable UI and chart components | 5 | H | P6-09 | Not Started |
+| P6-12 | Fetch-based POST SSE client and AI Analytics Workspace screen | 5 | H | P6-10, P1-05 | Not Started |
+| P6-13 | Query History and Execution Traces screens | 5 | H | P6-06, P6-11 | Not Started |
+| P6-14 | Overview Dashboard screen | 3 | H | P6-05, P6-11 | Not Started |
+| P6-15 | Customer Analytics screen | 3 | H | P6-05, P6-11 | Not Started |
+| P6-16 | Churn Prediction screen | 3 | H | P5-09, P6-05, P6-11 | Not Started |
+| P6-17 | Settings screen | 3 | H | P6-05, P6-07, P6-11 | Not Started |
+| P6-18 | Responsive and accessibility pass; frontend tests | 5 | H | P6-10 to P6-17 | Not Started |
+
+### Phase 7: Full-system integration, security and evaluation (9 tasks, 29 points)
+
+| ID | Task | Pts | Owner | Depends on | Status |
+|---|---|---:|---|---|---|
+| P7-01 | Full local stack (databases, Python, Host, client) and smoke run | 3 | J | P4-09, P6-12 | Not Started |
+| P7-02 | Cross-system authentication and RBAC matrix | 3 | J | P5-09, P6-05 | Not Started |
+| P7-03 | SQL/NoSQL injection, prompt injection through data, privacy tests | 3 | J | P4-08 | Not Started |
+| P7-04 | LLM, MCP, database and model timeout and failure tests | 3 | J | P5-09, P6-01 | Not Started |
+| P7-05 | Tool-selection evaluation set, baseline router comparison and harness | 5 | J | P6-01 | Not Started |
+| P7-06 | Run the tool-selection and ML evaluations; report measured results | 3 | J | P5-05, P7-05 | Not Started |
+| P7-07 | End-to-end browser tests | 5 | H/J | P6-18, P7-01 | Not Started |
+| P7-08 | Performance and index sanity check | 1 | J | P7-01 | Not Started |
+| P7-09 | Final technical, user and evaluation documentation | 3 | J | P7-06 | Not Started |
+
+### Phase 8: Containers, AWS deployment and production operation (9 tasks, 25 points)
+
+| ID | Task | Pts | Owner | Depends on | Status |
+|---|---|---:|---|---|---|
+| P8-01 | Production Dockerfiles (client, Host, Python) | 3 | J | P7-01 | Not Started |
+| P8-02 | Production Compose and Nginx (SSE without buffering) | 3 | J | P8-01 | Not Started |
+| P8-03 | CI: Docker build, dependency audit, integration job | 3 | J | P8-01 | Not Started |
+| P8-04 | AWS EC2 provisioning and networking | 3 | J | P8-02 | Not Started |
+| P8-05 | Production database hosting, migrations and backups | 3 | J | P8-04 | Not Started |
+| P8-06 | Secrets management (GitHub and AWS) | 1 | J | P8-04 | Not Started |
+| P8-07 | Continuous deployment with smoke test and rollback | 5 | J | P8-03, P8-05, P8-06 | Not Started |
+| P8-08 | Logging and monitoring | 3 | J | P8-04 | Not Started |
+| P8-09 | Production URL and TLS termination | 1 | J | P8-04 | Not Started |
+
+## 4. Progress summary
+
+| Phase | Tasks | Points | Completed points | Progress |
+|---|---:|---:|---:|---:|
+| 1 Existing Host baseline | 11 | 43 | 43 | 100.0% |
+| 2 Contract, branch, transport and auth | 8 | 26 | 0 | 0.0% |
+| 3 Business data | 12 | 42 | 0 | 0.0% |
+| 4 MCP tools and integration | 9 | 35 | 0 | 0.0% |
+| 5 Churn ML | 10 | 36 | 0 | 0.0% |
+| 6 Host APIs and eight screens | 18 | 68 | 0 | 0.0% |
+| 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
+| 8 Deployment | 9 | 25 | 0 | 0.0% |
+| **Complete project** | **86** | **304** | **43** | **14.1%** |
+
+Status counts: 11 Completed, 1 In Progress, 2 Blocked, 72 Not Started.
+
+---
+
+## 5. Acceptance checks
+
+### Phase 2
+
+**P2-01 Planning documents merged.** The five planning documents are in `develop` through a reviewed PR from `docs/contract-decisions-and-roadmap`. The PR changes only those five files, and no application file.
+
+**P2-02 Contract approval.** Both members confirm their names and roles (D2), approve v1.1.0 and D3 to D10 (or record amendments), and sign the table in `CONTRACT_DECISIONS.md`. Member H records the freeze in `docs/DataMind_Agent_Handoff_Brief.md` section 3 and updates the status line in `docs/contracts/README.md`.
+
+**P2-03 Branch.** `feat/python-mcp-server` starts at the `develop` commit that contains P2-01. The working tree is clean before the switch. The upstream is `origin/feat/python-mcp-server`. Nothing is committed to `main` or `develop`.
+
+**P2-04 Package and settings.** The package has `server/app/{config,mcp,security,tools,resources,repositories,services,models,domain_context,api}/`, with `server/main.py` kept as a thin entry point. Settings fail fast on a missing or short `INTERNAL_SERVICE_SECRET` and on malformed database URLs (once P3-08 adds them). `GET /health` still returns 200 without a token. The Python version matches CI (3.11).
+
+**P2-05 Streamable HTTP.** FastMCP is mounted at exactly `/mcp`, with no `/sse`. Initialize, session-bearing POST, GET stream, DELETE termination and `ping` all work. The FastMCP and MCP SDK versions are checked against official documentation, pinned, and recorded in `PROGRESS_LOG.md`.
+
+**P2-06 Service token and Python RBAC.** Each HTTP request is verified before MCP handling: HS256 only, signature, `iss`, `aud`, `sub`, role enum, integer `iat` and `exp`, `exp - iat` ≤ 60 seconds, 5-second leeway, string `jti`. A rejected token gets 401. `tools/call` enforces the role table in D1. Tokens and the secret are never logged.
+
+**P2-07 Tests.** Tests cover every rejection case, the `datamind-host` connection identity, all three roles, two users on one session without identity leakage, cancellation and shutdown. pytest, flake8 and `black --check` pass.
+
+**P2-08 Host smoke.** With `DEMO_FALLBACK_MODE=false`, the unmodified Host initializes and pings Python, and `/api/v1/health/ready` reports `mcp_server` up. Stopping Python turns readiness to 503. `contract:verify` passes the `auth.*` and `connect` checks; failures for tools that do not exist yet are expected and are recorded.
+
+### Phase 3
+
+**P3-01 Local environment.** One documented command set starts PostgreSQL 16 and MongoDB locally, without committed secrets. Either a `docker-compose.dev.yml` (joint review) or native installs are documented, depending on what is available (Docker is not installed on the owner's laptop, R18).
+
+**P3-02 Data dictionary.** `docs/data/data-dictionary.md` and `docs/data/dataset.md` cover every D7 mapping, the status and `rule-v1` thresholds, the `usage_score` formula, D6 metadata keys, the generator parameters and the D8 label and leakage rules. The Host owner has reviewed the field meanings.
+
+**P3-03 Migrations.** The migrations apply from an empty database and are repeatable, with primary keys, foreign keys, `CHECK` constraints and indexes. A row with an invalid enum value is refused.
+
+**P3-04 Roles.** `datamind_analytics_ro` can `SELECT` but not `INSERT`, `UPDATE`, `DELETE`, `CREATE` or `DROP`. Its statement timeout cancels a long query. `datamind_scoring` can write only `churn_predictions`.
+
+**P3-05 Generator.** The same seed and as-of date give byte-identical output and checksum. The realised row counts and churn rate are printed by the script and copied into `docs/data/dataset.md` from that output.
+
+**P3-06 MongoDB.** The validator refuses unknown event types, nested metadata and over-long values. The D9 indexes exist. Explain plans show index use for the customer-and-time query.
+
+**P3-07 Metrics and consistency.** `customer_metrics` is materialised at the as-of date. The check reports zero orphan customer ids, transaction/`billing_update` pairs that agree, and `support_requests` equal to the MongoDB count. The reset command rebuilds both stores.
+
+**P3-08 Connections.** Pools and clients open once and close on shutdown. Connection, query and server-selection timeouts come from settings. A database outage gives a controlled unhealthy state, without leaking the URL.
+
+**P3-09 Customer repository.** All SQL is parameterised. Filters and sort keys come from allowlists. Limits and date windows follow v1.1.0. Summary aggregates cover the full match. Unknown filters and invalid enums are refused before SQL runs.
+
+**P3-10 Activity repository.** Filters are built from validated fields only; operator payloads such as `{"$ne": null}` or `{"$where": ...}` are refused. The projection is fixed. `event_counts` comes from an aggregation over the full match.
+
+**P3-11 and P3-12 Integration tests.** The tests run against the P3-01 databases and skip with a clear message when the databases are unavailable.
+
+### Phase 4
+
+**P4-01 Contract models.** The Pydantic models refuse extra keys and mirror every v1.1.0 name, enum, range, length and pattern. A test validates sample outputs against `docs/contracts/mcp-tool-contract.json`.
+
+**P4-02 `get_customer_metrics`.** Every filter, the date window, the default limit of 20 and an empty result produce valid output. Rows follow `customer_id` order. The email is masked. VIEWER access works.
+
+**P4-03 `search_activity_logs`.** ADMIN and DATA_ANALYST succeed. VIEWER gets `FORBIDDEN_ROLE`. `returned == len(events)`, `event_counts` covers the full match, and an unknown customer gives an empty result.
+
+**P4-04 `retrieve_domain_context`.** It returns at most five strict matches per topic, from the curated files only.
+
+**P4-05 Resources.** The three URIs return the D4 MIME types. Model metadata reports `not_trained` truthfully until P5-07.
+
+**P4-06 Errors and masking.** Errors use `{code, message}` with `isError: true`. Database failures produce `TOOL_FAILED` and a detailed internal log only.
+
+**P4-07 Tests.** pytest covers every tool and resource, the RBAC matrix, semantic rules and failure mapping.
+
+**P4-08 Full conformance.** `npm run contract:verify -- --url http://localhost:8000/mcp` exits 0, with all four tools advertised.
+
+**P4-09 Live multi-tool run.** A live Host question uses `get_customer_metrics` and then `search_activity_logs`. `meta.demoFallbackMode` is false, session and audit rows exist, and the trace shows both tools.
+
+### Phase 5
+
+**P5-01 to P5-07.** Snapshot, label and leakage rules follow D8. The split is reproducible. Every metric, threshold and feature-importance value is produced by a script. The metadata JSON holds version, training date, library versions, dataset version and checksum, feature list, thresholds and metrics. The report says the data is synthetic.
+
+**P5-08.** Serving features for a sample of customers equal the training-pipeline features at the same as-of date. A test changes post-T rows and confirms the features do not move.
+
+**P5-09.** `predict_churn` accepts ids only. Unknown and already-churned ids go to `not_found`. Bands and threshold come from metadata. Batch scoring fills `churn_predictions` with the artifact's version. The tool is advertised only when the artifact loads.
+
+**P5-10.** Tests cover artifact loading, the output schema, probability range, determinism and unknown ids.
+
+### Phase 6
+
+**P6-03.** The REST contract matches D10, and both owners have reviewed it before implementation starts.
+
+**P6-04.** Each `/internal/v1/*` endpoint requires a valid service token, applies the D10 field rules for the token role, reuses the MCP service layer (no duplicated SQL) and returns strict camelCase `data`.
+
+**P6-05 to P6-07.** The Host endpoints match D10. They have authentication, RBAC, validation and the standard envelope. The trace migration stores only observable events. Users can read only their own sessions.
+
+**P6-08.** `origin/feat/fe-foundation` is reviewed and merged by its owner. CI job changes are reconciled.
+
+**P6-09 to P6-17.** Each of the eight screens (Login, Overview Dashboard, AI Analytics Workspace, Customer Analytics, Churn Prediction, Execution Traces, Query History, Settings) follows its `design-preference/<screen>/screen.png` layout and the `DESIGN.md` tokens. Each shows only API data and has loading, empty, error, forbidden and demo states. No illustrative Stitch value (fixed tool counts, server names, full emails, provider names) is shown as real.
+
+**P6-18.** Keyboard use, contrast and responsive layouts pass. Component and route tests pass.
+
+### Phases 7 and 8
+
+**P7-01 to P7-09.** PRD section 15 criteria 1 to 14 each have a test or a recorded run. Evaluation numbers come from saved harness output, with set size, LLM model, number of runs and the baseline comparison stated.
+
+**P8-01 to P8-09.** An approved `main` release deploys. Migrations succeed. Health, login and query smoke tests pass. A failed deployment rolls back. One backup restore is demonstrated. No secret appears in images, logs or the repository.
