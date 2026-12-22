@@ -344,19 +344,30 @@ One feature branch is active at a time unless there is a genuine technical reaso
 - `feat/python-mcp-server` was created from that exact commit (`--no-track`, then pushed with upstream tracking). It is the active feature branch for Phase 2.
 - The branch is kept current with `develop` by fast-forward only. P2-04 is complete; P2-05 is next.
 
-### 7.4 Planned pull-request sequence
+### 7.4 Phase 2 to 6 integration cycle (W-06)
 
-1. `feat/python-mcp-server`: the workflow update, then Phase 2 transport and service authentication (P2-02 to P2-08, with P2-09 as a separate small PR). Later Python work (Phases 3 to 5) continues here or on short branches created from the latest `develop` after each merge.
-2. A small PR that copies `design-preference/` unchanged from `origin/main` into `develop` (P2-09). Reading `main` does not modify it.
-3. Host and frontend branches from Phase 6, including the selective reuse of `feat/fe-foundation` (P6-08).
-4. Deployment branches from Phase 8.
+By the Project Owner's direction (2026-12-22), Phases 2 to 6 are developed in one continuous cycle on `feat/python-mcp-server`:
+
+- No pull request per task and no repeated merges into `develop`. Branch switching is avoided.
+- Each completed task gets its own small local commit, with a clean working tree at every checkpoint, so work can be rolled back.
+- The branch is pushed only for backup or at a major milestone. Never force-pushed. Nothing is committed to `develop` or `main`.
+- Quality controls stay the same: every task runs its unit and integration tests, formatting, linting and type checks, and records the real results in `PROGRESS_LOG.md`.
+- A task counts as `Completed` when its acceptance checks pass locally and it is committed (see `TASK_BREAKDOWN.md`). Python 3.11 runs only in CI, so 3.11 compatibility is re-confirmed at the milestone.
+
+**Phase 6 milestone:** fetch and inspect `origin/develop`; review all local commits; synchronize the branch with `develop` safely (fast-forward or merge, never a rewrite of pushed history); push; run GitHub Actions CI; open one comprehensive pull request into `develop`; merge only after reviewing the whole implementation and a green CI run. Phase 7 and Phase 8 return to normal pull-request-based development.
+
+### 7.5 Pull-request sequence after the milestone
+
+1. The single Phase 2 to 6 pull request from `feat/python-mcp-server` (includes P2-09, the unchanged copy of `design-preference/` read from `origin/main`).
+2. Phase 7 and Phase 8 feature branches, one pull request each.
+3. Deployment branches from Phase 8.
 5. **Final production release (P8-10):** only after the whole product is complete and tested, review every commit that is on `main` and not on `develop` (currently `abfb518` and `1922ef6`), then open one PR from `develop` into `main`. The old planning documents on `main` will conflict with the `develop` versions; the `develop` versions win. Nothing is merged into `main` before then.
 ## 8. Progress calculation
 
 - Progress = completed points ÷ total points × 100, over the complete project only.
 - S = 1, M = 3, L = 5. Partial, unmerged or unreviewed work counts as 0.
 - The existing Host is counted once (P1-01 to P1-11). Documentation counts only as P2-01, now merged.
-- **Current: 50 of 306 points = 16.3%** (88 tasks: 14 Completed, 0 In Progress, 0 Blocked, 74 Not Started).
+- **Current: 55 of 306 points = 18.0%** (88 tasks: 15 Completed, 0 In Progress, 0 Blocked, 73 Not Started).
 - Changes in this update (logged in `PROGRESS_LOG.md`):
   - P2-01 Completed: PR #9 is merged (+3).
   - P2-03 Completed: `feat/python-mcp-server` exists on `origin` at `f911736` (+1).

@@ -10,13 +10,14 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 50 | 306 | **16.3%** |
+| Complete project | 55 | 306 | **18.0%** |
 
-There are 88 tasks: 14 Completed, 0 In Progress, 0 Blocked, 74 Not Started. The completed points are:
+There are 88 tasks: 15 Completed, 0 In Progress, 0 Blocked, 73 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
 - 3 for P2-04 (PR #12 merged; Python 3.11 CI passed).
+- 5 for P2-05 (Streamable HTTP at `/mcp`; local checks, W-06).
 
 ## 2. Verified branch state (after `git fetch origin --prune`, 2026-12-22)
 
@@ -49,7 +50,8 @@ All decisions are approved by the Project Owner. The external supervisor is cons
 | W-02 | Single developer: Project Owner plus Coding Agent (Kiro); separate lanes and multi-person sign-off no longer apply | Approved 2026-12-22 |
 | W-03 | `develop` is the integration branch; `main` is frozen until the final release PR (P8-10) | Approved 2026-12-22 |
 | W-04 | Feature branches start from the latest `origin/develop`, return by PR, one active branch at a time, never force-pushed | Approved 2026-12-22 |
-| W-05 | `feat/fe-foundation` is reused selectively on a new branch (P6-08), never merged or edited | Proposed; Project Owner to confirm |
+| W-05 | `feat/fe-foundation` is reused selectively (P6-08), never merged or edited | Proposed; Project Owner to confirm |
+| W-06 | Phases 2 to 6 are built in one cycle on `feat/python-mcp-server`: local commits per task, occasional backup pushes, one comprehensive PR into `develop` at the Phase 6 milestone after CI; a task is Completed when its checks pass locally and it is committed | Approved 2026-12-22 |
 
 Nothing in the contract is signed yet. Approval is recorded only in the D2 table of `CONTRACT_DECISIONS.md`.
 ## 4. Task ID renumbering (2026-12-22)
@@ -86,6 +88,27 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-22: P2-05 Streamable HTTP transport at `/mcp` (Completed)
+
+- Branch/ref: `feat/python-mcp-server`, local commit on top of `15c73b9` (`origin/develop` = `a3121f4`). Workflow W-06 applies: no PR for this task.
+- Tasks and new status: P2-05 Not Started -> **Completed** (+5 points). Workflow rule W-06 recorded.
+- Dependency check (official documentation, gofastmcp.com "HTTP Deployment" and "FastAPI" guides, read 2026-12-22):
+  - The pinned `fastmcp==2.3.4` (May 2025) left `mcp` unpinned, so the environment had resolved `mcp 1.30.0`. The current documentation describes FastMCP 4.x (`http_app(path=..., transport="http", stateless_http=...)`, lifespan passed to FastAPI, stateful sessions by default).
+  - New pins, resolved with `pip --uploaded-prior-to 2026-12-08T00:00:00Z` (every package at least 14 days old): `fastmcp==4.2.7`, `mcp==2.3.0`, `fastapi==0.165.2`, `starlette==1.10.0`, `uvicorn[standard]==0.56.0`, `pydantic==2.14.4`, `pydantic-settings==2.16.4`, `python-dotenv==1.2.4`. FastMCP 4.2.x requires Python >= 3.11. `pip check`: no broken requirements. Dev tool pins unchanged.
+- Implementation: `server/app/mcp/server.py` builds the FastMCP server (no tools, no resources; `mask_error_details=True`, `strict_input_validation=True`) and its stateful Streamable HTTP app at exactly `/mcp`. `create_app()` passes the MCP lifespan to FastAPI and mounts the app after `/health`. CORS, when configured, allows the MCP session headers.
+- Evidence (Python 3.12.10 venv, `server/`):
+  - `black --check .`: 25 files unchanged, exit 0. `flake8 .`: exit 0. `mypy` (strict, target 3.11): no issues in 25 source files.
+  - `pytest -q`: 87 passed (79 earlier + 8 new transport tests).
+  - The transport tests run the real app under uvicorn on a TCP port: `initialize` negotiates `2025-06-18` and returns `mcp-session-id`; `notifications/initialized` -> 202; session-bearing `ping` -> `{}`; `tools/list` and `resources/list` are empty; GET opens a `text/event-stream`; DELETE ends the session and the next request gets 404; an unknown session -> 404; a request without a session -> 400; `/health` -> 200 in the same process; `/sse` -> 404; FastMCP's own client connects and lists.
+  - Host interoperability: with the unmodified Host (`npm ci` from the lockfile, no Host source change), `npm run contract:verify -- --url http://127.0.0.1:8000/mcp` against `uvicorn main:app` reported `PASS connect` ("initialize over Streamable HTTP accepted the Host token"). The other 8 checks FAIL as expected at this stage: 3 `auth.*` checks (P2-06) and 4 `*.advertised` plus `host_client` (tools arrive in Phase 4). The server log did not contain the service secret.
+- Files changed: `server/requirements.txt`, `server/app/mcp/server.py` (new), `server/app/main.py`, `server/tests/live_server.py` (new), `server/tests/test_mcp_transport.py` (new), `server/tests/test_health.py`, `server/README.md`, `TASK_BREAKDOWN.md`, `IMPLEMENTATION_PLAN.md`, `PROGRESS_LOG.md`.
+- Decisions: W-06 (Phase 2 to 6 integration cycle). Dependency upgrade to the documented FastMCP 4.x line.
+- Issues and known limitations:
+  - The 3.11 runtime is unverified locally; CI checks it at the Phase 6 milestone.
+  - FastMCP's own client negotiates a newer protocol in which `ping` is not available, so `ping` is tested only with the Host's protocol version (`2025-06-18`), which is what the Host uses.
+  - `host_origin_protection` is left at the `http_app()` default (off); the service token (P2-06) is the access control. To be revisited for deployment (P8-02).
+- Progress after entry: see section 1.
 
 ### 2026-12-22: P2-04 completed after Python 3.11 CI passed
 

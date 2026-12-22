@@ -1,6 +1,13 @@
-fastapi==0.115.12
-uvicorn[standard]==0.34.2
-fastmcp==2.3.4
-pydantic==2.11.4
-pydantic-settings==2.9.1
-python-dotenv==1.1.0
+# Runtime dependencies, pinned exactly.
+# Resolved on 2026-12-22 with `pip install --uploaded-prior-to 2026-12-08T00:00:00Z`
+# (every package at least 14 days old). fastmcp 4.x is the version the official
+# documentation at gofastmcp.com describes; mcp is pinned explicitly because the
+# transport depends on it.
+fastapi==0.165.2
+starlette==1.10.0
+uvicorn[standard]==0.56.0
+fastmcp==4.2.7
+mcp==2.3.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+python-dotenv==1.2.4

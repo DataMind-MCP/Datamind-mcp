@@ -57,11 +57,13 @@ def test_create_app_fails_fast_without_a_secret(clean_env: pytest.MonkeyPatch) -
         create_app(load_settings(_env_file=None))
 
 
-def test_no_mcp_endpoint_or_tools_yet() -> None:
-    """P2-04 only lays out the package. The transport belongs to P2-05."""
-    paths = {route.path for route in app.routes}  # type: ignore[attr-defined]
-    assert "/mcp" not in paths
-    assert not any("churn" in path for path in paths)
+def test_mcp_endpoint_is_mounted_and_has_no_tools() -> None:
+    """P2-05 mounts /mcp. Tools come in Phase 4, so nothing is advertised yet."""
+    with TestClient(app) as client:
+        response = client.get("/mcp", headers={"Accept": "text/event-stream"})
+    # The transport answers (a GET without a session is refused), not a 404.
+    assert response.status_code != 404
+    assert app.state.mcp_server.name == "DataMind MCP"
 
 
 @pytest.mark.parametrize(

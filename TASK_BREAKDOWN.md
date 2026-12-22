@@ -9,12 +9,13 @@ Decisions referenced: `CONTRACT_DECISIONS.md` (D1 to D10)
 
 - **Statuses:** `Not Started`, `In Progress`, `Completed`, `Blocked`. A `Blocked` task names its blocker.
 - **Weights:** S = 1, M = 3, L = 5. Weights measure relative scope, not hours.
-- **Completion:** a task is `Completed` only when its acceptance check has passed, the work is merged into `develop`, and `PROGRESS_LOG.md` records the evidence. Work that is in progress, waiting for review or not yet merged counts as 0.
+- **Completion:** a task is `Completed` only when its acceptance check has passed and `PROGRESS_LOG.md` records the evidence (commands and real results). Outside the integration cycle below, the work must also be merged into `develop`. Work that is in progress or failing counts as 0.
+- **Phase 2 to 6 integration cycle (W-06):** by the Project Owner's direction, Phases 2 to 6 are built on `feat/python-mcp-server` with local commits and only occasional backup pushes. In this cycle a task counts as `Completed` when its acceptance checks pass locally and the work is committed on that branch. GitHub Actions CI (Python 3.11) and the single pull request into `develop` run at the Phase 6 milestone; any failure there reopens the affected tasks.
 - **One project:** all tasks belong to one continuous product roadmap that ends with the AWS deployment. No task is deferred to a later stage.
 - **No double counting:** the existing Host is counted once, in Phase 1 (P1-01 to P1-11). Later tasks only add new behaviour, so they never recount Host features. Documentation counts only through P2-01, and only once it is merged.
 - **Recorded evidence:** "Completed (recorded)" means the work is in `develop` with committed test evidence that was not rerun in this planning session.
 - **Ownership:** one Project Owner (the sole developer) directs and approves all work. The Coding Agent (Kiro) implements, tests, debugs and documents it. The **Area** column (Host, Frontend, Python, Data, ML, Integration) says which part of the repository a task touches. It does not name a person. External supervisor approval applies only where the academic programme requires it.
-- **Branches:** every task is done on a feature branch created from the latest `origin/develop` and merged into `develop` through a pull request. `main` is not touched until the final release task (P8-10).
+- **Branches:** work is done on a feature branch created from the latest `origin/develop` and merged into `develop` through a pull request. For Phases 2 to 6 that branch is `feat/python-mcp-server` (W-06). `main` is not touched until the final release task (P8-10).
 
 ## 2. Areas and files
 
@@ -54,7 +55,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | P2-02 | Project Owner approval of v1.1.0 and D3 to D10; freeze date recorded; contract README and Host brief wording updated for one approver | 3 | Integration | `feat/python-mcp-server` (or a short docs branch) | P2-01 | Not Started (waiting for the Project Owner's approval) |
 | P2-03 | Create `feat/python-mcp-server` from the updated `develop` | 1 | Python | `feat/python-mcp-server` | P2-01 merged | Completed (created at `f911736`, pushed, upstream tracking verified) |
 | P2-04 | Python package layout and validated settings | 3 | Python | `feat/python-mcp-server` | P2-03 | Completed (PR #12 merged as `a3121f4`; GitHub Actions run 51152618321 on `85351cf`: Python Server CI on Python 3.11 passed Flake8, Black, Mypy and Pytest) |
-| P2-05 | FastAPI + FastMCP Streamable HTTP at `/mcp` | 5 | Python | `feat/python-mcp-server` | P2-04, D1 | Not Started |
+| P2-05 | FastAPI + FastMCP Streamable HTTP at `/mcp` | 5 | Python | `feat/python-mcp-server` | P2-04, D1 | Completed (local, W-06: 87 pytest incl. 8 live-uvicorn transport tests; Host `contract:verify` PASS `connect`; fastmcp 4.2.7 / mcp 2.3.0 pinned) |
 | P2-06 | Per-request service-token verification and Python RBAC gate | 5 | Python | `feat/python-mcp-server` | P2-05 | Not Started |
 | P2-07 | Transport, authentication and shared-session identity tests | 3 | Python | `feat/python-mcp-server` | P2-05, P2-06 | Not Started |
 | P2-08 | Live Host initialize, ping and readiness smoke check | 3 | Integration | `feat/python-mcp-server` | P2-07 | Not Started |
@@ -163,16 +164,16 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | Phase | Tasks | Points | Completed points | Progress |
 |---|---:|---:|---:|---:|
 | 1 Existing Host baseline | 11 | 43 | 43 | 100.0% |
-| 2 Contract, branch, transport and auth | 9 | 27 | 7 | 25.9% |
+| 2 Contract, branch, transport and auth | 9 | 27 | 12 | 44.4% |
 | 3 Business data | 12 | 42 | 0 | 0.0% |
 | 4 MCP tools and integration | 9 | 35 | 0 | 0.0% |
 | 5 Churn ML | 10 | 36 | 0 | 0.0% |
 | 6 Host APIs and eight screens | 18 | 68 | 0 | 0.0% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **50** | **16.3%** |
+| **Complete project** | **88** | **306** | **55** | **18.0%** |
 
-Status counts: 14 Completed, 0 In Progress, 0 Blocked, 74 Not Started.
+Status counts: 15 Completed, 0 In Progress, 0 Blocked, 73 Not Started.
 
 ---
 ## 5. Acceptance checks
