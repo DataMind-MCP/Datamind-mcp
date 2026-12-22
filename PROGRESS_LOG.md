@@ -2,46 +2,55 @@
 
 Task status and weights live in `TASK_BREAKDOWN.md`. Contract decisions live in `CONTRACT_DECISIONS.md`. Add each new entry at the top of section 6. Record only real changes and verified results.
 
+Ownership: one Project Owner (the sole developer) directs the work. The Coding Agent (Kiro) implements, tests, debugs and documents it. No personal names or signatures are recorded here.
+
 ## 1. Current progress (complete project only)
 
 Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, unreviewed or unmerged work counts as 0.
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 43 | 304 | **14.1%** |
+| Complete project | 47 | 306 | **15.4%** |
 
-There are 86 tasks: 11 Completed, 1 In Progress, 2 Blocked, 72 Not Started. The 43 completed points are the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
+There are 88 tasks: 13 Completed, 0 In Progress, 0 Blocked, 75 Not Started. The completed points are:
+- 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
+- 3 for P2-01 (PR #9 merged).
+- 1 for P2-03 (`feat/python-mcp-server` created and pushed).
 
 ## 2. Verified branch state (after `git fetch origin --prune`, 2026-12-22)
 
 | Ref | Commit | Notes |
 |---|---|---|
-| `origin/develop` | `3fc73f3` | Merge PR #8 from `main`; contains backend completion and `prd.md` |
-| `origin/main` | `1922ef6` | 2 commits not in `develop` (`abfb518` design-preference, `1922ef6` first plans); 15 behind `develop` |
-| `origin/feat/backend-completion` | `6af8194` | Ancestor of `develop`; 0 unmerged commits |
-| `origin/feat/fe-foundation` | `ef879e7` | 13 commits not in `develop` (frontend foundation, Member H) |
-| Other remote branches | n/a | 0 commits beyond `develop` |
+| `origin/develop` | `f9117363113962157d24f304da2f9e5b9593a617` | Merge of PR #9; primary development and integration branch |
+| `origin/feat/python-mcp-server` | `f9117363113962157d24f304da2f9e5b9593a617` at creation | Active feature branch, created from `origin/develop`; further commits follow |
+| `origin/main` | `1922ef6` | Production branch, frozen until the final release PR (P8-10). 2 commits not in `develop` (`abfb518`, `1922ef6`) |
+| `origin/feat/backend-completion` | `6af8194` | Ancestor of `develop`; nothing unmerged |
+| `origin/feat/fe-foundation` | `ef879e7` | 13 commits not in `develop`; 5 behind; conflict-free trial merge; not merged, not edited (see `IMPLEMENTATION_PLAN.md` section 1.5) |
+| Other remote branches | n/a | No commits beyond `develop`; kept |
 
-## 3. Agreement register
+## 3. Decision register
 
-| ID | Decision (full text in `CONTRACT_DECISIONS.md`) | Status | Approval needed |
-|---|---|---|---|
-| D1 | Implement contract v1.1.0 exactly | Proposed | H + P |
-| D2 | Names and freeze date; v1.1.0 frozen on the second approval | **Pending: names and roles unconfirmed** | H + P |
-| D3 | `predict_churn` ids only; unknown and already-churned ids in `not_found` | Proposed | H + P |
-| D4 | Three resources; business rules through `retrieve_domain_context` | Proposed | H + P |
-| D5 | `user_id` = business customer id = MongoDB `customer_id` | Proposed | H + P |
-| D6 | Nine contract event types stored; PRD names mapped with `metadata` | Proposed | P (H reviews) |
-| D7 | PRD tables + contract columns; fixed as-of date; labelled `rule-v1` risk until a model exists | Proposed | H + P |
-| D8 | Deterministic synthetic dataset; 90-day label; leakage controls | Proposed | P (+ supervisor if required) |
-| D9 | Separate Host database, `datamind_business`, `datamind_activity`; separate credentials | Proposed | H + P |
-| D10 | Deterministic Host REST endpoints backed by Python `/internal/v1/*`; trace persistence | Proposed | H (implements) + P |
-| A-11 | Branch workflow: from latest `develop`, PR to `develop`, no direct commits, no force push, no automatic merge | Approved (task brief) | n/a |
-| A-12 | One continuous project; no stage split | Approved (task brief) | n/a |
-| A-10 | Lanes: H = Host and frontend, P = Python, data and ML | Approved (task brief); person names pending (D2) | n/a |
+All decisions are approved by the Project Owner. The external supervisor is consulted only where the academic programme requires it.
 
-Signatures are recorded only in the D2 table of `CONTRACT_DECISIONS.md`. Nobody has signed yet.
+| ID | Decision (full text in `CONTRACT_DECISIONS.md`) | Status |
+|---|---|---|
+| D1 | Implement contract v1.1.0 exactly | Proposed; awaiting the Project Owner's recorded approval (P2-02) |
+| D2 | Single Project Owner; approval record and freeze date; no invented names | Updated 2026-12-22; approval record still blank |
+| D3 | `predict_churn` ids only; unknown and already-churned ids in `not_found` | Proposed |
+| D4 | Three resources; business rules through `retrieve_domain_context` | Proposed |
+| D5 | `user_id` = business customer id = MongoDB `customer_id` | Proposed |
+| D6 | Nine contract event types stored; PRD names mapped with `metadata` | Proposed |
+| D7 | PRD tables + contract columns; fixed as-of date; labelled `rule-v1` risk until a model exists | Proposed |
+| D8 | Deterministic synthetic dataset; 90-day label; leakage controls | Proposed; supervisor if required |
+| D9 | Separate Host database, `datamind_business`, `datamind_activity`; separate credentials | Proposed |
+| D10 | Deterministic Host REST endpoints backed by Python `/internal/v1/*`; trace persistence | Proposed |
+| W-01 | One continuous project; no stage split | Approved |
+| W-02 | Single developer: Project Owner plus Coding Agent (Kiro); lanes and two-person sign-off withdrawn | Approved 2026-12-22 |
+| W-03 | `develop` is the integration branch; `main` is frozen until the final release PR (P8-10) | Approved 2026-12-22 |
+| W-04 | Feature branches start from the latest `origin/develop`, return by PR, one active branch at a time, never force-pushed | Approved 2026-12-22 |
+| W-05 | `feat/fe-foundation` is reused selectively on a new branch (P6-08), never merged or edited | Proposed; Project Owner to confirm |
 
+Nothing in the contract is signed yet. Approval is recorded only in the D2 table of `CONTRACT_DECISIONS.md`.
 ## 4. Task ID renumbering (2026-12-22)
 
 The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entries in section 6 dated before this change use the old IDs.
@@ -59,6 +68,7 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 | P5-04 … P5-17 | P6-05 … P6-18 |
 | P6-01 … P6-09 | P7-01 … P7-09 |
 | P7-01 … P7-09 | P8-01 … P8-09 |
+| (new, 2026-12-22 single-developer update) | P2-09 `design-preference/` into `develop`; P8-10 final production release PR |
 
 ## 5. Entry template
 
@@ -75,6 +85,35 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-22: Single-developer workflow, `develop`-only branching and Python branch created
+
+- Branch/ref: `feat/python-mcp-server`, created from `origin/develop` at `f9117363113962157d24f304da2f9e5b9593a617` and pushed. This entry is committed on that branch.
+- Tasks and new status:
+  - P2-01 Completed: PR #9 is merged (GitHub API: merged at 2026-12-22T18:36:26Z, merge commit `f911736`).
+  - P2-03 Completed: branch created and pushed; remote head and upstream tracking verified.
+  - P2-02 reworded for a single approver; still Not Started.
+  - Added P2-09 (`design-preference/` into `develop`) and P8-10 (final production release PR). Totals moved from 86 tasks and 304 points to 88 tasks and 306 points.
+  - Progress moved from 43/304 (14.1%) to 47/306 (15.4%).
+- Evidence:
+  - `git fetch origin --prune`; `git rev-parse origin/develop` printed `f9117363113962157d24f304da2f9e5b9593a617`.
+  - `git merge-base --is-ancestor origin/docs/contract-decisions-and-roadmap origin/develop` exited 0.
+  - `git status --short` was empty before the branch was created.
+  - `git ls-remote --heads origin feat/python-mcp-server` printed `f9117363113962157d24f304da2f9e5b9593a617`; `git rev-parse --abbrev-ref @{upstream}` printed `origin/feat/python-mcp-server`.
+  - `feat/fe-foundation`: 13 ahead and 5 behind `develop`; `git merge-tree --write-tree` produced a tree with no conflicts. Its tests were not run.
+  - No tests or builds were run for this documentation change.
+- Files changed: `CONTRACT_DECISIONS.md`, `IMPLEMENTATION_PLAN.md`, `TASK_BREAKDOWN.md`, `ARCHITECTURE.md`, `PROGRESS_LOG.md`. No application source, dependency, `prd.md`, `design-preference/`, contract JSON or `main` change.
+- Decisions: W-02 to W-04 approved; W-05 proposed; D2 reworded for a single Project Owner.
+- Issues and blockers:
+  - P2-02 needs the Project Owner's recorded approval before conformance is claimed.
+  - Python 3.11 (the CI version) is not installed locally; 3.12, 3.14 and 3.15 are.
+  - `docker`, `psql`, `mongod` and the GitHub CLI are not on PATH.
+  - The documentation PR for this update is not yet opened or merged.
+- Next steps:
+  1. Push this commit and open a PR from `feat/python-mcp-server` into `develop`, or keep adding Phase 2 commits first (one active branch).
+  2. The Project Owner reviews D1 to D10 and records approval (P2-02).
+  3. Start P2-04: package layout and validated settings.
+- Progress after entry: complete project 15.4% (47/306 points).
 
 ### 2026-12-22: Contract decisions and documentation PR prepared
 
@@ -102,9 +141,9 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
   - `feat/fe-foundation` is unmerged; its tokens differ from Stitch, and it renames the client CI job.
   - Python 3.11 and the databases are not installed locally.
 - Next steps:
-  1. Open the PR from `docs/contract-decisions-and-roadmap` to `develop`; Member H reviews it.
-  2. Both members confirm names and roles and sign D2 in `CONTRACT_DECISIONS.md`; Member H records the freeze in Host-owned docs.
-  3. After the merge, create `feat/python-mcp-server` from the updated `develop` (P2-03).
+  1. Open the PR from `docs/contract-decisions-and-roadmap` to `develop` (done: PR #9, merged).
+  2. Record contract approval and the freeze date (superseded by the single-developer update below).
+  3. After the merge, create `feat/python-mcp-server` from the updated `develop` (P2-03, done).
   4. Install Python 3.11, then start P2-04.
 - Progress after entry: complete project 14.1% (43/304).
 
