@@ -28,6 +28,6 @@ Nothing else is restored: tool output sent to the model stays PII-masked, logs a
 
 ## Limits
 
-- The current tool contract (v1.1.0) has **no lookup by email or phone**: `get_customer_metrics` filters on whitelisted enums only, and `search_activity_logs.user_id` does not allow `@`. Today the restored value can only reach free-text fields such as `retrieve_domain_context.query`. A real "churn for john@acme.com" lookup needs a contract change agreed with the teammate (R2), for example an exact-match `contact_email` filter. No such change was made.
+- The current tool contract (v1.1.0) has **no lookup by email or phone**: `get_customer_metrics` filters on whitelisted enums only, and `search_activity_logs.user_id` does not allow `@`. Today the restored value can only reach free-text fields such as `retrieve_domain_context.query`. A real "churn for john@acme.com" lookup needs a contract change approved by the Project Owner (R2), for example an exact-match `contact_email` filter. No such change was made.
 - Detection is pattern-based (the same patterns as `maskPIIInText`). Names, addresses and identifiers in unusual formats are not detected.
 - At most 50 placeholders per question; further emails are masked irreversibly.

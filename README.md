@@ -60,7 +60,7 @@ Testing and Evaluation
 Project Scope and Milestones
 
 •
-Team Responsibilities
+Ownership and Responsibilities
 
 •
 Limitations
@@ -1107,9 +1107,11 @@ Expected result
    Docker, AWS EC2, CI/CD, health checks and final evaluation
    Deployed and evaluated FYP
 
-Team Responsibilities
+Ownership and Responsibilities
 
-Member 1 — Full-Stack, Backend Engineering and Orchestration
+The project has one developer, the Project Owner, who directs all work and approves every contract change and pull request. The Kiro coding agent implements and verifies the work under that direction and does not approve its own work. The two areas below describe parts of the system, not separate people. An external supervisor is consulted only where the academic programme requires it.
+
+Host Area — Full-Stack, Backend Engineering and Orchestration
 
 •
 React dashboard
@@ -1152,7 +1154,7 @@ Docker and CI/CD
 
 AI contribution: define expected tool routes, test dynamic workflows, measure tool-selection accuracy and hallucination cases, and improve tool descriptions and prompts.
 
-Member 2 — FastAPI, FastMCP, Databases and ML
+Python, Data and ML Area — FastAPI, FastMCP, Databases and ML
 
 •
 FastAPI service
@@ -1195,7 +1197,7 @@ Docker and CI/CD
 
 AI contribution: define the churn feature pipeline, compare models, measure ML metrics, analyse errors and feature importance, and build the prediction tool.
 
-Shared Responsibilities
+Cross-cutting Responsibilities
 
 •
 Architecture decisions
@@ -1221,7 +1223,7 @@ Documentation
 •
 Final demonstration
 
-Each major feature has one primary owner, one reviewing member and a shared integration task. Both members should understand the complete end-to-end workflow.
+Each major feature is implemented by the coding agent, reviewed by the Project Owner before it is merged into `develop`, and finished with a shared integration check. The Project Owner should understand the complete end-to-end workflow.
 
 Limitations and Future Extensions
 

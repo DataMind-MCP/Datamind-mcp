@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-22
 Status: **planning complete; documentation PR #9 is merged; Phase 2 implementation is next, on `feat/python-mcp-server`**
-Verified baseline: `origin/develop` `f911736` (PR #9 merged), `origin/main` `1922ef6` (not touched during development), `origin/feat/backend-completion` `6af8194`, `origin/feat/fe-foundation` `ef879e7`
+Verified baseline: `origin/develop` `a4365c6` (PR #9 and PR #10 merged), `origin/main` `1922ef6` (not touched during development), `origin/feat/backend-completion` `6af8194`, `origin/feat/fe-foundation` `ef879e7`
 
 Related documents: `CONTRACT_DECISIONS.md` (D1 to D10), `TASK_BREAKDOWN.md` (tasks, weights, status), `ARCHITECTURE.md`, `PROGRESS_LOG.md`, `prd.md` (requirements, primary source), `design-preference/` (UI reference, read only).
 
@@ -14,7 +14,7 @@ Related documents: `CONTRACT_DECISIONS.md` (D1 to D10), `TASK_BREAKDOWN.md` (tas
 
 | Ref | Commit | State |
 |---|---|---|
-| `origin/develop` | `f911736` | **Primary development and integration branch.** Contains all backend-completion work, `prd.md` and the five planning documents (PR #9). Does **not** yet contain `design-preference/` (task P2-09). |
+| `origin/develop` | `a4365c6` | **Primary development and integration branch.** Contains all backend-completion work, `prd.md`, the five planning documents (PR #9) and the single-developer workflow update (PR #10). Does **not** yet contain `design-preference/` (task P2-09). |
 | `origin/main` | `1922ef6` | **Production branch; frozen until the project is complete.** Older Host state plus two commits that are not in `develop`: `abfb518` (design-preference) and `1922ef6` (first planning documents). Behind `develop`. Reviewed only in the final release task (P8-10). |
 | `origin/feat/backend-completion` | `6af8194` | Ancestor of `develop`. Nothing left to merge. |
 | `origin/feat/fe-foundation` | `ef879e7` | **13 commits not in `develop`**: Vite + React 19 scaffold, tokens, app shell, ESLint, Playwright skeleton, `client-ci` job, `docs/frontend/*`. Written by the former Host/frontend developer, who no longer contributes; base `8aa3c8e`. Assessment in section 1.5. |
@@ -340,7 +340,7 @@ One feature branch is active at a time unless there is a genuine technical reaso
 
 ### 7.3 Current state
 
-- PR #9 (documentation and contract decisions) is merged. `origin/develop` is `f9117363113962157d24f304da2f9e5b9593a617`.
+- PR #9 (documentation and contract decisions) and PR #10 (single-developer workflow) are merged. `origin/develop` is `a4365c6689a6be3fe0ed3575e44566f14dd74286`.
 - `feat/python-mcp-server` was created from that exact commit (`--no-track`, then pushed with upstream tracking). It is the active feature branch for Phase 2.
 - This workflow update is its first commit.
 

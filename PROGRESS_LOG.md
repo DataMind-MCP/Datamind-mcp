@@ -21,8 +21,8 @@ There are 88 tasks: 13 Completed, 0 In Progress, 0 Blocked, 75 Not Started. The 
 
 | Ref | Commit | Notes |
 |---|---|---|
-| `origin/develop` | `f9117363113962157d24f304da2f9e5b9593a617` | Merge of PR #9; primary development and integration branch |
-| `origin/feat/python-mcp-server` | `f9117363113962157d24f304da2f9e5b9593a617` at creation | Active feature branch, created from `origin/develop`; further commits follow |
+| `origin/develop` | `a4365c6689a6be3fe0ed3575e44566f14dd74286` | Merge of PR #10 (`feat/python-mcp-server`), on top of PR #9 (`f911736`); primary development and integration branch |
+| `origin/feat/python-mcp-server` | created at `f9117363113962157d24f304da2f9e5b9593a617`; carried the workflow commit `a6db7b6` into PR #10 | Active feature branch, kept up to date with `develop` by fast-forward only |
 | `origin/main` | `1922ef6` | Production branch, frozen until the final release PR (P8-10). 2 commits not in `develop` (`abfb518`, `1922ef6`) |
 | `origin/feat/backend-completion` | `6af8194` | Ancestor of `develop`; nothing unmerged |
 | `origin/feat/fe-foundation` | `ef879e7` | 13 commits not in `develop`; 5 behind; conflict-free trial merge; not merged, not edited (see `IMPLEMENTATION_PLAN.md` section 1.5) |
@@ -45,7 +45,7 @@ All decisions are approved by the Project Owner. The external supervisor is cons
 | D9 | Separate Host database, `datamind_business`, `datamind_activity`; separate credentials | Proposed |
 | D10 | Deterministic Host REST endpoints backed by Python `/internal/v1/*`; trace persistence | Proposed |
 | W-01 | One continuous project; no stage split | Approved |
-| W-02 | Single developer: Project Owner plus Coding Agent (Kiro); lanes and two-person sign-off withdrawn | Approved 2026-12-22 |
+| W-02 | Single developer: Project Owner plus Coding Agent (Kiro); separate lanes and multi-person sign-off no longer apply | Approved 2026-12-22 |
 | W-03 | `develop` is the integration branch; `main` is frozen until the final release PR (P8-10) | Approved 2026-12-22 |
 | W-04 | Feature branches start from the latest `origin/develop`, return by PR, one active branch at a time, never force-pushed | Approved 2026-12-22 |
 | W-05 | `feat/fe-foundation` is reused selectively on a new branch (P6-08), never merged or edited | Proposed; Project Owner to confirm |
@@ -85,6 +85,20 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-22: Documentation cleanup of outdated multi-person wording
+
+- Branch/ref: `feat/python-mcp-server`, fast-forwarded to `origin/develop` `a4365c6` (PR #10 had already merged the earlier workflow commit `a6db7b6`). No force push.
+- Tasks and new status: no task changed status. Progress stays 47/306 (15.4%).
+- Evidence:
+  - The requested removal of "lines 101 to 122" of `PROGRESS_LOG.md` did **not** match a stale block. At the time of the check, lines 101 to 122 held valid evidence, issues and next-step lines of the 2026-12-22 workflow entry and the start of the entry below it. Nothing was deleted from this file. The stale leftover block described in the cleanup was in `CONTRACT_DECISIONS.md` (old D2 table remnants) and was already removed in commit `a6db7b6`; a search for the old text finds no match.
+  - Case-insensitive searches over all tracked Markdown, JSON, TypeScript, Python and YAML files for phrases that name a second developer, a two-sided approval, or the old per-person ownership labels. The remaining matches are listed in the cleanup report: one shared-secret description that was reworded, and two code comments that were left unchanged.
+  - No tests or builds were run.
+- Files changed: `README.md`, `CONTRACT_DECISIONS.md`, `TASK_BREAKDOWN.md`, `PROGRESS_LOG.md`, `docs/contracts/README.md`, `docs/DataMind_Agent_Handoff_Brief.md`, `docs/DataMind_Owner_Handoff_Brief.md`, `docs/design/R9_question_privacy.md`. No application source, dependency, `prd.md`, `design-preference/` or contract JSON change.
+- Decisions: contract v1.1.0 remains proposed until the Project Owner records approval. Later changes need the Project Owner's approval and a version bump. Kiro never approves its own work. No names, dates or signatures were invented.
+- Issues and blockers: two code comments still say "Python teammate" (`host/src/domain/interfaces/IMcpClient.ts` and `host/src/infrastructure/mcp/fixtures/demoDataset.ts`). Application source was out of scope for this documentation cleanup and was not changed.
+- Next steps: the Project Owner reviews D1 to D10 and records approval (P2-02); then start P2-04.
+- Progress after entry: complete project 15.4% (47/306 points).
 
 ### 2026-12-22: Single-developer workflow, `develop`-only branching and Python branch created
 
