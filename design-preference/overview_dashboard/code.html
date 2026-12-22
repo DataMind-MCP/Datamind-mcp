@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>DataMind MCP — Overview Dashboard</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-fixed-variant": "#004395",
+            "outline": "#8c909f",
+            "on-surface": "#e2e2e9",
+            "on-surface-variant": "#c2c6d6",
+            "inverse-on-surface": "#2e3036",
+            "background": "#111318",
+            "error-container": "#93000a",
+            "surface-container-highest": "#33353a",
+            "on-primary-container": "#00285d",
+            "surface-container-low": "#1a1b21",
+            "surface-container-high": "#282a2f",
+            "surface": "#111318",
+            "tertiary-fixed-dim": "#ffb786",
+            "surface-container": "#1e1f25",
+            "secondary-fixed-dim": "#d0bcff",
+            "primary-container": "#4d8eff",
+            "inverse-primary": "#005ac2",
+            "on-error-container": "#ffdad6",
+            "on-tertiary-container": "#461f00",
+            "surface-container-lowest": "#0c0e13",
+            "on-background": "#e2e2e9",
+            "outline-variant": "#424754",
+            "tertiary-fixed": "#ffdcc6",
+            "primary": "#adc6ff",
+            "on-secondary-fixed": "#23005c",
+            "surface-tint": "#adc6ff",
+            "primary-fixed": "#d8e2ff",
+            "on-error": "#690005",
+            "inverse-surface": "#e2e2e9",
+            "on-primary": "#002e6a",
+            "tertiary-container": "#df7412",
+            "error": "#ffb4ab",
+            "surface-dim": "#111318",
+            "tertiary": "#ffb786",
+            "on-tertiary-fixed": "#311400",
+            "secondary-container": "#571bc1",
+            "on-secondary": "#3c0091",
+            "primary-fixed-dim": "#adc6ff",
+            "on-primary-fixed": "#001a42",
+            "on-tertiary-fixed-variant": "#723600",
+            "on-secondary-fixed-variant": "#5516be",
+            "secondary-fixed": "#e9ddff",
+            "surface-variant": "#33353a",
+            "on-tertiary": "#502400",
+            "surface-bright": "#37393f",
+            "secondary": "#d0bcff",
+            "on-secondary-container": "#c4abff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-xl": "2rem",
+            "space-lg": "1.5rem",
+            "gutter": "1rem",
+            "space-sm": "0.5rem",
+            "margin": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-md": "1rem"
+          },
+          "fontFamily": {
+            "title-md": ["Inter"],
+            "headline-sm": ["Inter"],
+            "body-md": ["Inter"],
+            "headline-lg-mobile": ["Inter"],
+            "label-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "headline-lg": ["Inter"],
+            "mono-metric": ["JetBrains Mono"],
+            "body-lg": ["Inter"],
+            "mono-label": ["JetBrains Mono"],
+            "mono-code": ["JetBrains Mono"],
+            "headline-md": ["Inter"]
+          },
+          "fontSize": {
+            "title-md": ["16px", { "lineHeight": "24px", "fontWeight": "500" }],
+            "headline-sm": ["18px", { "lineHeight": "26px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-lg-mobile": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "body-sm": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "mono-metric": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "mono-label": ["11px", { "lineHeight": "16px", "letterSpacing": "0.03em", "fontWeight": "500" }],
+            "mono-code": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      line-height: 1;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background antialiased selection:bg-primary-container selection:text-on-primary-container">
+<div class="flex min-h-screen w-full">
+<!-- SideNavBar -->
+<aside class="hidden lg:flex fixed left-0 top-0 h-screen w-64 bg-surface-container-low dark:bg-surface-container-low border-r border-outline-variant dark:border-outline-variant z-30">
+<div class="flex flex-col justify-between h-full w-full py-4 px-3">
+<div>
+<!-- Brand Header -->
+<div class="flex items-center gap-3 px-3 py-2 mb-6">
+<img alt="DataMind MCP Logo" class="w-8 h-8 rounded-lg object-cover border border-outline-variant" src="images/image_1.png"/>
+<div class="flex flex-col">
+<span class="font-title-md text-title-md text-on-surface dark:text-on-surface font-bold tracking-tight">DataMind MCP</span>
+<span class="font-label-md text-label-md text-on-surface-variant">Enterprise BI</span>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav aria-label="Sidebar Navigation" class="flex flex-col gap-1">
+<a class="flex items-center gap-3 py-2.5 pr-3 rounded-lg text-primary dark:text-primary border-l-2 border-primary dark:border-primary pl-3 bg-surface-container/60 font-body-md text-body-md transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">dashboard</span>
+<span>Overview</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 pr-3 rounded-lg text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface font-body-md text-body-md transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">auto_awesome</span>
+<span>AI Analytics</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 pr-3 rounded-lg text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface font-body-md text-body-md transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">group</span>
+<span>Customer Analytics</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 pr-3 rounded-lg text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface font-body-md text-body-md transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">trending_down</span>
+<span>Churn Prediction</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 pr-3 rounded-lg text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface font-body-md text-body-md transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">account_tree</span>
+<span>Execution Traces</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 pr-3 rounded-lg text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface font-body-md text-body-md transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">history</span>
+<span>Query History</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 pr-3 rounded-lg text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface font-body-md text-body-md transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span>Settings</span>
+</a>
+</nav>
+</div>
+<!-- Sidebar Footer -->
+<div class="px-3 pt-4 border-t border-outline-variant">
+<div class="flex items-center justify-between py-2">
+<span class="font-mono-label text-mono-label text-on-surface-variant">MCP ENGINE v2.4</span>
+<span class="inline-flex items-center gap-1.5 font-mono-label text-mono-label text-primary">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+              ONLINE
+            </span>
+</div>
+</div>
+</div>
+</aside>
+<!-- Main Wrapper -->
+<div class="flex-1 flex flex-col lg:pl-64 min-w-0">
+<!-- TopNavBar -->
+<header class="sticky top-0 z-20 bg-surface-container-low dark:bg-surface-container-low border-b border-outline-variant dark:border-outline-variant">
+<div class="flex justify-between items-center w-full px-6 py-3">
+<!-- Left: Mobile Brand + Connection Status Pills -->
+<div class="flex items-center gap-4">
+<div class="flex lg:hidden items-center gap-2.5">
+<img alt="DataMind MCP Logo" class="w-7 h-7 rounded-lg object-cover border border-outline-variant" src="images/image_1.png"/>
+<span class="font-title-md text-title-md text-on-surface dark:text-on-surface font-bold">DataMind MCP</span>
+</div>
+<div class="hidden sm:flex items-center gap-2.5">
+<span class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant font-mono-label text-mono-label text-on-surface-variant">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+                PostgreSQL: Connected
+              </span>
+<span class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant font-mono-label text-mono-label text-on-surface-variant">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+                MongoDB: Connected
+              </span>
+</div>
+</div>
+<!-- Right: Actions & User Profile -->
+<div class="flex items-center gap-3">
+<button aria-label="Notifications" class="relative p-2 rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors duration-150" type="button">
+<span class="material-symbols-outlined">notifications</span>
+<span class="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-primary"></span>
+</button>
+<div class="h-5 w-px bg-outline-variant"></div>
+<button class="flex items-center gap-2.5 p-1 pr-2 rounded-lg hover:bg-surface-container-high transition-colors duration-150" type="button">
+<img alt="User profile avatar" class="w-8 h-8 rounded-lg object-cover border border-outline-variant" data-alt="A professional studio portrait of Elena Vance, an enterprise data executive in her late thirties, wearing a dark tailored blazer against a deep charcoal background. Minimalist corporate lighting with subtle cool blue rim light, matching a sleek dark-mode enterprise BI aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuA6Q3NSIVZ6D5LmfiOgkT9j_oTMnpEueCL1loz4ZFoFw4fn8t9AYQ-43YIiKd5Kd4fmKVWkI5W1tdbcp10O31cNqRk6WenIaXcQZW8PKkdaCgDd70FW8n5dhebLb6FiqUykzD1G7JLy3RCW37bxVUzFuckZ9ttm2nbgOFKELqThXNdcDyC6qUqb7o2iHo-5s65Haeu3jZ5T2xBRJ3oT5EDhG5yU7BSwQYwC8lK3tZ7i"/>
+<div class="hidden md:flex flex-col items-start text-left">
+<span class="font-label-md text-label-md text-on-surface">Elena Vance</span>
+<span class="font-mono-label text-mono-label text-on-surface-variant">VP of Data</span>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant">expand_more</span>
+</button>
+</div>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="flex-1 p-margin space-y-space-lg max-w-[1600px] w-full mx-auto">
+<!-- Welcome Heading & Quick Controls -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+<div>
+<h1 class="font-headline-md text-headline-md text-on-surface">Welcome back, Elena — Enterprise Intelligence Overview</h1>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">Real-time telemetry across PostgreSQL, MongoDB, and predictive MCP agents.</p>
+</div>
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant font-mono-label text-mono-label text-on-surface-variant">
+<span class="material-symbols-outlined text-primary" style="font-size: 16px;">schedule</span>
+              LAST SYNC: 14s AGO
+            </span>
+<button class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-primary-container text-on-primary-container font-label-md text-label-md hover:opacity-90 transition-opacity" type="button">
+<span class="material-symbols-outlined" style="font-size: 16px;">auto_awesome</span>
+              New AI Query
+            </button>
+</div>
+</div>
+<!-- 4 KPI Cards (12-column grid: 3 cols each on desktop) -->
+<section aria-label="Key Performance Indicators" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter">
+<!-- KPI 1: Total Customers -->
+<div class="bg-surface-container border border-outline-variant rounded-xl p-space-lg flex flex-col justify-between gap-3">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant">Total Customers</span>
+<span class="material-symbols-outlined text-primary">group</span>
+</div>
+<div class="flex items-baseline justify-between gap-2">
+<span class="font-mono-metric text-mono-metric text-on-surface">24,892</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-primary/10 text-primary font-mono-label text-mono-label">+8.4%</span>
+</div>
+<div class="w-full h-1.5 bg-surface-container-low rounded-full overflow-hidden">
+<div class="h-full bg-primary w-4/5 rounded-full"></div>
+</div>
+</div>
+<!-- KPI 2: Active Customers -->
+<div class="bg-surface-container border border-outline-variant rounded-xl p-space-lg flex flex-col justify-between gap-3">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant">Active Customers</span>
+<span class="material-symbols-outlined text-secondary">verified_user</span>
+</div>
+<div class="flex items-baseline justify-between gap-2">
+<span class="font-mono-metric text-mono-metric text-on-surface">21,340</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-primary/10 text-primary font-mono-label text-mono-label">+5.2%</span>
+</div>
+<div class="w-full h-1.5 bg-surface-container-low rounded-full overflow-hidden">
+<div class="h-full bg-secondary w-[85%] rounded-full"></div>
+</div>
+</div>
+<!-- KPI 3: At-Risk Customers -->
+<div class="bg-surface-container border border-outline-variant rounded-xl p-space-lg flex flex-col justify-between gap-3">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant">At-Risk Customers</span>
+<span class="material-symbols-outlined text-tertiary">warning</span>
+</div>
+<div class="flex items-baseline justify-between gap-2">
+<span class="font-mono-metric text-mono-metric text-on-surface">1,428</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-tertiary/10 text-tertiary font-mono-label text-mono-label">-3.1%</span>
+</div>
+<div class="w-full h-1.5 bg-surface-container-low rounded-full overflow-hidden">
+<div class="h-full bg-tertiary w-1/4 rounded-full"></div>
+</div>
+</div>
+<!-- KPI 4: Predicted Churn Rate -->
+<div class="bg-surface-container border border-outline-variant rounded-xl p-space-lg flex flex-col justify-between gap-3">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant">Predicted Churn Rate</span>
+<span class="material-symbols-outlined text-error">trending_down</span>
+</div>
+<div class="flex items-baseline justify-between gap-2">
+<span class="font-mono-metric text-mono-metric text-on-surface">5.7%</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-primary/10 text-primary font-mono-label text-mono-label">-0.8%</span>
+</div>
+<div class="w-full h-1.5 bg-surface-container-low rounded-full overflow-hidden">
+<div class="h-full bg-error w-[18%] rounded-full"></div>
+</div>
+</div>
+</section>
+<!-- Primary Charts Row: Revenue Overview (8 cols) + Customer Segmentation (4 cols) -->
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter">
+<!-- Revenue Overview (12-month MRR/ARR trend) -->
+<div class="lg:col-span-8 bg-surface-container border border-outline-variant rounded-xl p-space-lg flex flex-col justify-between">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Revenue Overview</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">12-month MRR &amp; ARR trajectory</p>
+</div>
+<div class="flex items-center gap-2 bg-surface-container-low p-1 rounded-lg border border-outline-variant">
+<button class="rev-tab px-2.5 py-1 rounded bg-surface-container-high text-on-surface font-mono-label text-mono-label" onclick="toggleRevMode('mrr', this)" type="button">MRR</button>
+<button class="rev-tab px-2.5 py-1 rounded text-on-surface-variant hover:text-on-surface font-mono-label text-mono-label" onclick="toggleRevMode('arr', this)" type="button">ARR</button>
+</div>
+</div>
+<div class="flex items-baseline gap-4 mb-4">
+<span class="font-mono-metric text-mono-metric text-on-surface" id="rev-metric-val">$1,428,900</span>
+<span class="font-mono-label text-mono-label text-primary">+14.2% YoY</span>
+</div>
+<!-- SVG Area/Line Chart -->
+<div class="w-full h-56 relative">
+<svg class="w-full h-full overflow-visible" preserveaspectratio="none" viewbox="0 0 720 200">
+<defs>
+<lineargradient id="revGrad" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0%" stop-color="#adc6ff" stop-opacity="0.28"></stop>
+<stop offset="100%" stop-color="#adc6ff" stop-opacity="0.0"></stop>
+</lineargradient>
+</defs>
+<!-- Horizontal Gridlines -->
+<line opacity="0.5" stroke="#424754" stroke-dasharray="3 3" stroke-width="1" x1="0" x2="720" y1="40" y2="40"></line>
+<line opacity="0.5" stroke="#424754" stroke-dasharray="3 3" stroke-width="1" x1="0" x2="720" y1="90" y2="90"></line>
+<line opacity="0.5" stroke="#424754" stroke-dasharray="3 3" stroke-width="1" x1="0" x2="720" y1="140" y2="140"></line>
+<!-- Area -->
+<path d="M0,160 L65,148 L130,138 L195,142 L260,122 L325,108 L390,98 L455,82 L520,76 L585,54 L650,42 L720,24 L720,185 L0,185 Z" fill="url(#revGrad)"></path>
+<!-- Line -->
+<path d="M0,160 L65,148 L130,138 L195,142 L260,122 L325,108 L390,98 L455,82 L520,76 L585,54 L650,42 L720,24" fill="none" stroke="#adc6ff" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"></path>
+<!-- Data Points -->
+<circle cx="0" cy="160" fill="#adc6ff" r="3"></circle>
+<circle cx="130" cy="138" fill="#adc6ff" r="3"></circle>
+<circle cx="260" cy="122" fill="#adc6ff" r="3"></circle>
+<circle cx="390" cy="98" fill="#adc6ff" r="3"></circle>
+<circle cx="520" cy="76" fill="#adc6ff" r="3"></circle>
+<circle cx="650" cy="42" fill="#adc6ff" r="3"></circle>
+<circle cx="720" cy="24" fill="#d0bcff" r="4" stroke="#1e1f25" stroke-width="2"></circle>
+</svg>
+<div class="flex justify-between mt-2 font-mono-label text-mono-label text-on-surface-variant">
+<span>MAY</span><span>JUL</span><span>SEP</span><span>NOV</span><span>JAN</span><span>MAR</span><span>APR</span>
+</div>
+</div>
+</div>
+<!-- Customer Segmentation (Donut Chart) -->
+<div class="lg:col-span-4 bg-surface-container border border-outline-variant rounded-xl p-space-lg flex flex-col justify-between">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Customer Segmentation</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Active accounts by tier</p>
+</div>
+<div class="flex items-center justify-center my-6 relative">
+<svg class="w-40 h-40 -rotate-90" viewbox="0 0 160 160">
+<circle cx="80" cy="80" fill="none" r="60" stroke="#282a2f" stroke-width="18"></circle>
+<!-- Enterprise: 48% -->
+<circle cx="80" cy="80" fill="none" r="60" stroke="#adc6ff" stroke-dasharray="181 377" stroke-dashoffset="0" stroke-width="18"></circle>
+<!-- Mid-Market: 34% -->
+<circle cx="80" cy="80" fill="none" r="60" stroke="#d0bcff" stroke-dasharray="128 377" stroke-dashoffset="-181" stroke-width="18"></circle>
+<!-- SMB: 18% -->
+<circle cx="80" cy="80" fill="none" r="60" stroke="#ffb786" stroke-dasharray="68 377" stroke-dashoffset="-309" stroke-width="18"></circle>
+</svg>
+<div class="absolute inset-0 flex flex-col items-center justify-center">
+<span class="font-mono-metric text-mono-metric text-on-surface">24.8k</span>
+<span class="font-mono-label text-mono-label text-on-surface-variant">TOTAL</span>
+</div>
+</div>
+<div class="space-y-2.5">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-sm bg-primary"></span>
+<span class="font-body-sm text-body-sm text-on-surface">Enterprise</span>
+</div>
+<span class="font-mono-label text-mono-label text-on-surface-variant">48% (11,948)</span>
+</div>
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-sm bg-secondary"></span>
+<span class="font-body-sm text-body-sm text-on-surface">Mid-Market</span>
+</div>
+<span class="font-mono-label text-mono-label text-on-surface-variant">34% (8,463)</span>
+</div>
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-sm bg-tertiary"></span>
+<span class="font-body-sm text-body-sm text-on-surface">SMB</span>
+</div>
+<span class="font-mono-label text-mono-label text-on-surface-variant">18% (4,481)</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Secondary Charts Row: Customer Activity Trends (7 cols) + Churn Risk Distribution (5 cols) -->
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter">
+<!-- Customer Activity Trends (Multi-line Chart) -->
+<div class="lg:col-span-7 bg-surface-container border border-outline-variant rounded-xl p-space-lg">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Customer Activity Trends</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Daily active sessions vs. API query volume</p>
+</div>
+<div class="flex items-center gap-4">
+<span class="inline-flex items-center gap-1.5 font-mono-label text-mono-label text-on-surface-variant">
+<span class="w-2.5 h-0.5 bg-primary"></span> Sessions
+                </span>
+<span class="inline-flex items-center gap-1.5 font-mono-label text-mono-label text-on-surface-variant">
+<span class="w-2.5 h-0.5 bg-secondary"></span> API Calls
+                </span>
+</div>
+</div>
+<div class="w-full h-48">
+<svg class="w-full h-full overflow-visible" preserveaspectratio="none" viewbox="0 0 600 160">
+<line opacity="0.5" stroke="#424754" stroke-dasharray="3 3" stroke-width="1" x1="0" x2="600" y1="40" y2="40"></line>
+<line opacity="0.5" stroke="#424754" stroke-dasharray="3 3" stroke-width="1" x1="0" x2="600" y1="80" y2="80"></line>
+<line opacity="0.5" stroke="#424754" stroke-dasharray="3 3" stroke-width="1" x1="0" x2="600" y1="120" y2="120"></line>
+<!-- Line 1: Sessions -->
+<path d="M0,110 L75,95 L150,102 L225,74 L300,80 L375,58 L450,62 L525,38 L600,28" fill="none" stroke="#adc6ff" stroke-linecap="round" stroke-width="2"></path>
+<!-- Line 2: API Calls -->
+<path d="M0,130 L75,122 L150,115 L225,98 L300,104 L375,86 L450,78 L525,64 L600,52" fill="none" stroke="#d0bcff" stroke-linecap="round" stroke-width="2"></path>
+</svg>
+<div class="flex justify-between mt-2 font-mono-label text-mono-label text-on-surface-variant">
+<span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span>
+</div>
+</div>
+</div>
+<!-- Churn Risk Distribution (Bar Chart) -->
+<div class="lg:col-span-5 bg-surface-container border border-outline-variant rounded-xl p-space-lg flex flex-col justify-between">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Churn Risk Distribution</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Predicted 30-day cohort risk</p>
+</div>
+<div class="space-y-4 my-4">
+<!-- Low Risk -->
+<div class="space-y-1.5">
+<div class="flex justify-between items-center">
+<span class="font-body-sm text-body-sm text-on-surface">Low Risk</span>
+<span class="font-mono-label text-mono-label text-primary">19,840 (79.7%)</span>
+</div>
+<div class="w-full h-3 bg-surface-container-low rounded-lg overflow-hidden border border-outline-variant">
+<div class="h-full bg-primary w-[79.7%]"></div>
+</div>
+</div>
+<!-- Medium Risk -->
+<div class="space-y-1.5">
+<div class="flex justify-between items-center">
+<span class="font-body-sm text-body-sm text-on-surface">Medium Risk</span>
+<span class="font-mono-label text-mono-label text-tertiary">3,624 (14.6%)</span>
+</div>
+<div class="w-full h-3 bg-surface-container-low rounded-lg overflow-hidden border border-outline-variant">
+<div class="h-full bg-tertiary w-[14.6%]"></div>
+</div>
+</div>
+<!-- High Risk -->
+<div class="space-y-1.5">
+<div class="flex justify-between items-center">
+<span class="font-body-sm text-body-sm text-on-surface">High Risk</span>
+<span class="font-mono-label text-mono-label text-error">1,428 (5.7%)</span>
+</div>
+<div class="w-full h-3 bg-surface-container-low rounded-lg overflow-hidden border border-outline-variant">
+<div class="h-full bg-error w-[5.7%]"></div>
+</div>
+</div>
+</div>
+<div class="pt-3 border-t border-outline-variant flex items-center justify-between">
+<span class="font-mono-label text-mono-label text-on-surface-variant">MODEL: XGBOOST-CHURN-V4</span>
+<a class="font-label-md text-label-md text-primary hover:underline" href="#">View Cohorts →</a>
+</div>
+</div>
+</section>
+<!-- Bottom Row: Recent AI Queries (6 cols) + Recent System Activity (6 cols) -->
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter">
+<!-- Recent AI Queries -->
+<div class="lg:col-span-6 bg-surface-container border border-outline-variant rounded-xl p-space-lg">
+<div class="flex items-center justify-between mb-4">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Recent AI Queries</h2>
+<a class="font-label-md text-label-md text-primary hover:underline" href="#">All Queries</a>
+</div>
+<div class="divide-y divide-outline-variant">
+<div class="py-3 flex items-start justify-between gap-4 hover:bg-surface-container-low -mx-3 px-3 rounded-lg transition-colors">
+<div class="space-y-1 min-w-0">
+<p class="font-body-md text-body-md text-on-surface truncate">Identify Enterprise accounts with &gt;20% drop in weekly API calls</p>
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-secondary/10 text-secondary font-mono-label text-mono-label">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+                      4 MCP Tools
+                    </span>
+<span class="font-mono-label text-mono-label text-on-surface-variant">142ms</span>
+</div>
+</div>
+<span class="font-mono-label text-mono-label text-on-surface-variant whitespace-nowrap">2m ago</span>
+</div>
+<div class="py-3 flex items-start justify-between gap-4 hover:bg-surface-container-low -mx-3 px-3 rounded-lg transition-colors">
+<div class="space-y-1 min-w-0">
+<p class="font-body-md text-body-md text-on-surface truncate">Compare Q1 vs Q2 net dollar retention across Mid-Market</p>
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-secondary/10 text-secondary font-mono-label text-mono-label">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+                      3 MCP Tools
+                    </span>
+<span class="font-mono-label text-mono-label text-on-surface-variant">98ms</span>
+</div>
+</div>
+<span class="font-mono-label text-mono-label text-on-surface-variant whitespace-nowrap">18m ago</span>
+</div>
+<div class="py-3 flex items-start justify-between gap-4 hover:bg-surface-container-low -mx-3 px-3 rounded-lg transition-colors">
+<div class="space-y-1 min-w-0">
+<p class="font-body-md text-body-md text-on-surface truncate">Forecast 90-day churn probability for EMEA SaaS cohort</p>
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-secondary/10 text-secondary font-mono-label text-mono-label">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+                      6 MCP Tools
+                    </span>
+<span class="font-mono-label text-mono-label text-on-surface-variant">310ms</span>
+</div>
+</div>
+<span class="font-mono-label text-mono-label text-on-surface-variant whitespace-nowrap">1h ago</span>
+</div>
+</div>
+</div>
+<!-- Recent System Activity -->
+<div class="lg:col-span-6 bg-surface-container border border-outline-variant rounded-xl p-space-lg">
+<div class="flex items-center justify-between mb-4">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Recent System Activity</h2>
+<span class="font-mono-label text-mono-label text-on-surface-variant">LIVE STREAM</span>
+</div>
+<div class="divide-y divide-outline-variant">
+<div class="py-3 flex items-center justify-between gap-4">
+<div class="flex items-center gap-3 min-w-0">
+<span class="w-2 h-2 rounded-full bg-primary shrink-0"></span>
+<div class="min-w-0">
+<p class="font-body-md text-body-md text-on-surface truncate">PostgreSQL read-replica sync completed</p>
+<p class="font-mono-label text-mono-label text-on-surface-variant">pg-prod-us-east-1 • 12,480 rows indexed</p>
+</div>
+</div>
+<span class="font-mono-label text-mono-label text-on-surface-variant whitespace-nowrap">Just now</span>
+</div>
+<div class="py-3 flex items-center justify-between gap-4">
+<div class="flex items-center gap-3 min-w-0">
+<span class="w-2 h-2 rounded-full bg-secondary shrink-0"></span>
+<div class="min-w-0">
+<p class="font-body-md text-body-md text-on-surface truncate">MongoDB telemetry aggregation pipeline</p>
+<p class="font-mono-label text-mono-label text-on-surface-variant">mongo-atlas-cluster-0 • 42ms latency</p>
+</div>
+</div>
+<span class="font-mono-label text-mono-label text-on-surface-variant whitespace-nowrap">6m ago</span>
+</div>
+<div class="py-3 flex items-center justify-between gap-4">
+<div class="flex items-center gap-3 min-w-0">
+<span class="w-2 h-2 rounded-full bg-tertiary shrink-0"></span>
+<div class="min-w-0">
+<p class="font-body-md text-body-md text-on-surface truncate">Churn prediction batch job finished</p>
+<p class="font-mono-label text-mono-label text-on-surface-variant">mcp-worker-04 • 1,428 at-risk flagged</p>
+</div>
+</div>
+<span class="font-mono-label text-mono-label text-on-surface-variant whitespace-nowrap">24m ago</span>
+</div>
+</div>
+</div>
+</section>
+</main>
+</div>
+</div>
+<script>
+    function toggleRevMode(mode, btn) {
+      document.querySelectorAll('.rev-tab').forEach(el => {
+        el.classList.remove('bg-surface-container-high', 'text-on-surface');
+        el.classList.add('text-on-surface-variant');
+      });
+      btn.classList.add('bg-surface-container-high', 'text-on-surface');
+      btn.classList.remove('text-on-surface-variant');
+      const metricEl = document.getElementById('rev-metric-val');
+      metricEl.textContent = mode === 'arr' ? '$17,146,800' : '$1,428,900';
+    }
+  </script>
+</body></html>
