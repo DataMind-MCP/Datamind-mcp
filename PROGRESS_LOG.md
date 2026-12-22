@@ -10,14 +10,18 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 55 | 306 | **18.0%** |
+| Complete project | 67 | 306 | **21.9%** |
 
-There are 88 tasks: 15 Completed, 0 In Progress, 0 Blocked, 73 Not Started. The completed points are:
+There are 88 tasks: 19 Completed, 0 In Progress, 0 Blocked, 69 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
 - 3 for P2-04 (PR #12 merged; Python 3.11 CI passed).
 - 5 for P2-05 (Streamable HTTP at `/mcp`; local checks, W-06).
+- 5 for P2-06 (per-request service-token verification and RBAC gate).
+- 3 for P2-07 (transport, authentication and shared-session identity tests).
+- 3 for P2-08 (Host initialize, ping and readiness with the real Python server).
+- 1 for P2-09 (`design-preference/` on the working branch).
 
 ## 2. Verified branch state (after `git fetch origin --prune`, 2026-12-22)
 
@@ -88,6 +92,27 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-22: P2-06 to P2-09 service auth, identity tests, Host readiness, design reference (Completed)
+
+- Branch/ref: `feat/python-mcp-server`, local commits `8aa306d` (P2-06), `bf83784` (P2-09) and the commit carrying this entry (P2-07, P2-08 evidence). W-06 applies.
+- Tasks and new status: P2-06, P2-07, P2-08 and P2-09 -> **Completed** (+5, +3, +3, +1 points). P2-02 stays Not Started: it needs the Project Owner's recorded approval.
+- P2-06 implementation: `app/security/service_token.py` mirrors the Host's `InternalTokenService` verifier (HS256 only, signature checked first, `iss`/`aud`, role enum, positive lifetime of at most 60 s, 5 s skew, string `jti`) and refuses a repeated `jti` within its lifetime (bounded in-memory guard). `app/security/guard.py` authenticates every HTTP request to `/mcp` (POST, GET, DELETE) and answers 401 with `WWW-Authenticate: Bearer` before MCP handling; `/health` stays public. The verified identity is stored in that request's scope and read in handlers through `app/mcp/identity.py`. `app/mcp/rbac_middleware.py` re-checks the role on every `tools/call`, mirroring `host/src/domain/policies/rbac.policy.ts`; refusals are `{code, message}` tool errors (`FORBIDDEN_ROLE`, `UNKNOWN_TOOL`).
+- Evidence (Python 3.12.10 venv):
+  - `black --check .` 34 files unchanged; `flake8 .` exit 0; `mypy` strict: no issues in 34 source files; `pytest -q`: **153 passed**.
+  - Unit tests (`test_service_token.py`): every role, the Host connection identity, malformed tokens, wrong secret, tampered payload, `alg` none/HS512/RS256, wrong issuer/audience, invalid role, missing `sub`/`jti`/`exp`, non-numeric and boolean times, list audience, lifetime 0/61/negative, the skew edges (iat +5 accepted, +6 refused; 64 s after issue accepted, 65 s refused), replay, a bounded replay cache, and the RBAC matrix.
+  - Live tests (`test_mcp_auth.py`, real uvicorn): 12 bad-token variants get 401 with no session id and no secret in the body; GET and DELETE also need a token; a replayed token is refused; rejections are logged with the reason and correlation id but never the token. On one shared session opened as `datamind-host`, calls with alice/ADMIN, bob/VIEWER and alice/ADMIN each see their own identity inside the tool. VIEWER gets `FORBIDDEN_ROLE` on `search_activity_logs` and DATA_ANALYST succeeds; a non-contract tool and an unknown tool get `UNKNOWN_TOOL`; a caller that gives up mid-call leaves the session usable (`ping` still answers); shutdown closes the port without hanging.
+  - Found while testing: an early version of the identity test reused a client whose default auth hook overwrote the per-call token, so it appeared that identity stuck to the session. The SDK does attach each HTTP request to its message (`ServerMessageMetadata(request_context=request)` -> `ctx.request`). The test now sends each call's own token and passes.
+- Host verification (unmodified Host, `npm ci` from its lockfile; local git-ignored `host/.env` and `server/.env` share a generated `INTERNAL_SERVICE_SECRET`):
+  - `npm run contract:verify -- --url http://127.0.0.1:8000/mcp`: **PASS** `auth.no_token`, `auth.wrong_secret`, `auth.expired` (all "refused with 401") and `connect`. The 5 remaining FAILs are the four `*.advertised` checks and `host_client`, because no tool exists until Phase 4.
+  - P2-08: Host started with `npx tsx src/server.ts`, `DEMO_FALLBACK_MODE=false`, `LLM_PROVIDER=local-rule`. The Python log shows the Host's real client: `POST /mcp` 200 (initialize), 202 (initialized), `GET /mcp` 200 (event stream), `POST /mcp` 200 (ping). `GET /api/v1/health/ready` reported `"mcp_server":{"status":"up","critical":true,"latencyMs":70}` and `"mcpMode":"live"`. After stopping Python it reported `"mcp_server":{"status":"down", ... "error":"MCP server is unreachable or rejected the Host"}`. No Host source change.
+  - Limitation: overall readiness was HTTP 503 in both runs because PostgreSQL is not installed on this workstation (`postgres` is a critical Host component; Redis is non-critical). Overall readiness 200 is re-checked after P3-01 provides PostgreSQL.
+- P2-09: `git checkout origin/main -- design-preference` staged 26 files; every staged blob equals `origin/main`'s; `origin/main` is still `1922ef6`.
+- Files changed: `server/app/security/{service_token,rbac,guard}.py`, `server/app/mcp/{errors,identity,rbac_middleware}.py`, `server/app/mcp/server.py`, `server/app/main.py`, `server/tests/{tokens,test_service_token,test_mcp_auth}.py`, `server/tests/test_mcp_transport.py`, `design-preference/**` (copy), `TASK_BREAKDOWN.md`, `IMPLEMENTATION_PLAN.md`, `PROGRESS_LOG.md`, `server/README.md`.
+- Issues and blockers:
+  - **Environment:** PostgreSQL, MongoDB and Docker are not available on this workstation, and they are required from Phase 3. P3-01 must provide them (Compose, or official portable binaries outside the repository).
+  - P2-02 (Project Owner approval of contract v1.1.0 and D1 to D10) is still open, so no conformance claim is made.
+- Progress after entry: see section 1.
 
 ### 2026-12-22: P2-05 Streamable HTTP transport at `/mcp` (Completed)
 
