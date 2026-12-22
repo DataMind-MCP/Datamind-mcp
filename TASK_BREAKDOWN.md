@@ -53,7 +53,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | P2-01 | Reconciled planning documents and `CONTRACT_DECISIONS.md` merged into `develop` | 3 | Integration | PR #9 (`docs/contract-decisions-and-roadmap`) | P1-* | Completed (PR #9 merged, `develop` at `f911736`) |
 | P2-02 | Project Owner approval of v1.1.0 and D3 to D10; freeze date recorded; contract README and Host brief wording updated for one approver | 3 | Integration | `feat/python-mcp-server` (or a short docs branch) | P2-01 | Not Started (waiting for the Project Owner's approval) |
 | P2-03 | Create `feat/python-mcp-server` from the updated `develop` | 1 | Python | `feat/python-mcp-server` | P2-01 merged | Completed (created at `f911736`, pushed, upstream tracking verified) |
-| P2-04 | Python package layout and validated settings | 3 | Python | `feat/python-mcp-server` | P2-03 | Not Started |
+| P2-04 | Python package layout and validated settings | 3 | Python | `feat/python-mcp-server` | P2-03 | In Progress (implemented; 79 tests, black, flake8 and mypy pass on Python 3.12.10; waiting for the Python 3.11 CI run on the PR) |
 | P2-05 | FastAPI + FastMCP Streamable HTTP at `/mcp` | 5 | Python | `feat/python-mcp-server` | P2-04, D1 | Not Started |
 | P2-06 | Per-request service-token verification and Python RBAC gate | 5 | Python | `feat/python-mcp-server` | P2-05 | Not Started |
 | P2-07 | Transport, authentication and shared-session identity tests | 3 | Python | `feat/python-mcp-server` | P2-05, P2-06 | Not Started |
@@ -172,7 +172,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
 | **Complete project** | **88** | **306** | **47** | **15.4%** |
 
-Status counts: 13 Completed, 0 In Progress, 0 Blocked, 75 Not Started.
+Status counts: 13 Completed, 1 In Progress, 0 Blocked, 74 Not Started.
 
 ---
 ## 5. Acceptance checks

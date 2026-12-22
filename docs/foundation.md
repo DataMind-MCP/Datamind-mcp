@@ -29,6 +29,8 @@ python -m venv .venv
 # Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
 pip install -r requirements-dev.txt
 copy .env.example .env               # macOS/Linux: cp .env.example .env
+# Edit .env: set INTERNAL_SERVICE_SECRET (same value as host/.env, 32+ characters).
+# The server refuses to start while it is missing or still the placeholder.
 uvicorn main:app --reload --port 8000
 ```
 
@@ -52,7 +54,7 @@ npm ci
 `.github/workflows/ci.yml` runs on pushes to `main` and `develop`, and on pull
 requests targeting `main` or `develop`. It has three independent jobs:
 
-- `python-server-ci`: installs server dependencies, runs Flake8, Black check and pytest.
+- `python-server-ci`: installs server dependencies, runs Flake8, Black check, mypy and pytest.
 - `node-host-ci`: installs host dependencies with `npm ci`, then runs typecheck, tests and the TypeScript build.
 - `react-client-ci`: installs client dependencies, runs test and build.
 
@@ -66,6 +68,7 @@ Run the same checks as CI before pushing:
 # server/
 flake8 .
 black --check .
+mypy
 pytest
 
 # host/

@@ -44,6 +44,9 @@ jobs:
       - name: Black check
         run: black --check --diff .
 
+      - name: Mypy
+        run: mypy
+
       - name: Pytest
         run: pytest
 

@@ -12,7 +12,7 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 |---|---:|---:|---:|
 | Complete project | 47 | 306 | **15.4%** |
 
-There are 88 tasks: 13 Completed, 0 In Progress, 0 Blocked, 75 Not Started. The completed points are:
+There are 88 tasks: 13 Completed, 1 In Progress (P2-04), 0 Blocked, 74 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -21,7 +21,7 @@ There are 88 tasks: 13 Completed, 0 In Progress, 0 Blocked, 75 Not Started. The 
 
 | Ref | Commit | Notes |
 |---|---|---|
-| `origin/develop` | `a4365c6689a6be3fe0ed3575e44566f14dd74286` | Merge of PR #10 (`feat/python-mcp-server`), on top of PR #9 (`f911736`); primary development and integration branch |
+| `origin/develop` | `282e68e865930ebe61cf0e7e10c5d902b14e8a0b` | Merge of PR #11 (`feat/python-mcp-server`), after PR #10 (`a4365c6`) and PR #9 (`f911736`); primary development and integration branch |
 | `origin/feat/python-mcp-server` | created at `f9117363113962157d24f304da2f9e5b9593a617`; carried the workflow commit `a6db7b6` into PR #10 | Active feature branch, kept up to date with `develop` by fast-forward only |
 | `origin/main` | `1922ef6` | Production branch, frozen until the final release PR (P8-10). 2 commits not in `develop` (`abfb518`, `1922ef6`) |
 | `origin/feat/backend-completion` | `6af8194` | Ancestor of `develop`; nothing unmerged |
@@ -85,6 +85,28 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-22: P2-04 Python package layout and validated settings (implemented, CI on 3.11 pending)
+
+- Branch/ref: `feat/python-mcp-server`, fast-forwarded to `origin/develop` `282e68e` (PR #11) before starting. No force push.
+- Tasks and new status: P2-04 In Progress (0 points). It is not marked Completed because the acceptance check "the Python version matches CI (3.11)" has not been run on Python 3.11: this workstation has Python 3.12.10, 3.14 and 3.15 only. The first GitHub Actions run of `python-server-ci` (Python 3.11) on the PR decides it. Progress stays 47/306 (15.4%).
+- Evidence (all run in `server/` with a Python 3.12.10 virtual environment, `pip install -r requirements-dev.txt`):
+  - `black --check .`: 22 files unchanged, exit 0.
+  - `flake8 .`: no findings, exit 0.
+  - `mypy` (strict, `python_version = 3.11`, pydantic plugin): "no issues found in 22 source files", exit 0.
+  - `pytest -q`: 79 passed, 1 deprecation warning from starlette's test client, exit 0.
+  - Grammar check: every `.py` file parses with `ast.parse(..., feature_version=(3, 11))`. This checks syntax only, not the 3.11 runtime.
+  - Start-up checks: with no secret, with the `.env.example` placeholder, and with a 19-character secret, `import main` exits 1 with a one-line message that names `INTERNAL_SERVICE_SECRET` and the rule, and never echoes the value.
+  - Real `uvicorn main:app` run: `GET /health` returned 200 `{"status":"ok"}` with no header and with a bad `Authorization` header; `GET /mcp` returned 404. The captured server log did not contain the secret, the database passwords or the database user names; the startup line shows `postgresql://localhost:5432/datamind_business`.
+  - Installed pins: fastapi 0.115.12, fastmcp 2.3.4 (not imported yet), pydantic 2.11.4, pydantic-settings 2.9.1, mypy 1.15.0, black 25.1.0, flake8 7.2.0, pytest 8.3.5.
+- Files changed: new `server/app/**` (10 packages, settings, logging, redaction, health route, factory), `server/tests/{conftest,test_settings,test_redaction}.py`, `server/mypy.ini`, `server/README.md`; modified `server/main.py`, `server/.env.example`, `server/requirements.txt` (adds `pydantic-settings==2.9.1`), `server/requirements-dev.txt` (adds `mypy==1.15.0`), `server/tests/test_health.py`, `.github/workflows/ci.yml` (adds a mypy step), `docs/foundation.md`, `TASK_BREAKDOWN.md`, `IMPLEMENTATION_PLAN.md`, `PROGRESS_LOG.md`. No Host, contract, `prd.md` or `design-preference/` change. No MCP tool, resource or transport was added, and `predict_churn` is not advertised.
+- Decisions: variable names follow CONTRACT_DECISIONS D9 (`BUSINESS_DB_URL`, `MONGODB_URI`, `MONGODB_DB`); both database URLs are optional until Phase 3 (P3-08) makes them required for database features; CORS is off by default because only the Host calls this service.
+- Issues and blockers:
+  - Python 3.11 is not installed locally, so the 3.11 runtime is unverified until CI runs.
+  - Dependencies are pinned to the 2025 versions already in the repository (for example `fastmcp==2.3.4`). Newer releases exist; P2-05 verifies `fastmcp` against the official documentation before the transport is built.
+  - The new CI mypy step has not run on GitHub yet.
+- Next steps: open the PR and read the Python 3.11 CI result; if it passes, mark P2-04 Completed (+3 points) in a follow-up commit; then start P2-05 only after that.
+- Progress after entry: complete project 15.4% (47/306 points).
 
 ### 2026-12-22: Documentation cleanup of outdated multi-person wording
 
