@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Query History — DataMind MCP</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-fixed-variant": "#004395",
+            "outline": "#8c909f",
+            "on-surface": "#e2e2e9",
+            "on-surface-variant": "#c2c6d6",
+            "inverse-on-surface": "#2e3036",
+            "background": "#111318",
+            "error-container": "#93000a",
+            "surface-container-highest": "#33353a",
+            "on-primary-container": "#00285d",
+            "surface-container-low": "#1a1b21",
+            "surface-container-high": "#282a2f",
+            "surface": "#111318",
+            "tertiary-fixed-dim": "#ffb786",
+            "surface-container": "#1e1f25",
+            "secondary-fixed-dim": "#d0bcff",
+            "primary-container": "#4d8eff",
+            "inverse-primary": "#005ac2",
+            "on-error-container": "#ffdad6",
+            "on-tertiary-container": "#461f00",
+            "surface-container-lowest": "#0c0e13",
+            "on-background": "#e2e2e9",
+            "outline-variant": "#424754",
+            "tertiary-fixed": "#ffdcc6",
+            "primary": "#adc6ff",
+            "on-secondary-fixed": "#23005c",
+            "surface-tint": "#adc6ff",
+            "primary-fixed": "#d8e2ff",
+            "on-error": "#690005",
+            "inverse-surface": "#e2e2e9",
+            "on-primary": "#002e6a",
+            "tertiary-container": "#df7412",
+            "error": "#ffb4ab",
+            "surface-dim": "#111318",
+            "tertiary": "#ffb786",
+            "on-tertiary-fixed": "#311400",
+            "secondary-container": "#571bc1",
+            "on-secondary": "#3c0091",
+            "primary-fixed-dim": "#adc6ff",
+            "on-primary-fixed": "#001a42",
+            "on-tertiary-fixed-variant": "#723600",
+            "on-secondary-fixed-variant": "#5516be",
+            "secondary-fixed": "#e9ddff",
+            "surface-variant": "#33353a",
+            "on-tertiary": "#502400",
+            "surface-bright": "#37393f",
+            "secondary": "#d0bcff",
+            "on-secondary-container": "#c4abff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-xl": "2rem",
+            "space-lg": "1.5rem",
+            "gutter": "1rem",
+            "space-sm": "0.5rem",
+            "margin": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-md": "1rem"
+          },
+          "fontFamily": {
+            "title-md": ["Inter"],
+            "headline-sm": ["Inter"],
+            "body-md": ["Inter"],
+            "headline-lg-mobile": ["Inter"],
+            "label-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "headline-lg": ["Inter"],
+            "mono-metric": ["JetBrains Mono"],
+            "body-lg": ["Inter"],
+            "mono-label": ["JetBrains Mono"],
+            "mono-code": ["JetBrains Mono"],
+            "headline-md": ["Inter"]
+          },
+          "fontSize": {
+            "title-md": ["16px", { "lineHeight": "24px", "fontWeight": "500" }],
+            "headline-sm": ["18px", { "lineHeight": "26px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-lg-mobile": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "body-sm": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "mono-metric": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "mono-label": ["11px", { "lineHeight": "16px", "letterSpacing": "0.03em", "fontWeight": "500" }],
+            "mono-code": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      font-size: 20px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body-md text-body-md antialiased selection:bg-primary-container selection:text-on-primary-container">
+<div class="flex min-h-screen w-full">
+<!-- Left Sidebar Navigation (SideNavBar) -->
+<aside class="hidden md:flex flex-col docked left-0 h-screen w-64 shrink-0 sticky top-0 bg-surface-container-low dark:bg-surface-container-low border-r border-outline-variant dark:border-outline-variant">
+<div class="flex flex-col justify-between h-full py-4 px-3">
+<div>
+<!-- Brand Header -->
+<div class="flex items-center gap-3 px-3 pb-6 pt-1">
+<img alt="DataMind MCP Logo" class="w-8 h-8 rounded-lg object-cover border border-outline-variant" src="images/image_1.png"/>
+<div class="flex flex-col">
+<span class="text-title-md font-title-md text-on-surface dark:text-on-surface">DataMind MCP</span>
+<span class="text-label-md font-label-md text-on-surface-variant">Enterprise BI</span>
+</div>
+</div>
+<!-- Navigation Tabs -->
+<nav aria-label="Sidebar Navigation" class="flex flex-col gap-1">
+<a class="flex items-center gap-3 py-2.5 pr-3 rounded-lg text-body-md font-body-md text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span>Overview</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 pr-3 rounded-lg text-body-md font-body-md text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">auto_awesome</span>
+<span>AI Analytics</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 pr-3 rounded-lg text-body-md font-body-md text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">group</span>
+<span>Customer Analytics</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 pr-3 rounded-lg text-body-md font-body-md text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">trending_down</span>
+<span>Churn Prediction</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 pr-3 rounded-lg text-body-md font-body-md text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">account_tree</span>
+<span>Execution Traces</span>
+</a>
+<a aria-current="page" class="flex items-center gap-3 py-2.5 pr-3 rounded-r-lg bg-surface-container text-body-md font-body-md text-primary dark:text-primary border-l-2 border-primary dark:border-primary pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">history</span>
+<span>Query History</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 pr-3 rounded-lg text-body-md font-body-md text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span>Settings</span>
+</a>
+</nav>
+</div>
+<!-- Sidebar Footer -->
+<div class="px-3 pt-4 border-t border-outline-variant">
+<div class="flex items-center justify-between text-mono-label font-mono-label text-on-surface-variant">
+<span>MCP Engine v2.4</span>
+<span class="inline-flex items-center gap-1.5 text-primary">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+              Online
+            </span>
+</div>
+</div>
+</div>
+</aside>
+<!-- Main Content Shell -->
+<div class="flex-1 flex flex-col min-w-0">
+<!-- Top Navigation Bar (TopNavBar) -->
+<header class="docked full-width top bg-surface-container-low dark:bg-surface-container-low border-b border-outline-variant dark:border-outline-variant sticky top-0 z-20">
+<div class="flex justify-between items-center w-full px-6 py-3">
+<div class="flex items-center gap-6">
+<span class="text-title-md font-title-md text-on-surface dark:text-on-surface md:hidden">DataMind MCP</span>
+<div class="hidden md:flex items-center gap-3">
+<span class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant text-label-md font-label-md text-on-surface-variant dark:text-on-surface-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+                PostgreSQL: Connected
+              </span>
+<span class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant text-label-md font-label-md text-on-surface-variant dark:text-on-surface-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+                MongoDB: Connected
+              </span>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<button aria-label="Notifications" class="p-2 rounded-lg text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150 relative" type="button">
+<span class="material-symbols-outlined">notifications</span>
+<span class="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-primary"></span>
+</button>
+<img alt="User profile avatar" class="w-8 h-8 rounded-full object-cover border border-outline-variant" data-alt="Minimalist studio portrait of a senior enterprise data engineer in dark mode aesthetic, subtle cool blue rim lighting against a deep charcoal background, wearing modern dark-rimmed glasses and a dark crewneck sweater, clean corporate technology style." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDHvvYx4Zza-7EbFlyISiqnmASYTUkgcYfHsiAa1HWibiB8z--4wSgirKeuaZrSZHWJbTiWlfaiAf_fHpWex3hzP81yYn1cSN19ivUuW4tHxdhqqMpMliMLASe3QE2A_ZPOqbYGO3LfwauXkjj0eIvQQ8En_J9DpLgfuFfUNXCzC3033xiKhX6dA7Jq1xDc8xiTCuW4TNvvCerVOQFjy1e8r_49QTkWsLh8PwxGXo1e"/>
+</div>
+</div>
+</header>
+<!-- Main Workspace -->
+<main class="flex-1 p-6 max-w-7xl w-full mx-auto flex flex-col gap-6">
+<!-- Page Header -->
+<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+<div class="flex flex-col gap-1">
+<h1 class="text-headline-lg font-headline-lg text-on-surface">Query History</h1>
+<p class="text-body-md font-body-md text-on-surface-variant">Review past natural-language queries, MCP tool executions, and reopen analytical workspaces.</p>
+</div>
+<div class="flex items-center gap-3">
+<span class="text-mono-label font-mono-label text-on-surface-variant bg-surface-container px-3 py-1.5 rounded-lg border border-outline-variant">
+              142 Total Queries
+            </span>
+</div>
+</div>
+<!-- Search & Filter Controls -->
+<section class="bg-surface-container border border-outline-variant rounded-xl p-4 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+<!-- Search Input -->
+<div class="relative flex-1 min-w-0">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none">search</span>
+<input class="w-full bg-surface-container-lowest border border-outline-variant rounded-lg pl-10 pr-4 py-2 text-body-md font-body-md text-on-surface placeholder:text-outline focus:outline-none focus:border-primary-container focus:ring-0 transition-colors duration-150" id="querySearchInput" placeholder="Search past natural-language queries..." type="text"/>
+</div>
+<!-- Filters -->
+<div class="flex flex-wrap items-center gap-3">
+<!-- Status Filter -->
+<div aria-label="Status Filter" class="inline-flex items-center bg-surface-container-lowest border border-outline-variant rounded-lg p-1" role="group">
+<button class="status-filter-btn px-3 py-1 rounded text-label-md font-label-md bg-surface-container-high text-on-surface transition-colors duration-150" data-status-filter="all" type="button">All</button>
+<button class="status-filter-btn px-3 py-1 rounded text-label-md font-label-md text-on-surface-variant hover:text-on-surface transition-colors duration-150" data-status-filter="Completed" type="button">Success</button>
+<button class="status-filter-btn px-3 py-1 rounded text-label-md font-label-md text-on-surface-variant hover:text-on-surface transition-colors duration-150" data-status-filter="Failed" type="button">Failed</button>
+</div>
+<!-- Date Range Select -->
+<select aria-label="Date Range" class="bg-surface-container-lowest border border-outline-variant rounded-lg px-3 py-2 text-label-md font-label-md text-on-surface-variant focus:outline-none focus:border-primary-container focus:ring-0" id="dateRangeFilter">
+<option value="7d">Last 7 Days</option>
+<option value="24h">Last 24 Hours</option>
+<option value="30d">Last 30 Days</option>
+<option value="all">All Time</option>
+</select>
+<!-- Tools Used Select -->
+<select aria-label="Tools Used" class="bg-surface-container-lowest border border-outline-variant rounded-lg px-3 py-2 text-label-md font-label-md text-on-surface-variant focus:outline-none focus:border-primary-container focus:ring-0" id="toolFilter">
+<option value="all">All Data Sources</option>
+<option value="PostgreSQL">PostgreSQL</option>
+<option value="MongoDB">MongoDB</option>
+<option value="ML">ML</option>
+</select>
+</div>
+</section>
+<!-- Query History Table -->
+<section class="bg-surface-container border border-outline-variant rounded-xl overflow-hidden">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-outline-variant bg-surface-container-low">
+<th class="py-3.5 px-5 text-label-md font-label-md text-on-surface-variant">Natural-Language Query</th>
+<th class="py-3.5 px-4 text-label-md font-label-md text-on-surface-variant whitespace-nowrap">Timestamp</th>
+<th class="py-3.5 px-4 text-label-md font-label-md text-on-surface-variant whitespace-nowrap">Status</th>
+<th class="py-3.5 px-4 text-label-md font-label-md text-on-surface-variant whitespace-nowrap">MCP Tools</th>
+<th class="py-3.5 px-4 text-label-md font-label-md text-on-surface-variant whitespace-nowrap">Duration</th>
+<th class="py-3.5 px-4 text-label-md font-label-md text-on-surface-variant whitespace-nowrap">Data Sources</th>
+<th class="py-3.5 px-5 text-label-md font-label-md text-on-surface-variant text-right whitespace-nowrap">Action</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant" id="queryTableBody">
+<!-- Row 1 -->
+<tr class="query-row hover:bg-surface-container-low transition-colors duration-150" data-sources="PostgreSQL,ML" data-status="Completed">
+<td class="py-4 px-5 max-w-md">
+<p class="text-body-md font-body-md text-on-surface font-medium truncate" title="Predict Q3 enterprise churn risk for accounts with &gt;20% drop in API usage">
+                      Predict Q3 enterprise churn risk for accounts with &gt;20% drop in API usage
+                    </p>
+</td>
+<td class="py-4 px-4 whitespace-nowrap text-body-sm font-body-sm text-on-surface-variant">Today, 10:42 AM</td>
+<td class="py-4 px-4 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-primary-container/15 text-primary text-mono-label font-mono-label">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+                      Completed
+                    </span>
+</td>
+<td class="py-4 px-4 whitespace-nowrap text-mono-code font-mono-code text-on-surface-variant">3 tools</td>
+<td class="py-4 px-4 whitespace-nowrap text-mono-code font-mono-code text-on-surface">1.42s</td>
+<td class="py-4 px-4 whitespace-nowrap">
+<div class="flex items-center gap-1.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant text-mono-label font-mono-label text-on-surface-variant">PostgreSQL</span>
+<span class="px-2 py-0.5 rounded bg-secondary-container/25 border border-outline-variant text-mono-label font-mono-label text-secondary">ML</span>
+</div>
+</td>
+<td class="py-4 px-5 whitespace-nowrap text-right">
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-primary-container hover:text-on-primary-container border border-outline-variant text-label-md font-label-md text-on-surface transition-colors duration-150" type="button">
+<span>Reopen Result</span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+</td>
+</tr>
+<!-- Row 2 -->
+<tr class="query-row hover:bg-surface-container-low transition-colors duration-150" data-sources="PostgreSQL,MongoDB" data-status="Completed">
+<td class="py-4 px-5 max-w-md">
+<p class="text-body-md font-body-md text-on-surface font-medium truncate" title="Correlate support ticket sentiment in MongoDB with renewal ARR in PostgreSQL">
+                      Correlate support ticket sentiment in MongoDB with renewal ARR in PostgreSQL
+                    </p>
+</td>
+<td class="py-4 px-4 whitespace-nowrap text-body-sm font-body-sm text-on-surface-variant">Today, 09:18 AM</td>
+<td class="py-4 px-4 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-primary-container/15 text-primary text-mono-label font-mono-label">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+                      Completed
+                    </span>
+</td>
+<td class="py-4 px-4 whitespace-nowrap text-mono-code font-mono-code text-on-surface-variant">4 tools</td>
+<td class="py-4 px-4 whitespace-nowrap text-mono-code font-mono-code text-on-surface">2.18s</td>
+<td class="py-4 px-4 whitespace-nowrap">
+<div class="flex items-center gap-1.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant text-mono-label font-mono-label text-on-surface-variant">PostgreSQL</span>
+<span class="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant text-mono-label font-mono-label text-on-surface-variant">MongoDB</span>
+</div>
+</td>
+<td class="py-4 px-5 whitespace-nowrap text-right">
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-primary-container hover:text-on-primary-container border border-outline-variant text-label-md font-label-md text-on-surface transition-colors duration-150" type="button">
+<span>Reopen Result</span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+</td>
+</tr>
+<!-- Row 3 -->
+<tr class="query-row hover:bg-surface-container-low transition-colors duration-150" data-sources="MongoDB" data-status="Failed">
+<td class="py-4 px-5 max-w-md">
+<p class="text-body-md font-body-md text-on-surface font-medium truncate" title="Aggregate unindexed session_events collection for EMEA region over last 90 days">
+                      Aggregate unindexed session_events collection for EMEA region over last 90 days
+                    </p>
+</td>
+<td class="py-4 px-4 whitespace-nowrap text-body-sm font-body-sm text-on-surface-variant">Yesterday, 4:55 PM</td>
+<td class="py-4 px-4 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-error-container/40 text-error text-mono-label font-mono-label">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>
+                      Failed
+                    </span>
+</td>
+<td class="py-4 px-4 whitespace-nowrap text-mono-code font-mono-code text-on-surface-variant">2 tools</td>
+<td class="py-4 px-4 whitespace-nowrap text-mono-code font-mono-code text-error">12.04s</td>
+<td class="py-4 px-4 whitespace-nowrap">
+<div class="flex items-center gap-1.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant text-mono-label font-mono-label text-on-surface-variant">MongoDB</span>
+</div>
+</td>
+<td class="py-4 px-5 whitespace-nowrap text-right">
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-primary-container hover:text-on-primary-container border border-outline-variant text-label-md font-label-md text-on-surface transition-colors duration-150" type="button">
+<span>Reopen Result</span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+</td>
+</tr>
+<!-- Row 4 -->
+<tr class="query-row hover:bg-surface-container-low transition-colors duration-150" data-sources="PostgreSQL" data-status="Completed">
+<td class="py-4 px-5 max-w-md">
+<p class="text-body-md font-body-md text-on-surface font-medium truncate" title="List top 15 expansion-ready accounts by seat utilization &gt; 92%">
+                      List top 15 expansion-ready accounts by seat utilization &gt; 92%
+                    </p>
+</td>
+<td class="py-4 px-4 whitespace-nowrap text-body-sm font-body-sm text-on-surface-variant">Yesterday, 2:10 PM</td>
+<td class="py-4 px-4 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-primary-container/15 text-primary text-mono-label font-mono-label">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+                      Completed
+                    </span>
+</td>
+<td class="py-4 px-4 whitespace-nowrap text-mono-code font-mono-code text-on-surface-variant">2 tools</td>
+<td class="py-4 px-4 whitespace-nowrap text-mono-code font-mono-code text-on-surface">0.84s</td>
+<td class="py-4 px-4 whitespace-nowrap">
+<div class="flex items-center gap-1.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant text-mono-label font-mono-label text-on-surface-variant">PostgreSQL</span>
+</div>
+</td>
+<td class="py-4 px-5 whitespace-nowrap text-right">
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-primary-container hover:text-on-primary-container border border-outline-variant text-label-md font-label-md text-on-surface transition-colors duration-150" type="button">
+<span>Reopen Result</span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+</td>
+</tr>
+<!-- Row 5 -->
+<tr class="query-row hover:bg-surface-container-low transition-colors duration-150" data-sources="PostgreSQL,MongoDB,ML" data-status="Completed">
+<td class="py-4 px-5 max-w-md">
+<p class="text-body-md font-body-md text-on-surface font-medium truncate" title="Forecast net dollar retention for FY25 using cohort billing and feature adoption">
+                      Forecast net dollar retention for FY25 using cohort billing and feature adoption
+                    </p>
+</td>
+<td class="py-4 px-4 whitespace-nowrap text-body-sm font-body-sm text-on-surface-variant">Oct 22, 11:05 AM</td>
+<td class="py-4 px-4 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-primary-container/15 text-primary text-mono-label font-mono-label">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+                      Completed
+                    </span>
+</td>
+<td class="py-4 px-4 whitespace-nowrap text-mono-code font-mono-code text-on-surface-variant">5 tools</td>
+<td class="py-4 px-4 whitespace-nowrap text-mono-code font-mono-code text-on-surface">3.65s</td>
+<td class="py-4 px-4 whitespace-nowrap">
+<div class="flex items-center gap-1.5">
+<span class="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant text-mono-label font-mono-label text-on-surface-variant">PostgreSQL</span>
+<span class="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant text-mono-label font-mono-label text-on-surface-variant">MongoDB</span>
+<span class="px-2 py-0.5 rounded bg-secondary-container/25 border border-outline-variant text-mono-label font-mono-label text-secondary">ML</span>
+</div>
+</td>
+<td class="py-4 px-5 whitespace-nowrap text-right">
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-primary-container hover:text-on-primary-container border border-outline-variant text-label-md font-label-md text-on-surface transition-colors duration-150" type="button">
+<span>Reopen Result</span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Table Footer / Pagination -->
+<div class="flex items-center justify-between px-5 py-3 border-t border-outline-variant bg-surface-container-low">
+<span class="text-body-sm font-body-sm text-on-surface-variant" id="visibleCountLabel">Showing 5 of 142 queries</span>
+<div class="flex items-center gap-2">
+<button class="px-3 py-1 rounded-lg bg-surface-container border border-outline-variant text-label-md font-label-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors duration-150" type="button">Previous</button>
+<button class="px-3 py-1 rounded-lg bg-surface-container border border-outline-variant text-label-md font-label-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors duration-150" type="button">Next</button>
+</div>
+</div>
+</section>
+</main>
+</div>
+</div>
+<script>
+    (function () {
+      const searchInput = document.getElementById('querySearchInput');
+      const statusButtons = document.querySelectorAll('.status-filter-btn');
+      const toolFilter = document.getElementById('toolFilter');
+      const rows = document.querySelectorAll('.query-row');
+      const visibleCountLabel = document.getElementById('visibleCountLabel');
+
+      let activeStatus = 'all';
+
+      function applyFilters() {
+        const searchTerm = searchInput.value.trim().toLowerCase();
+        const selectedTool = toolFilter.value;
+        let visibleCount = 0;
+
+        rows.forEach((row) => {
+          const text = row.querySelector('p').textContent.toLowerCase();
+          const status = row.getAttribute('data-status');
+          const sources = row.getAttribute('data-sources').split(',');
+
+          const matchesSearch = text.includes(searchTerm);
+          const matchesStatus = activeStatus === 'all' || status === activeStatus;
+          const matchesTool = selectedTool === 'all' || sources.includes(selectedTool);
+
+          if (matchesSearch && matchesStatus && matchesTool) {
+            row.classList.remove('hidden');
+            visibleCount++;
+          } else {
+            row.classList.add('hidden');
+          }
+        });
+
+        visibleCountLabel.textContent = `Showing ${visibleCount} of 142 queries`;
+      }
+
+      searchInput.addEventListener('input', applyFilters);
+      toolFilter.addEventListener('change', applyFilters);
+
+      statusButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeStatus = btn.getAttribute('data-status-filter');
+          statusButtons.forEach((b) => {
+            b.classList.remove('bg-surface-container-high', 'text-on-surface');
+            b.classList.add('text-on-surface-variant');
+          });
+          btn.classList.add('bg-surface-container-high', 'text-on-surface');
+          btn.classList.remove('text-on-surface-variant');
+          applyFilters();
+        });
+      });
+    })();
+  </script>
+</body></html>

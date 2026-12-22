@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>DataMind MCP — Execution Traces</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-fixed-variant": "#004395",
+            "outline": "#8c909f",
+            "on-surface": "#e2e2e9",
+            "on-surface-variant": "#c2c6d6",
+            "inverse-on-surface": "#2e3036",
+            "background": "#111318",
+            "error-container": "#93000a",
+            "surface-container-highest": "#33353a",
+            "on-primary-container": "#00285d",
+            "surface-container-low": "#1a1b21",
+            "surface-container-high": "#282a2f",
+            "surface": "#111318",
+            "tertiary-fixed-dim": "#ffb786",
+            "surface-container": "#1e1f25",
+            "secondary-fixed-dim": "#d0bcff",
+            "primary-container": "#4d8eff",
+            "inverse-primary": "#005ac2",
+            "on-error-container": "#ffdad6",
+            "on-tertiary-container": "#461f00",
+            "surface-container-lowest": "#0c0e13",
+            "on-background": "#e2e2e9",
+            "outline-variant": "#424754",
+            "tertiary-fixed": "#ffdcc6",
+            "primary": "#adc6ff",
+            "on-secondary-fixed": "#23005c",
+            "surface-tint": "#adc6ff",
+            "primary-fixed": "#d8e2ff",
+            "on-error": "#690005",
+            "inverse-surface": "#e2e2e9",
+            "on-primary": "#002e6a",
+            "tertiary-container": "#df7412",
+            "error": "#ffb4ab",
+            "surface-dim": "#111318",
+            "tertiary": "#ffb786",
+            "on-tertiary-fixed": "#311400",
+            "secondary-container": "#571bc1",
+            "on-secondary": "#3c0091",
+            "primary-fixed-dim": "#adc6ff",
+            "on-primary-fixed": "#001a42",
+            "on-tertiary-fixed-variant": "#723600",
+            "on-secondary-fixed-variant": "#5516be",
+            "secondary-fixed": "#e9ddff",
+            "surface-variant": "#33353a",
+            "on-tertiary": "#502400",
+            "surface-bright": "#37393f",
+            "secondary": "#d0bcff",
+            "on-secondary-container": "#c4abff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-xl": "2rem",
+            "space-lg": "1.5rem",
+            "gutter": "1rem",
+            "space-sm": "0.5rem",
+            "margin": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-md": "1rem"
+          },
+          "fontFamily": {
+            "title-md": ["Inter"],
+            "headline-sm": ["Inter"],
+            "body-md": ["Inter"],
+            "headline-lg-mobile": ["Inter"],
+            "label-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "headline-lg": ["Inter"],
+            "mono-metric": ["JetBrains Mono"],
+            "body-lg": ["Inter"],
+            "mono-label": ["JetBrains Mono"],
+            "mono-code": ["JetBrains Mono"],
+            "headline-md": ["Inter"]
+          },
+          "fontSize": {
+            "title-md": ["16px", { "lineHeight": "24px", "fontWeight": "500" }],
+            "headline-sm": ["18px", { "lineHeight": "26px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-lg-mobile": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "body-sm": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "mono-metric": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "mono-label": ["11px", { "lineHeight": "16px", "letterSpacing": "0.03em", "fontWeight": "500" }],
+            "mono-code": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      line-height: 1;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body-md text-body-md antialiased selection:bg-primary-container selection:text-on-primary-container">
+<div class="flex min-h-screen w-full">
+<!-- Left SideNavBar -->
+<aside class="hidden md:flex fixed left-0 top-0 h-screen w-64 bg-surface-container-low dark:bg-surface-container-low border-r border-outline-variant dark:border-outline-variant z-30 flex-col justify-between py-4 px-3">
+<div class="flex flex-col gap-6">
+<!-- Brand Header -->
+<div class="flex items-center gap-3 px-3 py-1">
+<img alt="DataMind MCP Logo" class="w-8 h-8 rounded-lg object-cover border border-outline-variant" src="images/image_1.png"/>
+<div class="flex flex-col">
+<span class="text-title-md font-title-md text-on-surface dark:text-on-surface font-bold tracking-tight">DataMind MCP</span>
+<span class="text-label-md font-label-md text-on-surface-variant">Enterprise BI</span>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav aria-label="Main Navigation" class="flex flex-col gap-1">
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-body-md font-body-md text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="dashboard">dashboard</span>
+<span>Overview</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-body-md font-body-md text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="auto_awesome">auto_awesome</span>
+<span>AI Analytics</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-body-md font-body-md text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="group">group</span>
+<span>Customer Analytics</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-body-md font-body-md text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="trending_down">trending_down</span>
+<span>Churn Prediction</span>
+</a>
+<a aria-current="page" class="flex items-center gap-3 py-2.5 rounded-r-lg text-body-md font-body-md text-primary dark:text-primary border-l-2 border-primary dark:border-primary pl-3 bg-surface-container/60 font-medium transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="account_tree" style="font-variation-settings: 'FILL' 1;">account_tree</span>
+<span>Execution Traces</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-body-md font-body-md text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="history">history</span>
+<span>Query History</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-body-md font-body-md text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+<span>Settings</span>
+</a>
+</nav>
+</div>
+<!-- Sidebar Footer -->
+<div class="px-3 pt-4 border-t border-outline-variant">
+<div class="flex items-center justify-between text-label-md font-label-md text-on-surface-variant">
+<span>MCP Runtime</span>
+<span class="font-mono-label text-mono-label text-primary">v2.4.1</span>
+</div>
+</div>
+</aside>
+<!-- Main Content Shell -->
+<div class="flex-1 md:pl-64 flex flex-col min-w-0">
+<!-- TopNavBar -->
+<header class="sticky top-0 z-20 bg-surface-container-low dark:bg-surface-container-low border-b border-outline-variant dark:border-outline-variant flex justify-between items-center w-full px-6 py-3">
+<div class="flex items-center gap-4">
+<span class="md:hidden text-title-md font-title-md text-on-surface dark:text-on-surface font-bold">DataMind MCP</span>
+<div class="hidden sm:flex items-center gap-3">
+<div class="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant text-label-md font-label-md text-on-surface-variant">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+<span>PostgreSQL: Connected</span>
+</div>
+<div class="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant text-label-md font-label-md text-on-surface-variant">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span>MongoDB: Connected</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<button aria-label="Notifications" class="p-2 rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors duration-150 relative" type="button">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-primary"></span>
+</button>
+<div aria-label="User profile avatar" class="w-8 h-8 rounded-full bg-surface-container-high border border-outline-variant flex items-center justify-center text-label-md font-label-md text-on-surface" role="img">
+            AE
+          </div>
+</div>
+</header>
+<!-- Main Workspace -->
+<main class="flex-1 p-margin max-w-7xl w-full mx-auto flex flex-col gap-space-lg">
+<!-- Page Header & Trace Selector -->
+<section class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-2">
+<span class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-secondary-container/20 text-secondary border border-secondary/30">MCP_AGENT_PIPELINE</span>
+<span class="font-mono-label text-mono-label text-on-surface-variant">10-STAGE_TRACE</span>
+</div>
+<h1 class="font-headline-md text-headline-md text-on-surface tracking-tight">MCP Agent Execution Traces</h1>
+</div>
+<!-- Trace Selector Dropdown -->
+<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+<div class="relative min-w-[320px] sm:min-w-[440px]">
+<label class="sr-only" for="trace-selector">Select Execution Trace</label>
+<select class="w-full appearance-none bg-surface-container-lowest border border-outline-variant rounded-lg px-3.5 py-2.5 pr-10 text-body-sm font-body-sm text-on-surface focus:outline-none focus:border-primary transition-colors duration-150" id="trace-selector">
+<option selected="" value="TR-8942">Trace #TR-8942: Identify customers at high risk of churn • 1.42s • Success</option>
+<option value="TR-8941">Trace #TR-8941: Q3 Enterprise ARR cohort breakdown • 0.98s • Success</option>
+<option value="TR-8940">Trace #TR-8940: Correlate support tickets with NPS drop • 2.15s • Warning</option>
+<option value="TR-8939">Trace #TR-8939: Real-time anomaly check on billing events • 0.64s • Error</option>
+</select>
+<span class="material-symbols-outlined pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant" data-icon="expand_more">expand_more</span>
+</div>
+<button class="px-3.5 py-2.5 rounded-lg bg-surface-container border border-outline-variant text-label-md font-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors duration-150 whitespace-nowrap" onclick="toggleAllStages()" type="button">
+              Expand / Collapse All
+            </button>
+</div>
+</section>
+<!-- Trace Summary KPI Strip -->
+<section class="grid grid-cols-2 lg:grid-cols-4 gap-gutter">
+<div class="bg-surface-container border border-outline-variant rounded-xl p-4 flex flex-col gap-1">
+<span class="font-label-md text-label-md text-on-surface-variant">Total Execution Time</span>
+<div class="flex items-baseline gap-2">
+<span class="font-mono-metric text-mono-metric text-on-surface">1.42s</span>
+<span class="font-mono-label text-mono-label text-primary">-12% vs avg</span>
+</div>
+</div>
+<div class="bg-surface-container border border-outline-variant rounded-xl p-4 flex flex-col gap-1">
+<span class="font-label-md text-label-md text-on-surface-variant">Pipeline Stages</span>
+<div class="flex items-baseline gap-2">
+<span class="font-mono-metric text-mono-metric text-on-surface">10 / 10</span>
+<span class="font-mono-label text-mono-label text-primary">Completed</span>
+</div>
+</div>
+<div class="bg-surface-container border border-outline-variant rounded-xl p-4 flex flex-col gap-1">
+<span class="font-label-md text-label-md text-on-surface-variant">Data Sources Queried</span>
+<div class="flex items-baseline gap-2">
+<span class="font-mono-metric text-mono-metric text-on-surface">3</span>
+<span class="font-mono-label text-mono-label text-secondary">PG · Mongo · ML</span>
+</div>
+</div>
+<div class="bg-surface-container border border-outline-variant rounded-xl p-4 flex flex-col gap-1">
+<span class="font-label-md text-label-md text-on-surface-variant">Context Tokens</span>
+<div class="flex items-baseline gap-2">
+<span class="font-mono-metric text-mono-metric text-on-surface">2,480</span>
+<span class="font-mono-label text-mono-label text-on-surface-variant">Claude 3.5 Sonnet</span>
+</div>
+</div>
+</section>
+<!-- Horizontal Architecture Overview Bar (Desktop) -->
+<section class="hidden xl:flex items-center justify-between bg-surface-container-low border border-outline-variant rounded-xl px-5 py-3 overflow-x-auto">
+<div class="flex items-center gap-2 text-label-md font-label-md text-on-surface-variant whitespace-nowrap">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+<span>1. Query</span>
+<span class="text-outline-variant">→</span>
+<span>2. LLM</span>
+<span class="text-outline-variant">→</span>
+<span>3. Discovery</span>
+<span class="text-outline-variant">→</span>
+<span>4. Schema</span>
+<span class="text-outline-variant">→</span>
+<span>5. Selection</span>
+<span class="text-outline-variant">→</span>
+<span>6. Validation</span>
+<span class="text-outline-variant">→</span>
+<span class="text-primary">7. PostgreSQL</span>
+<span class="text-outline-variant">→</span>
+<span class="text-secondary">8. MongoDB</span>
+<span class="text-outline-variant">→</span>
+<span class="text-tertiary">9. ML Predict</span>
+<span class="text-outline-variant">→</span>
+<span class="text-on-surface font-medium">10. Response</span>
+</div>
+</section>
+<!-- Connected Vertical Workflow Timeline (10 Stages) -->
+<section aria-label="Execution Trace Timeline" class="relative flex flex-col gap-4 pl-6 sm:pl-8">
+<!-- Vertical Connector Line -->
+<div class="absolute left-2.5 sm:left-3.5 top-4 bottom-4 w-px bg-outline-variant"></div>
+<!-- Stage 1: User Query Received -->
+<article class="relative bg-surface-container border border-outline-variant rounded-xl p-5 transition-colors duration-150 hover:border-outline">
+<span class="absolute -left-6 sm:-left-7 top-6 w-3 h-3 rounded-full bg-primary border-2 border-background"></span>
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div class="flex items-center gap-3">
+<span class="font-mono-label text-mono-label text-on-surface-variant bg-surface-container-lowest px-2 py-0.5 rounded-lg border border-outline-variant">01</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">User Query Received</h2>
+<code class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-surface-container-high text-primary">mcp_ingress_gateway</code>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface-variant">Client API</span>
+<span class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-primary/10 text-primary border border-primary/30">Success</span>
+<span class="font-mono-label text-mono-label text-on-surface-variant">12 ms</span>
+<button aria-label="Toggle JSON payload for Stage 1" class="p-1 rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" onclick="toggleStage('stage-1')" type="button">
+<span class="material-symbols-outlined" data-icon="code">code</span>
+</button>
+</div>
+</div>
+<div class="hidden mt-4 pt-4 border-t border-outline-variant grid grid-cols-1 lg:grid-cols-2 gap-4" id="stage-1">
+<div>
+<div class="font-mono-label text-mono-label text-on-surface-variant mb-1.5">PARAMETERS</div>
+<pre class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 font-mono-code text-mono-code text-on-surface overflow-x-auto">{
+  "session_id": "sess_9918a",
+  "user_role": "VP_Customer_Success",
+  "query": "Identify customers at high risk of churn"
+}</pre>
+</div>
+<div>
+<div class="font-mono-label text-mono-label text-on-surface-variant mb-1.5">OUTPUT PREVIEW</div>
+<pre class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 font-mono-code text-mono-code text-primary overflow-x-auto">{
+  "trace_id": "TR-8942",
+  "normalized_intent": "churn_risk_identification",
+  "status": "accepted"
+}</pre>
+</div>
+</div>
+</article>
+<!-- Stage 2: LLM Understanding -->
+<article class="relative bg-surface-container border border-outline-variant rounded-xl p-5 transition-colors duration-150 hover:border-outline">
+<span class="absolute -left-6 sm:-left-7 top-6 w-3 h-3 rounded-full bg-secondary border-2 border-background"></span>
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div class="flex items-center gap-3">
+<span class="font-mono-label text-mono-label text-on-surface-variant bg-surface-container-lowest px-2 py-0.5 rounded-lg border border-outline-variant">02</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">LLM Understanding</h2>
+<code class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-surface-container-high text-secondary">llm_intent_parser</code>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface-variant">LLM Engine</span>
+<span class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-primary/10 text-primary border border-primary/30">Success</span>
+<span class="font-mono-label text-mono-label text-on-surface-variant">184 ms</span>
+<button aria-label="Toggle JSON payload for Stage 2" class="p-1 rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" onclick="toggleStage('stage-2')" type="button">
+<span class="material-symbols-outlined" data-icon="code">code</span>
+</button>
+</div>
+</div>
+<div class="hidden mt-4 pt-4 border-t border-outline-variant grid grid-cols-1 lg:grid-cols-2 gap-4" id="stage-2">
+<div>
+<div class="font-mono-label text-mono-label text-on-surface-variant mb-1.5">PARAMETERS</div>
+<pre class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 font-mono-code text-mono-code text-on-surface overflow-x-auto">{
+  "model": "claude-3-5-sonnet",
+  "temperature": 0.0,
+  "prompt": "Identify customers at high risk of churn"
+}</pre>
+</div>
+<div>
+<div class="font-mono-label text-mono-label text-on-surface-variant mb-1.5">OUTPUT PREVIEW</div>
+<pre class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 font-mono-code text-mono-code text-secondary overflow-x-auto">{
+  "entities": ["customers", "churn_risk"],
+  "required_capabilities": ["sql_query", "event_agg", "ml_inference"]
+}</pre>
+</div>
+</div>
+</article>
+<!-- Stage 3: MCP Tool Discovery -->
+<article class="relative bg-surface-container border border-outline-variant rounded-xl p-5 transition-colors duration-150 hover:border-outline">
+<span class="absolute -left-6 sm:-left-7 top-6 w-3 h-3 rounded-full bg-primary border-2 border-background"></span>
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div class="flex items-center gap-3">
+<span class="font-mono-label text-mono-label text-on-surface-variant bg-surface-container-lowest px-2 py-0.5 rounded-lg border border-outline-variant">03</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">MCP Tool Discovery</h2>
+<code class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-surface-container-high text-primary">mcp_list_tools</code>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface-variant">MCP Registry</span>
+<span class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-primary/10 text-primary border border-primary/30">Success</span>
+<span class="font-mono-label text-mono-label text-on-surface-variant">28 ms</span>
+<button aria-label="Toggle JSON payload for Stage 3" class="p-1 rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" onclick="toggleStage('stage-3')" type="button">
+<span class="material-symbols-outlined" data-icon="code">code</span>
+</button>
+</div>
+</div>
+<div class="hidden mt-4 pt-4 border-t border-outline-variant grid grid-cols-1 lg:grid-cols-2 gap-4" id="stage-3">
+<div>
+<div class="font-mono-label text-mono-label text-on-surface-variant mb-1.5">PARAMETERS</div>
+<pre class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 font-mono-code text-mono-code text-on-surface overflow-x-auto">{
+  "namespace": "enterprise_bi",
+  "include_deprecated": false
+}</pre>
+</div>
+<div>
+<div class="font-mono-label text-mono-label text-on-surface-variant mb-1.5">OUTPUT PREVIEW</div>
+<pre class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 font-mono-code text-mono-code text-primary overflow-x-auto">{
+  "available_tools": 14,
+  "matched_servers": ["postgres-mcp", "mongo-mcp", "ml-mcp"]
+}</pre>
+</div>
+</div>
+</article>
+<!-- Stage 4: Tool Schema Loading -->
+<article class="relative bg-surface-container border border-outline-variant rounded-xl p-5 transition-colors duration-150 hover:border-outline">
+<span class="absolute -left-6 sm:-left-7 top-6 w-3 h-3 rounded-full bg-primary border-2 border-background"></span>
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div class="flex items-center gap-3">
+<span class="font-mono-label text-mono-label text-on-surface-variant bg-surface-container-lowest px-2 py-0.5 rounded-lg border border-outline-variant">04</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Tool Schema Loading</h2>
+<code class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-surface-container-high text-primary">mcp_load_schemas</code>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface-variant">MCP Registry</span>
+<span class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-primary/10 text-primary border border-primary/30">Success</span>
+<span class="font-mono-label text-mono-label text-on-surface-variant">34 ms</span>
+<button aria-label="Toggle JSON payload for Stage 4" class="p-1 rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" onclick="toggleStage('stage-4')" type="button">
+<span class="material-symbols-outlined" data-icon="code">code</span>
+</button>
+</div>
+</div>
+<div class="hidden mt-4 pt-4 border-t border-outline-variant grid grid-cols-1 lg:grid-cols-2 gap-4" id="stage-4">
+<div>
+<div class="font-mono-label text-mono-label text-on-surface-variant mb-1.5">PARAMETERS</div>
+<pre class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 font-mono-code text-mono-code text-on-surface overflow-x-auto">{
+  "tools": ["pg_query_customers", "mongo_agg_events", "ml_churn_predict"]
+}</pre>
+</div>
+<div>
+<div class="font-mono-label text-mono-label text-on-surface-variant mb-1.5">OUTPUT PREVIEW</div>
+<pre class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 font-mono-code text-mono-code text-primary overflow-x-auto">{
+  "schemas_loaded": 3,
+  "cache_hit": true
+}</pre>
+</div>
+</div>
+</article>
+<!-- Stage 5: Dynamic Tool Selection -->
+<article class="relative bg-surface-container border border-outline-variant rounded-xl p-5 transition-colors duration-150 hover:border-outline">
+<span class="absolute -left-6 sm:-left-7 top-6 w-3 h-3 rounded-full bg-secondary border-2 border-background"></span>
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div class="flex items-center gap-3">
+<span class="font-mono-label text-mono-label text-on-surface-variant bg-surface-container-lowest px-2 py-0.5 rounded-lg border border-outline-variant">05</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Dynamic Tool Selection</h2>
+<code class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-surface-container-high text-secondary">agent_tool_router</code>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface-variant">LLM Engine</span>
+<span class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-primary/10 text-primary border border-primary/30">Success</span>
+<span class="font-mono-label text-mono-label text-on-surface-variant">112 ms</span>
+<button aria-label="Toggle JSON payload for Stage 5" class="p-1 rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" onclick="toggleStage('stage-5')" type="button">
+<span class="material-symbols-outlined" data-icon="code">code</span>
+</button>
+</div>
+</div>
+<div class="hidden mt-4 pt-4 border-t border-outline-variant grid grid-cols-1 lg:grid-cols-2 gap-4" id="stage-5">
+<div>
+<div class="font-mono-label text-mono-label text-on-surface-variant mb-1.5">PARAMETERS</div>
+<pre class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 font-mono-code text-mono-code text-on-surface overflow-x-auto">{
+  "intent": "churn_risk_identification",
+  "candidate_count": 3
+}</pre>
+</div>
+<div>
+<div class="font-mono-label text-mono-label text-on-surface-variant mb-1.5">OUTPUT PREVIEW</div>
+<pre class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 font-mono-code text-mono-code text-secondary overflow-x-auto">{
+  "execution_plan": [
+    "pg_query_customers",
+    "mongo_agg_events",
+    "ml_churn_predict"
+  ]
+}</pre>
+</div>
+</div>
+</article>
+<!-- Stage 6: Parameter Validation -->
+<article class="relative bg-surface-container border border-outline-variant rounded-xl p-5 transition-colors duration-150 hover:border-outline">
+<span class="absolute -left-6 sm:-left-7 top-6 w-3 h-3 rounded-full bg-primary border-2 border-background"></span>
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div class="flex items-center gap-3">
+<span class="font-mono-label text-mono-label text-on-surface-variant bg-surface-container-lowest px-2 py-0.5 rounded-lg border border-outline-variant">06</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Parameter Validation</h2>
+<code class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-surface-container-high text-primary">json_schema_validator</code>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface-variant">MCP Runtime</span>
+<span class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-primary/10 text-primary border border-primary/30">Success</span>
+<span class="font-mono-label text-mono-label text-on-surface-variant">9 ms</span>
+<button aria-label="Toggle JSON payload for Stage 6" class="p-1 rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" onclick="toggleStage('stage-6')" type="button">
+<span class="material-symbols-outlined" data-icon="code">code</span>
+</button>
+</div>
+</div>
+<div class="hidden mt-4 pt-4 border-t border-outline-variant grid grid-cols-1 lg:grid-cols-2 gap-4" id="stage-6">
+<div>
+<div class="font-mono-label text-mono-label text-on-surface-variant mb-1.5">PARAMETERS</div>
+<pre class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 font-mono-code text-mono-code text-on-surface overflow-x-auto">{
+  "strict_mode": true,
+  "sanitize_sql": true
+}</pre>
+</div>
+<div>
+<div class="font-mono-label text-mono-label text-on-surface-variant mb-1.5">OUTPUT PREVIEW</div>
+<pre class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 font-mono-code text-mono-code text-primary overflow-x-auto">{
+  "valid": true,
+  "violations": 0
+}</pre>
+</div>
+</div>
+</article>
+<!-- Stage 7: PostgreSQL Execution -->
+<article class="relative bg-surface-container border border-outline-variant rounded-xl p-5 transition-colors duration-150 hover:border-outline">
+<span class="absolute -left-6 sm:-left-7 top-6 w-3 h-3 rounded-full bg-primary border-2 border-background"></span>
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div class="flex items-center gap-3">
+<span class="font-mono-label text-mono-label text-on-surface-variant bg-surface-container-lowest px-2 py-0.5 rounded-lg border border-outline-variant">07</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">PostgreSQL Execution</h2>
+<code class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-surface-container-high text-primary">pg_query_customers</code>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface-variant">PostgreSQL</span>
+<span class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-primary/10 text-primary border border-primary/30">Success</span>
+<span class="font-mono-label text-mono-label text-on-surface-variant">245 ms</span>
+<button aria-label="Toggle JSON payload for Stage 7" class="p-1 rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" onclick="toggleStage('stage-7')" type="button">
+<span class="material-symbols-outlined" data-icon="code">code</span>
+</button>
+</div>
+</div>
+<div class="mt-4 pt-4 border-t border-outline-variant grid grid-cols-1 lg:grid-cols-2 gap-4" id="stage-7">
+<div>
+<div class="font-mono-label text-mono-label text-on-surface-variant mb-1.5">PARAMETERS</div>
+<pre class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 font-mono-code text-mono-code text-on-surface overflow-x-auto">{
+  "sql": "SELECT id, tier, mrr, renewal_days FROM customers WHERE status = 'active'",
+  "limit": 500
+}</pre>
+</div>
+<div>
+<div class="font-mono-label text-mono-label text-on-surface-variant mb-1.5">OUTPUT PREVIEW</div>
+<pre class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 font-mono-code text-mono-code text-primary overflow-x-auto">{
+  "rows_returned": 412,
+  "sample": { "id": "cust_4091", "tier": "Enterprise", "mrr": 4800 }
+}</pre>
+</div>
+</div>
+</article>
+<!-- Stage 8: MongoDB Execution (Warning Example) -->
+<article class="relative bg-surface-container border border-tertiary/40 rounded-xl p-5 transition-colors duration-150 hover:border-tertiary">
+<span class="absolute -left-6 sm:-left-7 top-6 w-3 h-3 rounded-full bg-tertiary border-2 border-background"></span>
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div class="flex items-center gap-3">
+<span class="font-mono-label text-mono-label text-on-surface-variant bg-surface-container-lowest px-2 py-0.5 rounded-lg border border-outline-variant">08</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">MongoDB Execution</h2>
+<code class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-surface-container-high text-tertiary">mongo_agg_events</code>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface-variant">MongoDB</span>
+<span class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-tertiary/10 text-tertiary border border-tertiary/30">Warning</span>
+<span class="font-mono-label text-mono-label text-on-surface-variant">468 ms</span>
+<button aria-label="Toggle JSON payload for Stage 8" class="p-1 rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" onclick="toggleStage('stage-8')" type="button">
+<span class="material-symbols-outlined" data-icon="code">code</span>
+</button>
+</div>
+</div>
+<div class="mt-4 pt-4 border-t border-outline-variant grid grid-cols-1 lg:grid-cols-2 gap-4" id="stage-8">
+<div>
+<div class="font-mono-label text-mono-label text-on-surface-variant mb-1.5">PARAMETERS</div>
+<pre class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 font-mono-code text-mono-code text-on-surface overflow-x-auto">{
+  "collection": "telemetry_events",
+  "window_days": 30
+}</pre>
+</div>
+<div>
+<div class="font-mono-label text-mono-label text-on-surface-variant mb-1.5">OUTPUT PREVIEW</div>
+<pre class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 font-mono-code text-mono-code text-tertiary overflow-x-auto">{
+  "docs_aggregated": 18420,
+  "warning": "Partial index scan on telemetry_events.timestamp"
+}</pre>
+</div>
+</div>
+</article>
+<!-- Stage 9: ML Prediction -->
+<article class="relative bg-surface-container border border-outline-variant rounded-xl p-5 transition-colors duration-150 hover:border-outline">
+<span class="absolute -left-6 sm:-left-7 top-6 w-3 h-3 rounded-full bg-secondary border-2 border-background"></span>
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div class="flex items-center gap-3">
+<span class="font-mono-label text-mono-label text-on-surface-variant bg-surface-container-lowest px-2 py-0.5 rounded-lg border border-outline-variant">09</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">ML Prediction</h2>
+<code class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-surface-container-high text-secondary">ml_churn_predict</code>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface-variant">ML Inference</span>
+<span class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-primary/10 text-primary border border-primary/30">Success</span>
+<span class="font-mono-label text-mono-label text-on-surface-variant">196 ms</span>
+<button aria-label="Toggle JSON payload for Stage 9" class="p-1 rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" onclick="toggleStage('stage-9')" type="button">
+<span class="material-symbols-outlined" data-icon="code">code</span>
+</button>
+</div>
+</div>
+<div class="hidden mt-4 pt-4 border-t border-outline-variant grid grid-cols-1 lg:grid-cols-2 gap-4" id="stage-9">
+<div>
+<div class="font-mono-label text-mono-label text-on-surface-variant mb-1.5">PARAMETERS</div>
+<pre class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 font-mono-code text-mono-code text-on-surface overflow-x-auto">{
+  "model_version": "xgboost_churn_v4",
+  "threshold": 0.75
+}</pre>
+</div>
+<div>
+<div class="font-mono-label text-mono-label text-on-surface-variant mb-1.5">OUTPUT PREVIEW</div>
+<pre class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 font-mono-code text-mono-code text-secondary overflow-x-auto">{
+  "high_risk_customers": 27,
+  "avg_confidence": 0.89
+}</pre>
+</div>
+</div>
+</article>
+<!-- Stage 10: Final Response Generation -->
+<article class="relative bg-surface-container border border-outline-variant rounded-xl p-5 transition-colors duration-150 hover:border-outline">
+<span class="absolute -left-6 sm:-left-7 top-6 w-3 h-3 rounded-full bg-primary border-2 border-background"></span>
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div class="flex items-center gap-3">
+<span class="font-mono-label text-mono-label text-on-surface-variant bg-surface-container-lowest px-2 py-0.5 rounded-lg border border-outline-variant">10</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Final Response Generation</h2>
+<code class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-surface-container-high text-primary">llm_synthesize_report</code>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface-variant">LLM Engine</span>
+<span class="font-mono-label text-mono-label px-2 py-0.5 rounded-lg bg-primary/10 text-primary border border-primary/30">Success</span>
+<span class="font-mono-label text-mono-label text-on-surface-variant">132 ms</span>
+<button aria-label="Toggle JSON payload for Stage 10" class="p-1 rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" onclick="toggleStage('stage-10')" type="button">
+<span class="material-symbols-outlined" data-icon="code">code</span>
+</button>
+</div>
+</div>
+<div class="hidden mt-4 pt-4 border-t border-outline-variant grid grid-cols-1 lg:grid-cols-2 gap-4" id="stage-10">
+<div>
+<div class="font-mono-label text-mono-label text-on-surface-variant mb-1.5">PARAMETERS</div>
+<pre class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 font-mono-code text-mono-code text-on-surface overflow-x-auto">{
+  "format": "executive_summary_markdown",
+  "include_citations": true
+}</pre>
+</div>
+<div>
+<div class="font-mono-label text-mono-label text-on-surface-variant mb-1.5">OUTPUT PREVIEW</div>
+<pre class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 font-mono-code text-mono-code text-primary overflow-x-auto">{
+  "summary": "27 Enterprise accounts flagged at &gt;75% churn probability.",
+  "total_arr_at_risk": "$412,800"
+}</pre>
+</div>
+</div>
+</article>
+</section>
+</main>
+</div>
+</div>
+<script>
+    function toggleStage(id) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.toggle('hidden');
+      }
+    }
+
+    let allExpanded = false;
+    function toggleAllStages() {
+      allExpanded = !allExpanded;
+      for (let i = 1; i <= 10; i++) {
+        const el = document.getElementById('stage-' + i);
+        if (el) {
+          if (allExpanded) {
+            el.classList.remove('hidden');
+          } else {
+            el.classList.add('hidden');
+          }
+        }
+      }
+    }
+  </script>
+</body></html>
