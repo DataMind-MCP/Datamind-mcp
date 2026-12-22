@@ -4,12 +4,15 @@ import logging
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastmcp import FastMCP
 
 from app import __version__
 from app.api.health import router as health_router
 from app.config.log_config import configure_logging
 from app.config.settings import Settings, load_settings
 from app.mcp.server import MCP_PATH, build_mcp_http_app, build_mcp_server
+from app.security.guard import ServiceTokenGuard
+from app.security.service_token import ReplayGuard, ServiceTokenVerifier
 
 logger = logging.getLogger(__name__)
 
@@ -17,17 +20,24 @@ logger = logging.getLogger(__name__)
 MCP_REQUEST_HEADERS = ["Mcp-Session-Id", "Mcp-Protocol-Version", "Last-Event-ID"]
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
-    """Build the FastAPI application with the MCP endpoint mounted at ``/mcp``.
+def create_app(
+    settings: Settings | None = None, mcp_server: FastMCP | None = None
+) -> FastAPI:
+    """Build the FastAPI application with the guarded MCP endpoint at ``/mcp``.
 
+    ``mcp_server`` lets tests pass a server with extra test-only tools.
     Raises :class:`~app.config.settings.ConfigurationError` when the configuration
     is missing or malformed, so a misconfigured service never starts.
     """
     settings = settings or load_settings()
     configure_logging(settings)
 
-    mcp_server = build_mcp_server()
+    mcp_server = mcp_server or build_mcp_server()
     mcp_app = build_mcp_http_app(mcp_server)
+    verifier = ServiceTokenVerifier(
+        settings.internal_service_secret.get_secret_value(),
+        replay_guard=ReplayGuard(),
+    )
 
     application = FastAPI(
         title="DataMind MCP Server",
@@ -57,12 +67,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             allow_credentials=False,
         )
 
-    # Explicit routes first; the MCP app is mounted last and serves only MCP_PATH.
+    # Explicit routes first. The MCP app is mounted last; every request to
+    # MCP_PATH must carry a valid Host service token (P2-06).
     application.include_router(health_router)
-    application.mount("/", mcp_app)
+    application.mount("/", ServiceTokenGuard(mcp_app, verifier, MCP_PATH))
 
     logger.info(
-        "Configuration loaded: %s; MCP endpoint at %s",
+        "Configuration loaded: %s; MCP endpoint at %s (service token required)",
         settings.safe_summary(),
         MCP_PATH,
     )

@@ -15,6 +15,7 @@ from fastmcp import FastMCP
 from fastmcp.server.http import StarletteWithLifespan
 
 from app import __version__
+from app.mcp.rbac_middleware import RoleGateMiddleware
 
 SERVER_NAME = "DataMind MCP"
 MCP_PATH = "/mcp"
@@ -26,11 +27,16 @@ INSTRUCTIONS = (
 
 
 def build_mcp_server() -> FastMCP:
-    """Create the FastMCP server. No tools or resources are registered yet."""
+    """Create the FastMCP server with the server-side RBAC gate.
+
+    Tools and resources are registered by later tasks.
+    """
     return FastMCP(
         SERVER_NAME,
         instructions=INSTRUCTIONS,
         version=__version__,
+        # Every tools/call re-checks the caller's role (D1, P2-06).
+        middleware=[RoleGateMiddleware()],
         # Never return Python exception text to the client (safe errors, D1).
         mask_error_details=True,
         # Reject arguments that do not match a tool's schema instead of coercing them.
