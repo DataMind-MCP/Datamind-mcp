@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 67 | 306 | **21.9%** |
+| Complete project | 70 | 306 | **22.9%** |
 
-There are 88 tasks: 19 Completed, 0 In Progress, 12 Blocked, 57 Not Started. The completed points are:
+There are 88 tasks: 20 Completed, 0 In Progress, 11 Blocked, 57 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -28,8 +28,8 @@ There are 88 tasks: 19 Completed, 0 In Progress, 12 Blocked, 57 Not Started. The
 |---|---|---|---|
 | P2-02 Contract approval | Project Owner | The approval record in `CONTRACT_DECISIONS.md` D2 is blank: no approval date for contract v1.1.0, D3 to D9 or D10, and no freeze date. Nothing was filled in on the Project Owner's behalf. | The Project Owner records the approval and freeze dates. Until then no contract conformance is claimed. |
 | P3-02 to P3-07, P3-09 to P3-12 | P2-02 (through P3-02) | The data dictionary, schema, generator, validator and repositories implement D5 to D9, which are not approved. | P2-02 is approved; then P3-02 starts. |
-| P2-08 Live Host readiness | P3-01 (local PostgreSQL) | Host in live mode (`DEMO_FALLBACK_MODE=false`): `/api/v1/health/ready` reported `"mcp_server":{"status":"up"}` with Python running and `"mcp_server":{"status":"down", ... "MCP server is unreachable or rejected the Host"}` after it stopped. Overall readiness was HTTP 503 in both runs because the critical `postgres` component was down (PostgreSQL is not available on this workstation). | P3-01 provides PostgreSQL, then readiness is shown as 200 with Python running and 503 after it stops. |
 - 3 for P3-01 (local PostgreSQL 16 and MongoDB environment).
+- 3 for P2-08 (live Host readiness with Python running, stopped and restarted).
 
 ## 2. Verified branch state (after `git fetch origin --prune`, 2026-12-22)
 
@@ -102,6 +102,19 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-23: P2-08 live Host readiness verified with PostgreSQL (Blocked -> Completed)
+
+- Branch/ref: `feat/phase3-data` (local, W-08). No Host code was changed.
+- Set-up: local PostgreSQL from P3-01. `npx prisma migrate deploy` in `host/` applied the two existing Host migrations to `datamind_host`; a second run printed `2 migrations found ... No pending migrations to apply.` The Host ran from `src/server.ts` through `tsx` in live mode (`DEMO_FALLBACK_MODE=false`, MCP URL `http://127.0.0.1:8000/mcp`). The Python service ran under uvicorn (`main:app`) on 127.0.0.1:8000. Redis was not running; it is non-critical.
+- Evidence (`GET http://127.0.0.1:4000/api/v1/health/ready`):
+  1. Host + Python + PostgreSQL: **HTTP 200**, `"status":"ready"`, `postgres` up (critical), `mcp_server` up (critical), `redis` down (non-critical), `"mcpMode":"live"`.
+  2. Python process stopped: **HTTP 503** `SERVICE_UNAVAILABLE`, `"status":"not_ready"`, `postgres` up, `mcp_server` down with `"MCP server is unreachable or rejected the Host"`.
+  3. Python restarted: **HTTP 200** again within 4 seconds, `mcp_server` up, without restarting the Host.
+  - Python logs show authenticated `POST /mcp` 200 and 202 responses for the Host's initialize and ping. None of the generated database passwords appears in the Host or Python logs.
+- Acceptance met: the Host reports `mcp_server` up in live mode with no Host change, readiness is 503 when Python stops, and it recovers when Python returns.
+- Files changed: `TASK_BREAKDOWN.md`, `PROGRESS_LOG.md` (P2-08 blocker row removed).
+- Progress after entry: 70/306 (22.9%).
 
 ### 2026-12-23: P3-01 local PostgreSQL 16 and MongoDB environment (Completed)
 

@@ -59,7 +59,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | P2-05 | FastAPI + FastMCP Streamable HTTP at `/mcp` | 5 | Python | `feat/python-mcp-server` | P2-04, D1 | Completed (local, W-07: 87 pytest incl. 8 live-uvicorn transport tests; Host `contract:verify` PASS `connect`; fastmcp 4.2.7 / mcp 2.3.0 pinned) |
 | P2-06 | Per-request service-token verification and Python RBAC gate | 5 | Python | `feat/python-mcp-server` | P2-05 | Completed (local, W-07: verifier mirrors the Host; 401 guard on /mcp; RBAC gate; Host `contract:verify` PASS auth.no_token, auth.wrong_secret, auth.expired, connect) |
 | P2-07 | Transport, authentication and shared-session identity tests | 3 | Python | `feat/python-mcp-server` | P2-05, P2-06 | Completed (local, W-07: 153 pytest; live tests for bad tokens, replay, shared-session identity, roles, cancellation, shutdown) |
-| P2-08 | Live Host initialize, ping and readiness smoke check | 3 | Integration | `feat/python-mcp-server` | P2-07 | Blocked (depends on P3-01: Host in live mode reported `mcp_server` up with Python running and down after it stopped, but overall `/health/ready` was 503 in both runs because PostgreSQL is unavailable, so the full readiness check is unverified) |
+| P2-08 | Live Host initialize, ping and readiness smoke check | 3 | Integration | `feat/python-mcp-server` | P2-07 | Completed (local, W-08: with PostgreSQL from P3-01, live readiness 200, then 503 after stopping Python (mcp_server down), then 200 after restart; no Host change) |
 | P2-09 | Copy `design-preference/` unchanged from `origin/main` into `develop` through a PR (`main` stays untouched) | 1 | Integration | `docs/design-reference` | P2-03 | Completed (local, W-07: 26 files copied from `origin/main` with identical blobs; main unchanged) |
 
 ### Phase 3: Business data and repositories (12 tasks, 42 points)
@@ -165,16 +165,16 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | Phase | Tasks | Points | Completed points | Progress |
 |---|---:|---:|---:|---:|
 | 1 Existing Host baseline | 11 | 43 | 43 | 100.0% |
-| 2 Contract, branch, transport and auth | 9 | 27 | 21 | 77.8% |
+| 2 Contract, branch, transport and auth | 9 | 27 | 24 | 88.9% |
 | 3 Business data | 12 | 42 | 3 | 7.1% |
 | 4 MCP tools and integration | 9 | 35 | 0 | 0.0% |
 | 5 Churn ML | 10 | 36 | 0 | 0.0% |
 | 6 Host APIs and eight screens | 18 | 68 | 0 | 0.0% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **67** | **21.9%** |
+| **Complete project** | **88** | **306** | **70** | **22.9%** |
 
-Status counts: 19 Completed, 0 In Progress, 12 Blocked, 57 Not Started.
+Status counts: 20 Completed, 0 In Progress, 11 Blocked, 57 Not Started.
 
 ---
 ## 5. Acceptance checks
