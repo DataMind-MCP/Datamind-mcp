@@ -1,8 +1,8 @@
 # DataMind MCP: Task Breakdown
 
-Last updated: 2026-12-22
+Last updated: 2026-12-23
 Status: single source of truth for task status and weights
-Baseline: `origin/develop` at `a3121f4` (PRs #9 to #12 merged)
+Baseline: `origin/develop` at `a3121f4` (PRs #9 to #12 merged); the Phase 2 pull request #13 was merged by the Project Owner (reported as `595d642`, not fetched locally under W-08). Phase 3 works on the local branch `feat/phase3-data`, created from the Phase 2 head `d981059`.
 Decisions referenced: `CONTRACT_DECISIONS.md` (D1 to D10)
 
 ## 1. Rules
@@ -11,11 +11,12 @@ Decisions referenced: `CONTRACT_DECISIONS.md` (D1 to D10)
 - **Weights:** S = 1, M = 3, L = 5. Weights measure relative scope, not hours.
 - **Completion:** a task is `Completed` only when its acceptance check has passed and `PROGRESS_LOG.md` records the evidence (commands and real results). Outside the integration cycle below, the work must also be merged into `develop`. Work that is in progress or failing counts as 0.
 - **Phase 2 cycle (W-07, replaces W-06):** by the Project Owner's direction, each phase is its own development cycle. Phase 2 is built on `feat/python-mcp-server` with local commits per task and ends with one consolidated pull request into `develop`, which the Project Owner reviews and merges. A Phase 2 task counts as `Completed` when its acceptance checks pass locally and it is committed; GitHub Actions CI (Python 3.11) on the Phase 2 pull request re-confirms it, and any failure there reopens the affected tasks. Phase 3 starts only after the Project Owner authorizes it.
+- **GitHub postponed (W-08, 2026-12-23):** by the Project Owner's direction, GitHub integration waits until Phase 6 is complete. Until then the Coding Agent runs no `git fetch`, `pull`, `push`, pull request, merge or other GitHub operation. Each phase is built on a local branch created from the previous phase's head, so completed phases stay available to later ones (`feat/python-mcp-server` at `d981059` -> `feat/phase3-data` -> later phase branches). W-07's phase gates still apply: each phase ends with a report, and the next phase starts only when the Project Owner authorizes it. A task counts as `Completed` when its acceptance checks pass locally and it is committed on the phase branch; CI on the eventual pull request re-confirms it, and any failure there reopens the affected tasks. `main` is never modified.
 - **One project:** all tasks belong to one continuous product roadmap that ends with the AWS deployment. No task is deferred to a later stage.
 - **No double counting:** the existing Host is counted once, in Phase 1 (P1-01 to P1-11). Later tasks only add new behaviour, so they never recount Host features. Documentation counts only through P2-01, and only once it is merged.
 - **Recorded evidence:** "Completed (recorded)" means the work is in `develop` with committed test evidence that was not rerun in this planning session.
 - **Ownership:** one Project Owner (the sole developer) directs and approves all work. The Coding Agent (Kiro) implements, tests, debugs and documents it. The **Area** column (Host, Frontend, Python, Data, ML, Integration) says which part of the repository a task touches. It does not name a person. External supervisor approval applies only where the academic programme requires it.
-- **Branches:** work is done on a feature branch created from the latest `origin/develop` and merged into `develop` through a pull request. For Phase 2 that branch is `feat/python-mcp-server` (W-07). `main` is not touched until the final release task (P8-10).
+- **Branches:** work is done on a feature branch created from the latest `origin/develop` and merged into `develop` through a pull request. For Phase 2 that branch is `feat/python-mcp-server` (W-07). Phase 3 uses the local branch `feat/phase3-data` (W-08). `main` is not touched until the final release task (P8-10).
 
 ## 2. Areas and files
 
@@ -66,17 +67,17 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | ID | Task | Pts | Area | Depends on | Status |
 |---|---|---:|---|---|---|
 | P3-01 | Local PostgreSQL 16 and MongoDB development environment (Compose dev file or documented native setup) | 3 | Integration | P2-03 | Not Started |
-| P3-02 | Data dictionary and generator specification (D5 to D8) | 3 | Data | P2-02 | Not Started |
-| P3-03 | PostgreSQL business migrations and constraints (D7) | 5 | Data | P3-01, P3-02 | Not Started |
-| P3-04 | PostgreSQL roles: owner, loader, scoring, analytics read-only (D9) | 1 | Data | P3-03 | Not Started |
-| P3-05 | Deterministic synthetic generator and PostgreSQL loader (D8) | 5 | Data | P3-02, P3-03 | Not Started |
-| P3-06 | MongoDB validator, indexes, users and event loader (D6, D9) | 5 | Data | P3-01, P3-05 | Not Started |
-| P3-07 | Materialised `customer_metrics`, reset command and cross-database consistency check | 3 | Data | P3-05, P3-06 | Not Started |
+| P3-02 | Data dictionary and generator specification (D5 to D8) | 3 | Data | P2-02 | Blocked (by P2-02: D5 to D8 are still Proposed; the approval table in CONTRACT_DECISIONS.md D2 is blank) |
+| P3-03 | PostgreSQL business migrations and constraints (D7) | 5 | Data | P3-01, P3-02 | Blocked (by P3-02, so by P2-02: the D7 schema is not approved) |
+| P3-04 | PostgreSQL roles: owner, loader, scoring, analytics read-only (D9) | 1 | Data | P3-03 | Blocked (by P3-03, so by P2-02; login roles exist from P3-01 without table privileges) |
+| P3-05 | Deterministic synthetic generator and PostgreSQL loader (D8) | 5 | Data | P3-02, P3-03 | Blocked (by P3-02 and P3-03, so by P2-02: D8 generator rules not approved) |
+| P3-06 | MongoDB validator, indexes, users and event loader (D6, D9) | 5 | Data | P3-01, P3-05 | Blocked (by P3-05, so by P2-02: D6 event schema not approved; users exist from P3-01) |
+| P3-07 | Materialised `customer_metrics`, reset command and cross-database consistency check | 3 | Data | P3-05, P3-06 | Blocked (by P3-05 and P3-06, so by P2-02) |
 | P3-08 | Connection lifecycle, timeouts and dependency health | 3 | Data | P2-04, P3-01 | Not Started |
-| P3-09 | Parameterised customer and metrics repository | 5 | Data | P3-03, P3-04, P3-08 | Not Started |
-| P3-10 | Validated MongoDB activity repository | 3 | Data | P3-06, P3-08 | Not Started |
-| P3-11 | PostgreSQL migration and repository integration tests | 3 | Data | P3-09 | Not Started |
-| P3-12 | MongoDB and cross-database integration tests | 3 | Data | P3-07, P3-10 | Not Started |
+| P3-09 | Parameterised customer and metrics repository | 5 | Data | P3-03, P3-04, P3-08 | Blocked (by P3-03 and P3-04, so by P2-02) |
+| P3-10 | Validated MongoDB activity repository | 3 | Data | P3-06, P3-08 | Blocked (by P3-06, so by P2-02) |
+| P3-11 | PostgreSQL migration and repository integration tests | 3 | Data | P3-09 | Blocked (by P3-09, so by P2-02) |
+| P3-12 | MongoDB and cross-database integration tests | 3 | Data | P3-07, P3-10 | Blocked (by P3-07 and P3-10, so by P2-02) |
 
 ### Phase 4: MCP tools, resources and live Host integration (9 tasks, 35 points)
 
@@ -173,7 +174,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
 | **Complete project** | **88** | **306** | **64** | **20.9%** |
 
-Status counts: 18 Completed, 0 In Progress, 2 Blocked, 68 Not Started.
+Status counts: 18 Completed, 0 In Progress, 12 Blocked, 58 Not Started.
 
 ---
 ## 5. Acceptance checks

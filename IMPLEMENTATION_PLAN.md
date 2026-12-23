@@ -355,10 +355,21 @@ By the Project Owner's direction (2026-12-22), each phase is a separate developm
 - A task counts as `Completed` when its acceptance checks pass locally and it is committed. Python 3.11 runs only in CI, so the Phase 2 pull request's CI run re-confirms it.
 - The next phase starts only after the Project Owner reviews the previous phase and explicitly authorizes it.
 
-### 7.5 Pull-request sequence
+### 7.5 GitHub postponed until Phase 6 is complete (W-08)
+
+By the Project Owner's direction (2026-12-23), GitHub integration is postponed until Phase 6 (frontend) is complete. W-08 changes only when GitHub integration happens; the W-07 phase gates stay.
+
+- No `git fetch`, `pull` or `push`, no pull requests, no merges and no other GitHub operation until Phase 6 is complete.
+- Each phase gets a local branch created from the previous phase's head. Lineage: `feat/python-mcp-server` (`d981059`, Phase 2 head; an ancestor of the reported merge commit `595d642` of PR #13) -> `feat/phase3-data` (Phase 3) -> one local branch per later phase.
+- Each completed task gets a meaningful local commit. `main` and `develop` are never modified locally.
+- Each phase ends with a report to the Project Owner; the next phase starts only when the Project Owner authorizes it.
+- A task counts as `Completed` when its acceptance checks pass locally and it is committed. CI (Python 3.11) runs only when the branches reach GitHub after Phase 6; any failure there reopens the affected tasks.
+- The local `origin/*` refs are stale and are not refreshed. Branch state recorded in `PROGRESS_LOG.md` section 2 dates from 2026-12-22.
+
+### 7.6 Pull-request sequence
 
 1. The consolidated Phase 2 pull request from `feat/python-mcp-server` (includes P2-09, the unchanged copy of `design-preference/` read from `origin/main`).
-2. One consolidated pull request per later phase, each started only after the Project Owner authorizes that phase.
+2. Under W-08, the Phase 3 to 6 branches are pushed and reviewed only after Phase 6 is complete. The Project Owner then chooses one pull request per phase or one for the lineage.
 3. Deployment branches from Phase 8.
 4. **Final production release (P8-10):** only after the whole product is complete and tested, review every commit that is on `main` and not on `develop` (currently `abfb518` and `1922ef6`), then open one PR from `develop` into `main`. The old planning documents on `main` will conflict with the `develop` versions; the `develop` versions win. Nothing is merged into `main` before then.
 ## 8. Progress calculation
@@ -366,7 +377,7 @@ By the Project Owner's direction (2026-12-22), each phase is a separate developm
 - Progress = completed points ÷ total points × 100, over the complete project only.
 - S = 1, M = 3, L = 5. Partial, unmerged or unreviewed work counts as 0.
 - The existing Host is counted once (P1-01 to P1-11). Documentation counts only as P2-01, now merged.
-- **Current: 64 of 306 points = 20.9%** (88 tasks: 18 Completed, 0 In Progress, 2 Blocked, 68 Not Started).
+- **Current: 64 of 306 points = 20.9%** (88 tasks: 18 Completed, 0 In Progress, 12 Blocked, 58 Not Started).
 - Changes in this update (logged in `PROGRESS_LOG.md`):
   - P2-01 Completed: PR #9 is merged (+3).
   - P2-03 Completed: `feat/python-mcp-server` exists on `origin` at `f911736` (+1).

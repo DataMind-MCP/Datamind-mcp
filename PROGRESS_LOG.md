@@ -12,7 +12,7 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 |---|---:|---:|---:|
 | Complete project | 64 | 306 | **20.9%** |
 
-There are 88 tasks: 18 Completed, 0 In Progress, 2 Blocked, 68 Not Started. The completed points are:
+There are 88 tasks: 18 Completed, 0 In Progress, 12 Blocked, 58 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -27,6 +27,7 @@ There are 88 tasks: 18 Completed, 0 In Progress, 2 Blocked, 68 Not Started. The 
 | Task | Owner / dependency | Evidence | Unblocks when |
 |---|---|---|---|
 | P2-02 Contract approval | Project Owner | The approval record in `CONTRACT_DECISIONS.md` D2 is blank: no approval date for contract v1.1.0, D3 to D9 or D10, and no freeze date. Nothing was filled in on the Project Owner's behalf. | The Project Owner records the approval and freeze dates. Until then no contract conformance is claimed. |
+| P3-02 to P3-07, P3-09 to P3-12 | P2-02 (through P3-02) | The data dictionary, schema, generator, validator and repositories implement D5 to D9, which are not approved. | P2-02 is approved; then P3-02 starts. |
 | P2-08 Live Host readiness | P3-01 (local PostgreSQL) | Host in live mode (`DEMO_FALLBACK_MODE=false`): `/api/v1/health/ready` reported `"mcp_server":{"status":"up"}` with Python running and `"mcp_server":{"status":"down", ... "MCP server is unreachable or rejected the Host"}` after it stopped. Overall readiness was HTTP 503 in both runs because the critical `postgres` component was down (PostgreSQL is not available on this workstation). | P3-01 provides PostgreSQL, then readiness is shown as 200 with Python running and 503 after it stops. |
 
 ## 2. Verified branch state (after `git fetch origin --prune`, 2026-12-22)
@@ -62,7 +63,8 @@ All decisions are approved by the Project Owner. The external supervisor is cons
 | W-04 | Feature branches start from the latest `origin/develop`, return by PR, one active branch at a time, never force-pushed | Approved 2026-12-22 |
 | W-05 | `feat/fe-foundation` is reused selectively (P6-08), never merged or edited | Proposed; Project Owner to confirm |
 | W-06 | Phases 2 to 6 are built in one cycle on `feat/python-mcp-server`: local commits per task, occasional backup pushes, one comprehensive PR into `develop` at the Phase 6 milestone after CI; a task is Completed when its checks pass locally and it is committed | Superseded by W-07 (2026-12-22) |
-| W-07 | Each phase is a separate cycle: local commits per task on the phase branch, one consolidated PR into `develop` at the end of the phase, reviewed and merged by the Project Owner; the next phase starts only when the Project Owner authorizes it | Approved 2026-12-22 |
+| W-07 | Each phase is a separate cycle: local commits per task on the phase branch, one consolidated PR into `develop` at the end of the phase, reviewed and merged by the Project Owner; the next phase starts only when the Project Owner authorizes it | Approved 2026-12-22; GitHub timing changed by W-08 |
+| W-08 | GitHub operations (fetch, pull, push, PRs, merges) are postponed until Phase 6 is complete. Local phase branches form a lineage (`feat/python-mcp-server` `d981059` -> `feat/phase3-data` -> ...), with meaningful local commits; each phase ends with a report; W-07 phase gates stay | Approved 2026-12-23 |
 
 Nothing in the contract is signed yet. Approval is recorded only in the D2 table of `CONTRACT_DECISIONS.md`.
 ## 4. Task ID renumbering (2026-12-22)
@@ -99,6 +101,14 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-23: Phase 3 started; GitHub postponed (W-08); Phase 3 tasks blocked by P2-02
+
+- Branch/ref: new local branch `feat/phase3-data`, created from `d981059` (the Phase 2 head on `feat/python-mcp-server`). The Project Owner reports PR #13 merged as `595d642`; that commit is not in the local repository and was not fetched (W-08). `main` and `develop` are unchanged.
+- Workflow: W-08 recorded. No GitHub operation until Phase 6 is complete; local branch lineage and local commits per task; W-07 phase gates stay.
+- Tasks and new status: P3-02, P3-03, P3-04, P3-05, P3-06, P3-07, P3-09, P3-10, P3-11 and P3-12 -> **Blocked**. Each depends on P3-02 directly or through another task, and P3-02 depends on P2-02 (D5 to D9 are still Proposed). Only P3-01 and P3-08 can proceed in this phase. No D5 to D9 approval is claimed.
+- Files changed: `TASK_BREAKDOWN.md`, `IMPLEMENTATION_PLAN.md`, `PROGRESS_LOG.md`.
+- Progress after entry: 64/306 (20.9%), unchanged.
 
 ### 2026-12-23: Phase 2 final close-out: statuses corrected, dependency review
 
