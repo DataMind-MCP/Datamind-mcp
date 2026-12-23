@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 79 | 306 | **25.8%** |
+| Complete project | 84 | 306 | **27.5%** |
 
-There are 88 tasks: 23 Completed, 0 In Progress, 0 Blocked, 65 Not Started. The completed points are:
+There are 88 tasks: 24 Completed, 0 In Progress, 0 Blocked, 64 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -24,6 +24,7 @@ There are 88 tasks: 23 Completed, 0 In Progress, 0 Blocked, 65 Not Started. The 
 - 3 for P3-01 (local PostgreSQL 16 and MongoDB environment).
 - 3 for P2-08 (live Host readiness with Python running, stopped and restarted).
 - 3 for P3-08 (connection lifecycle, timeouts and dependency health).
+- 5 for P3-03 (PostgreSQL business migrations, constraints and Migration_Runner).
 - 3 for P3-02 (data dictionary and dataset specification).
 - 3 for P2-02 (Project Owner approval of D1 to D10 and contract freeze recorded on 2026-12-23).
 
@@ -105,6 +106,31 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: P3-03 PostgreSQL business migrations and Migration_Runner (spec task 5)
+
+- Branch/ref: `feat/phase3-data`, local only (W-08). Authorised by the Project Owner for P3-03 only. No fetch, pull, push or PR; `main` still `1922ef6`. Migration `0002` (P3-04) not created; Req 5.16 stays open until P3-04 supplies and verifies it.
+- Tasks and new status: P3-03 Completed (local, W-08). P3-04 Not Started (P3-03 Completed; starts when the Project Owner authorises it). P3-05 and P3-09 still wait for P3-04.
+- Files added: `server/app/domain/__init__.py`, `constants.py`, `sql_fragments.py`; `server/migrations/postgresql/0001_business_schema.sql`; `server/scripts/__init__.py`, `_cli_core.py`, `_config.py`, `_db.py`, `_report.py`, `migrate.py`; tests `test_migrate_unit.py`, `test_migration_files.py`, `test_scripts_config.py`, `test_scripts_output.py`, `test_sql_fragments.py`, `test_numeric_policy.py`, `test_domain_constants.py`, `tests/integration/__init__.py`, `conftest.py`, `test_it_migrations.py`, `test_it_constraints.py`. Changed: `server/mypy.ini` (`files = app, main.py, tests, scripts`), `server/pytest.ini` (markers `destructive`, `final_gate` only), `TASK_BREAKDOWN.md`, `IMPLEMENTATION_PLAN.md` (progress line), this log. The advisory lock key was already recorded in `docs/data/data-dictionary.md` 4.7 (P3-02); unchanged.
+- Migration versions: `0001_business_schema.sql` (version 1) only. It creates the six tables of the data dictionary 4.1 to 4.6 with named `CHECK` constraints, the five `ON DELETE RESTRICT` foreign keys, the unique `customer_metrics.customer_id`, the composite primary key of `churn_predictions` and the eight named indexes. It holds no grant, no role name and no role setting. `migration_history` is created by the runner bootstrap (data dictionary 4.7).
+- Migration_Runner (`python -m scripts.migrate [--profile dev|test] [--migrations-dir PATH] [--statement-timeout-ms N]`): Owner_Role URL only; session `TIME ZONE 'UTC'`, `search_path = public, pg_catalog` and a bound `statement_timeout` on its own connection; target guard on `current_database()`, login must equal the database owner, refusal when a `users` or `_prisma_migrations` table exists; `pg_try_advisory_lock(0x444D4D4947)` polled every 0.25 s for 10 s, then `another migration is running` (exit 1); idempotent bootstrap; SHA-256 of raw bytes checked for every applied file; missing applied file, lower-numbered pending file, bad name, duplicate number, `\r`, non-UTF-8, empty file and non-transactional statements refused naming the file; each file applied in one transaction with its parameterised history insert; a failure prints only the file and the SQLSTATE class. No down-migration and no rollback command.
+- Evidence (commands and real results):
+  - Quality_Gate from `server/` (one process per tool, real exit codes): `black --check --diff .` exit 0 (`58 files would be left unchanged`); `flake8 .` exit 0; `mypy` exit 0 (`Success: no issues found in 58 source files`, now covering `scripts`); `pytest` exit 0 (`377 passed, 100 skipped`; the 100 skips are the 98 destructive tests without their variables and the 2 opt-in P3-08 health tests).
+  - Destructive tests with the Destructive_Test_Variables loaded from `server/.env.scripts` (`pytest tests/integration`): exit 0, `98 passed`. They cover fresh apply (columns, types, nullability and identity equal the data dictionary 4.1 to 4.7), second run `up to date` with history and schema unchanged, failing file rolled back with no history row (also as the first file), checksum tamper, missing applied file, lower-numbered file, misnamed and duplicate files, `CREATE INDEX CONCURRENTLY`, `VACUUM`, `CREATE DATABASE`, `ALTER SYSTEM` refused before any pending file, `users` and `_prisma_migrations` refusal, allowlist refusal, dev profile pointed at the test database refused, a second runner process exiting 1 with `another migration is running` after the 10 s wait while another session held the lock, `pg_db_role_setting` unchanged, catalog EQUALS `EXPECTED_BUSINESS_OBJECTS` (tables, sequence, indexes, constraints; no function, type or extra schema; all owned by `datamind_test_owner`), 70 violating inserts (each enum, format, range and rule `CHECK`, primary and unique keys, every foreign key including `transactions.subscription_id`, `NOT NULL`, identity `GENERATED ALWAYS`) each refused with the expected SQLSTATE and constraint name and the row count unchanged, `ON DELETE RESTRICT` refusals, exact `numeric` money and UTC millisecond `timestamptz(3)`. Every case runs inside a rolled-back transaction. End state: `datamind_business_test` migrated with the canonical `0001`.
+  - Development database: `python -m scripts.migrate --profile dev` exit 0 `applied: 0001_business_schema.sql`; second run exit 0 `up to date`.
+  - `powershell -ExecutionPolicy Bypass -File scripts\dev-db\status.ps1 -Verify`: `verify: 30 passed, 0 failed`, including `PASS datamind_business holds only expected objects (strict allowlist)` and `PASS datamind_business_test holds only expected objects (strict allowlist)`.
+  - Host database: the read-only superuser fingerprint of `datamind_host` (5 tables, 43 columns, 9 constraints, 20 indexes, 2 Prisma migrations, 0 rows in the four application tables) is `7b0bf736...91441` before and after P3-03, identical. `git status` shows no change under `host/`.
+  - Security: a manual run with a wrong password and a marker string exits 2 with `error: migrate: business database: authentication` only (marker, URL and traceback absent); the same is asserted by `test_scripts_output.py` in a subprocess against the local server. `0001` contains no role name, credential or `GRANT` (unit test). `git diff --exit-code -- docs/contracts/mcp-tool-contract.json` exit 0.
+- Decisions and deviations (recorded for review):
+  - Task 5.9 planned a read-only migrate connection to `datamind_host`. To keep the migration tooling away from the Host database entirely, the refusal is proven instead by unit tests, by real runs on `datamind_business_test` after a test creates `users` or `_prisma_migrations` there (dropped afterwards), and by the unchanged Host fingerprint above.
+  - The runner validates all files (names, numbers, CR, UTF-8, empty, non-transactional scan) before connecting, and scans every file rather than only pending ones. This is stricter than the order of design 6.1, which bootstraps first.
+  - Additions to the design: the login must be the database owner; the Host-table refusal also covers partitioned tables (`relkind` `p`); the scanner also refuses `END`, `ABORT` and `REINDEX DATABASE/SYSTEM`; empty and non-UTF-8 files are refused.
+  - Messages carry the command prefix: `error: migrate: business database: connection` and `error: migrate: migration <file>: sqlstate class <cc>` (design 6.1 shows them without `migrate:`).
+  - `ACTIVE_ON_DATE_SQL` uses the placeholder `%(day)s` and alias `s` (data dictionary 7.1; tasks.md wrote `%(d)s`). The id-order fragments use `::numeric` as the data dictionary section 3 states.
+  - PostgreSQL 16 reports an `ON DELETE RESTRICT` refusal with SQLSTATE `23503`; the RESTRICT action itself is checked in the catalog (`confdeltype = 'r'` on all five foreign keys).
+- Issues: during development one failing integration run printed the `Targets` fixture, including the `datamind_test_loader` URL with its password, into a local pytest report. The report file was deleted, the fixture now hides the URL and the environment from `repr` (asserted by a test), and the local test wrapper masks every known password. The value was not committed. Rotating the test-set passwords is recommended and needs the Project Owner's authorisation.
+- Remaining risks: Req 5.16 open until P3-04 (`0002`); `template1` default PUBLIC `CONNECT` (kept by decision); Python 3.11 verification pending (not installed).
+- Progress after entry: complete project 27.5% (84/306 points).
 
 ### 2026-12-24: Checkpoint A (spec task 4) passed: provisioning ready
 
