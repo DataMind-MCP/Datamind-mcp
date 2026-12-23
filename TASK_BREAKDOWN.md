@@ -66,7 +66,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 
 | ID | Task | Pts | Area | Depends on | Status |
 |---|---|---:|---|---|---|
-| P3-01 | Local PostgreSQL 16 and MongoDB development environment (Compose dev file or documented native setup) | 3 | Integration | P2-03 | Not Started |
+| P3-01 | Local PostgreSQL 16 and MongoDB development environment (Compose dev file or documented native setup) | 3 | Integration | P2-03 | Completed (local, W-08: native PostgreSQL 16.16 and MongoDB 8.0.40 via scripts/dev-db; start, connect, verify 15/15 and clean shutdown shown; no committed secrets) |
 | P3-02 | Data dictionary and generator specification (D5 to D8) | 3 | Data | P2-02 | Blocked (by P2-02: D5 to D8 are still Proposed; the approval table in CONTRACT_DECISIONS.md D2 is blank) |
 | P3-03 | PostgreSQL business migrations and constraints (D7) | 5 | Data | P3-01, P3-02 | Blocked (by P3-02, so by P2-02: the D7 schema is not approved) |
 | P3-04 | PostgreSQL roles: owner, loader, scoring, analytics read-only (D9) | 1 | Data | P3-03 | Blocked (by P3-03, so by P2-02; login roles exist from P3-01 without table privileges) |
@@ -166,15 +166,15 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 |---|---:|---:|---:|---:|
 | 1 Existing Host baseline | 11 | 43 | 43 | 100.0% |
 | 2 Contract, branch, transport and auth | 9 | 27 | 21 | 77.8% |
-| 3 Business data | 12 | 42 | 0 | 0.0% |
+| 3 Business data | 12 | 42 | 3 | 7.1% |
 | 4 MCP tools and integration | 9 | 35 | 0 | 0.0% |
 | 5 Churn ML | 10 | 36 | 0 | 0.0% |
 | 6 Host APIs and eight screens | 18 | 68 | 0 | 0.0% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **64** | **20.9%** |
+| **Complete project** | **88** | **306** | **67** | **21.9%** |
 
-Status counts: 18 Completed, 0 In Progress, 12 Blocked, 58 Not Started.
+Status counts: 19 Completed, 0 In Progress, 12 Blocked, 57 Not Started.
 
 ---
 ## 5. Acceptance checks

@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 64 | 306 | **20.9%** |
+| Complete project | 67 | 306 | **21.9%** |
 
-There are 88 tasks: 18 Completed, 0 In Progress, 12 Blocked, 58 Not Started. The completed points are:
+There are 88 tasks: 19 Completed, 0 In Progress, 12 Blocked, 57 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -29,6 +29,7 @@ There are 88 tasks: 18 Completed, 0 In Progress, 12 Blocked, 58 Not Started. The
 | P2-02 Contract approval | Project Owner | The approval record in `CONTRACT_DECISIONS.md` D2 is blank: no approval date for contract v1.1.0, D3 to D9 or D10, and no freeze date. Nothing was filled in on the Project Owner's behalf. | The Project Owner records the approval and freeze dates. Until then no contract conformance is claimed. |
 | P3-02 to P3-07, P3-09 to P3-12 | P2-02 (through P3-02) | The data dictionary, schema, generator, validator and repositories implement D5 to D9, which are not approved. | P2-02 is approved; then P3-02 starts. |
 | P2-08 Live Host readiness | P3-01 (local PostgreSQL) | Host in live mode (`DEMO_FALLBACK_MODE=false`): `/api/v1/health/ready` reported `"mcp_server":{"status":"up"}` with Python running and `"mcp_server":{"status":"down", ... "MCP server is unreachable or rejected the Host"}` after it stopped. Overall readiness was HTTP 503 in both runs because the critical `postgres` component was down (PostgreSQL is not available on this workstation). | P3-01 provides PostgreSQL, then readiness is shown as 200 with Python running and 503 after it stops. |
+- 3 for P3-01 (local PostgreSQL 16 and MongoDB environment).
 
 ## 2. Verified branch state (after `git fetch origin --prune`, 2026-12-22)
 
@@ -101,6 +102,25 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-23: P3-01 local PostgreSQL 16 and MongoDB environment (Completed)
+
+- Branch/ref: `feat/phase3-data` (local, W-08).
+- Approach: native Windows processes from the portable archives already in `E:\MCP-FYP\.devtools` (not downloaded again). No Docker, WSL or Windows service. Scripts in `scripts/dev-db/` (`init.ps1`, `start.ps1`, `stop.ps1`, `status.ps1`, shared `common.ps1`, and `provision.py`); guide in `docs/data/local-setup.md`.
+- Integrity: `postgres --version` -> `postgres (PostgreSQL) 16.16`; `mongod --version` -> `db version v8.0.40`. `postgres.exe`, `pg_ctl.exe` and `initdb.exe` have a Valid Authenticode signature (EnterpriseDB Corporation, DigiCert issuer). EDB publishes no archive checksum; the archive SHA-256 `5c0d06f3...c57a9f` is recorded. The MongoDB archive SHA-256 `24f564e8...9b2720` matches the published `.sha256` file; `mongod.exe` itself is unsigned.
+- Set-up: `initdb` with SCRAM-SHA-256 and UTF-8; `listen_addresses = 'localhost'` (listeners `127.0.0.1:5432` and `::1:5432`); MongoDB `bindIp 127.0.0.1`, `authorization: enabled` (listener `127.0.0.1:27017`). Data, logs and passwords are in `.devtools\data`, `.devtools\logs` and `.devtools\secrets` outside the repository; the secrets folder is restricted to the current Windows user.
+- Created (D9 layout, logins and empty databases only): PostgreSQL roles `datamind_host`, `datamind_owner`, `datamind_loader`, `datamind_scoring`, `datamind_analytics_ro` (no superuser, createdb, createrole, replication or bypassrls); databases `datamind_host` (owner `datamind_host`) and `datamind_business` (owner `datamind_owner`); PUBLIC cannot connect to either or to `postgres`. MongoDB users `datamind_admin` (root, scripts only), `activity_loader` (`readWrite`) and `activity_reader` (`read`) on `datamind_activity`. No schema, table, collection, validator, index or data was created (those wait for P2-02 through P3-02 to P3-06). Host `DATABASE_URL` now uses a generated password instead of the earlier fixed one.
+- Drivers (D10), pinned in `server/requirements.txt` and resolved with `pip --uploaded-prior-to 2026-12-09T00:00:00Z`: `psycopg[binary]==3.3.10` and `psycopg-pool==3.3.4` (uploaded 2026-12-08, 14 days), `pymongo==4.20.2` (2026-11-25, 27 days); dependencies `dnspython 2.9.2` (48 days) and `tzdata 2026.6` (55 days). PyPI lists no vulnerabilities for any of them.
+- Evidence:
+  - `init.ps1` (first run): cluster created, both servers started, roles, users and env files written, `verify: 15 passed, 0 failed`.
+  - `stop.ps1`: exit 0; MongoDB log `"Shutting down","attr":{"exitCode":0}`; PostgreSQL log `checkpoint starting: shutdown immediate` then `database system is shut down`; afterwards no listeners on 5432 or 27017 and no `postgres` or `mongod` process.
+  - `start.ps1`: exit 0, both started. `init.ps1` again: `secrets: 0 generated, 9 kept`, existing cluster and config kept, `verify: 15 passed, 0 failed` (idempotent).
+  - `status.ps1 -Verify`: `127.0.0.1:5432 - accepting connections`; `postgresql: ok (PostgreSQL 16.16)`; `mongodb: ok (MongoDB 8.0.40; 0 collections)`; 15 PASS (loopback only, SCRAM only, no admin attributes, PUBLIC cannot connect, per-database role isolation, `datamind_analytics_ro` refused by `datamind_host`, empty business database, MongoDB auth enforced, anonymous refused, `activity_reader` cannot write, no collections).
+  - Secret scan: none of the generated passwords appears in the 253 committable files or in `initdb.log`, `postgresql.log` or `mongod.log`. `host/.env` and `server/.env` are git-ignored (`.gitignore:8`).
+  - Server gate after installing the drivers: `black --check .` 34 unchanged; `flake8` exit 0; `mypy` strict no issues in 34 files; `pytest` 153 passed. `provision.py`: black, flake8 and `mypy --strict` clean.
+- Files changed: `scripts/dev-db/*`, `docs/data/local-setup.md`, `server/requirements.txt`, `server/.env.example`, `IMPLEMENTATION_PLAN.md` (R18 resolved), `TASK_BREAKDOWN.md`, `PROGRESS_LOG.md`.
+- Boundary note: creating the logins in P3-01 follows the instruction to provision separate credentials per the architecture. Table privileges (P3-04) and the MongoDB validator and indexes (P3-06) are untouched.
+- Progress after entry: 67/306 (21.9%).
 
 ### 2026-12-23: Phase 3 started; GitHub postponed (W-08); Phase 3 tasks blocked by P2-02
 

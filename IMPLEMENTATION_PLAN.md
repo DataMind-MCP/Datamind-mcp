@@ -167,7 +167,7 @@ A dependent phase starts only after its prerequisites pass their acceptance chec
 ### Phase 3: Business data and repositories (P3-01 to P3-12)
 
 - **Objective:** reproducible, consistent business data with least-privilege read access.
-- **Prerequisites:** Phase 2 settings; D5 to D9 approved; a local PostgreSQL 16 and MongoDB (P3-01). `docker`, `psql` and `mongod` are not on PATH on this workstation.
+- **Prerequisites:** Phase 2 settings; D5 to D9 approved; a local PostgreSQL 16 and MongoDB (P3-01, native set-up in `docs/data/local-setup.md`; no Docker or WSL).
 - **Steps:**
   1. Set up the local databases.
   2. Write the data dictionary and generator specification.
@@ -377,7 +377,7 @@ By the Project Owner's direction (2026-12-23), GitHub integration is postponed u
 - Progress = completed points ÷ total points × 100, over the complete project only.
 - S = 1, M = 3, L = 5. Partial, unmerged or unreviewed work counts as 0.
 - The existing Host is counted once (P1-01 to P1-11). Documentation counts only as P2-01, now merged.
-- **Current: 64 of 306 points = 20.9%** (88 tasks: 18 Completed, 0 In Progress, 12 Blocked, 58 Not Started).
+- **Current: 67 of 306 points = 21.9%** (88 tasks: 19 Completed, 0 In Progress, 12 Blocked, 57 Not Started).
 - Changes in this update (logged in `PROGRESS_LOG.md`):
   - P2-01 Completed: PR #9 is merged (+3).
   - P2-03 Completed: `feat/python-mcp-server` exists on `origin` at `f911736` (+1).
@@ -394,7 +394,7 @@ By the Project Owner's direction (2026-12-23), GitHub integration is postponed u
 | `design-preference/` exists only on `main` | Frontend work on `develop` cannot see the Stitch reference | P2-09 copies it unchanged into `develop` through a PR |
 | `feat/fe-foundation` unmerged; tokens differ from Stitch; fonts and Tailwind CDN in the Stitch HTML conflict with its strict CSP | Rework | Section 1.5: selective reuse in P6-08; self-hosted fonts and local Tailwind in P6-09 |
 | Python 3.11 is not installed locally (3.12, 3.14 and 3.15 are) while CI uses 3.11 | Dependency and CI mismatch | Install 3.11, or change the CI version in a separate, reviewed PR |
-| Docker, `psql` and `mongod` are not on PATH (R18) | Phase 3 cannot start | P3-01 decides between Compose and native setup |
+| Docker, `psql` and `mongod` are not on PATH (R18) | Phase 3 cannot start | Resolved in P3-01 (2026-12-23): native PostgreSQL 16.16 and MongoDB 8.0.40 from portable archives, started by `scripts/dev-db/*.ps1`; see `docs/data/local-setup.md` |
 | FastMCP pin (R12) | Transport API mismatch or missed security fixes | Resolved in P2-05 (`fastmcp 4.2.7`, `mcp 2.3.0`). Reviewed 2026-12-23: newer releases are under 14 days old and their fixes do not touch features in use. Re-review at the start of Phase 4 |
 | Old dev-tool pins with advisories (`black 25.1.0`, `pytest 8.3.5`) | Local-only risk; not shipped at runtime | Project Owner to decide on upgrading to fixed versions (black >= 26.10.1, pytest >= 9.0.3) once they pass the 14-day policy; add a lock file for transitive pins |
 | Synthetic-data limits (R1) | Metrics do not reflect real performance | D8 controls; always stated in reports |
