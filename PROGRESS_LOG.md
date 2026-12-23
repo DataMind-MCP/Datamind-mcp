@@ -104,6 +104,20 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 
 ## 6. Entries
 
+### 2026-12-23: Phase 3 close-out (W-08 report)
+
+- Branch/ref: `feat/phase3-data`, local only, 5 commits on `d981059`. `main` is still `1922ef6`; no local `develop` branch exists; nothing was pushed, pulled or merged.
+- Base check: the reported PR #13 merge `595d642` (parents `a3121f4` and `d981059`) has the same tree as `d981059` (`0ac01745`), so Phase 3 is built on exactly the merged Phase 2.
+- **Fetch finding:** `origin/develop` moved to `595d642` through a background `fetch: fast-forward` at 10:40:48 (+05:00), and `.git/FETCH_HEAD` was rewritten again at 11:33. The Coding Agent ran no fetch. The IDE user setting `git.autofetch` is `true`, so the editor fetches on its own. This conflicts with W-08. The setting was left unchanged because it is user configuration; the Project Owner may turn it off.
+- Phase 3 tasks: P3-01 and P3-08 Completed (6 of 42 points). P3-02 to P3-07 and P3-09 to P3-12 Blocked by P2-02 (36 points). None In Progress. P2-08 (Phase 2) was also completed in this phase, using the P3-01 databases.
+- End-of-phase review:
+  - Tests: `pytest` 170 passed, 2 skipped (opt-in database tests); with the local databases enabled, the database integration tests pass. `black`, `flake8` and strict `mypy` are clean. `scripts/dev-db/status.ps1 -Verify`: 15 passed, 0 failed.
+  - Credentials: generated 48-character hex passwords; stored only in `.devtools\secrets\dev-db.env` (current Windows user only) and the git-ignored `host/.env` and `server/.env`. A scan of the full branch diff (`git log -p d981059..HEAD`) and of all 256 committable files found no password. The earlier fixed Host password is no longer used.
+  - Permissions: application roles have no administrative attributes; PUBLIC cannot connect; each database admits only its own roles; the runtime PostgreSQL login is read-only by session default and gets no table privileges until P3-04; the MongoDB reader cannot write.
+  - Validators and consistency: none exist yet. They belong to P3-06 and P3-07, which are blocked. The business stores are verified empty (no schemas, tables or collections).
+- Next: Phase 3 cannot finish until the Project Owner records P2-02. After that, P3-02 to P3-07 and P3-09 to P3-12 continue on `feat/phase3-data`. Phase 4 does not start without authorization.
+- Progress after entry: 73/306 (23.9%).
+
 ### 2026-12-23: P3-08 connection lifecycle, timeouts and dependency health (Completed)
 
 - Branch/ref: `feat/phase3-data` (local, W-08).
