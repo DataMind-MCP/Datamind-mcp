@@ -125,15 +125,15 @@ Working rules that apply to every task:
     - Commit "Commit locally on feat/phase3-data (no push, W-08)": stage the four files by name, commit with `P3-02: ...` in the message, then a follow-up commit that adds this commit's SHA to the log entry and ticks the boxes in this file. No push.
     - _Requirements: 3.8, 19.1, 19.2, 20.5, 20.6, 20.8_
 
-- [ ] 3. Provisioning extension and credential separation (extends P3-01, no new task id, no weight change)
-  - [ ] 3.1 Objective, scope, dependencies and integration reason (written first)
+- [x] 3. Provisioning extension and credential separation (extends P3-01, no new task id, no weight change)
+  - [x] 3.1 Objective, scope, dependencies and integration reason (written first)
     - Objective: extend `scripts/dev-db/provision.py` (and `.ps1` comments only) so that the MongoDB DDL user, the dedicated test databases and the Test_Role_Set, role-level settings and the git-ignored script credentials file exist before migration 0002 names all eight PostgreSQL logins. P3-01 stays Completed and its TASK_BREAKDOWN evidence text is not edited. The new evidence goes to `PROGRESS_LOG.md` only.
     - Depends on: P3-01 (Completed), P2-02 (Completed). Needed by: P3-03, P3-04, P3-06 and the test harness.
     - Before any edit, write the integration reason in `PROGRESS_LOG.md`: verify checks 8 and 15 ("no tables yet", "no collections yet") cannot stay true after P3-03 and P3-05; P3-06 needs `activity_owner`; P3-04 needs role settings; Requirements 21 and 25 need test databases with their own roles; script URLs leave `server/.env`; idempotence needs "do not reset a password that already works".
     - Record a baseline before editing: `py -0p`, `powershell -ExecutionPolicy Bypass -File scripts\dev-db\status.ps1 -Verify` (15 checks), and a SHA-256 of `server/.env`, `host/.env` and the devtools secrets file (hashes only, never contents).
     - **Answered by the Project Owner (2026-12-23):** no cluster-wide PUBLIC `CONNECT` change. Do not revoke on `template1`; leave the P3-01 revoke on `postgres` as it is. Isolate with per-database permissions, explicit allowlists and test-target guards, and document that test logins can still open a session on `template1`.
     - _Requirements: 20.7, 21.1, 3.9_
-  - [ ] 3.2 Extend `provision.py`: secrets, roles, databases, role settings
+  - [x] 3.2 Extend `provision.py`: secrets, roles, databases, role settings
     - `SECRET_KEYS`: add `MONGO_OWNER_PASSWORD`, `PG_TEST_OWNER_PASSWORD`, `PG_TEST_LOADER_PASSWORD`, `PG_TEST_SCORING_PASSWORD`, `PG_TEST_ANALYTICS_PASSWORD`, `MONGO_TEST_OWNER_PASSWORD`, `MONGO_TEST_LOADER_PASSWORD`, `MONGO_TEST_READER_PASSWORD`. Every test secret is generated independently. `ensure_secrets` keeps unknown lines below the `# ---- derived` marker.
     - `PG_ROLES`: add `datamind_test_owner`, `datamind_test_loader`, `datamind_test_scoring`, `datamind_test_analytics_ro` with `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`. Development roles unchanged.
     - `PG_DATABASES`: add `datamind_business_test` owned by `datamind_test_owner`, `CONNECT` for the four test roles only, revoked from PUBLIC and from every development role. Revoke `CONNECT` on `datamind_business_test` from the development roles explicitly. Per the Project Owner's answer in 3.1, no revoke on `template1` is added and the P3-01 revoke on `postgres` stays as it is. The superuser and the Host login (explicit `CONNECT` on `datamind_host`) stay unaffected.
@@ -144,7 +144,7 @@ Working rules that apply to every task:
     - `ping`: also connects as each development role to `datamind_business`, each test role to `datamind_business_test`, each development Mongo user to `datamind_activity`, each test user to `datamind_activity_test`. It prints no values.
     - The Provisioning_Administrator is used for nothing new except the role settings.
     - _Requirements: 21.2, 21.3, 21.7, 21.8, 6.5, 6.16, 6.17, 9.8_
-  - [ ] 3.3 Credential files, `.gitignore`, examples
+  - [x] 3.3 Credential files, `.gitignore`, examples
     - `write_env`: `server/.env` keeps `BUSINESS_DB_URL`, `MONGODB_URI`, `MONGODB_DB` only. `BUSINESS_DB_LOADER_URL`, `BUSINESS_DB_SCORING_URL` and `MONGODB_LOADER_URI` are removed with a new `remove` argument of `update_env_file`. `host/.env` keeps `DATABASE_URL` only.
     - `server/.env.scripts` is created from an in-code template or updated in place (user lines kept). It holds `BUSINESS_DB_OWNER_URL`, `BUSINESS_DB_LOADER_URL`, `BUSINESS_DB_SCORING_URL`, `MONGODB_OWNER_URI`, `MONGODB_LOADER_URI` and the Destructive_Test_Variables, which carry Test_Role_Set credentials only, including `DATAMIND_DESTRUCTIVE_TEST_TARGETS=datamind_business_test,datamind_activity_test`. The devtools secrets file gets the same names in its derived section.
     - `update_env_file` computes the new text first, writes only when it differs, calls `assert_git_ignored` for each path before writing, and writes atomically with `os.replace`. Nothing prints a URL. The print line lists variable names only.
@@ -152,37 +152,37 @@ Working rules that apply to every task:
     - Create the committed placeholder `server/.env.scripts.example` with every variable name of design 5.1 and `<placeholder>` values that differ from every real value. Update `server/.env.example` (script URL comments removed, pointer to `.env.scripts.example`).
     - The runtime `Settings` class is not changed and never opens `server/.env.scripts`.
     - _Requirements: 21.4, 21.5, 18.1, 18.2, 18.6, 7.20_
-  - [ ] 3.4 Extended verify checks (count as printed; 30 on 2026-12-23)
+  - [x] 3.4 Extended verify checks (count as printed; 30 on 2026-12-23)
     - Keep the 15 existing checks. Replace check 8 ("`datamind_business` has no schemas or tables yet") and check 15 ("`datamind_activity` has no collections yet") with strict allowlists. Business databases (`datamind_business` and `datamind_business_test`, each separately): only schema `public` and, inside it, only the six Business_Tables, `migration_history`, `customer_metrics_id_seq`, and the indexes and constraints in the constant `EXPECTED_BUSINESS_OBJECTS`, all owned by that database's Owner_Role. An unexpected table, view, materialised view, function, sequence, type or schema fails. A subset (including an empty database) passes. Activity databases (each separately): only the collection `activity_events`; an unexpected collection fails; an absent database passes.
     - Add the 10 new checks of design 4.5: role settings in `pg_db_role_setting`; real sessions as each analytics role show read-only on, 5 s timeout and the pinned `search_path` (and each Owner_Role shows no read-only default and timeout 0); every MongoDB application user holds exactly one role on its own database; no application role is a superuser (now over the test roles too); the test databases exist, `datamind_business_test` owned by `datamind_test_owner` and closed to PUBLIC; `server/.env` and `host/.env` hold none of the script or destructive variable names; no tracked file contains any secret value (counts printed only); `server/.env.scripts` is git-ignored; PostgreSQL role-set isolation by `has_database_privilege` over every `datallowconn` database; MongoDB role-set isolation by `usersInfo`.
     - Every check prints PASS or FAIL and a name, never a value. A failed step exits non-zero with a message naming the step.
     - `.ps1` files: change comments only ("creates login roles, users and empty databases only" becomes accurate for the P3-01 part, and a line points to `migrate`). `start.ps1` and `stop.ps1` are untouched.
     - _Requirements: 21.6, 21.8, 21.10, 21.11, 6.17_
-  - [ ] 3.5 Unit tests (no database where feasible)
+  - [x] 3.5 Unit tests (no database where feasible)
     - `tests/test_provision_helpers.py`: loads `scripts/dev-db/provision.py` with `importlib`. Tests `update_env_file` (remove, create, idempotent second run writes nothing), URL builders (output never printed), role-setting comparison on fakes (no statement when equal), password-change rule on fakes, and the allowlist logic with fake catalogs: an extra table, view, materialised view, function, sequence, type, schema or collection fails; a subset passes.
     - `tests/test_settings_script_vars.py`: builds `Settings` with every script variable present in the environment and asserts that `safe_summary()` and `secret_values()` are unchanged, and a second test searches `app/` for the string `.env.scripts` and expects no hit.
     - The test that `EXPECTED_BUSINESS_OBJECTS` equals the names parsed from `0001_business_schema.sql` is added in task 5, when that file exists.
     - _Requirements: 20.1, 21.7, 21.10, 18.2_
-  - [ ] 3.6 Live verification on the local servers
+  - [x] 3.6 Live verification on the local servers
     - Run `powershell -ExecutionPolicy Bypass -File scripts\dev-db\init.ps1` twice. Record the `state-digest` output and the SHA-256 of each env file before and after. Second run must change nothing (equal digests, equal file hashes) and exit 0.
     - Run `powershell -ExecutionPolicy Bypass -File scripts\dev-db\status.ps1 -Verify`. Every check must PASS. Record the real check count printed (2026-12-23: 30) and the exit status.
     - With the server running as in P3-08, run `GET http://127.0.0.1:8000/health/ready` and record status 200. Re-run the existing P3-08 tests (`pytest tests/test_connections.py`).
     - `git check-ignore server/.env.scripts` reports the path as ignored. `git check-ignore -v server/.env.scripts.example` reports no match. `git check-ignore server/data/generated/x` reports the path as ignored.
     - _Requirements: 20.7, 21.5, 21.7, 21.9, 21.10, 7.20_
-  - [ ] 3.7 Security checks
+  - [x] 3.7 Security checks
     - Secret scan of every committable file and of the captured logs: search for each secret value (development and test) as a substring, in memory or with the provisioning verify check 7. Record counts only, never a value.
     - Confirm that no command printed a password, a full connection URL or a secret on success or failure, including a deliberately failed step.
     - Confirm least privilege: the Provisioning_Administrator is used only for the existing P3-01 steps and the role settings, and every new role and user holds exactly the roles of the design. No Development_Role_Set login has `CONNECT` on `datamind_business_test`, and no test login has `CONNECT` on `datamind_business`, `datamind_host` or `postgres`. `template1` keeps its default PUBLIC `CONNECT` (no cluster-wide change, Project Owner decision 2026-12-23); it is reported as a note, and isolation from it is not claimed.
     - _Requirements: 18.1, 18.4, 18.5, 21.2, 21.6, 21.8_
-  - [ ] 3.8 Quality_Gate and acceptance
+  - [x] 3.8 Quality_Gate and acceptance
     - From `server/`: `black --check --diff .`, `flake8 .`, `mypy`, `pytest`. All exit 0. Record each exit status and the printed summary line.
     - Acceptance: criteria 21.1 to 21.11 pass as shown by 3.5 to 3.7. Resolved (2026-12-23): `docs/data/local-setup.md` states the count printed by `status.ps1 -Verify` and the latest value.
     - _Requirements: 20.1, 20.2, 20.3, 20.4, 21.10_
-  - [ ] 3.9 Documentation and progress updates
+  - [x] 3.9 Documentation and progress updates
     - `docs/data/local-setup.md`: new users and databases, the credential split, the changed meaning of the two verify checks, the check count as agreed in 3.8, new commands (`state-digest`), the `server/.env.scripts` file and the corrected statements ("empty databases only", script URLs in `server/.env`).
     - `PROGRESS_LOG.md`: the integration reason, baseline and final digests, env-file hashes (hashes only), each command with exit status and real output lines, the Project Owner's answers. `TASK_BREAKDOWN.md`: no status change (P3-01 stays Completed with its evidence text unchanged).
     - _Requirements: 20.5, 20.6, 21.1, 21.10, 3.9_
-  - [ ] 3.10 Commit locally on feat/phase3-data (no push, W-08)
+  - [x] 3.10 Commit locally on feat/phase3-data (no push, W-08)
     - Stage by name: `scripts/dev-db/provision.py`, changed `.ps1` files, `.gitignore`, `server/.env.scripts.example`, `server/.env.example`, the new tests, `docs/data/local-setup.md`, `PROGRESS_LOG.md`. Check that `server/.env`, `server/.env.scripts` and the devtools file are not staged. Message names "P3-01 extension". Then the follow-up commit with the SHA. No push.
     - _Requirements: 19.1, 19.2, 19.4, 18.7_
 
