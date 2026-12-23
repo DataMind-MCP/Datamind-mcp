@@ -366,7 +366,7 @@ By the Project Owner's direction (2026-12-22), each phase is a separate developm
 - Progress = completed points ÷ total points × 100, over the complete project only.
 - S = 1, M = 3, L = 5. Partial, unmerged or unreviewed work counts as 0.
 - The existing Host is counted once (P1-01 to P1-11). Documentation counts only as P2-01, now merged.
-- **Current: 64 of 306 points = 20.9%** (88 tasks: 18 Completed, 1 In Progress, 0 Blocked, 69 Not Started).
+- **Current: 64 of 306 points = 20.9%** (88 tasks: 18 Completed, 0 In Progress, 2 Blocked, 68 Not Started).
 - Changes in this update (logged in `PROGRESS_LOG.md`):
   - P2-01 Completed: PR #9 is merged (+3).
   - P2-03 Completed: `feat/python-mcp-server` exists on `origin` at `f911736` (+1).
@@ -384,7 +384,8 @@ By the Project Owner's direction (2026-12-22), each phase is a separate developm
 | `feat/fe-foundation` unmerged; tokens differ from Stitch; fonts and Tailwind CDN in the Stitch HTML conflict with its strict CSP | Rework | Section 1.5: selective reuse in P6-08; self-hosted fonts and local Tailwind in P6-09 |
 | Python 3.11 is not installed locally (3.12, 3.14 and 3.15 are) while CI uses 3.11 | Dependency and CI mismatch | Install 3.11, or change the CI version in a separate, reviewed PR |
 | Docker, `psql` and `mongod` are not on PATH (R18) | Phase 3 cannot start | P3-01 decides between Compose and native setup |
-| `fastmcp==2.3.4` pin may be outdated (R12) | Transport API mismatch | Verify against official docs in P2-05; pin the tested version |
+| FastMCP pin (R12) | Transport API mismatch or missed security fixes | Resolved in P2-05 (`fastmcp 4.2.7`, `mcp 2.3.0`). Reviewed 2026-12-23: newer releases are under 14 days old and their fixes do not touch features in use. Re-review at the start of Phase 4 |
+| Old dev-tool pins with advisories (`black 25.1.0`, `pytest 8.3.5`) | Local-only risk; not shipped at runtime | Project Owner to decide on upgrading to fixed versions (black >= 26.10.1, pytest >= 9.0.3) once they pass the 14-day policy; add a lock file for transitive pins |
 | Synthetic-data limits (R1) | Metrics do not reflect real performance | D8 controls; always stated in reports |
 | Figure check is context-blind (R21) | `[unverified]` markers must stay visible | The UI keeps the marker; never claimed as proof |
 | Prisma advisory (R22), per-process limits (R23), refresh shares the login rate bucket (frontend O1) | Host hardening items | Tracked; change the Host only through a justified feature branch |

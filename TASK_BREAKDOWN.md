@@ -52,13 +52,13 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | ID | Task | Pts | Area | Branch | Depends on | Status |
 |---|---|---:|---|---|---|---|
 | P2-01 | Reconciled planning documents and `CONTRACT_DECISIONS.md` merged into `develop` | 3 | Integration | PR #9 (`docs/contract-decisions-and-roadmap`) | P1-* | Completed (PR #9 merged, `develop` at `f911736`) |
-| P2-02 | Project Owner approval of v1.1.0 and D3 to D10; freeze date recorded; contract README and Host brief wording updated for one approver | 3 | Integration | `feat/python-mcp-server` (or a short docs branch) | P2-01 | Not Started (waiting for the Project Owner's approval) |
+| P2-02 | Project Owner approval of v1.1.0 and D3 to D10; freeze date recorded; contract README and Host brief wording updated for one approver | 3 | Integration | `feat/python-mcp-server` (or a short docs branch) | P2-01 | Blocked (owner: Project Owner. Needs recorded approval of contract v1.1.0 and D1 to D10 plus the freeze date in `CONTRACT_DECISIONS.md` D2; the approval table is still blank) |
 | P2-03 | Create `feat/python-mcp-server` from the updated `develop` | 1 | Python | `feat/python-mcp-server` | P2-01 merged | Completed (created at `f911736`, pushed, upstream tracking verified) |
 | P2-04 | Python package layout and validated settings | 3 | Python | `feat/python-mcp-server` | P2-03 | Completed (PR #12 merged as `a3121f4`; GitHub Actions run 51152618321 on `85351cf`: Python Server CI on Python 3.11 passed Flake8, Black, Mypy and Pytest) |
 | P2-05 | FastAPI + FastMCP Streamable HTTP at `/mcp` | 5 | Python | `feat/python-mcp-server` | P2-04, D1 | Completed (local, W-07: 87 pytest incl. 8 live-uvicorn transport tests; Host `contract:verify` PASS `connect`; fastmcp 4.2.7 / mcp 2.3.0 pinned) |
 | P2-06 | Per-request service-token verification and Python RBAC gate | 5 | Python | `feat/python-mcp-server` | P2-05 | Completed (local, W-07: verifier mirrors the Host; 401 guard on /mcp; RBAC gate; Host `contract:verify` PASS auth.no_token, auth.wrong_secret, auth.expired, connect) |
 | P2-07 | Transport, authentication and shared-session identity tests | 3 | Python | `feat/python-mcp-server` | P2-05, P2-06 | Completed (local, W-07: 153 pytest; live tests for bad tokens, replay, shared-session identity, roles, cancellation, shutdown) |
-| P2-08 | Live Host initialize, ping and readiness smoke check | 3 | Integration | `feat/python-mcp-server` | P2-07 | In Progress (Host in live mode reported `mcp_server` up, then down after Python stopped; but overall readiness was 503 in both runs because PostgreSQL is not installed, so "stopping Python turns readiness to 503" is not yet demonstrated. Finish after P3-01 provides PostgreSQL) |
+| P2-08 | Live Host initialize, ping and readiness smoke check | 3 | Integration | `feat/python-mcp-server` | P2-07 | Blocked (depends on P3-01: Host in live mode reported `mcp_server` up with Python running and down after it stopped, but overall `/health/ready` was 503 in both runs because PostgreSQL is unavailable, so the full readiness check is unverified) |
 | P2-09 | Copy `design-preference/` unchanged from `origin/main` into `develop` through a PR (`main` stays untouched) | 1 | Integration | `docs/design-reference` | P2-03 | Completed (local, W-07: 26 files copied from `origin/main` with identical blobs; main unchanged) |
 
 ### Phase 3: Business data and repositories (12 tasks, 42 points)
@@ -173,7 +173,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
 | **Complete project** | **88** | **306** | **64** | **20.9%** |
 
-Status counts: 18 Completed, 1 In Progress, 0 Blocked, 69 Not Started.
+Status counts: 18 Completed, 0 In Progress, 2 Blocked, 68 Not Started.
 
 ---
 ## 5. Acceptance checks

@@ -3,6 +3,9 @@
 # (every package at least 14 days old). fastmcp 4.x is the version the official
 # documentation at gofastmcp.com describes; mcp is pinned explicitly because the
 # transport depends on it.
+# Reviewed 2026-12-23 (see PROGRESS_LOG.md): kept. fastmcp 4.2.8 to 4.2.11 and
+# mcp 2.4.0 are younger than 14 days; their security fixes cover features this
+# server does not use (OAuth, tasks, templates, caching, proxies, OpenAPI).
 fastapi==0.165.2
 starlette==1.10.0
 uvicorn[standard]==0.56.0
