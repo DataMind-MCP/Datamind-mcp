@@ -10,18 +10,30 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 47 | 306 | **15.4%** |
+| Complete project | 64 | 306 | **20.9%** |
 
-There are 88 tasks: 13 Completed, 1 In Progress (P2-04), 0 Blocked, 74 Not Started. The completed points are:
+There are 88 tasks: 18 Completed, 0 In Progress, 2 Blocked, 68 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
+- 3 for P2-04 (PR #12 merged; Python 3.11 CI passed).
+- 5 for P2-05 (Streamable HTTP at `/mcp`; local checks, W-06).
+- 5 for P2-06 (per-request service-token verification and RBAC gate).
+- 3 for P2-07 (transport, authentication and shared-session identity tests).
+- 1 for P2-09 (`design-preference/` on the working branch).
+
+### Current blockers
+
+| Task | Owner / dependency | Evidence | Unblocks when |
+|---|---|---|---|
+| P2-02 Contract approval | Project Owner | The approval record in `CONTRACT_DECISIONS.md` D2 is blank: no approval date for contract v1.1.0, D3 to D9 or D10, and no freeze date. Nothing was filled in on the Project Owner's behalf. | The Project Owner records the approval and freeze dates. Until then no contract conformance is claimed. |
+| P2-08 Live Host readiness | P3-01 (local PostgreSQL) | Host in live mode (`DEMO_FALLBACK_MODE=false`): `/api/v1/health/ready` reported `"mcp_server":{"status":"up"}` with Python running and `"mcp_server":{"status":"down", ... "MCP server is unreachable or rejected the Host"}` after it stopped. Overall readiness was HTTP 503 in both runs because the critical `postgres` component was down (PostgreSQL is not available on this workstation). | P3-01 provides PostgreSQL, then readiness is shown as 200 with Python running and 503 after it stops. |
 
 ## 2. Verified branch state (after `git fetch origin --prune`, 2026-12-22)
 
 | Ref | Commit | Notes |
 |---|---|---|
-| `origin/develop` | `282e68e865930ebe61cf0e7e10c5d902b14e8a0b` | Merge of PR #11 (`feat/python-mcp-server`), after PR #10 (`a4365c6`) and PR #9 (`f911736`); primary development and integration branch |
+| `origin/develop` | `a3121f460dd079a995fcdc62481e5c0dedadabe7` | Merge of PR #12 (P2-04), after PR #11 (`282e68e`), PR #10 (`a4365c6`) and PR #9 (`f911736`); primary development and integration branch |
 | `origin/feat/python-mcp-server` | created at `f9117363113962157d24f304da2f9e5b9593a617`; carried the workflow commit `a6db7b6` into PR #10 | Active feature branch, kept up to date with `develop` by fast-forward only |
 | `origin/main` | `1922ef6` | Production branch, frozen until the final release PR (P8-10). 2 commits not in `develop` (`abfb518`, `1922ef6`) |
 | `origin/feat/backend-completion` | `6af8194` | Ancestor of `develop`; nothing unmerged |
@@ -48,7 +60,9 @@ All decisions are approved by the Project Owner. The external supervisor is cons
 | W-02 | Single developer: Project Owner plus Coding Agent (Kiro); separate lanes and multi-person sign-off no longer apply | Approved 2026-12-22 |
 | W-03 | `develop` is the integration branch; `main` is frozen until the final release PR (P8-10) | Approved 2026-12-22 |
 | W-04 | Feature branches start from the latest `origin/develop`, return by PR, one active branch at a time, never force-pushed | Approved 2026-12-22 |
-| W-05 | `feat/fe-foundation` is reused selectively on a new branch (P6-08), never merged or edited | Proposed; Project Owner to confirm |
+| W-05 | `feat/fe-foundation` is reused selectively (P6-08), never merged or edited | Proposed; Project Owner to confirm |
+| W-06 | Phases 2 to 6 are built in one cycle on `feat/python-mcp-server`: local commits per task, occasional backup pushes, one comprehensive PR into `develop` at the Phase 6 milestone after CI; a task is Completed when its checks pass locally and it is committed | Superseded by W-07 (2026-12-22) |
+| W-07 | Each phase is a separate cycle: local commits per task on the phase branch, one consolidated PR into `develop` at the end of the phase, reviewed and merged by the Project Owner; the next phase starts only when the Project Owner authorizes it | Approved 2026-12-22 |
 
 Nothing in the contract is signed yet. Approval is recorded only in the D2 table of `CONTRACT_DECISIONS.md`.
 ## 4. Task ID renumbering (2026-12-22)
@@ -85,6 +99,96 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-23: Phase 2 final close-out: statuses corrected, dependency review
+
+- Branch/ref: `feat/python-mcp-server`, on top of `15be4e2` (`origin/develop` `a3121f4` and `origin/main` `1922ef6` unchanged). No force push.
+- **Phase 2 boundary: every Phase 2 task is either Completed or Blocked.** Completed: P2-01, P2-03, P2-04, P2-05, P2-06, P2-07, P2-09 (21 of 27 points). Blocked: P2-02 and P2-08 (6 points, not counted). Nothing is In Progress.
+- Status corrections: P2-02 Not Started -> **Blocked** (owner: Project Owner; approval table in `CONTRACT_DECISIONS.md` D2 is blank). P2-08 In Progress -> **Blocked** (depends on P3-01; evidence in section 1, "Current blockers").
+- Progress: 64/306 (20.9%). Counts: 18 Completed, 0 In Progress, 2 Blocked, 68 Not Started. Phase 2: 21/27.
+- Dependency review (PyPI JSON API and the official changelog at gofastmcp.com/docs/changelog, read 2026-12-23 about 05:20 UTC; 14-day age policy):
+  - Kept `fastmcp==4.2.7` (uploaded 2026-12-04, 18 days old) and `mcp==2.3.0` (2026-10-02). PyPI lists no known vulnerabilities for either.
+  - `fastmcp` 4.2.8 was uploaded 2026-12-09 17:40 UTC: 13 days 11 hours old, so it does **not** pass the policy yet (it passes after 2026-12-23 17:40 UTC). 4.2.9 (11 days), 4.2.10 (7 days) and 4.2.11 (1 day) do not pass either.
+  - Security fixes in 4.2.8 to 4.2.11 were checked against what this server uses: `FastMCP(...)` with `mask_error_details` and `strict_input_validation`, one `Middleware.on_call_tool`, `ToolError`, `get_http_request`, and `http_app(transport="http", stateless_http=False)` behind our own token guard. The fixes concern OAuth servers and routes (FastMCP auth is not used), token refresh in the FastMCP client (not used at runtime), subjectless-token sessions (FastMCP auth only), background tasks and mounted servers (not used), resource-template matching (no templates), `ResponseCachingMiddleware` (not used), proxies and URI screening (not used), OpenAPI tools (not used), generative UI (not used), and the loopback Host/Origin guard for `run()` (we serve through `http_app()`, which the release notes say is unchanged). **None affects a feature this server uses**, so no out-of-policy upgrade is justified. To revisit at the start of Phase 4, when tools and resources are added.
+  - `mcp` 2.4.0 was uploaded 2026-12-18 (4 days old): not adopted.
+  - Every installed distribution was also checked. Two old dev tools have advisories: `black 25.1.0` (cache-file path and GitHub Action issues; fixed in 26.3.1 and 26.10.1) and `pytest 8.3.5` (UNIX `/tmp/pytest-of-{user}` issue; fixed in 9.0.3). Neither ships at runtime, and CI does not use Black's GitHub Action. Their pins were left as they are in this phase to avoid scope creep; recorded as a risk for the Project Owner. Several transitive packages are under 14 days old because only direct dependencies are pinned; a lock file is the follow-up.
+- Verification (Python 3.12.10; the venv was re-synced with `pip install -r requirements-dev.txt` and every runtime pin matches the installed version): `black --check .` 34 files unchanged; `flake8 .` exit 0; `mypy` strict: no issues in 34 source files; `pytest -q`: 153 passed. Python 3.11 is not installed locally; CI on the Phase 2 pull request runs 3.11.
+- Files changed: `TASK_BREAKDOWN.md`, `IMPLEMENTATION_PLAN.md`, `PROGRESS_LOG.md`, and a review comment in `server/requirements.txt` (no pin changed).
+- Phase 3 has not started.
+
+### 2026-12-22: Phase 2 close-out; workflow W-07 replaces W-06; P2-08 reopened
+
+- Branch/ref: `feat/python-mcp-server` at `2f5036a` before this commit (`origin/develop` = `a3121f4`, `origin/main` = `1922ef6`, both unchanged). No force push.
+- Workflow: by the Project Owner's direction each phase is a separate cycle (W-07). W-06 (one cycle for Phases 2 to 6) is superseded. Phase 2 ends with one consolidated pull request into `develop`; the Project Owner reviews and merges it. Phase 3 does not start until the Project Owner authorizes it.
+- Tasks and new status:
+  - **P2-08 reopened: Completed -> In Progress (-3 points).** The live Host reported `mcp_server` up and then down after the Python server stopped, but overall `/health/ready` was HTTP 503 in both runs because PostgreSQL is not installed here. The acceptance check "stopping Python turns readiness to 503" is therefore not demonstrated. It is finished after P3-01 provides PostgreSQL.
+  - P2-02 remains Not Started: it needs the Project Owner's recorded approval of D1 to D10 and the freeze date. No contract conformance is claimed.
+  - P2-05, P2-06, P2-07 and P2-09 stay Completed under W-07 (local checks passed and committed; CI on the Phase 2 pull request re-confirms them).
+- Evidence (re-run in this session, Python 3.12.10 venv in `server/`): `black --check .` 34 files unchanged; `flake8 .` exit 0; `mypy` strict: no issues in 34 source files; `pytest -q`: 153 passed. Python 3.11 is not installed locally.
+- Scope note: before W-07 was given, the Coding Agent downloaded PostgreSQL 16.16 (EDB binaries) and MongoDB 8.0.40 (SHA-256 matched the published file) into `E:\MCP-FYP\.devtools`, outside the repository, as preparation for P3-01. Nothing was configured, started or committed. Kept for Phase 3 at the Project Owner's request.
+- Files changed: `TASK_BREAKDOWN.md`, `IMPLEMENTATION_PLAN.md`, `PROGRESS_LOG.md`.
+- Open blockers: P2-02 (Project Owner approval); P2-08 (needs PostgreSQL from P3-01).
+- Progress after entry: see section 1.
+
+### 2026-12-22: P2-06 to P2-09 service auth, identity tests, Host readiness, design reference (Completed)
+
+- Branch/ref: `feat/python-mcp-server`, local commits `8aa306d` (P2-06), `bf83784` (P2-09) and the commit carrying this entry (P2-07, P2-08 evidence). W-06 applies.
+- Tasks and new status: P2-06, P2-07, P2-08 and P2-09 -> **Completed** (+5, +3, +3, +1 points). P2-02 stays Not Started: it needs the Project Owner's recorded approval.
+- P2-06 implementation: `app/security/service_token.py` mirrors the Host's `InternalTokenService` verifier (HS256 only, signature checked first, `iss`/`aud`, role enum, positive lifetime of at most 60 s, 5 s skew, string `jti`) and refuses a repeated `jti` within its lifetime (bounded in-memory guard). `app/security/guard.py` authenticates every HTTP request to `/mcp` (POST, GET, DELETE) and answers 401 with `WWW-Authenticate: Bearer` before MCP handling; `/health` stays public. The verified identity is stored in that request's scope and read in handlers through `app/mcp/identity.py`. `app/mcp/rbac_middleware.py` re-checks the role on every `tools/call`, mirroring `host/src/domain/policies/rbac.policy.ts`; refusals are `{code, message}` tool errors (`FORBIDDEN_ROLE`, `UNKNOWN_TOOL`).
+- Evidence (Python 3.12.10 venv):
+  - `black --check .` 34 files unchanged; `flake8 .` exit 0; `mypy` strict: no issues in 34 source files; `pytest -q`: **153 passed**.
+  - Unit tests (`test_service_token.py`): every role, the Host connection identity, malformed tokens, wrong secret, tampered payload, `alg` none/HS512/RS256, wrong issuer/audience, invalid role, missing `sub`/`jti`/`exp`, non-numeric and boolean times, list audience, lifetime 0/61/negative, the skew edges (iat +5 accepted, +6 refused; 64 s after issue accepted, 65 s refused), replay, a bounded replay cache, and the RBAC matrix.
+  - Live tests (`test_mcp_auth.py`, real uvicorn): 12 bad-token variants get 401 with no session id and no secret in the body; GET and DELETE also need a token; a replayed token is refused; rejections are logged with the reason and correlation id but never the token. On one shared session opened as `datamind-host`, calls with alice/ADMIN, bob/VIEWER and alice/ADMIN each see their own identity inside the tool. VIEWER gets `FORBIDDEN_ROLE` on `search_activity_logs` and DATA_ANALYST succeeds; a non-contract tool and an unknown tool get `UNKNOWN_TOOL`; a caller that gives up mid-call leaves the session usable (`ping` still answers); shutdown closes the port without hanging.
+  - Found while testing: an early version of the identity test reused a client whose default auth hook overwrote the per-call token, so it appeared that identity stuck to the session. The SDK does attach each HTTP request to its message (`ServerMessageMetadata(request_context=request)` -> `ctx.request`). The test now sends each call's own token and passes.
+- Host verification (unmodified Host, `npm ci` from its lockfile; local git-ignored `host/.env` and `server/.env` share a generated `INTERNAL_SERVICE_SECRET`):
+  - `npm run contract:verify -- --url http://127.0.0.1:8000/mcp`: **PASS** `auth.no_token`, `auth.wrong_secret`, `auth.expired` (all "refused with 401") and `connect`. The 5 remaining FAILs are the four `*.advertised` checks and `host_client`, because no tool exists until Phase 4.
+  - P2-08: Host started with `npx tsx src/server.ts`, `DEMO_FALLBACK_MODE=false`, `LLM_PROVIDER=local-rule`. The Python log shows the Host's real client: `POST /mcp` 200 (initialize), 202 (initialized), `GET /mcp` 200 (event stream), `POST /mcp` 200 (ping). `GET /api/v1/health/ready` reported `"mcp_server":{"status":"up","critical":true,"latencyMs":70}` and `"mcpMode":"live"`. After stopping Python it reported `"mcp_server":{"status":"down", ... "error":"MCP server is unreachable or rejected the Host"}`. No Host source change.
+  - Limitation: overall readiness was HTTP 503 in both runs because PostgreSQL is not installed on this workstation (`postgres` is a critical Host component; Redis is non-critical). Overall readiness 200 is re-checked after P3-01 provides PostgreSQL.
+- P2-09: `git checkout origin/main -- design-preference` staged 26 files; every staged blob equals `origin/main`'s; `origin/main` is still `1922ef6`.
+- Files changed: `server/app/security/{service_token,rbac,guard}.py`, `server/app/mcp/{errors,identity,rbac_middleware}.py`, `server/app/mcp/server.py`, `server/app/main.py`, `server/tests/{tokens,test_service_token,test_mcp_auth}.py`, `server/tests/test_mcp_transport.py`, `design-preference/**` (copy), `TASK_BREAKDOWN.md`, `IMPLEMENTATION_PLAN.md`, `PROGRESS_LOG.md`, `server/README.md`.
+- Issues and blockers:
+  - **Environment:** PostgreSQL, MongoDB and Docker are not available on this workstation, and they are required from Phase 3. P3-01 must provide them (Compose, or official portable binaries outside the repository).
+  - P2-02 (Project Owner approval of contract v1.1.0 and D1 to D10) is still open, so no conformance claim is made.
+- Progress after entry: see section 1.
+
+### 2026-12-22: P2-05 Streamable HTTP transport at `/mcp` (Completed)
+
+- Branch/ref: `feat/python-mcp-server`, local commit on top of `15c73b9` (`origin/develop` = `a3121f4`). Workflow W-06 applies: no PR for this task.
+- Tasks and new status: P2-05 Not Started -> **Completed** (+5 points). Workflow rule W-06 recorded.
+- Dependency check (official documentation, gofastmcp.com "HTTP Deployment" and "FastAPI" guides, read 2026-12-22):
+  - The pinned `fastmcp==2.3.4` (May 2025) left `mcp` unpinned, so the environment had resolved `mcp 1.30.0`. The current documentation describes FastMCP 4.x (`http_app(path=..., transport="http", stateless_http=...)`, lifespan passed to FastAPI, stateful sessions by default).
+  - New pins, resolved with `pip --uploaded-prior-to 2026-12-08T00:00:00Z` (every package at least 14 days old): `fastmcp==4.2.7`, `mcp==2.3.0`, `fastapi==0.165.2`, `starlette==1.10.0`, `uvicorn[standard]==0.56.0`, `pydantic==2.14.4`, `pydantic-settings==2.16.4`, `python-dotenv==1.2.4`. FastMCP 4.2.x requires Python >= 3.11. `pip check`: no broken requirements. Dev tool pins unchanged.
+- Implementation: `server/app/mcp/server.py` builds the FastMCP server (no tools, no resources; `mask_error_details=True`, `strict_input_validation=True`) and its stateful Streamable HTTP app at exactly `/mcp`. `create_app()` passes the MCP lifespan to FastAPI and mounts the app after `/health`. CORS, when configured, allows the MCP session headers.
+- Evidence (Python 3.12.10 venv, `server/`):
+  - `black --check .`: 25 files unchanged, exit 0. `flake8 .`: exit 0. `mypy` (strict, target 3.11): no issues in 25 source files.
+  - `pytest -q`: 87 passed (79 earlier + 8 new transport tests).
+  - The transport tests run the real app under uvicorn on a TCP port: `initialize` negotiates `2025-06-18` and returns `mcp-session-id`; `notifications/initialized` -> 202; session-bearing `ping` -> `{}`; `tools/list` and `resources/list` are empty; GET opens a `text/event-stream`; DELETE ends the session and the next request gets 404; an unknown session -> 404; a request without a session -> 400; `/health` -> 200 in the same process; `/sse` -> 404; FastMCP's own client connects and lists.
+  - Host interoperability: with the unmodified Host (`npm ci` from the lockfile, no Host source change), `npm run contract:verify -- --url http://127.0.0.1:8000/mcp` against `uvicorn main:app` reported `PASS connect` ("initialize over Streamable HTTP accepted the Host token"). The other 8 checks FAIL as expected at this stage: 3 `auth.*` checks (P2-06) and 4 `*.advertised` plus `host_client` (tools arrive in Phase 4). The server log did not contain the service secret.
+- Files changed: `server/requirements.txt`, `server/app/mcp/server.py` (new), `server/app/main.py`, `server/tests/live_server.py` (new), `server/tests/test_mcp_transport.py` (new), `server/tests/test_health.py`, `server/README.md`, `TASK_BREAKDOWN.md`, `IMPLEMENTATION_PLAN.md`, `PROGRESS_LOG.md`.
+- Decisions: W-06 (Phase 2 to 6 integration cycle). Dependency upgrade to the documented FastMCP 4.x line.
+- Issues and known limitations:
+  - The 3.11 runtime is unverified locally; CI checks it at the Phase 6 milestone.
+  - FastMCP's own client negotiates a newer protocol in which `ping` is not available, so `ping` is tested only with the Host's protocol version (`2025-06-18`), which is what the Host uses.
+  - `host_origin_protection` is left at the `http_app()` default (off); the service token (P2-06) is the access control. To be revisited for deployment (P8-02).
+- Progress after entry: see section 1.
+
+### 2026-12-22: P2-04 completed after Python 3.11 CI passed
+
+- Branch/ref: `feat/python-mcp-server`, fast-forwarded from `85351cf` to `origin/develop` `a3121f460dd079a995fcdc62481e5c0dedadabe7` (the merge of PR #12). No force push and no reset.
+- Tasks and new status: P2-04 In Progress -> **Completed** (+3 points). Progress moved from 47/306 (15.4%) to **50/306 (16.3%)**. Status counts: 14 Completed, 0 In Progress, 0 Blocked, 74 Not Started. Total weight unchanged.
+- Evidence (read from the GitHub API; not produced locally in this session):
+  - PR #12 `feat(server): add package layout and validated settings (P2-04)`: closed, merged at 2026-12-22T19:47:26Z, merge commit `a3121f460dd079a995fcdc62481e5c0dedadabe7`, one commit (`85351cf6230ac72ec403555c9fe1863ee9412173`), 32 files, base `develop`.
+  - Workflow run 51152618321 on head `85351cf`, four jobs, all `success`: Python Server CI, Node Host CI, Node Host DB tests (PostgreSQL), React Client CI.
+  - Python Server CI steps, all `success`: Set up Python 3.11, Install dependencies, Flake8, Black check, Mypy, Pytest.
+  - Locally: `git merge-base --is-ancestor 85351cf origin/develop` exited 0, and `origin/develop` resolves to `a3121f4`.
+  - No tests or builds were run in this session; the local Python 3.12.10 results in the previous entry are unchanged.
+- Files changed: `TASK_BREAKDOWN.md`, `IMPLEMENTATION_PLAN.md`, `PROGRESS_LOG.md`, and two state facts in `ARCHITECTURE.md` (Python service row; branch-diagram label). `CONTRACT_DECISIONS.md` needed no change: no decision changed, and its baseline line records the commit the decisions were written against. No source, dependency, contract JSON, `prd.md`, `design-preference/` or `main` change.
+- Decisions: none. Contract v1.1.0 is unchanged and still awaits the Project Owner's recorded approval (P2-02).
+- Issues and blockers:
+  - P2-02 is still open and must be recorded before any conformance claim.
+  - P2-05 must check `fastmcp` (pinned `2.3.4`) against the official documentation before building the transport.
+- Next steps: open the PR for this documentation update; start P2-05 (FastAPI + FastMCP Streamable HTTP at `/mcp`) as the next task.
+- Progress after entry: complete project 16.3% (50/306 points).
 
 ### 2026-12-22: P2-04 Python package layout and validated settings (implemented, CI on 3.11 pending)
 

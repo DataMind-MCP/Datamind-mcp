@@ -2,19 +2,20 @@
 
 Last updated: 2026-12-22
 Status: single source of truth for task status and weights
-Baseline: `origin/develop` at `a4365c6` (PR #9 and PR #10 merged)
+Baseline: `origin/develop` at `a3121f4` (PRs #9 to #12 merged)
 Decisions referenced: `CONTRACT_DECISIONS.md` (D1 to D10)
 
 ## 1. Rules
 
 - **Statuses:** `Not Started`, `In Progress`, `Completed`, `Blocked`. A `Blocked` task names its blocker.
 - **Weights:** S = 1, M = 3, L = 5. Weights measure relative scope, not hours.
-- **Completion:** a task is `Completed` only when its acceptance check has passed, the work is merged into `develop`, and `PROGRESS_LOG.md` records the evidence. Work that is in progress, waiting for review or not yet merged counts as 0.
+- **Completion:** a task is `Completed` only when its acceptance check has passed and `PROGRESS_LOG.md` records the evidence (commands and real results). Outside the integration cycle below, the work must also be merged into `develop`. Work that is in progress or failing counts as 0.
+- **Phase 2 cycle (W-07, replaces W-06):** by the Project Owner's direction, each phase is its own development cycle. Phase 2 is built on `feat/python-mcp-server` with local commits per task and ends with one consolidated pull request into `develop`, which the Project Owner reviews and merges. A Phase 2 task counts as `Completed` when its acceptance checks pass locally and it is committed; GitHub Actions CI (Python 3.11) on the Phase 2 pull request re-confirms it, and any failure there reopens the affected tasks. Phase 3 starts only after the Project Owner authorizes it.
 - **One project:** all tasks belong to one continuous product roadmap that ends with the AWS deployment. No task is deferred to a later stage.
 - **No double counting:** the existing Host is counted once, in Phase 1 (P1-01 to P1-11). Later tasks only add new behaviour, so they never recount Host features. Documentation counts only through P2-01, and only once it is merged.
 - **Recorded evidence:** "Completed (recorded)" means the work is in `develop` with committed test evidence that was not rerun in this planning session.
 - **Ownership:** one Project Owner (the sole developer) directs and approves all work. The Coding Agent (Kiro) implements, tests, debugs and documents it. The **Area** column (Host, Frontend, Python, Data, ML, Integration) says which part of the repository a task touches. It does not name a person. External supervisor approval applies only where the academic programme requires it.
-- **Branches:** every task is done on a feature branch created from the latest `origin/develop` and merged into `develop` through a pull request. `main` is not touched until the final release task (P8-10).
+- **Branches:** work is done on a feature branch created from the latest `origin/develop` and merged into `develop` through a pull request. For Phase 2 that branch is `feat/python-mcp-server` (W-07). `main` is not touched until the final release task (P8-10).
 
 ## 2. Areas and files
 
@@ -51,14 +52,14 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | ID | Task | Pts | Area | Branch | Depends on | Status |
 |---|---|---:|---|---|---|---|
 | P2-01 | Reconciled planning documents and `CONTRACT_DECISIONS.md` merged into `develop` | 3 | Integration | PR #9 (`docs/contract-decisions-and-roadmap`) | P1-* | Completed (PR #9 merged, `develop` at `f911736`) |
-| P2-02 | Project Owner approval of v1.1.0 and D3 to D10; freeze date recorded; contract README and Host brief wording updated for one approver | 3 | Integration | `feat/python-mcp-server` (or a short docs branch) | P2-01 | Not Started (waiting for the Project Owner's approval) |
+| P2-02 | Project Owner approval of v1.1.0 and D3 to D10; freeze date recorded; contract README and Host brief wording updated for one approver | 3 | Integration | `feat/python-mcp-server` (or a short docs branch) | P2-01 | Blocked (owner: Project Owner. Needs recorded approval of contract v1.1.0 and D1 to D10 plus the freeze date in `CONTRACT_DECISIONS.md` D2; the approval table is still blank) |
 | P2-03 | Create `feat/python-mcp-server` from the updated `develop` | 1 | Python | `feat/python-mcp-server` | P2-01 merged | Completed (created at `f911736`, pushed, upstream tracking verified) |
-| P2-04 | Python package layout and validated settings | 3 | Python | `feat/python-mcp-server` | P2-03 | In Progress (implemented; 79 tests, black, flake8 and mypy pass on Python 3.12.10; waiting for the Python 3.11 CI run on the PR) |
-| P2-05 | FastAPI + FastMCP Streamable HTTP at `/mcp` | 5 | Python | `feat/python-mcp-server` | P2-04, D1 | Not Started |
-| P2-06 | Per-request service-token verification and Python RBAC gate | 5 | Python | `feat/python-mcp-server` | P2-05 | Not Started |
-| P2-07 | Transport, authentication and shared-session identity tests | 3 | Python | `feat/python-mcp-server` | P2-05, P2-06 | Not Started |
-| P2-08 | Live Host initialize, ping and readiness smoke check | 3 | Integration | `feat/python-mcp-server` | P2-07 | Not Started |
-| P2-09 | Copy `design-preference/` unchanged from `origin/main` into `develop` through a PR (`main` stays untouched) | 1 | Integration | `docs/design-reference` | P2-03 | Not Started |
+| P2-04 | Python package layout and validated settings | 3 | Python | `feat/python-mcp-server` | P2-03 | Completed (PR #12 merged as `a3121f4`; GitHub Actions run 51152618321 on `85351cf`: Python Server CI on Python 3.11 passed Flake8, Black, Mypy and Pytest) |
+| P2-05 | FastAPI + FastMCP Streamable HTTP at `/mcp` | 5 | Python | `feat/python-mcp-server` | P2-04, D1 | Completed (local, W-07: 87 pytest incl. 8 live-uvicorn transport tests; Host `contract:verify` PASS `connect`; fastmcp 4.2.7 / mcp 2.3.0 pinned) |
+| P2-06 | Per-request service-token verification and Python RBAC gate | 5 | Python | `feat/python-mcp-server` | P2-05 | Completed (local, W-07: verifier mirrors the Host; 401 guard on /mcp; RBAC gate; Host `contract:verify` PASS auth.no_token, auth.wrong_secret, auth.expired, connect) |
+| P2-07 | Transport, authentication and shared-session identity tests | 3 | Python | `feat/python-mcp-server` | P2-05, P2-06 | Completed (local, W-07: 153 pytest; live tests for bad tokens, replay, shared-session identity, roles, cancellation, shutdown) |
+| P2-08 | Live Host initialize, ping and readiness smoke check | 3 | Integration | `feat/python-mcp-server` | P2-07 | Blocked (depends on P3-01: Host in live mode reported `mcp_server` up with Python running and down after it stopped, but overall `/health/ready` was 503 in both runs because PostgreSQL is unavailable, so the full readiness check is unverified) |
+| P2-09 | Copy `design-preference/` unchanged from `origin/main` into `develop` through a PR (`main` stays untouched) | 1 | Integration | `docs/design-reference` | P2-03 | Completed (local, W-07: 26 files copied from `origin/main` with identical blobs; main unchanged) |
 
 ### Phase 3: Business data and repositories (12 tasks, 42 points)
 
@@ -163,16 +164,16 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | Phase | Tasks | Points | Completed points | Progress |
 |---|---:|---:|---:|---:|
 | 1 Existing Host baseline | 11 | 43 | 43 | 100.0% |
-| 2 Contract, branch, transport and auth | 9 | 27 | 4 | 14.8% |
+| 2 Contract, branch, transport and auth | 9 | 27 | 21 | 77.8% |
 | 3 Business data | 12 | 42 | 0 | 0.0% |
 | 4 MCP tools and integration | 9 | 35 | 0 | 0.0% |
 | 5 Churn ML | 10 | 36 | 0 | 0.0% |
 | 6 Host APIs and eight screens | 18 | 68 | 0 | 0.0% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **47** | **15.4%** |
+| **Complete project** | **88** | **306** | **64** | **20.9%** |
 
-Status counts: 13 Completed, 1 In Progress, 0 Blocked, 74 Not Started.
+Status counts: 18 Completed, 0 In Progress, 2 Blocked, 68 Not Started.
 
 ---
 ## 5. Acceptance checks
@@ -185,7 +186,7 @@ Status counts: 13 Completed, 1 In Progress, 0 Blocked, 74 Not Started.
 
 **P2-03 Branch.** `feat/python-mcp-server` starts at `f9117363113962157d24f304da2f9e5b9593a617` (the `develop` commit that contains P2-01). The working tree was clean before the switch. The upstream is `origin/feat/python-mcp-server`. Nothing was committed to `main` or `develop`. Verified with `git ls-remote` and `git rev-parse --abbrev-ref @{upstream}`.
 
-**P2-04 Package and settings.** The package has `server/app/{config,mcp,security,tools,resources,repositories,services,models,domain_context,api}/`, with `server/main.py` kept as a thin entry point. Settings fail fast on a missing or short `INTERNAL_SERVICE_SECRET` and on malformed database URLs (once P3-08 adds them). `GET /health` still returns 200 without a token. The Python version matches CI (3.11).
+**P2-04 Package and settings.** The package has `server/app/{config,mcp,security,tools,resources,repositories,services,models,domain_context,api}/`, with `server/main.py` kept as a thin entry point. Settings fail fast on a missing or short `INTERNAL_SERVICE_SECRET` and on malformed database URLs (once P3-08 adds them). `GET /health` still returns 200 without a token. The Python version matches CI (3.11). **Verified:** on PR #12, the GitHub Actions job "Python Server CI" (run 51152618321, head `85351cf`) succeeded in Set up Python 3.11, Install dependencies, Flake8, Black check, Mypy and Pytest; the PR merged into `develop` as `a3121f4`.
 
 **P2-05 Streamable HTTP.** FastMCP is mounted at exactly `/mcp`, with no `/sse`. Initialize, session-bearing POST, GET stream, DELETE termination and `ping` all work. The FastMCP and MCP SDK versions are checked against official documentation, pinned, and recorded in `PROGRESS_LOG.md`.
 

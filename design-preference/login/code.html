@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Sign In — DataMind MCP</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-fixed-variant": "#004395",
+            "outline": "#8c909f",
+            "on-surface": "#e2e2e9",
+            "on-surface-variant": "#c2c6d6",
+            "inverse-on-surface": "#2e3036",
+            "background": "#111318",
+            "error-container": "#93000a",
+            "surface-container-highest": "#33353a",
+            "on-primary-container": "#00285d",
+            "surface-container-low": "#1a1b21",
+            "surface-container-high": "#282a2f",
+            "surface": "#111318",
+            "tertiary-fixed-dim": "#ffb786",
+            "surface-container": "#1e1f25",
+            "secondary-fixed-dim": "#d0bcff",
+            "primary-container": "#4d8eff",
+            "inverse-primary": "#005ac2",
+            "on-error-container": "#ffdad6",
+            "on-tertiary-container": "#461f00",
+            "surface-container-lowest": "#0c0e13",
+            "on-background": "#e2e2e9",
+            "outline-variant": "#424754",
+            "tertiary-fixed": "#ffdcc6",
+            "primary": "#adc6ff",
+            "on-secondary-fixed": "#23005c",
+            "surface-tint": "#adc6ff",
+            "primary-fixed": "#d8e2ff",
+            "on-error": "#690005",
+            "inverse-surface": "#e2e2e9",
+            "on-primary": "#002e6a",
+            "tertiary-container": "#df7412",
+            "error": "#ffb4ab",
+            "surface-dim": "#111318",
+            "tertiary": "#ffb786",
+            "on-tertiary-fixed": "#311400",
+            "secondary-container": "#571bc1",
+            "on-secondary": "#3c0091",
+            "primary-fixed-dim": "#adc6ff",
+            "on-primary-fixed": "#001a42",
+            "on-tertiary-fixed-variant": "#723600",
+            "on-secondary-fixed-variant": "#5516be",
+            "secondary-fixed": "#e9ddff",
+            "surface-variant": "#33353a",
+            "on-tertiary": "#502400",
+            "surface-bright": "#37393f",
+            "secondary": "#d0bcff",
+            "on-secondary-container": "#c4abff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-xl": "2rem",
+            "space-lg": "1.5rem",
+            "gutter": "1rem",
+            "space-sm": "0.5rem",
+            "margin": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-md": "1rem"
+          },
+          "fontFamily": {
+            "title-md": ["Inter"],
+            "headline-sm": ["Inter"],
+            "body-md": ["Inter"],
+            "headline-lg-mobile": ["Inter"],
+            "label-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "headline-lg": ["Inter"],
+            "mono-metric": ["JetBrains Mono"],
+            "body-lg": ["Inter"],
+            "mono-label": ["JetBrains Mono"],
+            "mono-code": ["JetBrains Mono"],
+            "headline-md": ["Inter"]
+          },
+          "fontSize": {
+            "title-md": ["16px", { "lineHeight": "24px", "fontWeight": "500" }],
+            "headline-sm": ["18px", { "lineHeight": "26px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-lg-mobile": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "body-sm": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "mono-metric": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "mono-label": ["11px", { "lineHeight": "16px", "letterSpacing": "0.03em", "fontWeight": "500" }],
+            "mono-code": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .architectural-grid {
+      background-size: 40px 40px;
+      background-image:
+        linear-gradient(to right, rgba(66, 71, 84, 0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(66, 71, 84, 0.14) 1px, transparent 1px);
+    }
+  </style>
+</head>
+<body class="bg-surface-container-lowest text-on-surface font-body-md text-body-md antialiased min-h-screen flex flex-col justify-between relative overflow-x-hidden selection:bg-primary-container selection:text-on-primary-fixed">
+<!-- Subtle Architectural Grid & Radial Depth -->
+<div class="fixed inset-0 pointer-events-none architectural-grid"></div>
+<div class="fixed inset-0 pointer-events-none bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-surface-container-low/80 via-surface-container-lowest/90 to-surface-container-lowest"></div>
+<!-- Main Centered Authentication Container -->
+<main class="relative z-10 flex-1 flex items-center justify-center px-4 py-12 sm:px-6">
+<div class="w-full max-w-[420px]">
+<!-- Brand Header -->
+<div class="flex flex-col items-center text-center mb-8">
+<div class="w-12 h-12 rounded-xl bg-surface-container-low border border-outline-variant/60 flex items-center justify-center p-1.5 mb-4">
+<img alt="DataMind MCP Logo" class="w-full h-full object-contain rounded-lg" src="images/image_1.png"/>
+</div>
+<h1 class="font-headline-md text-headline-md text-on-surface tracking-tight">
+          DataMind MCP
+        </h1>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1.5 max-w-xs">
+          Intelligent Analytics. Connected Data. Better Decisions.
+        </p>
+</div>
+<!-- Authentication Card -->
+<div class="bg-surface-container-low border border-outline-variant/70 rounded-xl p-6 sm:p-8">
+<div class="mb-6">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">
+            Sign in to your workspace
+          </h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">
+            Enter your enterprise credentials to continue.
+          </p>
+</div>
+<form class="space-y-5" id="login-form" novalidate="">
+<!-- Email Field -->
+<div>
+<label class="block font-label-md text-label-md text-on-surface-variant mb-1.5" for="email">
+              Work email
+            </label>
+<div class="relative">
+<input autocomplete="email" class="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-3.5 py-2.5 font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container transition-colors duration-150" id="email" name="email" placeholder="name@company.com" required="" type="email"/>
+</div>
+</div>
+<!-- Password Field -->
+<div>
+<div class="flex items-center justify-between mb-1.5">
+<label class="block font-label-md text-label-md text-on-surface-variant" for="password">
+                Password
+              </label>
+<a class="font-label-md text-label-md text-primary hover:text-primary-fixed transition-colors duration-150" href="#">
+                Forgot password?
+              </a>
+</div>
+<div class="relative">
+<input autocomplete="current-password" class="w-full bg-surface-container-lowest border border-outline-variant rounded-lg pl-3.5 pr-10 py-2.5 font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container transition-colors duration-150" id="password" name="password" placeholder="••••••••••••" required="" type="password"/>
+<button aria-label="Toggle password visibility" class="absolute inset-y-0 right-0 flex items-center pr-3 text-outline hover:text-on-surface transition-colors duration-150" id="toggle-password" type="button">
+<span class="material-symbols-outlined text-[18px]" id="toggle-password-icon">visibility</span>
+</button>
+</div>
+</div>
+<!-- Remember Device Checkbox -->
+<div class="flex items-center justify-between pt-0.5">
+<label class="inline-flex items-center gap-2.5 cursor-pointer select-none group" for="remember-device">
+<input class="w-4 h-4 rounded bg-surface-container-lowest border border-outline-variant text-primary-container focus:ring-1 focus:ring-primary-container focus:ring-offset-0 transition-colors duration-150 cursor-pointer" id="remember-device" name="remember-device" type="checkbox"/>
+<span class="font-body-sm text-body-sm text-on-surface-variant group-hover:text-on-surface transition-colors duration-150">
+                Remember this device
+              </span>
+</label>
+</div>
+<!-- Submit Button -->
+<button class="w-full bg-primary-container hover:bg-primary text-on-primary-fixed font-label-md text-label-md py-2.5 px-4 rounded-lg transition-colors duration-150 flex items-center justify-center gap-2 mt-2" id="submit-btn" type="submit">
+<span id="submit-btn-text">Sign in to Workspace</span>
+<span class="material-symbols-outlined text-[18px]" id="submit-btn-icon">arrow_forward</span>
+</button>
+</form>
+</div>
+<!-- Enterprise Trust Footer -->
+<footer class="mt-8 text-center">
+<div class="inline-flex items-center justify-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container-low/60 border border-outline-variant/40">
+<span class="material-symbols-outlined text-[14px] text-primary">verified_user</span>
+<span class="font-mono-label text-mono-label text-outline">
+            SOC 2 Type II Certified • End-to-End Encrypted MCP
+          </span>
+</div>
+</footer>
+</div>
+</main>
+<script>
+    (function () {
+      const toggleBtn = document.getElementById('toggle-password');
+      const passwordInput = document.getElementById('password');
+      const toggleIcon = document.getElementById('toggle-password-icon');
+
+      if (toggleBtn && passwordInput && toggleIcon) {
+        toggleBtn.addEventListener('click', function () {
+          const isPassword = passwordInput.getAttribute('type') === 'password';
+          passwordInput.setAttribute('type', isPassword ? 'text' : 'password');
+          toggleIcon.textContent = isPassword ? 'visibility_off' : 'visibility';
+        });
+      }
+
+      const loginForm = document.getElementById('login-form');
+      const submitBtn = document.getElementById('submit-btn');
+      const submitText = document.getElementById('submit-btn-text');
+      const submitIcon = document.getElementById('submit-btn-icon');
+
+      if (loginForm && submitBtn) {
+        loginForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          submitBtn.disabled = true;
+          submitBtn.classList.add('opacity-80', 'cursor-not-allowed');
+          submitText.textContent = 'Authenticating...';
+          submitIcon.textContent = 'sync';
+          submitIcon.classList.add('animate-spin');
+
+          setTimeout(function () {
+            submitBtn.disabled = false;
+            submitBtn.classList.remove('opacity-80', 'cursor-not-allowed');
+            submitText.textContent = 'Sign in to Workspace';
+            submitIcon.textContent = 'arrow_forward';
+            submitIcon.classList.remove('animate-spin');
+          }, 1200);
+        });
+      }
+    })();
+  </script>
+</body></html>

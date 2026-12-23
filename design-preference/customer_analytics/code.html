@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Customer Analytics — DataMind MCP</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-fixed-variant": "#004395",
+            "outline": "#8c909f",
+            "on-surface": "#e2e2e9",
+            "on-surface-variant": "#c2c6d6",
+            "inverse-on-surface": "#2e3036",
+            "background": "#111318",
+            "error-container": "#93000a",
+            "surface-container-highest": "#33353a",
+            "on-primary-container": "#00285d",
+            "surface-container-low": "#1a1b21",
+            "surface-container-high": "#282a2f",
+            "surface": "#111318",
+            "tertiary-fixed-dim": "#ffb786",
+            "surface-container": "#1e1f25",
+            "secondary-fixed-dim": "#d0bcff",
+            "primary-container": "#4d8eff",
+            "inverse-primary": "#005ac2",
+            "on-error-container": "#ffdad6",
+            "on-tertiary-container": "#461f00",
+            "surface-container-lowest": "#0c0e13",
+            "on-background": "#e2e2e9",
+            "outline-variant": "#424754",
+            "tertiary-fixed": "#ffdcc6",
+            "primary": "#adc6ff",
+            "on-secondary-fixed": "#23005c",
+            "surface-tint": "#adc6ff",
+            "primary-fixed": "#d8e2ff",
+            "on-error": "#690005",
+            "inverse-surface": "#e2e2e9",
+            "on-primary": "#002e6a",
+            "tertiary-container": "#df7412",
+            "error": "#ffb4ab",
+            "surface-dim": "#111318",
+            "tertiary": "#ffb786",
+            "on-tertiary-fixed": "#311400",
+            "secondary-container": "#571bc1",
+            "on-secondary": "#3c0091",
+            "primary-fixed-dim": "#adc6ff",
+            "on-primary-fixed": "#001a42",
+            "on-tertiary-fixed-variant": "#723600",
+            "on-secondary-fixed-variant": "#5516be",
+            "secondary-fixed": "#e9ddff",
+            "surface-variant": "#33353a",
+            "on-tertiary": "#502400",
+            "surface-bright": "#37393f",
+            "secondary": "#d0bcff",
+            "on-secondary-container": "#c4abff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-xl": "2rem",
+            "space-lg": "1.5rem",
+            "gutter": "1rem",
+            "space-sm": "0.5rem",
+            "margin": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-md": "1rem"
+          },
+          "fontFamily": {
+            "title-md": ["Inter"],
+            "headline-sm": ["Inter"],
+            "body-md": ["Inter"],
+            "headline-lg-mobile": ["Inter"],
+            "label-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "headline-lg": ["Inter"],
+            "mono-metric": ["JetBrains Mono"],
+            "body-lg": ["Inter"],
+            "mono-label": ["JetBrains Mono"],
+            "mono-code": ["JetBrains Mono"],
+            "headline-md": ["Inter"]
+          },
+          "fontSize": {
+            "title-md": ["16px", { "lineHeight": "24px", "fontWeight": "500" }],
+            "headline-sm": ["18px", { "lineHeight": "26px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-lg-mobile": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "body-sm": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "mono-metric": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "mono-label": ["11px", { "lineHeight": "16px", "letterSpacing": "0.03em", "fontWeight": "500" }],
+            "mono-code": ["13px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      line-height: 1;
+      user-select: none;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #111318;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #282a2f;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #424754;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body-md text-body-md antialiased selection:bg-primary/20 selection:text-primary overflow-x-hidden">
+<div class="flex min-h-screen w-full">
+<!-- SideNavBar -->
+<aside class="hidden lg:flex fixed left-0 top-0 h-screen w-64 bg-surface-container-low border-r border-outline-variant flex-col justify-between py-4 px-3 z-30">
+<div class="flex flex-col gap-6">
+<!-- Brand Header -->
+<div class="flex items-center gap-3 px-2 py-1">
+<img alt="DataMind MCP Logo" class="w-9 h-9 rounded-lg object-cover border border-outline-variant shrink-0" src="images/image_1.png"/>
+<div class="flex flex-col min-w-0">
+<span class="font-title-md text-title-md text-on-surface font-semibold tracking-tight truncate">DataMind MCP</span>
+<span class="font-label-md text-label-md text-on-surface-variant truncate">Enterprise BI</span>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav aria-label="Primary Navigation" class="flex flex-col gap-1">
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-on-surface-variant pl-3 hover:bg-surface-container-high hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span class="font-body-md text-body-md">Overview</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-on-surface-variant pl-3 hover:bg-surface-container-high hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">auto_awesome</span>
+<span class="font-body-md text-body-md">AI Analytics</span>
+</a>
+<a aria-current="page" class="flex items-center gap-3 py-2.5 rounded-lg bg-surface-container text-primary border-l-2 border-primary pl-3 transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">group</span>
+<span class="font-body-md text-body-md font-medium">Customer Analytics</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-on-surface-variant pl-3 hover:bg-surface-container-high hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">trending_down</span>
+<span class="font-body-md text-body-md">Churn Prediction</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-on-surface-variant pl-3 hover:bg-surface-container-high hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">account_tree</span>
+<span class="font-body-md text-body-md">Execution Traces</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-on-surface-variant pl-3 hover:bg-surface-container-high hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">history</span>
+<span class="font-body-md text-body-md">Query History</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-on-surface-variant pl-3 hover:bg-surface-container-high hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span class="font-body-md text-body-md">Settings</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Status Card -->
+<div class="px-2">
+<div class="p-3 rounded-xl bg-surface-container border border-outline-variant">
+<div class="flex items-center justify-between mb-1.5">
+<span class="font-mono-label text-mono-label text-secondary">MCP ENGINE v2.4</span>
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">12,480 customer records synced</p>
+</div>
+</div>
+</aside>
+<!-- Main Shell -->
+<div class="flex-1 flex flex-col lg:pl-64 min-w-0">
+<!-- TopNavBar -->
+<header class="sticky top-0 z-20 bg-surface-container-low border-b border-outline-variant flex justify-between items-center w-full px-6 py-3">
+<div class="flex items-center gap-4">
+<span class="lg:hidden font-title-md text-title-md text-on-surface font-semibold">DataMind MCP</span>
+<div class="hidden md:flex items-center gap-3">
+<div class="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+<span class="font-mono-label text-mono-label text-on-surface-variant">PostgreSQL: Connected</span>
+</div>
+<div class="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+<span class="font-mono-label text-mono-label text-on-surface-variant">MongoDB: Connected</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<button aria-label="Notifications" class="relative p-2 rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors duration-150" type="button">
+<span class="material-symbols-outlined">notifications</span>
+<span class="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+</button>
+<div class="h-5 w-px bg-outline-variant"></div>
+<button class="flex items-center gap-2.5 rounded-lg p-1 hover:bg-surface-container-high transition-colors duration-150" type="button">
+<img alt="User profile avatar" class="w-8 h-8 rounded-lg object-cover border border-outline-variant" data-alt="A professional studio portrait of an enterprise data engineer in a dark minimalist office, illuminated by cool blue ambient monitor light, wearing a dark charcoal crewneck sweater, calm and focused expression, dark mode corporate aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBUuqNnOyfdK83PS5hwD_mCqJK-4uL7yeV1G1hIAdE9OqvawieXYWD0Qq-o8Zkktt9AYwFIW9IOMIHnUenpc6ahHEgdlSb7cUcv1F4pmYCNHZ1Kpbe9OAZFEfZeNXIf-nQvwTt71TXMvZVSzSdbmHWkYcars0idlPA20bWlypbHDRpM_uBIM6wzj3gaZRAetWBjiKDfzVdwQDG96rHur_h5lHq1Cikf3FAindeADa9g"/>
+</button>
+</div>
+</header>
+<!-- Workspace Content + Right Detail Panel -->
+<div class="flex-1 flex flex-col xl:flex-row min-w-0">
+<!-- Main Analytical Canvas -->
+<main class="flex-1 p-6 min-w-0 flex flex-col gap-6">
+<!-- Page Header -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+<div>
+<h1 class="font-headline-lg text-headline-lg text-on-surface">Customer Analytics</h1>
+<p class="font-body-md text-body-md text-on-surface-variant mt-1">Unified customer telemetry, subscription health, and ML-driven churn risk scoring.</p>
+</div>
+<div class="flex items-center gap-3">
+<button class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-surface-container border border-outline-variant text-on-surface hover:bg-surface-container-high transition-colors duration-150 font-label-md text-label-md" type="button">
+<span class="material-symbols-outlined">download</span>
+<span>Export CSV</span>
+</button>
+<button class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-primary-container text-on-primary-container hover:bg-primary transition-colors duration-150 font-label-md text-label-md font-semibold" type="button">
+<span class="material-symbols-outlined">auto_awesome</span>
+<span>Run Churn Scan</span>
+</button>
+</div>
+</div>
+<!-- Search & Filter Toolbar -->
+<section class="p-4 rounded-xl bg-surface-container-low border border-outline-variant flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+<!-- Search Input -->
+<div class="relative flex-1 min-w-0">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none">search</span>
+<input class="w-full pl-10 pr-4 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface placeholder:text-outline font-body-sm text-body-sm focus:outline-none focus:border-primary focus:ring-0 transition-colors" id="customerSearch" placeholder="Search by name, email, or customer ID..." type="text"/>
+</div>
+<!-- Filter Dropdowns & Sort -->
+<div class="flex flex-wrap items-center gap-2.5">
+<select class="px-3 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-body-sm text-body-sm focus:outline-none focus:border-primary focus:ring-0" id="segmentFilter">
+<option value="All">Segment: All</option>
+<option value="Enterprise">Enterprise</option>
+<option value="Mid-Market">Mid-Market</option>
+<option value="SMB">SMB</option>
+</select>
+<select class="px-3 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-body-sm text-body-sm focus:outline-none focus:border-primary focus:ring-0" id="subscriptionFilter">
+<option value="All">Subscription: All</option>
+<option value="Annual">Annual</option>
+<option value="Monthly">Monthly</option>
+</select>
+<select class="px-3 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-body-sm text-body-sm focus:outline-none focus:border-primary focus:ring-0" id="riskFilter">
+<option value="All">Risk Level: All</option>
+<option value="Low">Low</option>
+<option value="Medium">Medium</option>
+<option value="High">High</option>
+</select>
+<select class="px-3 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-body-sm text-body-sm focus:outline-none focus:border-primary focus:ring-0" id="sortControl">
+<option value="churn-desc">Sort: Churn Risk (High → Low)</option>
+<option value="spend-desc">Sort: Total Spending</option>
+<option value="name-asc">Sort: Name (A → Z)</option>
+</select>
+</div>
+</section>
+<!-- High-Density Customer Data Table -->
+<section class="rounded-xl bg-surface-container border border-outline-variant overflow-hidden flex flex-col">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-outline-variant bg-surface-container-low">
+<th class="py-3 px-4 font-mono-label text-mono-label text-on-surface-variant uppercase">Customer ID</th>
+<th class="py-3 px-4 font-mono-label text-mono-label text-on-surface-variant uppercase">Customer Name</th>
+<th class="py-3 px-4 font-mono-label text-mono-label text-on-surface-variant uppercase">Email</th>
+<th class="py-3 px-4 font-mono-label text-mono-label text-on-surface-variant uppercase">Customer Segment</th>
+<th class="py-3 px-4 font-mono-label text-mono-label text-on-surface-variant uppercase">Subscription</th>
+<th class="py-3 px-4 font-mono-label text-mono-label text-on-surface-variant uppercase text-right">Total Spending</th>
+<th class="py-3 px-4 font-mono-label text-mono-label text-on-surface-variant uppercase">Last Activity</th>
+<th class="py-3 px-4 font-mono-label text-mono-label text-on-surface-variant uppercase">Churn Probability</th>
+<th class="py-3 px-4 font-mono-label text-mono-label text-on-surface-variant uppercase">Risk Level</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant" id="customerTableBody">
+<!-- Rows populated by JS -->
+</tbody>
+</table>
+</div>
+<!-- Pagination Controls -->
+<div class="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 bg-surface-container-low border-t border-outline-variant">
+<span class="font-body-sm text-body-sm text-on-surface-variant" id="paginationInfo">Showing 1–8 of 8 customers</span>
+<div class="flex items-center gap-1.5">
+<button class="px-2.5 py-1.5 rounded-lg bg-surface-container border border-outline-variant text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md disabled:opacity-40" disabled="" type="button">Previous</button>
+<button class="px-3 py-1.5 rounded-lg bg-primary-container text-on-primary-container font-label-md text-label-md font-semibold" type="button">1</button>
+<button class="px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md" type="button">2</button>
+<button class="px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md" type="button">3</button>
+<button class="px-2.5 py-1.5 rounded-lg bg-surface-container border border-outline-variant text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md" type="button">Next</button>
+</div>
+</div>
+</section>
+</main>
+<!-- Right-Side Docked Customer Detail Panel -->
+<aside class="w-full xl:w-96 shrink-0 bg-surface-container-low border-t xl:border-t-0 xl:border-l border-outline-variant p-6 flex flex-col gap-6" id="customerDetailPanel">
+<!-- Header -->
+<div class="flex items-start justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-11 h-11 rounded-xl bg-primary-container/20 border border-primary/30 flex items-center justify-center text-primary font-headline-sm text-headline-sm shrink-0" id="detailAvatar">
+                AC
+              </div>
+<div class="min-w-0">
+<h2 class="font-headline-sm text-headline-sm text-on-surface truncate" id="detailName">Acme Corp</h2>
+<p class="font-mono-label text-mono-label text-on-surface-variant truncate" id="detailMeta">CUST-8841 • Enterprise • Annual</p>
+</div>
+</div>
+<span class="px-2.5 py-1 rounded-lg bg-error/10 text-error font-mono-label text-mono-label shrink-0" id="detailRiskBadge">High Risk</span>
+</div>
+<!-- Key Metrics Strip -->
+<div class="grid grid-cols-2 gap-3">
+<div class="p-3.5 rounded-xl bg-surface-container border border-outline-variant">
+<span class="font-label-md text-label-md text-on-surface-variant block">Total Spending</span>
+<span class="font-mono-metric text-mono-metric text-on-surface mt-1 block" id="detailSpend">$142,800</span>
+</div>
+<div class="p-3.5 rounded-xl bg-surface-container border border-outline-variant">
+<span class="font-label-md text-label-md text-on-surface-variant block">Support Tickets</span>
+<div class="flex items-baseline gap-2 mt-1">
+<span class="font-mono-metric text-mono-metric text-on-surface" id="detailTickets">14</span>
+<span class="font-mono-label text-mono-label text-tertiary">+4 this mo</span>
+</div>
+</div>
+</div>
+<!-- Spending History (6-Month Trend) -->
+<div class="p-4 rounded-xl bg-surface-container border border-outline-variant">
+<div class="flex items-center justify-between mb-3">
+<span class="font-title-md text-title-md text-on-surface">Spending History</span>
+<span class="font-mono-label text-mono-label text-on-surface-variant">LAST 6 MO</span>
+</div>
+<div class="flex items-end justify-between gap-2 h-24 pt-2" id="detailSpendingBars">
+<div class="flex-1 flex flex-col items-center gap-1.5">
+<div class="w-full bg-primary/30 rounded-t h-12"></div>
+<span class="font-mono-label text-mono-label text-on-surface-variant">Oct</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-1.5">
+<div class="w-full bg-primary/40 rounded-t h-14"></div>
+<span class="font-mono-label text-mono-label text-on-surface-variant">Nov</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-1.5">
+<div class="w-full bg-primary/60 rounded-t h-16"></div>
+<span class="font-mono-label text-mono-label text-on-surface-variant">Dec</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-1.5">
+<div class="w-full bg-primary/50 rounded-t h-14"></div>
+<span class="font-mono-label text-mono-label text-on-surface-variant">Jan</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-1.5">
+<div class="w-full bg-tertiary/60 rounded-t h-10"></div>
+<span class="font-mono-label text-mono-label text-on-surface-variant">Feb</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-1.5">
+<div class="w-full bg-error/70 rounded-t h-7"></div>
+<span class="font-mono-label text-mono-label text-on-surface-variant">Mar</span>
+</div>
+</div>
+</div>
+<!-- ML Churn Risk Breakdown -->
+<div class="p-4 rounded-xl bg-surface-container border border-outline-variant">
+<div class="flex items-center justify-between mb-3">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary">auto_awesome</span>
+<span class="font-title-md text-title-md text-on-surface">ML Churn Risk Breakdown</span>
+</div>
+<span class="font-mono-code text-mono-code text-error font-semibold" id="detailChurnPct">84%</span>
+</div>
+<div class="flex flex-col gap-3">
+<div>
+<div class="flex justify-between font-body-sm text-body-sm mb-1">
+<span class="text-on-surface-variant">API Usage Decline</span>
+<span class="font-mono-code text-mono-code text-on-surface">+38%</span>
+</div>
+<div class="w-full h-1.5 rounded-full bg-surface-container-highest overflow-hidden">
+<div class="h-full bg-error rounded-full" style="width: 78%"></div>
+</div>
+</div>
+<div>
+<div class="flex justify-between font-body-sm text-body-sm mb-1">
+<span class="text-on-surface-variant">Support Ticket Spike</span>
+<span class="font-mono-code text-mono-code text-on-surface">+26%</span>
+</div>
+<div class="w-full h-1.5 rounded-full bg-surface-container-highest overflow-hidden">
+<div class="h-full bg-tertiary rounded-full" style="width: 62%"></div>
+</div>
+</div>
+<div>
+<div class="flex justify-between font-body-sm text-body-sm mb-1">
+<span class="text-on-surface-variant">Login Frequency Drop</span>
+<span class="font-mono-code text-mono-code text-on-surface">+20%</span>
+</div>
+<div class="w-full h-1.5 rounded-full bg-surface-container-highest overflow-hidden">
+<div class="h-full bg-primary rounded-full" style="width: 48%"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Recent Activity Events from MongoDB -->
+<div class="p-4 rounded-xl bg-surface-container border border-outline-variant flex flex-col gap-3">
+<div class="flex items-center justify-between">
+<span class="font-title-md text-title-md text-on-surface">Recent Activity</span>
+<span class="px-2 py-0.5 rounded bg-secondary/10 text-secondary font-mono-label text-mono-label">MongoDB</span>
+</div>
+<div class="flex flex-col gap-2.5" id="detailEvents">
+<div class="flex items-start gap-2.5 pb-2.5 border-b border-outline-variant">
+<span class="w-2 h-2 rounded-full bg-error mt-1.5 shrink-0"></span>
+<div class="min-w-0">
+<p class="font-body-sm text-body-sm text-on-surface">Escalated billing support ticket #4921</p>
+<span class="font-mono-label text-mono-label text-on-surface-variant">2 hours ago • mongodb.events</span>
+</div>
+</div>
+<div class="flex items-start gap-2.5 pb-2.5 border-b border-outline-variant">
+<span class="w-2 h-2 rounded-full bg-tertiary mt-1.5 shrink-0"></span>
+<div class="min-w-0">
+<p class="font-body-sm text-body-sm text-on-surface">API key rotation failed (403)</p>
+<span class="font-mono-label text-mono-label text-on-surface-variant">Yesterday • mongodb.events</span>
+</div>
+</div>
+<div class="flex items-start gap-2.5">
+<span class="w-2 h-2 rounded-full bg-primary mt-1.5 shrink-0"></span>
+<div class="min-w-0">
+<p class="font-body-sm text-body-sm text-on-surface">Exported Q1 BI cohort report</p>
+<span class="font-mono-label text-mono-label text-on-surface-variant">3 days ago • mongodb.events</span>
+</div>
+</div>
+</div>
+</div>
+</aside>
+</div>
+</div>
+</div>
+<script>
+    const customers = [
+      { id: "CUST-8841", name: "Acme Corp", initials: "AC", email: "ops@acmecorp.io", segment: "Enterprise", subscription: "Annual", spend: 142800, lastActivity: "2 hours ago", churn: 84, risk: "High", tickets: 14 },
+      { id: "CUST-8839", name: "Vanguard Systems", initials: "VS", email: "data@vanguardsys.com", segment: "Enterprise", subscription: "Annual", spend: 98400, lastActivity: "14 mins ago", churn: 12, risk: "Low", tickets: 2 },
+      { id: "CUST-8824", name: "Northstar Logistics", initials: "NL", email: "bi@northstar.co", segment: "Mid-Market", subscription: "Monthly", spend: 34200, lastActivity: "1 day ago", churn: 56, risk: "Medium", tickets: 6 },
+      { id: "CUST-8812", name: "Helios Health", initials: "HH", email: "analytics@helios.org", segment: "Enterprise", subscription: "Annual", spend: 118500, lastActivity: "3 hours ago", churn: 18, risk: "Low", tickets: 1 },
+      { id: "CUST-8795", name: "PixelForge Studio", initials: "PF", email: "finance@pixelforge.dev", segment: "SMB", subscription: "Monthly", spend: 8950, lastActivity: "5 days ago", churn: 79, risk: "High", tickets: 9 },
+      { id: "CUST-8780", name: "Cobalt FinTech", initials: "CF", email: "platform@cobaltfin.com", segment: "Mid-Market", subscription: "Annual", spend: 52600, lastActivity: "42 mins ago", churn: 24, risk: "Low", tickets: 3 },
+      { id: "CUST-8764", name: "Meridian Retail", initials: "MR", email: "it@meridianretail.com", segment: "Mid-Market", subscription: "Monthly", spend: 29100, lastActivity: "2 days ago", churn: 48, risk: "Medium", tickets: 5 },
+      { id: "CUST-8751", name: "Aether Robotics", initials: "AR", email: "cloud@aetherbot.ai", segment: "SMB", subscription: "Monthly", spend: 12400, lastActivity: "6 hours ago", churn: 64, risk: "Medium", tickets: 4 }
+    ];
+
+    let selectedId = "CUST-8841";
+
+    const tableBody = document.getElementById("customerTableBody");
+    const searchInput = document.getElementById("customerSearch");
+    const segmentFilter = document.getElementById("segmentFilter");
+    const subscriptionFilter = document.getElementById("subscriptionFilter");
+    const riskFilter = document.getElementById("riskFilter");
+    const sortControl = document.getElementById("sortControl");
+    const paginationInfo = document.getElementById("paginationInfo");
+
+    function getRiskBadge(risk) {
+      if (risk === "High") {
+        return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-error/10 text-error font-mono-label text-mono-label"><span class="w-1.5 h-1.5 rounded-full bg-error"></span>High</span>`;
+      }
+      if (risk === "Medium") {
+        return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-tertiary/10 text-tertiary font-mono-label text-mono-label"><span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>Medium</span>`;
+      }
+      return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-primary/10 text-primary font-mono-label text-mono-label"><span class="w-1.5 h-1.5 rounded-full bg-primary"></span>Low</span>`;
+    }
+
+    function getProgressColor(churn) {
+      if (churn >= 70) return "bg-error";
+      if (churn >= 40) return "bg-tertiary";
+      return "bg-primary";
+    }
+
+    function updateDetailPanel(c) {
+      document.getElementById("detailAvatar").textContent = c.initials;
+      document.getElementById("detailName").textContent = c.name;
+      document.getElementById("detailMeta").textContent = `${c.id} • ${c.segment} • ${c.subscription}`;
+      document.getElementById("detailSpend").textContent = `$${c.spend.toLocaleString()}`;
+      document.getElementById("detailTickets").textContent = c.tickets;
+      document.getElementById("detailChurnPct").textContent = `${c.churn}%`;
+
+      const badge = document.getElementById("detailRiskBadge");
+      badge.textContent = `${c.risk} Risk`;
+      badge.className = "px-2.5 py-1 rounded-lg font-mono-label text-mono-label shrink-0 " +
+        (c.risk === "High" ? "bg-error/10 text-error" : c.risk === "Medium" ? "bg-tertiary/10 text-tertiary" : "bg-primary/10 text-primary");
+    }
+
+    function renderTable() {
+      const q = searchInput.value.toLowerCase().trim();
+      const seg = segmentFilter.value;
+      const sub = subscriptionFilter.value;
+      const risk = riskFilter.value;
+      const sort = sortControl.value;
+
+      let filtered = customers.filter(c => {
+        const matchesQuery = !q || c.name.toLowerCase().includes(q) || c.email.toLowerCase().includes(q) || c.id.toLowerCase().includes(q);
+        const matchesSeg = seg === "All" || c.segment === seg;
+        const matchesSub = sub === "All" || c.subscription === sub;
+        const matchesRisk = risk === "All" || c.risk === risk;
+        return matchesQuery && matchesSeg && matchesSub && matchesRisk;
+      });
+
+      filtered.sort((a, b) => {
+        if (sort === "churn-desc") return b.churn - a.churn;
+        if (sort === "spend-desc") return b.spend - a.spend;
+        return a.name.localeCompare(b.name);
+      });
+
+      paginationInfo.textContent = `Showing ${filtered.length} of ${customers.length} customers`;
+
+      tableBody.innerHTML = filtered.map(c => {
+        const isSelected = c.id === selectedId;
+        return `
+          <tr data-id="${c.id}" class="cursor-pointer transition-colors duration-150 ${isSelected ? "bg-surface-container-high" : "hover:bg-surface-container-low"}">
+            <td class="py-3 px-4 font-mono-code text-mono-code text-primary whitespace-nowrap">${c.id}</td>
+            <td class="py-3 px-4 font-body-md text-body-md text-on-surface font-medium whitespace-nowrap">${c.name}</td>
+            <td class="py-3 px-4 font-body-sm text-body-sm text-on-surface-variant whitespace-nowrap">${c.email}</td>
+            <td class="py-3 px-4 font-body-sm text-body-sm text-on-surface whitespace-nowrap">${c.segment}</td>
+            <td class="py-3 px-4 font-body-sm text-body-sm text-on-surface-variant whitespace-nowrap">${c.subscription}</td>
+            <td class="py-3 px-4 font-mono-code text-mono-code text-on-surface text-right whitespace-nowrap">$${c.spend.toLocaleString()}</td>
+            <td class="py-3 px-4 font-body-sm text-body-sm text-on-surface-variant whitespace-nowrap">${c.lastActivity}</td>
+            <td class="py-3 px-4 whitespace-nowrap">
+              <div class="flex items-center gap-2.5">
+                <div class="w-16 h-1.5 rounded-full bg-surface-container-highest overflow-hidden">
+                  <div class="h-full ${getProgressColor(c.churn)} rounded-full" style="width: ${c.churn}%"></div>
+                </div>
+                <span class="font-mono-code text-mono-code text-on-surface">${c.churn}%</span>
+              </div>
+            </td>
+            <td class="py-3 px-4 whitespace-nowrap">${getRiskBadge(c.risk)}</td>
+          </tr>
+        `;
+      }).join("");
+
+      document.querySelectorAll("#customerTableBody tr").forEach(row => {
+        row.addEventListener("click", () => {
+          selectedId = row.getAttribute("data-id");
+          const customer = customers.find(c => c.id === selectedId);
+          if (customer) updateDetailPanel(customer);
+          renderTable();
+        });
+      });
+    }
+
+    [searchInput, segmentFilter, subscriptionFilter, riskFilter, sortControl].forEach(el => {
+      el.addEventListener("input", renderTable);
+      el.addEventListener("change", renderTable);
+    });
+
+    renderTable();
+  </script>
+</body></html>

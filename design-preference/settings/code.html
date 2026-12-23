@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Settings &amp; Integrations — DataMind MCP</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-fixed-variant": "#004395",
+            "outline": "#8c909f",
+            "on-surface": "#e2e2e9",
+            "on-surface-variant": "#c2c6d6",
+            "inverse-on-surface": "#2e3036",
+            "background": "#111318",
+            "error-container": "#93000a",
+            "surface-container-highest": "#33353a",
+            "on-primary-container": "#00285d",
+            "surface-container-low": "#1a1b21",
+            "surface-container-high": "#282a2f",
+            "surface": "#111318",
+            "tertiary-fixed-dim": "#ffb786",
+            "surface-container": "#1e1f25",
+            "secondary-fixed-dim": "#d0bcff",
+            "primary-container": "#4d8eff",
+            "inverse-primary": "#005ac2",
+            "on-error-container": "#ffdad6",
+            "on-tertiary-container": "#461f00",
+            "surface-container-lowest": "#0c0e13",
+            "on-background": "#e2e2e9",
+            "outline-variant": "#424754",
+            "tertiary-fixed": "#ffdcc6",
+            "primary": "#adc6ff",
+            "on-secondary-fixed": "#23005c",
+            "surface-tint": "#adc6ff",
+            "primary-fixed": "#d8e2ff",
+            "on-error": "#690005",
+            "inverse-surface": "#e2e2e9",
+            "on-primary": "#002e6a",
+            "tertiary-container": "#df7412",
+            "error": "#ffb4ab",
+            "surface-dim": "#111318",
+            "tertiary": "#ffb786",
+            "on-tertiary-fixed": "#311400",
+            "secondary-container": "#571bc1",
+            "on-secondary": "#3c0091",
+            "primary-fixed-dim": "#adc6ff",
+            "on-primary-fixed": "#001a42",
+            "on-tertiary-fixed-variant": "#723600",
+            "on-secondary-fixed-variant": "#5516be",
+            "secondary-fixed": "#e9ddff",
+            "surface-variant": "#33353a",
+            "on-tertiary": "#502400",
+            "surface-bright": "#37393f",
+            "secondary": "#d0bcff",
+            "on-secondary-container": "#c4abff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-xl": "2rem",
+            "space-lg": "1.5rem",
+            "gutter": "1rem",
+            "space-sm": "0.5rem",
+            "margin": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-md": "1rem"
+          },
+          "fontFamily": {
+            "title-md": [
+              "Inter"
+            ],
+            "headline-sm": [
+              "Inter"
+            ],
+            "body-md": [
+              "Inter"
+            ],
+            "headline-lg-mobile": [
+              "Inter"
+            ],
+            "label-md": [
+              "Inter"
+            ],
+            "body-sm": [
+              "Inter"
+            ],
+            "headline-lg": [
+              "Inter"
+            ],
+            "mono-metric": [
+              "JetBrains Mono"
+            ],
+            "body-lg": [
+              "Inter"
+            ],
+            "mono-label": [
+              "JetBrains Mono"
+            ],
+            "mono-code": [
+              "JetBrains Mono"
+            ],
+            "headline-md": [
+              "Inter"
+            ]
+          },
+          "fontSize": {
+            "title-md": [
+              "16px",
+              {
+                "lineHeight": "24px",
+                "fontWeight": "500"
+              }
+            ],
+            "headline-sm": [
+              "18px",
+              {
+                "lineHeight": "26px",
+                "letterSpacing": "-0.01em",
+                "fontWeight": "600"
+              }
+            ],
+            "body-md": [
+              "14px",
+              {
+                "lineHeight": "20px",
+                "fontWeight": "400"
+              }
+            ],
+            "headline-lg-mobile": [
+              "24px",
+              {
+                "lineHeight": "32px",
+                "letterSpacing": "-0.02em",
+                "fontWeight": "600"
+              }
+            ],
+            "label-md": [
+              "12px",
+              {
+                "lineHeight": "16px",
+                "letterSpacing": "0.01em",
+                "fontWeight": "500"
+              }
+            ],
+            "body-sm": [
+              "13px",
+              {
+                "lineHeight": "18px",
+                "fontWeight": "400"
+              }
+            ],
+            "headline-lg": [
+              "32px",
+              {
+                "lineHeight": "40px",
+                "letterSpacing": "-0.02em",
+                "fontWeight": "600"
+              }
+            ],
+            "mono-metric": [
+              "24px",
+              {
+                "lineHeight": "32px",
+                "letterSpacing": "-0.02em",
+                "fontWeight": "600"
+              }
+            ],
+            "body-lg": [
+              "15px",
+              {
+                "lineHeight": "22px",
+                "fontWeight": "400"
+              }
+            ],
+            "mono-label": [
+              "11px",
+              {
+                "lineHeight": "16px",
+                "letterSpacing": "0.03em",
+                "fontWeight": "500"
+              }
+            ],
+            "mono-code": [
+              "13px",
+              {
+                "lineHeight": "20px",
+                "fontWeight": "400"
+              }
+            ],
+            "headline-md": [
+              "24px",
+              {
+                "lineHeight": "32px",
+                "letterSpacing": "-0.015em",
+                "fontWeight": "600"
+              }
+            ]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      line-height: 1;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body-md text-body-md antialiased selection:bg-primary-container selection:text-on-primary-container">
+<div class="min-h-screen flex">
+<!-- Left Sidebar Navigation (SideNavBar) -->
+<aside class="fixed inset-y-0 left-0 z-40 w-64 h-screen bg-surface-container-low dark:bg-surface-container-low border-r border-outline-variant dark:border-outline-variant flex flex-col justify-between py-4 px-3 transform -translate-x-full lg:translate-x-0 transition-transform duration-200" id="sidebar">
+<div class="flex flex-col gap-6">
+<!-- Sidebar Header -->
+<div class="flex items-center gap-3 px-2 pt-1">
+<img alt="DataMind MCP Logo" class="w-9 h-9 rounded-lg object-cover border border-outline-variant flex-shrink-0" src="images/image_1.png"/>
+<div class="flex flex-col">
+<span class="text-title-md font-title-md text-on-surface dark:text-on-surface tracking-tight font-bold">DataMind MCP</span>
+<span class="font-label-md text-label-md text-on-surface-variant">Enterprise BI</span>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav aria-label="Sidebar Navigation" class="flex flex-col gap-1">
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-body-md font-body-md text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span>Overview</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-body-md font-body-md text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">auto_awesome</span>
+<span>AI Analytics</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-body-md font-body-md text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">group</span>
+<span>Customer Analytics</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-body-md font-body-md text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">trending_down</span>
+<span>Churn Prediction</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-body-md font-body-md text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">account_tree</span>
+<span>Execution Traces</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-body-md font-body-md text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">history</span>
+<span>Query History</span>
+</a>
+<a aria-current="page" class="flex items-center gap-3 py-2.5 rounded-lg text-body-md font-body-md text-primary dark:text-primary border-l-2 border-primary dark:border-primary pl-3 bg-surface-container-high/50 transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">settings</span>
+<span>Settings</span>
+</a>
+</nav>
+</div>
+<!-- Sidebar Footer -->
+<div class="px-3 py-3 rounded-xl bg-surface-container border border-outline-variant">
+<div class="flex items-center justify-between mb-1.5">
+<span class="font-mono-label text-mono-label text-on-surface-variant">MCP ENGINE</span>
+<span class="inline-flex items-center gap-1.5 font-mono-label text-mono-label text-primary">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+            v2.4.1
+          </span>
+</div>
+<p class="font-body-sm text-body-sm text-outline">Enterprise cluster healthy</p>
+</div>
+</aside>
+<!-- Mobile Sidebar Backdrop -->
+<div class="fixed inset-0 z-30 bg-surface-container-lowest/80 hidden lg:hidden" id="sidebar-backdrop" onclick="toggleSidebar()"></div>
+<!-- Main Content Shell -->
+<div class="flex-1 flex flex-col lg:pl-64 min-w-0">
+<!-- Top Navigation Bar (TopNavBar) -->
+<header class="sticky top-0 z-20 w-full bg-surface-container-low dark:bg-surface-container-low border-b border-outline-variant dark:border-outline-variant">
+<div class="flex justify-between items-center w-full px-6 py-3">
+<div class="flex items-center gap-4">
+<button aria-label="Toggle navigation" class="lg:hidden p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors duration-150" onclick="toggleSidebar()" type="button">
+<span class="material-symbols-outlined">menu</span>
+</button>
+<span class="text-title-md font-title-md text-on-surface dark:text-on-surface font-bold tracking-tight lg:hidden">DataMind MCP</span>
+<!-- Live Connection Status Pills -->
+<div class="hidden md:flex items-center gap-3">
+<div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant font-mono-label text-mono-label text-on-surface-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+<span>PostgreSQL: Connected</span>
+</div>
+<div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant font-mono-label text-mono-label text-on-surface-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+<span>MongoDB: Connected</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<button aria-label="Notifications" class="relative p-2 rounded-lg text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" type="button">
+<span class="material-symbols-outlined">notifications</span>
+<span class="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-primary"></span>
+</button>
+<div class="h-5 w-px bg-outline-variant"></div>
+<button class="flex items-center gap-2.5 p-1 rounded-lg hover:bg-surface-container-high transition-colors duration-150" type="button">
+<img alt="User profile avatar" class="w-8 h-8 rounded-lg object-cover border border-outline-variant" data-alt="Minimalist studio headshot portrait of a senior data engineer in dark corporate attire against a deep slate-blue background, subtle rim lighting, calm authoritative expression, high-precision modern enterprise aesthetic with cool slate and muted blue tones." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAbfbZpI-kCfbw2Rq4UySCMqTFHa0q-O_rIxfc6VKyyXmDzikfpIcM3PhNeRSBC7GXWGGHPnnwwTPHiTWS61V9gqCIZLY5FJinmA_KOaLRpwPecY-FTgjV2a6bWjdcS-hTIumfSsQGIMM1UJJhWBgRwCLIsA_7eZrUolE6OvUkN1vjVAwWK0mGXiQrBuPYjp39KaEJovsjZpOR-PMuSETa0X3If5K9J6fIlrvyqzyEg"/>
+</button>
+</div>
+</div>
+</header>
+<!-- Main Canvas -->
+<main class="flex-1 p-margin">
+<div class="max-w-7xl mx-auto space-y-space-lg">
+<!-- Page Header -->
+<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-2 border-b border-outline-variant">
+<div>
+<h1 class="font-headline-lg-mobile text-headline-lg-mobile lg:font-headline-lg lg:text-headline-lg text-on-surface">Settings &amp; Integrations</h1>
+<p class="font-body-md text-body-md text-on-surface-variant mt-1">Manage your account preferences, read-only database health, LLM gateway status, and workspace defaults.</p>
+</div>
+<div class="flex items-center gap-3">
+<button class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary-container text-on-primary-container font-label-md text-label-md font-semibold hover:bg-primary transition-colors duration-150" id="save-settings-btn" onclick="savePreferences()" type="button">
+<span>Save Changes</span>
+</button>
+</div>
+</div>
+<!-- 12-Column Bento Grid -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter">
+<!-- 1. User Profile & Account Settings (7 cols) -->
+<section class="lg:col-span-7 bg-surface-container border border-outline-variant rounded-xl p-space-lg flex flex-col justify-between">
+<div>
+<div class="flex items-center justify-between mb-5">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">User Profile &amp; Account Settings</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Identity details and alert delivery preferences.</p>
+</div>
+<span class="px-2.5 py-1 rounded-lg bg-primary/10 text-primary font-mono-label text-mono-label">ENTERPRISE ADMIN</span>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+<div>
+<label class="block font-label-md text-label-md text-on-surface-variant mb-1.5" for="user-name">Full Name</label>
+<input class="w-full px-3 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-body-md text-body-md focus:outline-none focus:border-primary transition-colors duration-150" id="user-name" type="text" value="Elena Vance"/>
+</div>
+<div>
+<label class="block font-label-md text-label-md text-on-surface-variant mb-1.5" for="user-email">Work Email</label>
+<input class="w-full px-3 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-body-md text-body-md focus:outline-none focus:border-primary transition-colors duration-150" id="user-email" type="email" value="elena.vance@datamind.io"/>
+</div>
+<div class="sm:col-span-2">
+<label class="block font-label-md text-label-md text-on-surface-variant mb-1.5" for="user-role">Workspace Role</label>
+<input class="w-full px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant text-on-surface-variant font-body-md text-body-md cursor-not-allowed" id="user-role" readonly="" type="text" value="Principal Data Architect"/>
+</div>
+</div>
+<!-- Notification Preferences -->
+<div class="border-t border-outline-variant pt-5">
+<h3 class="font-title-md text-title-md text-on-surface mb-3">Notification Preferences</h3>
+<div class="space-y-3">
+<label class="flex items-center justify-between p-3 rounded-lg bg-surface-container-low border border-outline-variant cursor-pointer hover:bg-surface-container-high/50 transition-colors duration-150">
+<div>
+<span class="block font-body-md text-body-md text-on-surface">Anomaly &amp; Churn Alerts</span>
+<span class="block font-body-sm text-body-sm text-on-surface-variant">Receive immediate notifications when predictive churn thresholds spike.</span>
+</div>
+<input checked="" class="w-4 h-4 rounded bg-surface-container-lowest border-outline-variant text-primary-container focus:ring-primary" type="checkbox"/>
+</label>
+<label class="flex items-center justify-between p-3 rounded-lg bg-surface-container-low border border-outline-variant cursor-pointer hover:bg-surface-container-high/50 transition-colors duration-150">
+<div>
+<span class="block font-body-md text-body-md text-on-surface">Weekly Executive Digest</span>
+<span class="block font-body-sm text-body-sm text-on-surface-variant">Automated summary of BI metrics and MCP query performance every Monday.</span>
+</div>
+<input checked="" class="w-4 h-4 rounded bg-surface-container-lowest border-outline-variant text-primary-container focus:ring-primary" type="checkbox"/>
+</label>
+</div>
+</div>
+</div>
+</section>
+<!-- 2. Database Connectivity Status (5 cols) -->
+<section class="lg:col-span-5 bg-surface-container border border-outline-variant rounded-xl p-space-lg flex flex-col justify-between">
+<div>
+<div class="flex items-center justify-between mb-5">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Database Connectivity Status</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Live telemetry for connected data sources.</p>
+</div>
+<span class="px-2.5 py-1 rounded-lg bg-surface-container-high text-on-surface-variant font-mono-label text-mono-label">READ-ONLY</span>
+</div>
+<div class="space-y-4">
+<!-- PostgreSQL -->
+<div class="p-4 rounded-xl bg-surface-container-low border border-outline-variant">
+<div class="flex items-center justify-between mb-2">
+<span class="font-title-md text-title-md text-on-surface">PostgreSQL</span>
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-primary/10 text-primary font-mono-label text-mono-label">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+                        Connected
+                      </span>
+</div>
+<div class="flex items-center justify-between font-mono-label text-mono-label text-on-surface-variant">
+<span>Read-Replica</span>
+<span class="text-on-surface">12ms latency</span>
+</div>
+</div>
+<!-- MongoDB -->
+<div class="p-4 rounded-xl bg-surface-container-low border border-outline-variant">
+<div class="flex items-center justify-between mb-2">
+<span class="font-title-md text-title-md text-on-surface">MongoDB</span>
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-primary/10 text-primary font-mono-label text-mono-label">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+                        Connected
+                      </span>
+</div>
+<div class="flex items-center justify-between font-mono-label text-mono-label text-on-surface-variant">
+<span>Atlas Cluster</span>
+<span class="text-on-surface">18ms latency</span>
+</div>
+</div>
+</div>
+</div>
+<div class="mt-6 pt-4 border-t border-outline-variant flex items-center justify-between font-body-sm text-body-sm text-on-surface-variant">
+<span>Credentials managed via Vault KMS</span>
+<span class="font-mono-label text-mono-label text-outline">TLS 1.3</span>
+</div>
+</section>
+<!-- 3. LLM Provider Configuration Status (5 cols) -->
+<section class="lg:col-span-5 bg-surface-container border border-outline-variant rounded-xl p-space-lg flex flex-col justify-between">
+<div>
+<div class="flex items-center justify-between mb-5">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">LLM Provider Configuration Status</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Managed inference gateway routing.</p>
+</div>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-secondary/10 text-secondary font-mono-label text-mono-label">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+                    Active
+                  </span>
+</div>
+<div class="space-y-3">
+<div class="flex items-center justify-between p-3.5 rounded-lg bg-surface-container-low border border-outline-variant">
+<span class="font-label-md text-label-md text-on-surface-variant">Provider</span>
+<span class="font-body-md text-body-md text-on-surface font-medium">Enterprise LLM Gateway</span>
+</div>
+<div class="flex items-center justify-between p-3.5 rounded-lg bg-surface-container-low border border-outline-variant">
+<span class="font-label-md text-label-md text-on-surface-variant">Model</span>
+<span class="font-mono-code text-mono-code text-on-surface">Claude 3.5 Sonnet / GPT-4o</span>
+</div>
+<div class="flex items-center justify-between p-3.5 rounded-lg bg-surface-container-low border border-outline-variant">
+<span class="font-label-md text-label-md text-on-surface-variant">Status</span>
+<span class="font-mono-label text-mono-label text-primary">Active</span>
+</div>
+</div>
+</div>
+<div class="mt-6 pt-4 border-t border-outline-variant flex items-center justify-between font-body-sm text-body-sm text-on-surface-variant">
+<span>Zero-retention enterprise policy</span>
+<span class="font-mono-label text-mono-label text-outline">SOC2 TYPE II</span>
+</div>
+</section>
+<!-- 4. Application Preferences (7 cols) -->
+<section class="lg:col-span-7 bg-surface-container border border-outline-variant rounded-xl p-space-lg">
+<div class="mb-5">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Application Preferences</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Configure default dashboard parameters and export behavior.</p>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+<div>
+<label class="block font-label-md text-label-md text-on-surface-variant mb-1.5" for="pref-time-range">Default Time Range</label>
+<select class="w-full px-3 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-body-md text-body-md focus:outline-none focus:border-primary transition-colors duration-150" id="pref-time-range">
+<option value="24h">Last 24 Hours</option>
+<option selected="" value="7d">Last 7 Days</option>
+<option value="30d">Last 30 Days</option>
+<option value="90d">Last 90 Days</option>
+</select>
+</div>
+<div>
+<label class="block font-label-md text-label-md text-on-surface-variant mb-1.5" for="pref-theme">Theme Mode</label>
+<select class="w-full px-3 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-body-md text-body-md focus:outline-none focus:border-primary transition-colors duration-150" id="pref-theme">
+<option selected="" value="dark">Dark Mode (Enterprise)</option>
+<option value="system">System Default</option>
+</select>
+</div>
+<div>
+<label class="block font-label-md text-label-md text-on-surface-variant mb-1.5" for="pref-refresh">Auto-Refresh Interval</label>
+<select class="w-full px-3 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-body-md text-body-md focus:outline-none focus:border-primary transition-colors duration-150" id="pref-refresh">
+<option value="30s">Every 30 seconds</option>
+<option selected="" value="1m">Every 1 minute</option>
+<option value="5m">Every 5 minutes</option>
+<option value="off">Manual only</option>
+</select>
+</div>
+<div>
+<label class="block font-label-md text-label-md text-on-surface-variant mb-1.5" for="pref-export">Export Format</label>
+<select class="w-full px-3 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-body-md text-body-md focus:outline-none focus:border-primary transition-colors duration-150" id="pref-export">
+<option selected="" value="csv">CSV (.csv)</option>
+<option value="json">JSON (.json)</option>
+<option value="parquet">Apache Parquet (.parquet)</option>
+</select>
+</div>
+</div>
+</section>
+</div>
+</div>
+</main>
+</div>
+</div>
+<!-- Toast Notification -->
+<div class="fixed bottom-6 right-6 z-50 hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-surface-container-high border border-primary text-on-surface font-body-sm text-body-sm" id="toast">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+<span>Settings saved successfully.</span>
+</div>
+<script>
+    function toggleSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      sidebar.classList.toggle('-translate-x-full');
+      backdrop.classList.toggle('hidden');
+    }
+
+    function savePreferences() {
+      const toast = document.getElementById('toast');
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 2800);
+    }
+  </script>
+</body></html>

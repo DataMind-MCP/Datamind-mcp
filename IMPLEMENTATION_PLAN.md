@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-22
 Status: **planning complete; documentation PR #9 is merged; Phase 2 implementation is next, on `feat/python-mcp-server`**
-Verified baseline: `origin/develop` `a4365c6` (PR #9 and PR #10 merged), `origin/main` `1922ef6` (not touched during development), `origin/feat/backend-completion` `6af8194`, `origin/feat/fe-foundation` `ef879e7`
+Verified baseline: `origin/develop` `a3121f4` (PRs #9 to #12 merged), `origin/main` `1922ef6` (not touched during development), `origin/feat/backend-completion` `6af8194`, `origin/feat/fe-foundation` `ef879e7`
 
 Related documents: `CONTRACT_DECISIONS.md` (D1 to D10), `TASK_BREAKDOWN.md` (tasks, weights, status), `ARCHITECTURE.md`, `PROGRESS_LOG.md`, `prd.md` (requirements, primary source), `design-preference/` (UI reference, read only).
 
@@ -14,7 +14,7 @@ Related documents: `CONTRACT_DECISIONS.md` (D1 to D10), `TASK_BREAKDOWN.md` (tas
 
 | Ref | Commit | State |
 |---|---|---|
-| `origin/develop` | `a4365c6` | **Primary development and integration branch.** Contains all backend-completion work, `prd.md`, the five planning documents (PR #9) and the single-developer workflow update (PR #10). Does **not** yet contain `design-preference/` (task P2-09). |
+| `origin/develop` | `a3121f4` | **Primary development and integration branch.** Contains all backend-completion work, `prd.md`, the five planning documents (PR #9), the single-developer workflow update (PR #10), the wording cleanup (PR #11) and the Python package layout with validated settings (PR #12, P2-04). Does **not** yet contain `design-preference/` (task P2-09). |
 | `origin/main` | `1922ef6` | **Production branch; frozen until the project is complete.** Older Host state plus two commits that are not in `develop`: `abfb518` (design-preference) and `1922ef6` (first planning documents). Behind `develop`. Reviewed only in the final release task (P8-10). |
 | `origin/feat/backend-completion` | `6af8194` | Ancestor of `develop`. Nothing left to merge. |
 | `origin/feat/fe-foundation` | `ef879e7` | **13 commits not in `develop`**: Vite + React 19 scaffold, tokens, app shell, ESLint, Playwright skeleton, `client-ci` job, `docs/frontend/*`. Written by the former Host/frontend developer, who no longer contributes; base `8aa3c8e`. Assessment in section 1.5. |
@@ -35,7 +35,7 @@ The Node.js Host on `develop`:
 - `/analytics/capabilities` and own-session `/analytics/sessions`.
 - Host and database CI jobs.
 
-The completion brief records 28 suites with 554 passed, 1 skipped, and 4 database tests. These were not rerun for this plan. The Python side is a FastAPI `/health` stub.
+The completion brief records 28 suites with 554 passed, 1 skipped, and 4 database tests. These were not rerun for this plan. The Python side has its package layout, validated settings and a public `/health` route (P2-04, verified by CI on Python 3.11); it has no MCP transport, tool, resource or database access yet.
 
 ### 1.3 Not implemented
 
@@ -340,26 +340,37 @@ One feature branch is active at a time unless there is a genuine technical reaso
 
 ### 7.3 Current state
 
-- PR #9 (documentation and contract decisions) and PR #10 (single-developer workflow) are merged. `origin/develop` is `a4365c6689a6be3fe0ed3575e44566f14dd74286`.
+- PRs #9 to #12 are merged (documentation and decisions, single-developer workflow, wording cleanup, and P2-04). `origin/develop` is `a3121f460dd079a995fcdc62481e5c0dedadabe7`.
 - `feat/python-mcp-server` was created from that exact commit (`--no-track`, then pushed with upstream tracking). It is the active feature branch for Phase 2.
-- This workflow update is its first commit.
+- The branch is kept current with `develop` by fast-forward only. P2-04 is complete; P2-05 is next.
 
-### 7.4 Planned pull-request sequence
+### 7.4 Phase-by-phase cycles (W-07, replaces W-06)
 
-1. `feat/python-mcp-server`: the workflow update, then Phase 2 transport and service authentication (P2-02 to P2-08, with P2-09 as a separate small PR). Later Python work (Phases 3 to 5) continues here or on short branches created from the latest `develop` after each merge.
-2. A small PR that copies `design-preference/` unchanged from `origin/main` into `develop` (P2-09). Reading `main` does not modify it.
-3. Host and frontend branches from Phase 6, including the selective reuse of `feat/fe-foundation` (P6-08).
-4. Deployment branches from Phase 8.
-5. **Final production release (P8-10):** only after the whole product is complete and tested, review every commit that is on `main` and not on `develop` (currently `abfb518` and `1922ef6`), then open one PR from `develop` into `main`. The old planning documents on `main` will conflict with the `develop` versions; the `develop` versions win. Nothing is merged into `main` before then.
+By the Project Owner's direction (2026-12-22), each phase is a separate development cycle. The earlier rule W-06 (one continuous cycle for Phases 2 to 6) no longer applies.
+
+- Phase 2 is built on `feat/python-mcp-server`. Each completed task gets its own small local commit, with a clean working tree at every checkpoint.
+- No pull request per task. At the end of the phase there is one consolidated pull request into `develop`.
+- The Coding Agent never approves or merges its own pull request; the Project Owner reviews and merges it. Nothing is committed to `develop` or `main`, and nothing is force-pushed.
+- Quality controls stay the same: every task runs its unit and integration tests, formatting, linting and type checks, and records the real results in `PROGRESS_LOG.md`.
+- A task counts as `Completed` when its acceptance checks pass locally and it is committed. Python 3.11 runs only in CI, so the Phase 2 pull request's CI run re-confirms it.
+- The next phase starts only after the Project Owner reviews the previous phase and explicitly authorizes it.
+
+### 7.5 Pull-request sequence
+
+1. The consolidated Phase 2 pull request from `feat/python-mcp-server` (includes P2-09, the unchanged copy of `design-preference/` read from `origin/main`).
+2. One consolidated pull request per later phase, each started only after the Project Owner authorizes that phase.
+3. Deployment branches from Phase 8.
+4. **Final production release (P8-10):** only after the whole product is complete and tested, review every commit that is on `main` and not on `develop` (currently `abfb518` and `1922ef6`), then open one PR from `develop` into `main`. The old planning documents on `main` will conflict with the `develop` versions; the `develop` versions win. Nothing is merged into `main` before then.
 ## 8. Progress calculation
 
 - Progress = completed points ÷ total points × 100, over the complete project only.
 - S = 1, M = 3, L = 5. Partial, unmerged or unreviewed work counts as 0.
 - The existing Host is counted once (P1-01 to P1-11). Documentation counts only as P2-01, now merged.
-- **Current: 47 of 306 points = 15.4%** (88 tasks: 13 Completed, 1 In Progress, 0 Blocked, 74 Not Started).
+- **Current: 64 of 306 points = 20.9%** (88 tasks: 18 Completed, 0 In Progress, 2 Blocked, 68 Not Started).
 - Changes in this update (logged in `PROGRESS_LOG.md`):
   - P2-01 Completed: PR #9 is merged (+3).
   - P2-03 Completed: `feat/python-mcp-server` exists on `origin` at `f911736` (+1).
+  - P2-04 Completed: PR #12 merged as `a3121f4`; Python 3.11 CI passed (+3). Total weight unchanged at 306.
   - Added P2-09: copy `design-preference/` into `develop` (+1 total). Needed because `main` is frozen.
   - Added P8-10: final production PR from `develop` into `main` (+1 total). Required by the new branching strategy.
   - P2-02 reworded for a single approver and P6-08 reworded to selective reuse of the frontend foundation. Their weights are unchanged.
@@ -373,7 +384,8 @@ One feature branch is active at a time unless there is a genuine technical reaso
 | `feat/fe-foundation` unmerged; tokens differ from Stitch; fonts and Tailwind CDN in the Stitch HTML conflict with its strict CSP | Rework | Section 1.5: selective reuse in P6-08; self-hosted fonts and local Tailwind in P6-09 |
 | Python 3.11 is not installed locally (3.12, 3.14 and 3.15 are) while CI uses 3.11 | Dependency and CI mismatch | Install 3.11, or change the CI version in a separate, reviewed PR |
 | Docker, `psql` and `mongod` are not on PATH (R18) | Phase 3 cannot start | P3-01 decides between Compose and native setup |
-| `fastmcp==2.3.4` pin may be outdated (R12) | Transport API mismatch | Verify against official docs in P2-05; pin the tested version |
+| FastMCP pin (R12) | Transport API mismatch or missed security fixes | Resolved in P2-05 (`fastmcp 4.2.7`, `mcp 2.3.0`). Reviewed 2026-12-23: newer releases are under 14 days old and their fixes do not touch features in use. Re-review at the start of Phase 4 |
+| Old dev-tool pins with advisories (`black 25.1.0`, `pytest 8.3.5`) | Local-only risk; not shipped at runtime | Project Owner to decide on upgrading to fixed versions (black >= 26.10.1, pytest >= 9.0.3) once they pass the 14-day policy; add a lock file for transitive pins |
 | Synthetic-data limits (R1) | Metrics do not reflect real performance | D8 controls; always stated in reports |
 | Figure check is context-blind (R21) | `[unverified]` markers must stay visible | The UI keeps the marker; never claimed as proof |
 | Prisma advisory (R22), per-process limits (R23), refresh shares the login rate bucket (frontend O1) | Host hardening items | Tracked; change the Host only through a justified feature branch |

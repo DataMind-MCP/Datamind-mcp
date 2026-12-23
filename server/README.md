@@ -1,6 +1,6 @@
 # DataMind MCP Python service (`server/`)
 
-FastAPI application that will host the FastMCP server (contract v1.1.0). Status: package layout and validated settings (task P2-04). The MCP transport, service-token verification, databases, tools and resources are added in later tasks (see `TASK_BREAKDOWN.md`).
+FastAPI application that will host the FastMCP server (contract v1.1.0). Status: package layout and validated settings (P2-04); MCP Streamable HTTP transport at `/mcp` (P2-05); per-request Host service-token verification and the server-side RBAC gate (P2-06). Databases, tools and resources are added in later tasks (see `TASK_BREAKDOWN.md`).
 
 ## Layout
 
@@ -10,8 +10,8 @@ FastAPI application that will host the FastMCP server (contract v1.1.0). Status:
 | `app/main.py` | `create_app()` factory |
 | `app/config/` | `settings.py` (validated settings), `log_config.py` (redacting logging) |
 | `app/api/` | HTTP routes. `GET /health` only, for now |
-| `app/security/` | `redaction.py` now; service-token verification in P2-06 |
-| `app/mcp/` | FastMCP wiring (P2-05) |
+| `app/security/` | `redaction.py` (log redaction), `service_token.py` (Host token verifier), `guard.py` (ASGI guard on `/mcp`), `rbac.py` (role to tool permissions) |
+| `app/mcp/` | `server.py`: FastMCP server and its stateful Streamable HTTP app at `/mcp` (no tools registered yet) |
 | `app/tools/`, `app/resources/` | MCP tools and resources (Phase 4). No tool exists yet |
 | `app/repositories/` | PostgreSQL and MongoDB access (Phase 3) |
 | `app/services/`, `app/models/`, `app/domain_context/` | Shared logic, contract models and curated business rules |
@@ -48,3 +48,12 @@ uvicorn main:app --reload
 ```
 
 CI runs these on Python 3.11 (`.github/workflows/ci.yml`).
+
+## MCP transport
+
+- `POST/GET/DELETE /mcp`: MCP Streamable HTTP, stateful sessions (`mcp-session-id`). The Host negotiates protocol `2025-06-18`.
+- The legacy HTTP+SSE transport (`/sse`) is not served.
+- Every request to `/mcp` needs `Authorization: Bearer <Host service token>` (HS256, `iss=datamind-host`, `aud=datamind-mcp`, at most 60 s, fresh `jti`). Anything else gets 401 before MCP handling. The caller identity is read from each request, so the Host can share one session between users.
+- `tools/call` re-checks the role: VIEWER may call `get_customer_metrics` and `retrieve_domain_context` only.
+- Library versions are pinned in `requirements.txt` (fastmcp 4.2.7, mcp 2.3.0); every pin was at least 14 days old when chosen.
+- Check a running server against the Host contract from `host/`: `npm run contract:verify -- --url http://127.0.0.1:8000/mcp` (needs the same `INTERNAL_SERVICE_SECRET`).
