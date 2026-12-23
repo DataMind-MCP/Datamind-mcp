@@ -53,7 +53,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | ID | Task | Pts | Area | Branch | Depends on | Status |
 |---|---|---:|---|---|---|---|
 | P2-01 | Reconciled planning documents and `CONTRACT_DECISIONS.md` merged into `develop` | 3 | Integration | PR #9 (`docs/contract-decisions-and-roadmap`) | P1-* | Completed (PR #9 merged, `develop` at `f911736`) |
-| P2-02 | Project Owner approval of v1.1.0 and D3 to D10; freeze date recorded; contract README and Host brief wording updated for one approver | 3 | Integration | `feat/python-mcp-server` (or a short docs branch) | P2-01 | Blocked (owner: Project Owner. Needs recorded approval of contract v1.1.0 and D1 to D10 plus the freeze date in `CONTRACT_DECISIONS.md` D2; the approval table is still blank) |
+| P2-02 | Project Owner approval of v1.1.0 and D3 to D10; freeze date recorded; contract README and Host brief wording updated for one approver | 3 | Integration | `feat/python-mcp-server` (or a short docs branch) | P2-01 | Completed (local, W-08: Project Owner approval of contract v1.1.0 and D1 to D10 recorded on 2026-12-23, freeze date 2026-12-23; contract JSON byte-identical (`git diff --exit-code` exit 0); stale-approval search over 8 documents: 0 stale matches; FC-01 to FC-05 not approved) |
 | P2-03 | Create `feat/python-mcp-server` from the updated `develop` | 1 | Python | `feat/python-mcp-server` | P2-01 merged | Completed (created at `f911736`, pushed, upstream tracking verified) |
 | P2-04 | Python package layout and validated settings | 3 | Python | `feat/python-mcp-server` | P2-03 | Completed (PR #12 merged as `a3121f4`; GitHub Actions run 51152618321 on `85351cf`: Python Server CI on Python 3.11 passed Flake8, Black, Mypy and Pytest) |
 | P2-05 | FastAPI + FastMCP Streamable HTTP at `/mcp` | 5 | Python | `feat/python-mcp-server` | P2-04, D1 | Completed (local, W-07: 87 pytest incl. 8 live-uvicorn transport tests; Host `contract:verify` PASS `connect`; fastmcp 4.2.7 / mcp 2.3.0 pinned) |
@@ -67,17 +67,17 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | ID | Task | Pts | Area | Depends on | Status |
 |---|---|---:|---|---|---|
 | P3-01 | Local PostgreSQL 16 and MongoDB development environment (Compose dev file or documented native setup) | 3 | Integration | P2-03 | Completed (local, W-08: native PostgreSQL 16.16 and MongoDB 8.0.40 via scripts/dev-db; start, connect, verify 15/15 and clean shutdown shown; no committed secrets) |
-| P3-02 | Data dictionary and generator specification (D5 to D8) | 3 | Data | P2-02 | Blocked (by P2-02: D5 to D8 are still Proposed; the approval table in CONTRACT_DECISIONS.md D2 is blank) |
-| P3-03 | PostgreSQL business migrations and constraints (D7) | 5 | Data | P3-01, P3-02 | Blocked (by P3-02, so by P2-02: the D7 schema is not approved) |
-| P3-04 | PostgreSQL roles: owner, loader, scoring, analytics read-only (D9) | 1 | Data | P3-03 | Blocked (by P3-03, so by P2-02; login roles exist from P3-01 without table privileges) |
-| P3-05 | Deterministic synthetic generator and PostgreSQL loader (D8) | 5 | Data | P3-02, P3-03 | Blocked (by P3-02 and P3-03, so by P2-02: D8 generator rules not approved) |
-| P3-06 | MongoDB validator, indexes, users and event loader (D6, D9) | 5 | Data | P3-01, P3-05 | Blocked (by P3-05, so by P2-02: D6 event schema not approved; users exist from P3-01) |
-| P3-07 | Materialised `customer_metrics`, reset command and cross-database consistency check | 3 | Data | P3-05, P3-06 | Blocked (by P3-05 and P3-06, so by P2-02) |
+| P3-02 | Data dictionary and generator specification (D5 to D8) | 3 | Data | P2-02 | Not Started (dependency P2-02 recorded 2026-12-23) |
+| P3-03 | PostgreSQL business migrations and constraints (D7) | 5 | Data | P3-01, P3-02 | Not Started (waits for P3-02) |
+| P3-04 | PostgreSQL roles: owner, loader, scoring, analytics read-only (D9) | 1 | Data | P3-03 | Not Started (waits for P3-03) |
+| P3-05 | Deterministic synthetic generator and PostgreSQL loader (D8) | 5 | Data | P3-02, P3-03, P3-04 | Not Started (waits for P3-02, P3-03, P3-04) |
+| P3-06 | MongoDB validator, indexes, users and event loader (D6, D9) | 5 | Data | P3-01, P3-05 | Not Started (waits for P3-05) |
+| P3-07 | Materialised `customer_metrics`, reset command and cross-database consistency check | 3 | Data | P3-05, P3-06 | Not Started (waits for P3-05, P3-06) |
 | P3-08 | Connection lifecycle, timeouts and dependency health | 3 | Data | P2-04, P3-01 | Completed (local, W-08: pool and client open once and close on shutdown; timeouts from settings; /health/ready 503 on outage without URL leaks and 200 on recovery; 170 pytest + 2 opt-in DB tests) |
-| P3-09 | Parameterised customer and metrics repository | 5 | Data | P3-03, P3-04, P3-08 | Blocked (by P3-03 and P3-04, so by P2-02) |
-| P3-10 | Validated MongoDB activity repository | 3 | Data | P3-06, P3-08 | Blocked (by P3-06, so by P2-02) |
-| P3-11 | PostgreSQL migration and repository integration tests | 3 | Data | P3-09 | Blocked (by P3-09, so by P2-02) |
-| P3-12 | MongoDB and cross-database integration tests | 3 | Data | P3-07, P3-10 | Blocked (by P3-07 and P3-10, so by P2-02) |
+| P3-09 | Parameterised customer and metrics repository | 5 | Data | P3-03, P3-04, P3-08 | Not Started (waits for P3-03, P3-04) |
+| P3-10 | Validated MongoDB activity repository | 3 | Data | P3-06, P3-08 | Not Started (waits for P3-06) |
+| P3-11 | PostgreSQL migration and repository integration tests | 3 | Data | P3-07, P3-09 | Not Started (waits for P3-07, P3-09) |
+| P3-12 | MongoDB and cross-database integration tests | 3 | Data | P3-07, P3-10 | Not Started (waits for P3-07, P3-10) |
 
 ### Phase 4: MCP tools, resources and live Host integration (9 tasks, 35 points)
 
@@ -88,7 +88,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | P4-03 | `search_activity_logs` | 5 | Python | P2-06, P3-10, P4-01 | Not Started |
 | P4-04 | `retrieve_domain_context` with curated business rules (D4) | 3 | Python | P4-01 | Not Started |
 | P4-05 | Three MCP resources (D4) | 3 | Python | P3-02, P4-01 | Not Started |
-| P4-06 | Result masking, limits and safe error mapping | 3 | Python | P4-02 | Not Started |
+| P4-06 | MCP-boundary validation, limits and safe error mapping (masking delivered by the P3-09 service layer) | 3 | Python | P4-02 | Not Started |
 | P4-07 | Python tool, resource, schema and RBAC tests | 3 | Python | P4-02 to P4-06 | Not Started |
 | P4-08 | Full `contract:verify` pass against Python (all four tools) | 5 | Integration | P4-07, P5-09 | Not Started |
 | P4-09 | Live Host multi-tool run (PostgreSQL + MongoDB) | 5 | Integration | P2-08, P4-07 | Not Started |
@@ -165,16 +165,16 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | Phase | Tasks | Points | Completed points | Progress |
 |---|---:|---:|---:|---:|
 | 1 Existing Host baseline | 11 | 43 | 43 | 100.0% |
-| 2 Contract, branch, transport and auth | 9 | 27 | 24 | 88.9% |
+| 2 Contract, branch, transport and auth | 9 | 27 | 27 | 100.0% |
 | 3 Business data | 12 | 42 | 6 | 14.3% |
 | 4 MCP tools and integration | 9 | 35 | 0 | 0.0% |
 | 5 Churn ML | 10 | 36 | 0 | 0.0% |
 | 6 Host APIs and eight screens | 18 | 68 | 0 | 0.0% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **73** | **23.9%** |
+| **Complete project** | **88** | **306** | **76** | **24.8%** |
 
-Status counts: 21 Completed, 0 In Progress, 11 Blocked, 56 Not Started.
+Status counts: 22 Completed, 0 In Progress, 0 Blocked, 66 Not Started.
 
 ---
 ## 5. Acceptance checks
@@ -183,7 +183,7 @@ Status counts: 21 Completed, 0 In Progress, 11 Blocked, 56 Not Started.
 
 **P2-01 Planning documents merged.** The five planning documents are in `develop` through PR #9 (merge commit `f911736`). The PR changed only those five files, and no application file.
 
-**P2-02 Contract approval.** The Project Owner approves v1.1.0 and D3 to D10 (or records amendments) by filling the approval record in `CONTRACT_DECISIONS.md` D2. No name or signature is invented. The approval date is then recorded in `docs/DataMind_Agent_Handoff_Brief.md` section 3 and in the status line of `docs/contracts/README.md`, in a normal PR into `develop`. Their wording already names a single Project Owner. Contract v1.1.0 stays proposed until that record exists.
+**P2-02 Contract approval.** The Project Owner approves v1.1.0 and D3 to D10 (or records amendments) by filling the approval record in `CONTRACT_DECISIONS.md` D2. No name or signature is invented. The approval date is then recorded in `docs/DataMind_Agent_Handoff_Brief.md` section 3 and in the status line of `docs/contracts/README.md`, in a normal PR into `develop`. Their wording already names a single Project Owner. Under W-08 the record was made locally on `feat/phase3-data` on 2026-12-23; the pull request is deferred until after Phase 6.
 
 **P2-03 Branch.** `feat/python-mcp-server` starts at `f9117363113962157d24f304da2f9e5b9593a617` (the `develop` commit that contains P2-01). The working tree was clean before the switch. The upstream is `origin/feat/python-mcp-server`. Nothing was committed to `main` or `develop`. Verified with `git ls-remote` and `git rev-parse --abbrev-ref @{upstream}`.
 
@@ -233,7 +233,7 @@ Status counts: 21 Completed, 0 In Progress, 11 Blocked, 56 Not Started.
 
 **P4-05 Resources.** The three URIs return the D4 MIME types. Model metadata reports `not_trained` truthfully until P5-07.
 
-**P4-06 Errors and masking.** Errors use `{code, message}` with `isError: true`. Database failures produce `TOOL_FAILED` and a detailed internal log only.
+**P4-06 Boundary validation, limits and errors.** Arguments are validated at the MCP boundary and limits are enforced. Errors use `{code, message}` with `isError: true`. Database failures produce `TOOL_FAILED` and a detailed internal log only. Email masking and contact-name shortening are not re-implemented here: the tools call the Phase 3 Customer_Service (P3-09), which already returns minimised DTOs. Weight unchanged (3).
 
 **P4-07 Tests.** pytest covers every tool and resource, the RBAC matrix, semantic rules and failure mapping.
 

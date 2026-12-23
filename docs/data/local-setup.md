@@ -20,7 +20,7 @@ The scripts are in `scripts/dev-db/`. Binaries, data, logs and generated passwor
 
 The layout follows D9 in `CONTRACT_DECISIONS.md`. The Host gets no business credentials, and the Python service gets no Host credentials.
 
-The scripts create **logins and empty databases only**. They create no tables, schemas, collections, validators, indexes or data. Those come with P3-03 (migrations), P3-04 (table privileges), P3-05 (generator and loader) and P3-06 (MongoDB validator and indexes), after the data contract (P2-02) is approved. Until P3-04, the business roles can connect to `datamind_business` and nothing more.
+The scripts create **logins and empty databases only**. They create no tables, schemas, collections, validators, indexes or data. Those come with P3-03 (migrations), P3-04 (table privileges), P3-05 (generator and loader) and P3-06 (MongoDB validator and indexes), which build on the data contract approved on 2026-12-23 (P2-02). Until P3-04, the business roles can connect to `datamind_business` and nothing more.
 
 ## Folder layout
 

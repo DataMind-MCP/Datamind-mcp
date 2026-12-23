@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 73 | 306 | **23.9%** |
+| Complete project | 76 | 306 | **24.8%** |
 
-There are 88 tasks: 21 Completed, 0 In Progress, 11 Blocked, 56 Not Started. The completed points are:
+There are 88 tasks: 22 Completed, 0 In Progress, 0 Blocked, 66 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -21,16 +21,16 @@ There are 88 tasks: 21 Completed, 0 In Progress, 11 Blocked, 56 Not Started. The
 - 5 for P2-06 (per-request service-token verification and RBAC gate).
 - 3 for P2-07 (transport, authentication and shared-session identity tests).
 - 1 for P2-09 (`design-preference/` on the working branch).
+- 3 for P3-01 (local PostgreSQL 16 and MongoDB environment).
+- 3 for P2-08 (live Host readiness with Python running, stopped and restarted).
+- 3 for P3-08 (connection lifecycle, timeouts and dependency health).
+- 3 for P2-02 (Project Owner approval of D1 to D10 and contract freeze recorded on 2026-12-23).
 
 ### Current blockers
 
 | Task | Owner / dependency | Evidence | Unblocks when |
 |---|---|---|---|
-| P2-02 Contract approval | Project Owner | The approval record in `CONTRACT_DECISIONS.md` D2 is blank: no approval date for contract v1.1.0, D3 to D9 or D10, and no freeze date. Nothing was filled in on the Project Owner's behalf. | The Project Owner records the approval and freeze dates. Until then no contract conformance is claimed. |
-| P3-02 to P3-07, P3-09 to P3-12 | P2-02 (through P3-02) | The data dictionary, schema, generator, validator and repositories implement D5 to D9, which are not approved. | P2-02 is approved; then P3-02 starts. |
-- 3 for P3-01 (local PostgreSQL 16 and MongoDB environment).
-- 3 for P2-08 (live Host readiness with Python running, stopped and restarted).
-- 3 for P3-08 (connection lifecycle, timeouts and dependency health).
+| None | n/a | The Project Owner approved D1 to D10 on 2026-12-23 and contract v1.1.0 is frozen from 2026-12-23 (`CONTRACT_DECISIONS.md` D2). Phase 3 tasks now wait only on their own task dependencies. | n/a |
 
 ## 2. Verified branch state (after `git fetch origin --prune`, 2026-12-22)
 
@@ -49,16 +49,16 @@ All decisions are approved by the Project Owner. The external supervisor is cons
 
 | ID | Decision (full text in `CONTRACT_DECISIONS.md`) | Status |
 |---|---|---|
-| D1 | Implement contract v1.1.0 exactly | Proposed; awaiting the Project Owner's recorded approval (P2-02) |
-| D2 | Single Project Owner; approval record and freeze date; no invented names | Updated 2026-12-22; approval record still blank |
-| D3 | `predict_churn` ids only; unknown and already-churned ids in `not_found` | Proposed |
-| D4 | Three resources; business rules through `retrieve_domain_context` | Proposed |
-| D5 | `user_id` = business customer id = MongoDB `customer_id` | Proposed |
-| D6 | Nine contract event types stored; PRD names mapped with `metadata` | Proposed |
-| D7 | PRD tables + contract columns; fixed as-of date; labelled `rule-v1` risk until a model exists | Proposed |
-| D8 | Deterministic synthetic dataset; 90-day label; leakage controls | Proposed; supervisor if required |
-| D9 | Separate Host database, `datamind_business`, `datamind_activity`; separate credentials | Proposed |
-| D10 | Deterministic Host REST endpoints backed by Python `/internal/v1/*`; trace persistence | Proposed |
+| D1 | Implement contract v1.1.0 exactly | Approved 2026-12-23 (contract v1.1.0 frozen 2026-12-23) |
+| D2 | Single Project Owner; approval record and freeze date; no invented names | Approved 2026-12-23; approval record filled (role only, no names or signatures); W-08: recorded locally, PR deferred until after Phase 6 |
+| D3 | `predict_churn` ids only; unknown and already-churned ids in `not_found` | Approved 2026-12-23; FC-04 not adopted |
+| D4 | Three resources; business rules through `retrieve_domain_context` | Approved 2026-12-23 |
+| D5 | `user_id` = business customer id = MongoDB `customer_id` | Approved 2026-12-23 |
+| D6 | Nine contract event types stored; PRD names mapped with `metadata` | Approved 2026-12-23 |
+| D7 | PRD tables + contract columns; fixed as-of date; labelled `rule-v1` risk until a model exists | Approved 2026-12-23 |
+| D8 | Deterministic synthetic dataset; 90-day label; leakage controls | Approved 2026-12-23 by the Project Owner; academic supervisor confirmation pending, required only if the academic programme requires it |
+| D9 | Separate Host database, `datamind_business`, `datamind_activity`; separate credentials | Approved 2026-12-23 |
+| D10 | Deterministic Host REST endpoints backed by Python `/internal/v1/*`; trace persistence | Approved 2026-12-23 |
 | W-01 | One continuous project; no stage split | Approved |
 | W-02 | Single developer: Project Owner plus Coding Agent (Kiro); separate lanes and multi-person sign-off no longer apply | Approved 2026-12-22 |
 | W-03 | `develop` is the integration branch; `main` is frozen until the final release PR (P8-10) | Approved 2026-12-22 |
@@ -66,9 +66,10 @@ All decisions are approved by the Project Owner. The external supervisor is cons
 | W-05 | `feat/fe-foundation` is reused selectively (P6-08), never merged or edited | Proposed; Project Owner to confirm |
 | W-06 | Phases 2 to 6 are built in one cycle on `feat/python-mcp-server`: local commits per task, occasional backup pushes, one comprehensive PR into `develop` at the Phase 6 milestone after CI; a task is Completed when its checks pass locally and it is committed | Superseded by W-07 (2026-12-22) |
 | W-07 | Each phase is a separate cycle: local commits per task on the phase branch, one consolidated PR into `develop` at the end of the phase, reviewed and merged by the Project Owner; the next phase starts only when the Project Owner authorizes it | Approved 2026-12-22; GitHub timing changed by W-08 |
+| FC-01 to FC-05 | Future contract changes (`CONTRACT_DECISIONS.md` section 13) | Not approved, not implemented |
 | W-08 | GitHub operations (fetch, pull, push, PRs, merges) are postponed until Phase 6 is complete. Local phase branches form a lineage (`feat/python-mcp-server` `d981059` -> `feat/phase3-data` -> ...), with meaningful local commits; each phase ends with a report; W-07 phase gates stay | Approved 2026-12-23 |
 
-Nothing in the contract is signed yet. Approval is recorded only in the D2 table of `CONTRACT_DECISIONS.md`.
+The approval of D1 to D10 (2026-12-23) is recorded in the D2 table of `CONTRACT_DECISIONS.md`, by role only. No name or signature is recorded.
 ## 4. Task ID renumbering (2026-12-22)
 
 The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entries in section 6 dated before this change use the old IDs.
@@ -103,6 +104,30 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-23: P2-02 approval of D1 to D10 recorded; Phase 3 re-statused (Completed)
+
+- Branch/ref: `feat/phase3-data`, local only (W-08). Spec files committed first in their own commit `cbac8c0` (`docs(spec): add phase3-business-data spec ...`). The SHA of this approval commit is recorded in the first commit of task 2, because this commit may hold only the eight approval documents (Req 2.10).
+- Authorisation: the Project Owner approved D1 to D10 exactly as documented, approval date and contract freeze date 2026-12-23. FC-01 to FC-05 stay proposals, not approved. D8 academic supervisor confirmation: pending, required only if the academic programme requires it. No name or signature is recorded.
+- W-08 git-state snapshot (local commands only: `git rev-parse main feat/phase3-data`; `git for-each-ref refs/heads refs/remotes --format="%(refname) %(objectname)"`):
+  - `main` `1922ef6af20bcc888a12fc8215b1b214bb562f18`; `feat/phase3-data` `42f7d518c56ae4692017e51147d903f6ca836b5a` before this task; no local `develop` (`git rev-parse --verify -q develop` exit 1).
+  - Remote-tracking refs: `origin/main` `1922ef6`, `origin/develop` `595d642`, `origin/feat/phase3-data` `d981059`, `origin/feat/python-mcp-server` `d981059`, `origin/docs/contract-decisions-and-roadmap` `385d385`, `origin/feat/fe-foundation` `ef879e7`, `origin/feat/backend-completion` `6af8194`, plus the older branches `chore/infra-ci-and-env-hardening` `63a3636`, `database-and-auth` `50be2a9`, `feat/core-config-and-error-engine` `ad9ae1c`, `feat/database-and-auth` `d1859dd`, `feat/mcp-agent-orchestrator` `ac7cd46`, `feat/node-core-architecture` `e123916`, `feature/project-foundation` `396df70`, `project-setup` `42a2f60`. Unchanged against the values recorded earlier today.
+  - `feat/phase3-data` has the upstream `origin/feat/phase3-data` (`d981059`, from the earlier IDE publish), recorded as a fact; `git rev-list --left-right --count origin/feat/phase3-data...feat/phase3-data` = `0 6` before this task. Upstream left unchanged; no remote operation run.
+  - IDE user setting `git.autofetch` is `true` (Kiro user `settings.json`). `.git/FETCH_HEAD` was rewritten at 2026-12-23T23:41:25+05:00 by an IDE background fetch; no remote-tracking ref moved. Reported to the Project Owner as a W-08 risk; the user setting was not changed.
+- Files changed (one commit): `CONTRACT_DECISIONS.md`, `docs/contracts/README.md`, `docs/DataMind_Agent_Handoff_Brief.md`, `docs/DataMind_Owner_Handoff_Brief.md`, `docs/data/local-setup.md`, `IMPLEMENTATION_PLAN.md`, `TASK_BREAKDOWN.md`, `PROGRESS_LOG.md`.
+- `CONTRACT_DECISIONS.md`: header Status approved and frozen; section 1 table; the ten "Final proposed decision." labels became "Approved decision (2026-12-23)."; the ten "Approval required." paragraphs became approved records (D3 records that unknown and already-churned ids go to `not_found` and FC-04 is not adopted; D8 records supervisor confirmation as pending, only if the programme requires it); the D2 approval record rows filled with 2026-12-23 (contract 1.1.0 "Approved, frozen", freeze date 2026-12-23; D3 to D9 and D10 "Approved", freeze date n/a); W-08 note on D2 (recorded locally; PR deferred until after Phase 6).
+- Other documents: contract README status line; Agent brief section 3 status and R2 row; Owner brief R2 row and section 5 note (dated status notes, original risk text kept); `local-setup.md` approval sentence; `IMPLEMENTATION_PLAN.md` prerequisites, P2-02 graph node, new Phase 3 dependency graph, R2 risk row, Phase 4 step 6 (P4-06 scope); this log's blockers and decision register (FC-01 to FC-05 row added as "Not approved, not implemented"). Dated entries were not changed.
+- Dependency corrections (`TASK_BREAKDOWN.md`, exactly two "Depends on" cells): P3-05 now `P3-02, P3-03, P3-04` (the loader writes under the table privileges P3-04 defines); P3-11 now `P3-07, P3-09` (the integration tests run on a dataset built by the P3-07 Reset_Command). P4-06 scope: masking removed (delivered by the Phase 3 Customer_Service, P3-09); MCP-boundary validation, limits and safe error mapping stay. No weight changed; totals stay 88 tasks and 306 points.
+- Verification (Req 1.9, 1.10, 2.5 to 2.8):
+  - `git diff --exit-code -- docs/contracts/mcp-tool-contract.json`: exit 0, no output (contract byte-identical).
+  - `git diff -U0 -- CONTRACT_DECISIONS.md`, classified by script: 37 lines added, 37 removed; header Status 1, section 1 table 11, decision labels 10, approval paragraphs 10, approval record 4, W-08 note 1; unmatched: none. Section 13 (FC-01 to FC-05) byte-identical to `HEAD`.
+  - Stale-approval search (one run): `Select-String -Path CONTRACT_DECISIONS.md,docs\contracts\README.md,docs\DataMind_Agent_Handoff_Brief.md,docs\DataMind_Owner_Handoff_Brief.md,docs\data\local-setup.md,IMPLEMENTATION_PLAN.md,TASK_BREAKDOWN.md,PROGRESS_LOG.md -Pattern 'proposed|unapproved|not approved|pending approval|awaiting approval|not frozen|blocked by P2-02|Final proposed decision'` (8 distinct files; the Agent brief is in both document lists). 19 matches, 0 stale:
+    - `CONTRACT_DECISIONS.md` L7 (new header; matches only on "FC-01 to FC-05 ... not approved"); L113 (D3 text referring to FC-04); L327, L359, L528, L531 (wording inside the approved D9 and D10 decision texts: "Proposed Python environment variables", "Proposed new codes", "Proposed Host migration", "the two proposed error codes"; Req 1.4 forbids changing decision text); L543 (FC section heading). Excluded: not a current status of D1 to D10, v1.1.0 or P2-02.
+    - Agent brief L49 and Owner brief L87: R2 risk-title text; both rows now carry the 2026-12-23 approved-and-frozen status. Excluded.
+    - `IMPLEMENTATION_PLAN.md` L78 and `PROGRESS_LOG.md` L65: W-05 (frontend reuse), not D1 to D10. `PROGRESS_LOG.md` L68: FC-01 to FC-05 row. Excluded.
+    - `PROGRESS_LOG.md` L112, L167, L171, L296, L318, L348, L380: dated historical entries (Req 2.4). Excluded.
+- Status changes: P2-02 Blocked -> In Progress (while verifying) -> **Completed**. P3-02 Not Started (P2-02 Completed); P3-03 waits for P3-02; P3-04 for P3-03; P3-05 for P3-02, P3-03, P3-04; P3-06 for P3-05; P3-07 for P3-05, P3-06; P3-09 for P3-03, P3-04; P3-10 for P3-06; P3-11 for P3-07, P3-09; P3-12 for P3-07, P3-10. P3-01, P3-08 and P2-08 stay Completed, evidence unchanged.
+- Progress after entry: 76/306 (24.8%), from `dm_progress.py --check`: 88 tasks, 22 Completed, 0 In Progress, 0 Blocked, 66 Not Started. Phase 2: 27/27.
 
 ### 2026-12-23: Phase 3 close-out (W-08 report)
 
