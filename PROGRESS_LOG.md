@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 67 | 306 | **21.9%** |
+| Complete project | 64 | 306 | **20.9%** |
 
-There are 88 tasks: 19 Completed, 0 In Progress, 0 Blocked, 69 Not Started. The completed points are:
+There are 88 tasks: 18 Completed, 1 In Progress, 0 Blocked, 69 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -20,7 +20,6 @@ There are 88 tasks: 19 Completed, 0 In Progress, 0 Blocked, 69 Not Started. The 
 - 5 for P2-05 (Streamable HTTP at `/mcp`; local checks, W-06).
 - 5 for P2-06 (per-request service-token verification and RBAC gate).
 - 3 for P2-07 (transport, authentication and shared-session identity tests).
-- 3 for P2-08 (Host initialize, ping and readiness with the real Python server).
 - 1 for P2-09 (`design-preference/` on the working branch).
 
 ## 2. Verified branch state (after `git fetch origin --prune`, 2026-12-22)
@@ -55,7 +54,8 @@ All decisions are approved by the Project Owner. The external supervisor is cons
 | W-03 | `develop` is the integration branch; `main` is frozen until the final release PR (P8-10) | Approved 2026-12-22 |
 | W-04 | Feature branches start from the latest `origin/develop`, return by PR, one active branch at a time, never force-pushed | Approved 2026-12-22 |
 | W-05 | `feat/fe-foundation` is reused selectively (P6-08), never merged or edited | Proposed; Project Owner to confirm |
-| W-06 | Phases 2 to 6 are built in one cycle on `feat/python-mcp-server`: local commits per task, occasional backup pushes, one comprehensive PR into `develop` at the Phase 6 milestone after CI; a task is Completed when its checks pass locally and it is committed | Approved 2026-12-22 |
+| W-06 | Phases 2 to 6 are built in one cycle on `feat/python-mcp-server`: local commits per task, occasional backup pushes, one comprehensive PR into `develop` at the Phase 6 milestone after CI; a task is Completed when its checks pass locally and it is committed | Superseded by W-07 (2026-12-22) |
+| W-07 | Each phase is a separate cycle: local commits per task on the phase branch, one consolidated PR into `develop` at the end of the phase, reviewed and merged by the Project Owner; the next phase starts only when the Project Owner authorizes it | Approved 2026-12-22 |
 
 Nothing in the contract is signed yet. Approval is recorded only in the D2 table of `CONTRACT_DECISIONS.md`.
 ## 4. Task ID renumbering (2026-12-22)
@@ -92,6 +92,20 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-22: Phase 2 close-out; workflow W-07 replaces W-06; P2-08 reopened
+
+- Branch/ref: `feat/python-mcp-server` at `2f5036a` before this commit (`origin/develop` = `a3121f4`, `origin/main` = `1922ef6`, both unchanged). No force push.
+- Workflow: by the Project Owner's direction each phase is a separate cycle (W-07). W-06 (one cycle for Phases 2 to 6) is superseded. Phase 2 ends with one consolidated pull request into `develop`; the Project Owner reviews and merges it. Phase 3 does not start until the Project Owner authorizes it.
+- Tasks and new status:
+  - **P2-08 reopened: Completed -> In Progress (-3 points).** The live Host reported `mcp_server` up and then down after the Python server stopped, but overall `/health/ready` was HTTP 503 in both runs because PostgreSQL is not installed here. The acceptance check "stopping Python turns readiness to 503" is therefore not demonstrated. It is finished after P3-01 provides PostgreSQL.
+  - P2-02 remains Not Started: it needs the Project Owner's recorded approval of D1 to D10 and the freeze date. No contract conformance is claimed.
+  - P2-05, P2-06, P2-07 and P2-09 stay Completed under W-07 (local checks passed and committed; CI on the Phase 2 pull request re-confirms them).
+- Evidence (re-run in this session, Python 3.12.10 venv in `server/`): `black --check .` 34 files unchanged; `flake8 .` exit 0; `mypy` strict: no issues in 34 source files; `pytest -q`: 153 passed. Python 3.11 is not installed locally.
+- Scope note: before W-07 was given, the Coding Agent downloaded PostgreSQL 16.16 (EDB binaries) and MongoDB 8.0.40 (SHA-256 matched the published file) into `E:\MCP-FYP\.devtools`, outside the repository, as preparation for P3-01. Nothing was configured, started or committed. Kept for Phase 3 at the Project Owner's request.
+- Files changed: `TASK_BREAKDOWN.md`, `IMPLEMENTATION_PLAN.md`, `PROGRESS_LOG.md`.
+- Open blockers: P2-02 (Project Owner approval); P2-08 (needs PostgreSQL from P3-01).
+- Progress after entry: see section 1.
 
 ### 2026-12-22: P2-06 to P2-09 service auth, identity tests, Host readiness, design reference (Completed)
 
