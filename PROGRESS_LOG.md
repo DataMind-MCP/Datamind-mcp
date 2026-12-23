@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 76 | 306 | **24.8%** |
+| Complete project | 79 | 306 | **25.8%** |
 
-There are 88 tasks: 22 Completed, 0 In Progress, 0 Blocked, 66 Not Started. The completed points are:
+There are 88 tasks: 23 Completed, 0 In Progress, 0 Blocked, 65 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -24,6 +24,7 @@ There are 88 tasks: 22 Completed, 0 In Progress, 0 Blocked, 66 Not Started. The 
 - 3 for P3-01 (local PostgreSQL 16 and MongoDB environment).
 - 3 for P2-08 (live Host readiness with Python running, stopped and restarted).
 - 3 for P3-08 (connection lifecycle, timeouts and dependency health).
+- 3 for P3-02 (data dictionary and dataset specification).
 - 3 for P2-02 (Project Owner approval of D1 to D10 and contract freeze recorded on 2026-12-23).
 
 ### Current blockers
@@ -104,6 +105,51 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-23: P3-02 data dictionary and dataset specification (Completed)
+
+- Branch/ref: `feat/phase3-data`, local only (W-08). Task 1 (P2-02) approval commit: `2c9e836` (recorded here because that commit could hold only the eight approval documents, Req 2.10). Spec commit: `cbac8c0`.
+- Deliverables: `docs/data/data-dictionary.md` (new; 16 sections: identifiers, six business tables plus `migration_history`, enums, contract mapping, Active_Predicate and lifecycle, time windows, derived fields, `usage_score`, status rules and Rule_V1, MongoDB `activity_events`, data minimisation, canonical formats, numeric policy, open points) and `docs/data/dataset.md` (new; 13 sections: parameters, determinism, attributes, lifecycle and structural hazard, transactions and events, churn label, leakage controls 1 to 7, files and manifest, Dataset_Checksum, loading and rebuild lifecycle, realised figures "None yet", open points). Documentation only: no code, no database access, no development database touched.
+- Review method (Req 4.22): an independent read-only review against Requirement 4, D5 to D8 (approved 2026-12-23) and `docs/contracts/mcp-tool-contract.json`, plus a scripted comparison (`dm_t2_enums.py`: every `CUSTOMER_FILTER_VALUES` list, the nine-value `event_type` enum, the D6 `billing_action`, `channel` and `priority` values, the D7 subscription and transaction enums, the 17 contract customer fields and the D7 9.3 Rule_V1 thresholds; result `OVERALL PASS`, no FAIL line).
+- Review checklist (first review: 20 PASS, 2 FAIL; both fixed and re-checked):
+
+| Criterion | Result | Where |
+|---|---|---|
+| 4.1 columns, types, nullability, ranges, contract mapping | PASS | data-dictionary 4.1 to 4.6 |
+| 4.2 enum values | PASS | data-dictionary 5 |
+| 4.3 derived fields against A | PASS | data-dictionary 9, 8 |
+| 4.4 `usage_score` (weights 1/2/5/1/3, K = 60, ROUND_HALF_EVEN, 0 for no events, clamp 0 to 100) | PASS | data-dictionary 10, 15 |
+| 4.5 status rules and Rule_V1 as D7 9.3; Status_Rules single implementation; "inactive" not stored | PASS | data-dictionary 11 |
+| 4.6 D6 metadata per event type | FAIL, fixed, PASS | data-dictionary 12.2 (allowed `channel` values were given only for `login`; now stated for `logout`, `page_view`, `dashboard_view`, `report_export`, `api_call`, `feature_usage`) |
+| 4.7 D6 metadata rules, decimal128 `amount`, UTC BSON dates | PASS | data-dictionary 12.2, 12.3, 12.5 |
+| 4.8 D5 `user_id` to `customer_id`, never from `sub` | PASS | data-dictionary 6.2 |
+| 4.9 parameters, `HISTORY_MONTHS` = 24 constant, 100,000 cap | PASS | dataset 2 |
+| 4.10 churn label (T = A − 90, eligibility, `churned_within_90d`) | PASS | dataset 7 |
+| 4.11 leakage controls 1 to 7 with excluded sources | PASS | dataset 8 |
+| 4.12 synthetic-data statement | PASS | dataset 1 |
+| 4.13 Dataset_Checksum recipe, exclusions | PASS | dataset 10 |
+| 4.14 masking and contact-name rules incl. single-word names | PASS | data-dictionary 13 |
+| 4.15 Active_Predicate, two implementations, drift tests | FAIL, fixed, PASS | data-dictionary 7.1 (the unit drift test now names its method: AST for imports, text search for Python, SQL and JSON) |
+| 4.16 subscription lifecycle | PASS | data-dictionary 7.2 |
+| 4.17 `subscriptions.status` agreement and at-most-one-active invariant | PASS | data-dictionary 7.3, 4.10 |
+| 4.18 time windows | PASS | data-dictionary 8 |
+| 4.19 stable ids, widening, no 9,999 cap | PASS | data-dictionary 3; dataset 6.3 |
+| 4.20 canonical CSV, JSONL and manifest formats | PASS | data-dictionary 14; dataset 9 |
+| 4.21 structural hazard; statistical checks deferred to P5-01 | PASS | dataset 5, 7, 8 |
+| 4.25 numeric policy (Decimal, ROUND_HALF_EVEN, round once, SQL never rounds) | PASS | data-dictionary 15; dataset 3.1 |
+
+- Further review findings, corrected (Req 4.23; none changes an approved D5 to D8 value, so nothing needed Project Owner approval under Req 4.24):
+  - Metadata key length: the design and the first draft required 1 to 64 characters. The contract sets `maxLength: 64` with no minimum, and the Project Owner ruled that no narrower rule than the contract may be used. Corrected to "at most 64, no minimum" (`\A[\s\S]{0,64}\z`) in the data dictionary, `design.md` 3.2.2, `requirements.md` 9.15 and `tasks.md`. Whether MongoDB 8.0.40 stores the empty key, `a.b` and `$x` is recorded in P3-06.
+  - `renewal_index` (hazard input) was used but not defined in design 7.4. Defined as the customer's 1-based count of renewal points reached so far; recorded in design 7.4 and dataset 5. Clarification only.
+  - "Nothing after A" (data-dictionary 8) now applies to derived values; the activity read path keeps D6's rule (as-of cap only when `timestamp_range` is absent), and D6's "as-of time" is stated as the end of the UTC day A.
+  - Default `as_of_date`: the current UTC date when the generator runs; in the reset flow that is the load date of D8.
+  - History window: D8's 24 months is the versioned constant `HISTORY_MONTHS = 24` (Project Owner decision); value unchanged.
+  - Price factors stated as `Decimal`; the six validator `oneOf` branches named; dataset 6.1 and 6.3 labelled as design targets or rules; "determinism is verified" replaced by "will be checked in P3-05" (no run has happened).
+  - `tasks.md` held 9 mis-encoded character sequences (`âˆ’` for `−`, `â‰¤` for `≤`) from an earlier write; repaired.
+- Security (task 2.6): scan of both documents: 0 credential URLs, 0 emails outside `example.com`, `example.org`, `example.net`, 0 generated passwords. One configured value appears: `JWT_ISSUER` = `datamind-host`, a public token-issuer name already in the contract, not a secret. No real person or company. Both documents state that the data is synthetic and that metrics on it do not estimate real-world performance.
+- Project Owner restrictions recorded for the next tasks (not authorised): (1) no revoke of PUBLIC `CONNECT` on `postgres` or `template1` and no other cluster-wide access change. Read-only check (`has_database_privilege('public', datname, 'CONNECT')` as the provisioning superuser): `datamind_business` False, `datamind_host` False, `postgres` False (revoked by P3-01, unchanged), `template1` True (default, left as is). Any new test role therefore keeps PUBLIC `CONNECT` on `template1`; it can open a session there but is not its owner. Isolation of the business and test databases rests on per-database `REVOKE ALL ... FROM PUBLIC`, per-role `CONNECT` grants, the explicit allowlists and the test-target guards. No stronger isolation is claimed, and the design's planned revokes on `postgres` and `template1` are not applied; (2) no Python 3.11 install; 3.11 verification stays pending; (3) no reset, truncate or delete of any development database.
+- Quality gate: no Python changed in tasks 1 and 2, so the gate was not re-run (last run: 170 passed, 2 skipped).
+- Progress after entry: 79/306 (25.8%).
 
 ### 2026-12-23: P2-02 approval of D1 to D10 recorded; Phase 3 re-statused (Completed)
 

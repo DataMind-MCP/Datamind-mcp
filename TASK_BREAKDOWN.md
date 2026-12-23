@@ -67,8 +67,8 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | ID | Task | Pts | Area | Depends on | Status |
 |---|---|---:|---|---|---|
 | P3-01 | Local PostgreSQL 16 and MongoDB development environment (Compose dev file or documented native setup) | 3 | Integration | P2-03 | Completed (local, W-08: native PostgreSQL 16.16 and MongoDB 8.0.40 via scripts/dev-db; start, connect, verify 15/15 and clean shutdown shown; no committed secrets) |
-| P3-02 | Data dictionary and generator specification (D5 to D8) | 3 | Data | P2-02 | Not Started (dependency P2-02 recorded 2026-12-23) |
-| P3-03 | PostgreSQL business migrations and constraints (D7) | 5 | Data | P3-01, P3-02 | Not Started (waits for P3-02) |
+| P3-02 | Data dictionary and generator specification (D5 to D8) | 3 | Data | P2-02 | Completed (local, W-08: docs/data/data-dictionary.md and docs/data/dataset.md; review checklist 4.1 to 4.21 and 4.25 all PASS after two fixes; consistency script OVERALL PASS; no approved D5 to D8 value changed) |
+| P3-03 | PostgreSQL business migrations and constraints (D7) | 5 | Data | P3-01, P3-02 | Not Started (P3-01 and P3-02 Completed; starts after the provisioning extension of spec task 3, which awaits Project Owner authorisation) |
 | P3-04 | PostgreSQL roles: owner, loader, scoring, analytics read-only (D9) | 1 | Data | P3-03 | Not Started (waits for P3-03) |
 | P3-05 | Deterministic synthetic generator and PostgreSQL loader (D8) | 5 | Data | P3-02, P3-03, P3-04 | Not Started (waits for P3-02, P3-03, P3-04) |
 | P3-06 | MongoDB validator, indexes, users and event loader (D6, D9) | 5 | Data | P3-01, P3-05 | Not Started (waits for P3-05) |
@@ -166,15 +166,15 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 |---|---:|---:|---:|---:|
 | 1 Existing Host baseline | 11 | 43 | 43 | 100.0% |
 | 2 Contract, branch, transport and auth | 9 | 27 | 27 | 100.0% |
-| 3 Business data | 12 | 42 | 6 | 14.3% |
+| 3 Business data | 12 | 42 | 9 | 21.4% |
 | 4 MCP tools and integration | 9 | 35 | 0 | 0.0% |
 | 5 Churn ML | 10 | 36 | 0 | 0.0% |
 | 6 Host APIs and eight screens | 18 | 68 | 0 | 0.0% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **76** | **24.8%** |
+| **Complete project** | **88** | **306** | **79** | **25.8%** |
 
-Status counts: 22 Completed, 0 In Progress, 0 Blocked, 66 Not Started.
+Status counts: 23 Completed, 0 In Progress, 0 Blocked, 65 Not Started.
 
 ---
 ## 5. Acceptance checks
