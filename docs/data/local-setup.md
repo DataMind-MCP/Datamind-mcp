@@ -101,6 +101,35 @@ After a reboot, run `start.ps1`. The servers are not Windows services and do not
 - The Host reads `DATABASE_URL` from `host/.env`. That URL uses `localhost`. PostgreSQL listens on both `127.0.0.1` and `::1`, so either address family works.
 - To use a database client, take the password from `.devtools\secrets\dev-db.env`. For example, `.devtools\pgsql\bin\psql.exe -h 127.0.0.1 -U datamind_host -d datamind_host` prompts for `PG_HOST_PASSWORD`. Avoid putting passwords on a command line, where other processes can see them.
 
+## Python service connections (P3-08)
+
+The Python service opens one PostgreSQL pool and one MongoDB client at start-up and closes them at shutdown. Start-up never waits for a database, so the service starts even when a store is down.
+
+| Setting (`server/.env`) | Default | Meaning |
+|---|---|---|
+| `DB_CONNECT_TIMEOUT_MS` | 5000 | Time to open one connection. PostgreSQL rounds up to whole seconds, minimum 2 s. |
+| `DB_QUERY_TIMEOUT_MS` | 5000 | PostgreSQL `statement_timeout`; MongoDB socket read timeout. |
+| `DB_POOL_TIMEOUT_MS` | 5000 | Wait for a free PostgreSQL connection from the pool. |
+| `DB_POOL_MIN_SIZE`, `DB_POOL_MAX_SIZE` | 1, 5 | PostgreSQL pool size; the maximum also caps the MongoDB pool. |
+| `MONGODB_SERVER_SELECTION_TIMEOUT_MS` | 5000 | Wait for a reachable MongoDB server. |
+
+Runtime PostgreSQL sessions also set `default_transaction_read_only = on`.
+
+`GET http://127.0.0.1:8000/health/ready` reports each store as `up`, `down` (with `error` set to `timeout` or `unavailable`) or `not_configured`. It answers 503 when a configured store is down, and in production also when one is not configured. The body never contains a URL, user name or driver message. `GET /health` stays a liveness probe that touches no database.
+
+The database integration tests are opt-in. With the servers running, set the two variables to the runtime URLs from `server/.env` in the same PowerShell session, then run pytest:
+
+```powershell
+cd server
+foreach ($l in Get-Content .env) {
+    if ($l -match '^BUSINESS_DB_URL=(.+)$') { $env:DATAMIND_TEST_BUSINESS_DB_URL = $Matches[1] }
+    if ($l -match '^MONGODB_URI=(.+)$') { $env:DATAMIND_TEST_MONGODB_URI = $Matches[1] }
+}
+.venv\Scripts\python.exe -m pytest -q tests\test_connections.py
+```
+
+Without them, those tests are skipped and the rest of the suite needs no database.
+
 ## Security checks
 
 `status.ps1 -Verify` (and the end of `init.ps1`) checks:

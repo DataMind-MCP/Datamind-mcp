@@ -9,11 +9,11 @@ FastAPI application that will host the FastMCP server (contract v1.1.0). Status:
 | `main.py` | Thin entry point (`uvicorn main:app`). Builds the app and exits with a short message on a configuration error |
 | `app/main.py` | `create_app()` factory |
 | `app/config/` | `settings.py` (validated settings), `log_config.py` (redacting logging) |
-| `app/api/` | HTTP routes. `GET /health` only, for now |
+| `app/api/` | HTTP routes: `GET /health` (liveness) and `GET /health/ready` (database readiness, P3-08) |
 | `app/security/` | `redaction.py` (log redaction), `service_token.py` (Host token verifier), `guard.py` (ASGI guard on `/mcp`), `rbac.py` (role to tool permissions) |
 | `app/mcp/` | `server.py`: FastMCP server and its stateful Streamable HTTP app at `/mcp` (no tools registered yet) |
 | `app/tools/`, `app/resources/` | MCP tools and resources (Phase 4). No tool exists yet |
-| `app/repositories/` | PostgreSQL and MongoDB access (Phase 3) |
+| `app/repositories/` | PostgreSQL and MongoDB access (Phase 3). `connections.py`: pool and client lifecycle, timeouts and health checks (P3-08) |
 | `app/services/`, `app/models/`, `app/domain_context/` | Shared logic, contract models and curated business rules |
 
 ## Configuration
@@ -30,9 +30,16 @@ Read from environment variables and an optional `.env` (git-ignored). Copy `.env
 | `BUSINESS_DB_URL` | unset | Optional. `postgresql://`, `postgres://` or `postgresql+psycopg://`, with host and one database name |
 | `MONGODB_URI` | unset | Optional. `mongodb://` (one or more `host[:port]`) or `mongodb+srv://` (one host, no port) |
 | `MONGODB_DB` | `datamind_activity` | 1 to 63 letters, digits, `_` or `-` |
+| `DB_CONNECT_TIMEOUT_MS` | `5000` | 1000 to 60000. PostgreSQL rounds up to whole seconds (minimum 2 s) |
+| `DB_QUERY_TIMEOUT_MS` | `5000` | 100 to 120000. PostgreSQL `statement_timeout`; MongoDB socket timeout |
+| `DB_POOL_TIMEOUT_MS` | `5000` | 100 to 60000. Wait for a free PostgreSQL connection |
+| `DB_POOL_MIN_SIZE` / `DB_POOL_MAX_SIZE` | `1` / `5` | 0 to 20 / 1 to 50; minimum not above maximum |
+| `MONGODB_SERVER_SELECTION_TIMEOUT_MS` | `5000` | 100 to 60000 |
 | `CORS_ORIGINS` | empty (CORS off) | Comma-separated exact origins such as `https://app.example.com`. No `*`, no paths |
 
 The server refuses to start on a missing or malformed value. Error messages name the variable and the rule, never the value. Database URLs are held as secrets and logged only without credentials.
+
+Local databases: see `docs/data/local-setup.md`.
 
 ## Commands
 

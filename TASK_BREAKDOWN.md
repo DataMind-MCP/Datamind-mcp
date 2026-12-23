@@ -73,7 +73,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | P3-05 | Deterministic synthetic generator and PostgreSQL loader (D8) | 5 | Data | P3-02, P3-03 | Blocked (by P3-02 and P3-03, so by P2-02: D8 generator rules not approved) |
 | P3-06 | MongoDB validator, indexes, users and event loader (D6, D9) | 5 | Data | P3-01, P3-05 | Blocked (by P3-05, so by P2-02: D6 event schema not approved; users exist from P3-01) |
 | P3-07 | Materialised `customer_metrics`, reset command and cross-database consistency check | 3 | Data | P3-05, P3-06 | Blocked (by P3-05 and P3-06, so by P2-02) |
-| P3-08 | Connection lifecycle, timeouts and dependency health | 3 | Data | P2-04, P3-01 | Not Started |
+| P3-08 | Connection lifecycle, timeouts and dependency health | 3 | Data | P2-04, P3-01 | Completed (local, W-08: pool and client open once and close on shutdown; timeouts from settings; /health/ready 503 on outage without URL leaks and 200 on recovery; 170 pytest + 2 opt-in DB tests) |
 | P3-09 | Parameterised customer and metrics repository | 5 | Data | P3-03, P3-04, P3-08 | Blocked (by P3-03 and P3-04, so by P2-02) |
 | P3-10 | Validated MongoDB activity repository | 3 | Data | P3-06, P3-08 | Blocked (by P3-06, so by P2-02) |
 | P3-11 | PostgreSQL migration and repository integration tests | 3 | Data | P3-09 | Blocked (by P3-09, so by P2-02) |
@@ -166,15 +166,15 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 |---|---:|---:|---:|---:|
 | 1 Existing Host baseline | 11 | 43 | 43 | 100.0% |
 | 2 Contract, branch, transport and auth | 9 | 27 | 24 | 88.9% |
-| 3 Business data | 12 | 42 | 3 | 7.1% |
+| 3 Business data | 12 | 42 | 6 | 14.3% |
 | 4 MCP tools and integration | 9 | 35 | 0 | 0.0% |
 | 5 Churn ML | 10 | 36 | 0 | 0.0% |
 | 6 Host APIs and eight screens | 18 | 68 | 0 | 0.0% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **70** | **22.9%** |
+| **Complete project** | **88** | **306** | **73** | **23.9%** |
 
-Status counts: 20 Completed, 0 In Progress, 11 Blocked, 57 Not Started.
+Status counts: 21 Completed, 0 In Progress, 11 Blocked, 56 Not Started.
 
 ---
 ## 5. Acceptance checks

@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 70 | 306 | **22.9%** |
+| Complete project | 73 | 306 | **23.9%** |
 
-There are 88 tasks: 20 Completed, 0 In Progress, 11 Blocked, 57 Not Started. The completed points are:
+There are 88 tasks: 21 Completed, 0 In Progress, 11 Blocked, 56 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -30,6 +30,7 @@ There are 88 tasks: 20 Completed, 0 In Progress, 11 Blocked, 57 Not Started. The
 | P3-02 to P3-07, P3-09 to P3-12 | P2-02 (through P3-02) | The data dictionary, schema, generator, validator and repositories implement D5 to D9, which are not approved. | P2-02 is approved; then P3-02 starts. |
 - 3 for P3-01 (local PostgreSQL 16 and MongoDB environment).
 - 3 for P2-08 (live Host readiness with Python running, stopped and restarted).
+- 3 for P3-08 (connection lifecycle, timeouts and dependency health).
 
 ## 2. Verified branch state (after `git fetch origin --prune`, 2026-12-22)
 
@@ -102,6 +103,20 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-23: P3-08 connection lifecycle, timeouts and dependency health (Completed)
+
+- Branch/ref: `feat/phase3-data` (local, W-08).
+- Design: `server/app/repositories/connections.py` owns one `psycopg_pool.ConnectionPool` (for `BUSINESS_DB_URL`) and one `pymongo.MongoClient` (for `MONGODB_URI`). They are opened in the FastAPI lifespan around the MCP session manager and closed at shutdown. Opening never waits for a database (`open(wait=False)`, `connect=False`). The synchronous drivers were chosen because async psycopg refuses Windows' `ProactorEventLoop`, which uvicorn uses locally; async callers use `run_blocking` (a worker thread with a timeout). Runtime PostgreSQL sessions set `statement_timeout` and `default_transaction_read_only = on`.
+- Settings (bounded, defaults in brackets): `DB_CONNECT_TIMEOUT_MS` [5000], `DB_QUERY_TIMEOUT_MS` [5000], `DB_POOL_TIMEOUT_MS` [5000], `DB_POOL_MIN_SIZE` [1] <= `DB_POOL_MAX_SIZE` [5], `MONGODB_SERVER_SELECTION_TIMEOUT_MS` [5000]. MongoDB uses `socketTimeoutMS` for the query bound. `timeoutMS` was rejected: a measured run showed that PyMongo then uses it for server selection too (5.11 s instead of the configured 0.3 s). `postgresql+psycopg://` URLs are normalised for libpq. URL passwords (raw and decoded) were added to the log-redaction secrets. The `psycopg` and `pymongo` loggers now go through the redacting handler at WARNING or above.
+- Health: new `GET /health/ready` reports `postgres` and `mongodb` as `up`, `down` (`timeout` or `unavailable`) or `not_configured`, with latency. It answers 503 when a configured store is down, and in production also when one is not configured. `GET /health` stays liveness only.
+- Tests: `tests/test_connections.py` covers settings defaults, bounds and min/max, driver options from settings, the libpq minimum, scheme normalisation and redaction secrets. It also checks that the pool and client open once and close on shutdown (a second open or close is a no-op, open after close raises, the pool is closed, the Mongo client refuses use), that start-up stays under 3 s with unreachable stores, and that an outage gives 503 with both components down in under 5 s, with no password, user, URL or host in the body or logs. Opt-in integration tests (`DATAMIND_TEST_BUSINESS_DB_URL`, `DATAMIND_TEST_MONGODB_URI`) check readiness 200 on the live databases, `statement_timeout` `300ms`, `QueryCanceled` on `pg_sleep(2)`, and `ReadOnlySqlTransaction` on `CREATE TABLE`.
+- Evidence:
+  - Gate: `black --check .` 36 unchanged; `flake8` exit 0; `mypy` strict: no issues in 36 source files; `pytest` 170 passed, 2 skipped (the opt-in tests). With the two variables set to the runtime URLs: 169 passed before the scheme tests were added, all including both integration tests.
+  - Live outage with `python main.py` on the local `.env`: (1) databases running -> **200** `ready`, postgres up 3 ms, mongodb up 84 ms; (2) `stop.ps1` -> **503** `not_ready`, postgres down 5009 ms `timeout`, mongodb down 5274 ms `timeout`, and `/health` still `{"status":"ok"}`; (3) `start.ps1` -> **200** `ready` again without restarting the service. No password appears in the server logs. Pool warnings name only `127.0.0.1` and port 5432.
+  - Host `verify-mcp-contract.ts` against the changed app: 4 PASS (`auth.no_token`, `auth.wrong_secret`, `auth.expired`, `connect`), the same as Phase 2. The 5 tool checks fail as expected until Phase 4.
+- Files changed: `server/app/repositories/connections.py` (new), `server/app/main.py`, `server/app/api/health.py`, `server/app/config/settings.py`, `server/app/config/log_config.py`, `server/tests/test_connections.py` (new), `server/tests/conftest.py` (blank database URLs so a developer's `server/.env` does not reach the tests), `server/.env.example`, `server/README.md`, `docs/data/local-setup.md`.
+- Progress after entry: 73/306 (23.9%).
 
 ### 2026-12-23: P2-08 live Host readiness verified with PostgreSQL (Blocked -> Completed)
 
