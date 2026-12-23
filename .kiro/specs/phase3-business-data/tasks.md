@@ -18,26 +18,26 @@ Working rules that apply to every task:
 
 ## Tasks
 
-- [ ] 1. P2-02 Approval recording and Phase 3 re-status
-  - [ ] 1.1 Objective, scope, files and dependencies
+- [x] 1. P2-02 Approval recording and Phase 3 re-status
+  - [x] 1.1 Objective, scope, files and dependencies
     - Objective: record the Project Owner's approval of D1 to D10 exactly as documented (approval date and freeze date 2026-12-23), propagate it to every document that states approval status, correct two dependencies, and re-status P3-02 to P3-12. Documentation only. No code, no database.
     - Depends on: P2-01 (Completed). P3-01, P3-08 and P2-08 stay Completed and their evidence text is not edited.
     - Files expected to change: `CONTRACT_DECISIONS.md`, `docs/contracts/README.md`, `docs/DataMind_Agent_Handoff_Brief.md` (section 3, line 41 status text, R2 row), `docs/DataMind_Owner_Handoff_Brief.md` (R2 note), `docs/data/local-setup.md` (approval sentence), `IMPLEMENTATION_PLAN.md` (prerequisites, dependency graph, risk R2 row, P4-06 scope text), `TASK_BREAKDOWN.md`, `PROGRESS_LOG.md`.
     - Files that must NOT change: `docs/contracts/mcp-tool-contract.json`, any other file, FC-01 to FC-05 text and labels, dated historical `PROGRESS_LOG.md` entries.
     - Acceptance: Requirements 1, 2 and 3 pass as checked in 1.4, 1.7 and 1.8. P2-02 is Completed only after the stale-approval search finds zero stale matches.
     - _Requirements: 1.1, 1.8, 2.3, 3.9, 3.10_
-  - [ ] 1.2 Record the W-08 git-state snapshot (local commands only)
+  - [x] 1.2 Record the W-08 git-state snapshot (local commands only)
     - Run `git rev-parse main feat/phase3-data` and `git for-each-ref refs/heads refs/remotes --format="%(refname) %(objectname)"` (also `develop` if it exists). Record the SHAs and the commands in `PROGRESS_LOG.md`.
     - Read the IDE user setting `git.autofetch` from the IDE user settings file. Record its value. If it is not `false`, report it to the Project Owner as a W-08 risk. Change no user-level setting unless the Project Owner says so. Continue with local commits regardless.
     - Record as a fact, not as a stop condition, that `feat/phase3-data` already has the upstream `origin/feat/phase3-data` at `d981059` from an earlier IDE publish action. Leave the upstream configuration unchanged. Run no remote operation against it.
     - Keep the recorded remote-tracking SHAs. Compare them again at every checkpoint and in task 17. If one changed, record the changed refs and the reflog entry, tell the Project Owner, do not undo it with a remote operation, and base no work on the changed ref.
     - _Requirements: 19.1, 19.2, 19.3, 19.4, 19.5, 19.6, 19.7_
-  - [ ] 1.3 Commit the spec files in their own local commit
+  - [x] 1.3 Commit the spec files in their own local commit
     - Check `git status --short` and `git diff --cached --stat` first. Nothing else may be staged.
     - Stage by name: `.kiro/specs/phase3-business-data/requirements.md`, `design.md`, `tasks.md`, `.config.kiro`. Commit on `feat/phase3-data` only, for example `docs(spec): add phase3-business-data spec (W-08, local)`. Do not push.
     - This commit stays separate from the approval commit of 1.10.
     - _Requirements: 19.1, 19.2, 19.9_
-  - [ ] 1.4 Edit `CONTRACT_DECISIONS.md` to record the approval
+  - [x] 1.4 Edit `CONTRACT_DECISIONS.md` to record the approval
     - Header Status field: approved and frozen. Section 1 summary table: D1 to D10 approved on 2026-12-23.
     - Approval_Record (section D2): fill all three rows with 2026-12-23 in the "Approved by the Project Owner (date)" column, role only, no personal name and no signature. Row "contract v1.1.0 (`mcp-tool-contract.json` + `contracts/README.md`)": version 1.1.0, freeze date 2026-12-23, status "Approved, frozen". Rows "decisions D3 to D9 (document version 1.1)" and "decision D10 (REST contract draft 1)": status "Approved", freeze-date cell "n/a".
     - Change the label "Final proposed decision." to "Approved decision (2026-12-23)." in each of D1 to D10. Change each "Approval required." paragraph of D1 to D10 to an approved record that states 2026-12-23. No other word of any decision changes.
@@ -47,7 +47,7 @@ Working rules that apply to every task:
     - Leave FC-01 to FC-05 (section 13) unchanged and unapproved.
     - If the Project Owner has not given a name, signature or date for a field, keep the `__________` placeholder and report the field to the Project Owner.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.11_
-  - [ ] 1.5 Propagate the approval to the other documents
+  - [x] 1.5 Propagate the approval to the other documents
     - `docs/contracts/README.md`: status line says contract v1.1.0 was approved on 2026-12-23 and frozen on 2026-12-23.
     - `docs/DataMind_Agent_Handoff_Brief.md`: section 3 states the approval date and freeze date; line 41 "Status: exported only, not frozen" becomes the approved and frozen status; the R2 risk row matches the Approval_Record.
     - `docs/DataMind_Owner_Handoff_Brief.md`: R2 note and any current-status statement match the Approval_Record.
@@ -56,42 +56,42 @@ Working rules that apply to every task:
     - `PROGRESS_LOG.md`: current decision register shows D1 to D10 approved, blocker text no longer names P2-02, and a new dated entry is added. Entries dated before 2026-12-23 are not changed.
     - Section labels and the not-approved status of FC-01 to FC-05 stay unchanged in every document.
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 3.3, 3.4_
-  - [ ] 1.6 Edit `TASK_BREAKDOWN.md` dependencies, scope and statuses
+  - [x] 1.6 Edit `TASK_BREAKDOWN.md` dependencies, scope and statuses
     - Change exactly two "Depends on" cells: add P3-04 to P3-05, and add P3-07 to P3-11. Change no other "Depends on" cell. Record each change and its reason in `PROGRESS_LOG.md` (P3-05 loads data under privileges that P3-04 defines; P3-11 runs on a dataset built by the P3-07 Reset_Command). Update the dependency graph in this file and in `IMPLEMENTATION_PLAN.md`.
     - Remove masking from the P4-06 scope text. Keep MCP-boundary validation, limits and safe error mapping. No weight changes.
     - Do not mark P2-02 Completed yet. That happens in 1.8, after the stale search in 1.7 reports zero stale matches.
     - _Requirements: 3.2, 3.3, 3.4, 3.5_
-  - [ ] 1.7 Verification: contract unchanged, permitted diff classes, stale-approval search
+  - [x] 1.7 Verification: contract unchanged, permitted diff classes, stale-approval search
     - Run `git diff --exit-code -- docs/contracts/mcp-tool-contract.json`. It must exit 0 with no output. Record the command and result in `PROGRESS_LOG.md`.
     - Run `git diff -- CONTRACT_DECISIONS.md`. Record it. Every hunk must belong to a permitted line class: header Status, section 1 status entries, "Final proposed decision." labels, "Approval required." paragraphs, Approval_Record rows, the W-08 note on D2, the FC-04 and D3 `not_found` record, the D8 supervisor-confirmation record. Revert any other change, re-run the diff, and keep P2-02 not Completed until both diffs pass.
     - Search, case-insensitively, the distinct files of the nine named documents (the six Planning_Documents and the three Approval_Scope_Documents; the Agent brief is in both lists, so the distinct file count is eight) for the terms "proposed", "unapproved", "not approved", "pending approval", "awaiting approval", "not frozen", "blocked by P2-02" and "Final proposed decision". Example: `Select-String -Path CONTRACT_DECISIONS.md,docs\contracts\README.md,docs\DataMind_Agent_Handoff_Brief.md,docs\DataMind_Owner_Handoff_Brief.md,docs\data\local-setup.md,IMPLEMENTATION_PLAN.md,TASK_BREAKDOWN.md,PROGRESS_LOG.md -Pattern 'proposed|unapproved|not approved|pending approval|awaiting approval|not frozen|blocked by P2-02|Final proposed decision'`.
     - Record the command, the match count and each match's file and line. Classify each match. A match is stale only when it states a current status of D1 to D10, contract v1.1.0 or P2-02, or is "Final proposed decision" inside a D1 to D10 section. FC-01 to FC-05 labels and dated historical log entries are excluded, each with its reason recorded.
     - If any match is stale, correct it and repeat the search, recording every repeat. After three consecutive searches that each find stale text, stop, keep P2-02 not Completed, and report the remaining matches with file and line to the Project Owner.
     - _Requirements: 1.9, 1.10, 1.12, 2.5, 2.6, 2.8, 2.9_
-  - [ ] 1.8 Mark P2-02 Completed, re-status Phase 3, recalculate progress
+  - [x] 1.8 Mark P2-02 Completed, re-status Phase 3, recalculate progress
     - Only after 1.7 reports zero stale matches and both diffs pass: set P2-02 to Completed with the evidence text (approval date, freeze date, diff and search results).
     - Remove every "blocked by P2-02" reference from P3-02, P3-03, P3-04, P3-05, P3-06, P3-07, P3-09, P3-10, P3-11 and P3-12. Set no Phase 3 task to Blocked because of P2-02.
     - Re-status by real dependencies: P3-02 Not Started (P2-02 Completed). P3-03 Not Started (P3-02). P3-04 Not Started (P3-03). P3-05 Not Started (P3-02, P3-03, P3-04). P3-06 Not Started (P3-05). P3-07 Not Started (P3-05, P3-06). P3-09 Not Started (P3-03, P3-04). P3-10 Not Started (P3-06). P3-11 Not Started (P3-07, P3-09). P3-12 Not Started (P3-07, P3-10). Each Status cell names its not-Completed dependencies. Use In Progress only if the branch already holds work for the task.
     - Keep P3-01 and P3-08 Completed with their existing evidence text unchanged.
     - In the same edit update "Last updated", the Phase 3 and complete-project rows of the progress summary, and the status counts line. Recompute progress as completed points divided by total points, to one decimal place. Check that the counts equal the number of tasks with each status in the status tables.
     - _Requirements: 2.7, 3.1, 3.5, 3.6, 3.7, 3.9, 3.11, 20.8_
-  - [ ] 1.9 Tests and security checks for this documentation task
+  - [x] 1.9 Tests and security checks for this documentation task
     - Tests: there is no code. The checks in 1.7 and `git diff --cached --stat` act as the tests. Re-run the stale search once more on the staged state.
     - Security: confirm that no password, URL with credentials, name, signature or personal value was added. Run `git diff --cached` and read it. Confirm that only the eight listed files are staged.
     - _Requirements: 1.8, 1.9, 2.10, 18.1_
-  - [ ] 1.10 Documentation and progress record, then commit the approval documents locally
+  - [x] 1.10 Documentation and progress record, then commit the approval documents locally
     - `PROGRESS_LOG.md` entry: commands run (`git diff --exit-code ...`, the contract diff, each stale search with counts and classifications), real results, the W-08 snapshot of 1.2, and the decision register. State that the commit SHA is recorded in the first commit of task 2, because this commit may hold no other file.
     - Commit on `feat/phase3-data` in exactly one local commit that holds only the eight planning and scope documents, for example `P2-02: record approval of D1-D10 and re-status Phase 3 (W-08, local)`. `docs/contracts/mcp-tool-contract.json` stays unchanged. No push, no GitHub operation.
     - _Requirements: 2.10, 3.8, 19.1, 19.2, 20.5, 20.6_
 
-- [ ] 2. P3-02 Data dictionary and dataset specification (D5 to D8)
-  - [ ] 2.1 Objective, scope, files and dependencies
+- [x] 2. P3-02 Data dictionary and dataset specification (D5 to D8)
+  - [x] 2.1 Objective, scope, files and dependencies
     - Objective: write `docs/data/data-dictionary.md` and `docs/data/dataset.md` so that migrations, generator and repositories implement one agreed definition. Documentation only, no code.
     - Depends on: P2-02 (Completed). Set P3-02 to In Progress when work starts.
     - Files expected to change: `docs/data/data-dictionary.md` (new), `docs/data/dataset.md` (new), `TASK_BREAKDOWN.md`, `PROGRESS_LOG.md` (also records the SHA of the task 1 commit).
     - Acceptance: the review checklist of 2.5 holds one pass entry per criterion 4.1 to 4.21 and 4.25 before P3-03 starts. No conflict with D5 to D8 remains.
     - _Requirements: 4.22, 3.7_
-  - [ ] 2.2 Write `docs/data/data-dictionary.md`
+  - [x] 2.2 Write `docs/data/data-dictionary.md`
     - Columns, types, nullability, ranges and the contract v1.1.0 mapping (or "not exposed") for the six Business_Tables from D7 section 9.2. Allowed values of every enum column.
     - Derived fields relative to the As_Of_Date: `tenure_months`, `monthly_spend`, `support_tickets_90d`, `last_login_days` (capped at 3,650), `contract_months`.
     - The `usage_score` formula: event types and weights, the constant `K`, rounding with ROUND_HALF_EVEN, the zero-event value, and clamping to 0 to 100. Status rules and Rule_V1 thresholds as in D7 section 9.3, with the statement that the Status_Rules module is their single implementation. "inactive" is derived and never stored.
@@ -102,25 +102,25 @@ Working rules that apply to every task:
     - Masking rules (Masked_Email, contact-name shortening, single-word name, whitespace collapse, empty name refused by a `CHECK`).
     - Canonical CSV and JSONL column order and format. The numeric policy: `Decimal`, ROUND_HALF_EVEN named explicitly, rounded once at the persistence or serialisation boundary, SQL never rounds. The constraint list of design 3.1.2.
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.14, 4.15, 4.16, 4.17, 4.18, 4.20, 4.25_
-  - [ ] 2.3 Write `docs/data/dataset.md`
+  - [x] 2.3 Write `docs/data/dataset.md`
     - Generator_Parameters with type, default and range: seed 0 to 4,294,967,295; customer count default 2,000, range 1 to 100,000; `as_of_date` default the current UTC date. State that `HISTORY_MONTHS` = 24 is a versioned constant bound into `generator_version` and recorded as `history_months`, not a parameter. State the 100,000 safeguard and natural id widening (no 9,999 limit).
     - The churn label from D8 (Snapshot_Date T = As_Of_Date − 90 days, 90-day horizon, eligibility, `churned_within_90d`, exclusion of customers churned on or before T). The seven leakage controls, numbered 1 to 7, with the excluded feature sources.
     - The synthetic-data statement. The Dataset_Checksum recipe (per-file SHA-256 lines in the fixed order, business part and activity part, manifest and any time excluded). Id formats and numeric Id_Sequence sort order. Canonical file formats.
     - The structural churn hazard: the enumerated inputs (Latent_Risk, plan tier, industry, contract renewal timing, seeded noise), `churned_at` produced only by the hazard process, Latent_Risk never written anywhere, statistical leakage checks deferred to P5-01.
     - A "Realised figures" section that says "none yet" until task 8 fills it from script output.
     - _Requirements: 4.9, 4.10, 4.11, 4.12, 4.13, 4.19, 4.20, 4.21, 4.25_
-  - [ ] 2.4 Consistency checks against the approved sources (tests for this documentation task)
+  - [x] 2.4 Consistency checks against the approved sources (tests for this documentation task)
     - Compare every enum list and threshold in both documents with `CONTRACT_DECISIONS.md` D5 to D8 and, read only, with `docs/contracts/mcp-tool-contract.json`. Use `Select-String` or a read of the files. Record each comparison.
     - If a conflict with an approved decision is found, change the document to match the decision, record the conflicting text, the decision section and the correction in `PROGRESS_LOG.md`, and report it to the Project Owner.
     - If a D5 to D8 value or rule seems to need a change, keep the approved value, record the proposed change as not approved, and apply it only after the Project Owner approves it.
     - _Requirements: 4.23, 4.24_
-  - [ ] 2.5 Review checklist recorded in `PROGRESS_LOG.md` before P3-03 starts
+  - [x] 2.5 Review checklist recorded in `PROGRESS_LOG.md` before P3-03 starts
     - One entry per criterion of 4.1 to 4.21 and 4.25, each with pass or fail and a pointer to the section of the document that satisfies it. P3-03 is not marked In Progress until every entry passes.
     - _Requirements: 4.22_
-  - [ ] 2.6 Security checks
+  - [x] 2.6 Security checks
     - Neither document holds a credential, a real person's data, or a real company name. Both state that the data is synthetic and that metrics on it do not estimate real-world performance.
     - _Requirements: 4.12, 18.1_
-  - [ ] 2.7 Documentation and progress updates, then commit locally
+  - [x] 2.7 Documentation and progress updates, then commit locally
     - `TASK_BREAKDOWN.md`: P3-02 Completed with evidence (the review checklist result and the commit), "Last updated", summary rows and counts recalculated, weights unchanged. `PROGRESS_LOG.md`: dated entry with the commands run, real results, and the SHA of the task 1 approval commit (the SHA could not be written in that commit).
     - Commit "Commit locally on feat/phase3-data (no push, W-08)": stage the four files by name, commit with `P3-02: ...` in the message, then a follow-up commit that adds this commit's SHA to the log entry and ticks the boxes in this file. No push.
     - _Requirements: 3.8, 19.1, 19.2, 20.5, 20.6, 20.8_
