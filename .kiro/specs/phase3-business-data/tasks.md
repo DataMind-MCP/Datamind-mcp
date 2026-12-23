@@ -191,65 +191,66 @@ Working rules that apply to every task:
   - Confirm that the Project Owner's answers (PUBLIC `CONNECT` on `postgres` and `template1`, check-count wording) are recorded. Ask the Project Owner if questions arise before P3-03 starts.
   - _Requirements: 19.7, 20.3, 21.9_
 
-- [ ] 5. P3-03 PostgreSQL migrations and Migration_Runner (D7)
-  - [ ] 5.1 Objective, scope, files and dependencies
+- [x] 5. P3-03 PostgreSQL migrations and Migration_Runner (D7)
+  - [x] 5.1 Objective, scope, files and dependencies
     - Objective: versioned, forward-only SQL migrations for the six Business_Tables, and the Migration_Runner that applies them safely as the Owner_Role. Also the shared foundations this task needs: constants, the shared SQL fragment, the script core modules.
     - Depends on: P3-01 (Completed), P3-02 (Completed, with the review checklist recorded), task 3 (the Test_Role_Set and `.env.scripts` exist). Set P3-03 to In Progress when work starts.
     - Files expected to change: `server/app/domain/__init__.py`, `server/app/domain/constants.py`, `server/app/domain/sql_fragments.py` (holds `ACTIVE_ON_DATE_SQL` and the numeric-id order fragment); `server/migrations/postgresql/0001_business_schema.sql`; `server/scripts/__init__.py`, `_cli_core.py`, `_config.py`, `_db.py`, `_report.py`, `migrate.py`; `server/mypy.ini` (`files = app, main.py, tests, scripts`); `server/pytest.ini` (`markers = destructive, final_gate`, the only change); `server/tests/integration/conftest.py` and test files listed below; `docs/data/data-dictionary.md` (advisory lock key); `TASK_BREAKDOWN.md`, `PROGRESS_LOG.md`.
     - Acceptance: Requirement 5 criteria 5.1 to 5.15 and 5.17 to 5.25 pass. Criterion 5.16 (the same files, including the privilege migration, on both databases) completes in task 6 with 0002.
     - _Requirements: 5.1, 5.16, 3.7, 20.1_
-  - [ ] 5.2 Shared domain foundations
+  - [x] 5.2 Shared domain foundations
     - `app/domain/constants.py`: enums, id patterns, event types, filter values (from contract v1.1.0), limits, window sizes, `HISTORY_MONTHS = 24`, `GENERATOR_VERSION` (includes the RNG identifier and `hist24`), `MONEY_ROUNDING = ROUND_HALF_EVEN`. Standard library only.
     - `app/domain/sql_fragments.py`: the single constant `ACTIVE_ON_DATE_SQL` parameterised on the date (`start_date <= %(d)s AND (end_date IS NULL OR end_date >= %(d)s) AND (cancelled_at IS NULL OR cancelled_at > %(d)s)` in the project's placeholder style) and the numeric id order fragment. Placeholders only, no formatting of caller values.
     - _Requirements: 4.15, 4.25, 7.4, 7.22_
-  - [ ] 5.3 Write `0001_business_schema.sql`
+  - [x] 5.3 Write `0001_business_schema.sql`
     - Six tables in schema `public` with the columns, types and nullability of the Data_Dictionary (`date` columns, `transaction_date` as `timestamptz(3)`, money `numeric(12,2)`, `customer_metrics.id` identity). No grants, no role names, no role settings in this file. LF endings only.
     - Primary keys on all six tables. Foreign keys: `subscriptions.customer_id`, `transactions.customer_id`, `customer_metrics.customer_id`, `churn_predictions.customer_id` to `customers.id`, and `transactions.subscription_id` to `subscriptions.id`. Unique `customer_metrics.customer_id`; primary key (`customer_id`, `model_version`) on `churn_predictions`.
     - `CHECK` constraints (named): the enum sets of 5.7, the id patterns of 5.8 (`customers.id` matches both `^CUST-[0-9]{4,}$` and `^[A-Za-z0-9_-]{1,64}$`; `^SUB-[0-9]{6,}$`; `^TXN-[0-9]{6,}$`; referencing columns match the same patterns), `subscriptions.status` consistent with `cancelled_at`, `end_date` not before `start_date`, `seats >= 0`, non-empty trimmed `contact_name`, `term_months` in {1, 12, 24, 36}, `monthly_price >= 0`, `usage_score` 0 to 100, `churn_probability` 0 to 1.
     - Indexes on `customers.segment`, `industry`, `region`, `status`, `created_at`, and on `customer_id` in `subscriptions` and `transactions` (and the `transactions.subscription_id` index named in design 4.5).
     - No exclusion constraint for the one-active-subscription rule (the checker and tests enforce it).
     - _Requirements: 5.1, 5.6, 5.7, 5.8, 5.9, 5.10, 5.11, 5.13_
-  - [ ] 5.4 Script core: `_cli_core.py`, `_config.py`, `_db.py`, `_report.py`
+  - [x] 5.4 Script core: `_cli_core.py`, `_config.py`, `_db.py`, `_report.py`
     - `_cli_core.py` (standard library only): `run_cli`, `ExitCode`, `ConfigError`, `CommandFailure`. A non-domain exception prints `error: unexpected failure (<ExceptionType>)` and exits 2, never a traceback.
     - `_config.py`: profiles `dev` and `test` with their variable tables (the `test` profile reads only `DATAMIND_DESTRUCTIVE_TEST_*`), `Credentials` (repr and str hide values; `require(role)` raises `ConfigError` naming the variable), precedence (process environment, `server/.env.scripts`, `server/.env` runtime names only, devtools secrets file), `parse_statement_timeout` (1,000 to 600,000, argument over environment variable, default 60,000, checked before any connection), `assert_business_target`, `assert_activity_target` (compare the name the server reports, not the URL).
     - `_db.py`: connect helpers, Maintenance_Session (`set_config('statement_timeout', %s, false)` with the value bound, on its own connection only), error mapping to a fixed vocabulary (`connection`, `authentication`, `timeout`, `permission`, `constraint`, `other`, the store name, and the SQLSTATE class for PostgreSQL).
     - `_report.py`: a reporter that passes each line through `redact_text(text, credentials.secrets())` from `app.security.redaction`. ASCII output only.
     - _Requirements: 5.12, 5.14, 5.24, 18.1, 18.3, 18.4, 18.5, 25.2, 25.9_
-  - [ ] 5.5 Write `scripts/migrate.py` (Migration_Runner)
+  - [x] 5.5 Write `scripts/migrate.py` (Migration_Runner)
     - CLI `python -m scripts.migrate [--profile dev|test] [--migrations-dir PATH] [--statement-timeout-ms N]`. Owner_Role credentials only. Exit codes 0, 1, 2 as in design 6.2.
     - Order of work: parse timeout; load credentials; connect (`connect_timeout=10`); `SET TIME ZONE 'UTC'`, `SET search_path = public, pg_catalog`, session timeout; check `current_database()` against the profile guard; refuse a database that holds a `users` or `_prisma_migrations` table (including `datamind_host`); advisory lock `0x444D4D4947` with a 10 s wait and the message "another migration is running"; idempotent `migration_history` bootstrap inside the lock; discover files and validate names (`^[0-9]{4}_[a-z0-9]+(_[a-z0-9]+)*\.sql$`), unique numbers, no `\r`; verify applied checksums and that no applied file is missing; refuse a pending file numbered below the highest applied; scan pending files for non-transactional statements (and `BEGIN`, `COMMIT`, `ROLLBACK`) before running any; apply each file in its own transaction together with its `migration_history` row; on error roll back, print file name and SQLSTATE class only, exit 1.
     - Forward-only: no down-migration and no rollback command. No role-level setting is changed.
     - Record the lock key in `docs/data/data-dictionary.md`.
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.12, 5.14, 5.15, 5.17, 5.18, 5.19, 5.20, 5.21, 5.22, 5.23, 5.24, 5.25_
-  - [ ] 5.6 Unit tests (no database)
+  - [x] 5.6 Unit tests (no database)
     - `test_migrate_unit.py`: name pattern, duplicates, order rule, checksum, `\r` refusal, scanner cases (each forbidden statement, comments, strings, dollar quotes, transaction-control statements), error output has file and SQLSTATE class and no SQL text.
     - `test_migration_files.py`: file names, no role-setting statements, every table has a primary key, each constraint in 5.7 and 5.8 is present by name, `EXPECTED_BUSINESS_OBJECTS` in `provision.py` equals the names parsed from `0001_business_schema.sql`.
     - `test_scripts_config.py`: precedence, missing variable named, timeout parse (1,000, 600,000, 999, 600,001, non-integer), allowlist guards, test profile ignores development variables, no destructive variable maps to a development login (Requirement 25.9).
     - `test_scripts_output.py`: a marker string in a URL or password never appears in stdout, stderr or logs on any failure, no traceback, error vocabulary.
     - `test_sql_fragments.py` (text part): `ACTIVE_ON_DATE_SQL` holds only placeholders. `test_numeric_policy.py` (first part): no `round(`, `avg(`, `trunc(`, `::float` or money division in any SQL constant. The AST scan for drift test (a) of Requirement 4.15 is written now and passes for modules that do not exist yet.
     - _Requirements: 5.5, 5.17, 5.18, 5.23, 5.25, 4.15, 4.25, 18.4, 25.9, 20.1_
-  - [ ] 5.7 Integration harness and tests on `datamind_business_test`
+  - [x] 5.7 Integration harness and tests on `datamind_business_test`
     - `tests/integration/conftest.py`: the `targets` fixture reads the Destructive_Test_Variables, skips naming the missing variables, checks that `current_database()` ends in `_test` and is in `DATAMIND_DESTRUCTIVE_TEST_TARGETS`, and opens no destructive connection otherwise. Every destructive helper takes the fixture. Skip messages and tracebacks hold only variable and database names. The Health_Test_Variables and the existing `test_connections.py` stay unchanged.
     - `test_it_migrations.py` (marker `destructive`): apply from empty (exit 0, six tables, columns equal the Data_Dictionary); second run applies nothing and leaves `migration_history` and columns unchanged; failing file rolls back and adds no history row; checksum tamper refusal; missing applied file refusal; second Migration_Runner process while the advisory lock is held exits non-zero within 15 s with "another migration is running" and changes nothing; misnamed, duplicate-numbered and lower-numbered new files each refused naming the file; `CREATE INDEX CONCURRENTLY`, `VACUUM`, `CREATE DATABASE`, `ALTER SYSTEM` each refused before any pending file runs; refusal on a database holding `users` or `_prisma_migrations` and on a wrong database name.
     - `test_it_constraints.py`: one violating insert per enum, numeric and format `CHECK`, row count unchanged; foreign-key violations for each referencing table including `transactions.subscription_id`; each refused with the right error class.
     - After `migrate`, the catalog's object set EQUALS `EXPECTED_BUSINESS_OBJECTS` (not only a subset).
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.11, 5.13, 5.15, 5.17, 5.18, 5.19, 5.23, 16.1, 16.2, 16.3, 16.10, 16.12, 16.13, 16.14, 25.1, 25.2, 25.3, 25.4, 25.5, 25.7_
-  - [ ] 5.8 Apply to the development database only after the tests pass
+  - [x] 5.8 Apply to the development database only after the tests pass
     - Run `python -m scripts.migrate --profile dev` as `datamind_owner` against `datamind_business`. Record the output. Re-run it and record `up to date`.
     - Re-run `status.ps1 -Verify` and record that the strict allowlist check 8 passes on both business databases.
     - _Requirements: 5.1, 5.2, 21.10_
-  - [ ] 5.9 Security checks
+  - [x] 5.9 Security checks
     - No password, URL or secret value in any output or error (marker test and a manual run with a wrong password). Migration SQL holds no credential and no role name (role names appear only in 0002).
     - Allowlist and Host-table refusal confirmed against `datamind_host` with a read-only connection (no write). Parameterised history insert only. No role-level setting altered.
+    - Done differently (recorded in `PROGRESS_LOG.md`, 2026-12-24): the migration tooling never connects to `datamind_host`; the Host-table refusal is proven by unit tests, by real runs on `datamind_business_test` holding a `users` or `_prisma_migrations` table, and by the unchanged read-only Host fingerprint.
     - _Requirements: 5.12, 5.14, 5.15, 5.24, 18.1, 18.4_
-  - [ ] 5.10 Quality_Gate and acceptance
+  - [x] 5.10 Quality_Gate and acceptance
     - From `server/`: `black --check --diff .`, `flake8 .`, `mypy` (now covering `scripts`), `pytest`; then the destructive tests with the Destructive_Test_Variables set. Record exit statuses and the pass, fail and skip counts as printed.
     - Check against the acceptance check of `TASK_BREAKDOWN.md` section 5 for P3-03.
     - _Requirements: 20.1, 20.2, 20.3, 20.4_
-  - [ ] 5.11 Documentation and progress updates
+  - [x] 5.11 Documentation and progress updates
     - `TASK_BREAKDOWN.md`: P3-03 Completed with evidence (commands and counts), "Last updated", summary rows, counts recalculated, weights unchanged; P3-04 and later statuses re-derived by dependencies. `PROGRESS_LOG.md`: dated entry with commands, exit statuses, real results and the commit SHA (follow-up commit).
     - _Requirements: 3.8, 3.11, 20.5, 20.6, 20.8_
-  - [ ] 5.12 Commit locally on feat/phase3-data (no push, W-08)
+  - [x] 5.12 Commit locally on feat/phase3-data (no push, W-08)
     - Stage by name. Message `P3-03: ...`. Follow-up commit with the SHA and ticked boxes. No push, no amend.
     - _Requirements: 19.1, 19.2, 19.4_
 

@@ -130,6 +130,7 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
   - PostgreSQL 16 reports an `ON DELETE RESTRICT` refusal with SQLSTATE `23503`; the RESTRICT action itself is checked in the catalog (`confdeltype = 'r'` on all five foreign keys).
 - Issues: during development one failing integration run printed the `Targets` fixture, including the `datamind_test_loader` URL with its password, into a local pytest report. The report file was deleted, the fixture now hides the URL and the environment from `repr` (asserted by a test), and the local test wrapper masks every known password. The value was not committed. Rotating the test-set passwords is recommended and needs the Project Owner's authorisation.
 - Remaining risks: Req 5.16 open until P3-04 (`0002`); `template1` default PUBLIC `CONNECT` (kept by decision); Python 3.11 verification pending (not installed).
+- Commits: work commit `9ee66a8` (`P3-03: business schema migration 0001 and forward-only Migration_Runner`, 26 files); this follow-up commit records the SHA and ticks spec task 5 (5.1 to 5.12) in `tasks.md`. Local only, nothing pushed.
 - Progress after entry: complete project 27.5% (84/306 points).
 
 ### 2026-12-24: Checkpoint A (spec task 4) passed: provisioning ready
