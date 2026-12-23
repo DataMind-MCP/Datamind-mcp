@@ -186,7 +186,7 @@ Working rules that apply to every task:
     - Stage by name: `scripts/dev-db/provision.py`, changed `.ps1` files, `.gitignore`, `server/.env.scripts.example`, `server/.env.example`, the new tests, `docs/data/local-setup.md`, `PROGRESS_LOG.md`. Check that `server/.env`, `server/.env.scripts` and the devtools file are not staged. Message names "P3-01 extension". Then the follow-up commit with the SHA. No push.
     - _Requirements: 19.1, 19.2, 19.4, 18.7_
 
-- [ ] 4. Checkpoint A: provisioning ready
+- [x] 4. Checkpoint A: provisioning ready
   - Run the Quality_Gate from `server/` and `status.ps1 -Verify`. Confirm both exit 0. Compare the remote-tracking ref SHAs with the snapshot of 1.2.
   - Confirm that the Project Owner's answers (PUBLIC `CONNECT` on `postgres` and `template1`, check-count wording) are recorded. Ask the Project Owner if questions arise before P3-03 starts.
   - _Requirements: 19.7, 20.3, 21.9_
