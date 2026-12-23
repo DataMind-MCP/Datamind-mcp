@@ -68,7 +68,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 |---|---|---:|---|---|---|
 | P3-01 | Local PostgreSQL 16 and MongoDB development environment (Compose dev file or documented native setup) | 3 | Integration | P2-03 | Completed (local, W-08: native PostgreSQL 16.16 and MongoDB 8.0.40 via scripts/dev-db; start, connect, verify 15/15 and clean shutdown shown; no committed secrets) |
 | P3-02 | Data dictionary and generator specification (D5 to D8) | 3 | Data | P2-02 | Completed (local, W-08: docs/data/data-dictionary.md and docs/data/dataset.md; review checklist 4.1 to 4.21 and 4.25 all PASS after two fixes; consistency script OVERALL PASS; no approved D5 to D8 value changed) |
-| P3-03 | PostgreSQL business migrations and constraints (D7) | 5 | Data | P3-01, P3-02 | Not Started (P3-01 and P3-02 Completed; starts after the provisioning extension of spec task 3, which awaits Project Owner authorisation) |
+| P3-03 | PostgreSQL business migrations and constraints (D7) | 5 | Data | P3-01, P3-02 | Not Started (P3-01 and P3-02 Completed; provisioning extension done 2026-12-23; starts when the Project Owner authorises it) |
 | P3-04 | PostgreSQL roles: owner, loader, scoring, analytics read-only (D9) | 1 | Data | P3-03 | Not Started (waits for P3-03) |
 | P3-05 | Deterministic synthetic generator and PostgreSQL loader (D8) | 5 | Data | P3-02, P3-03, P3-04 | Not Started (waits for P3-02, P3-03, P3-04) |
 | P3-06 | MongoDB validator, indexes, users and event loader (D6, D9) | 5 | Data | P3-01, P3-05 | Not Started (waits for P3-05) |

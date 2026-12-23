@@ -1,4 +1,4 @@
-# Local database set-up (P3-01)
+# Local database set-up (P3-01, extended in Phase 3)
 
 DataMind uses PostgreSQL 16 and MongoDB 8.0 on the developer's Windows machine. They run as plain processes from portable archives, without Docker, WSL or Windows services. Both servers listen on the loopback interface only and require a password.
 
@@ -6,21 +6,38 @@ The scripts are in `scripts/dev-db/`. Binaries, data, logs and generated passwor
 
 ## What gets created
 
+Two PostgreSQL role sets keep development and destructive tests apart: the development set works only on `datamind_business`, the test set only on `datamind_business_test`. MongoDB has one user set per activity database. No new login can connect to `datamind_host`.
+
 | Store | Database | Login | Used by | Connection setting |
 |---|---|---|---|---|
 | PostgreSQL | `datamind_host` | `datamind_host` (owner) | Host (Prisma) | `DATABASE_URL` in `host/.env` |
-| PostgreSQL | `datamind_business` | `datamind_owner` (owner) | Migrations (P3-03) | Secrets file only |
 | PostgreSQL | `datamind_business` | `datamind_analytics_ro` | Python server at runtime | `BUSINESS_DB_URL` in `server/.env` |
-| PostgreSQL | `datamind_business` | `datamind_loader` | Seed and loader scripts | `BUSINESS_DB_LOADER_URL` in `server/.env` |
-| PostgreSQL | `datamind_business` | `datamind_scoring` | Batch scoring script | `BUSINESS_DB_SCORING_URL` in `server/.env` |
+| PostgreSQL | `datamind_business` | `datamind_owner` (owner) | Migrations, reset | `BUSINESS_DB_OWNER_URL` in `server/.env.scripts` |
+| PostgreSQL | `datamind_business` | `datamind_loader` | Loader and materialiser scripts | `BUSINESS_DB_LOADER_URL` in `server/.env.scripts` |
+| PostgreSQL | `datamind_business` | `datamind_scoring` | Batch scoring script (Phase 5) | `BUSINESS_DB_SCORING_URL` in `server/.env.scripts` |
+| PostgreSQL | `datamind_business_test` | `datamind_test_owner` (owner), `datamind_test_loader`, `datamind_test_scoring`, `datamind_test_analytics_ro` | Destructive integration tests only | `DATAMIND_DESTRUCTIVE_TEST_BUSINESS_*_URL` in `server/.env.scripts` |
 | PostgreSQL | `postgres` | `postgres` (superuser) | These scripts only | Secrets file only |
 | MongoDB | `datamind_activity` | `activity_reader` (built-in `read`) | Python server at runtime | `MONGODB_URI`, `MONGODB_DB` in `server/.env` |
-| MongoDB | `datamind_activity` | `activity_loader` (built-in `readWrite`) | Loader script | `MONGODB_LOADER_URI` in `server/.env` |
+| MongoDB | `datamind_activity` | `activity_loader` (built-in `readWrite`) | Loader and reset scripts | `MONGODB_LOADER_URI` in `server/.env.scripts` |
+| MongoDB | `datamind_activity` | `activity_owner` (built-in `dbAdmin`) | Validator and index set-up (`mongo_setup`, P3-06) | `MONGODB_OWNER_URI` in `server/.env.scripts` |
+| MongoDB | `datamind_activity_test` | `activity_test_owner` (`dbAdmin`), `activity_test_loader` (`readWrite`), `activity_test_reader` (`read`) | Destructive integration tests only | `DATAMIND_DESTRUCTIVE_TEST_MONGODB_*_URI` in `server/.env.scripts` |
 | MongoDB | `admin` | `datamind_admin` (`root`) | These scripts only | Secrets file only |
 
-The layout follows D9 in `CONTRACT_DECISIONS.md`. The Host gets no business credentials, and the Python service gets no Host credentials.
+The layout follows D9 in `CONTRACT_DECISIONS.md`. The Host gets no business credentials, and the Python service gets no Host credentials. The running server reads only `BUSINESS_DB_URL`, `MONGODB_URI` and `MONGODB_DB`; it never opens `server/.env.scripts`.
 
-The scripts create **logins and empty databases only**. They create no tables, schemas, collections, validators, indexes or data. Those come with P3-03 (migrations), P3-04 (table privileges), P3-05 (generator and loader) and P3-06 (MongoDB validator and indexes), which build on the data contract approved on 2026-12-23 (P2-02). Until P3-04, the business roles can connect to `datamind_business` and nothing more.
+Each MongoDB user is created in its own database (the `authSource` of its URL) and holds exactly one role on that database. `dbAdmin` lets `activity_owner` create the collection, set the validator (`collMod`) and manage indexes, but gives no read or write access to documents.
+
+Role-level settings (applied by provisioning, never by a migration):
+
+| Role | Database | `search_path` | `default_transaction_read_only` | `statement_timeout` |
+|---|---|---|---|---|
+| `datamind_analytics_ro` | `datamind_business` | `public, pg_catalog` | `on` | `5s` |
+| `datamind_test_analytics_ro` | `datamind_business_test` | `public, pg_catalog` | `on` | `5s` |
+| owner, loader and scoring roles of each set | their own business database | `public, pg_catalog` | default (`off`) | default (`0`) |
+
+The scripts create **logins, users, empty databases and settings only**. They create no tables, schemas, collections, validators, indexes or data. Those come from the migration runner (P3-03, P3-04), the generator and loaders (P3-05, P3-06) and `mongo_setup` (P3-06), which build on the data contract approved on 2026-12-23 (P2-02). `datamind_activity_test` appears in `listDatabases` only once `mongo_setup` creates its collection; until then only its users exist.
+
+Isolation limit: cluster-wide access is not changed. `postgres` has had its PUBLIC `CONNECT` revoked since P3-01. `template1` keeps PostgreSQL's default PUBLIC `CONNECT`, so every login, including the test logins, can still open a session on `template1` (it owns nothing there). Isolation of the business and test databases rests on per-database `REVOKE ALL ... FROM PUBLIC`, per-role `CONNECT` grants, explicit revokes from the other role set, the target-database allowlists of the scripts and the test-target guards. Isolation from `template1` is not claimed.
 
 ## Folder layout
 
@@ -80,16 +97,17 @@ Run from the repository root in PowerShell. `-ExecutionPolicy Bypass` applies to
 | Stop both servers cleanly | `powershell -ExecutionPolicy Bypass -File scripts\dev-db\stop.ps1` |
 | Check they run and accept the credentials | `powershell -ExecutionPolicy Bypass -File scripts\dev-db\status.ps1` |
 | Same, plus the security checks | `powershell -ExecutionPolicy Bypass -File scripts\dev-db\status.ps1 -Verify` |
+| One SHA-256 over roles, credential hashes, settings, database ACLs and MongoDB users (idempotence check; prints only the digest) | `$env:DM_DEVTOOLS='E:\MCP-FYP\.devtools'; server\.venv\Scripts\python.exe scripts\dev-db\provision.py state-digest` |
 
 `init.ps1` does the following:
 
 1. Generates any missing passwords into the secrets file and restricts the folder to your Windows user.
 2. Creates the PostgreSQL cluster with `initdb` (superuser `postgres`, SCRAM-SHA-256 authentication, UTF-8) and adds local settings to `postgresql.conf`: `listen_addresses = 'localhost'`, port 5432, `password_encryption = 'scram-sha-256'`, `timezone = 'UTC'`.
 3. Writes `mongod.conf` with `bindIp: 127.0.0.1`, port 27017 and `authorization: enabled`.
-4. Starts both servers, creates or updates the logins and databases in the table above, and writes the URLs into `host/.env` and `server/.env`. Other lines in those files are kept.
+4. Starts both servers, creates or updates the logins, users, databases and role settings in the tables above, and writes the URLs: runtime URLs into `host/.env` and `server/.env`, script-only and destructive-test URLs into `server/.env.scripts` and the derived section of the secrets file. It removes the old script URLs (`BUSINESS_DB_LOADER_URL`, `BUSINESS_DB_SCORING_URL`, `MONGODB_LOADER_URI`) from `server/.env`. Other lines in those files are kept. Every env file must be git-ignored before it is written.
 5. Runs the security checks.
 
-Running it again keeps existing data and passwords. It resets every login to the password in the secrets file.
+Running it again keeps existing data and passwords and changes nothing that is already correct: a password is set only for a new login or user, or when a login with the stored password fails; role settings and files are written only when they differ. `state-digest` and the env-file hashes are identical before and after a repeated run.
 
 `stop.ps1` sends MongoDB the `shutdown` command and stops PostgreSQL with `pg_ctl stop -m fast`. Both flush their files; no process is killed.
 
@@ -99,6 +117,8 @@ After a reboot, run `start.ps1`. The servers are not Windows services and do not
 
 - Python reads `BUSINESS_DB_URL`, `MONGODB_URI` and `MONGODB_DB` from `server/.env`. The URLs use `127.0.0.1`.
 - The Host reads `DATABASE_URL` from `host/.env`. That URL uses `localhost`. PostgreSQL listens on both `127.0.0.1` and `::1`, so either address family works.
+- Script commands read the git-ignored `server/.env.scripts` (placeholders in the committed `server/.env.scripts.example`). The devtools secrets file holds the same variable names in its derived section as a fallback.
+- Destructive tests use only the `DATAMIND_DESTRUCTIVE_TEST_*` variables (test logins and test databases) and the allowlist `DATAMIND_DESTRUCTIVE_TEST_TARGETS=datamind_business_test,datamind_activity_test`. The P3-08 read-only tests keep their own `DATAMIND_TEST_*` variables.
 - To use a database client, take the password from `.devtools\secrets\dev-db.env`. For example, `.devtools\pgsql\bin\psql.exe -h 127.0.0.1 -U datamind_host -d datamind_host` prompts for `PG_HOST_PASSWORD`. Avoid putting passwords on a command line, where other processes can see them.
 
 ## Python service connections (P3-08)
@@ -132,13 +152,19 @@ Without them, those tests are skipped and the rest of the suite needs no databas
 
 ## Security checks
 
-`status.ps1 -Verify` (and the end of `init.ps1`) checks:
+`status.ps1 -Verify` (and the end of `init.ps1`) runs the security checks and prints `PASS` or `FAIL` with a name for each, never a value, followed by `verify: N passed, M failed`. The number of checks is the one printed; it grows when a check is added. On 2026-12-23 it printed 30. The checks cover:
 
 - PostgreSQL listens on loopback only. `pg_hba.conf` allows SCRAM-SHA-256 from `127.0.0.1` and `::1` only, and every stored password is a SCRAM hash.
-- No application role is a superuser or can create roles or databases, replicate, or bypass row security.
-- PUBLIC cannot connect to `postgres`, `datamind_host` or `datamind_business`. Each database accepts only its own roles, and `datamind_analytics_ro` is refused by `datamind_host`.
-- `datamind_business` holds no schemas or tables yet.
-- MongoDB binds `127.0.0.1` only and enforces authentication. Unauthenticated commands fail, `activity_reader` cannot write, each user holds exactly one role on `datamind_activity`, and the database holds no collections yet.
+- No application role (both sets, nine logins) is a superuser or can create roles or databases, replicate, or bypass row security.
+- PUBLIC cannot connect to `postgres`, `datamind_host`, `datamind_business` or `datamind_business_test`. Each database is owned by its owner and accepts only its own roles.
+- Role settings are stored per database in `pg_db_role_setting`, and none cluster-wide. Real sessions as each of the eight business roles show the expected `search_path`, read-only default and timeout.
+- Role-set isolation, by privilege and by real logins: each login connects only to its own database and is refused by `datamind_host`, `postgres` and the other business database. `template1` is excluded and reported as a NOTE (see the isolation limit above).
+- `datamind_business` and `datamind_business_test` each hold only expected objects: schema `public` and, in it, only the six business tables, `migration_history`, the `customer_metrics` identity sequence and the named indexes and constraints of the design, all owned by that database's owner. An extra table, view, materialised view, function, sequence, type or schema fails. An empty database passes.
+- MongoDB binds `127.0.0.1` only and enforces authentication. Unauthenticated commands fail. Exactly the expected users exist, each with one role on its own database; the activity owners hold only `dbAdmin`. Readers and owners cannot write documents. No user authenticates or reads in the other activity database. Each activity database holds only the collection `activity_events` (or nothing).
+- `server/.env`, `server/.env.scripts` and `host/.env` are accessible only by the current Windows user. `write-env` re-applies this after every write (`icacls /inheritance:r /grant:r <user>:F`), because an atomic file replace would otherwise inherit the repository folder's access list.
+- `server/.env` and `host/.env` hold no script or destructive-test variables. `server/.env.scripts` is git-ignored and complete, and the example file is not ignored. No tracked file contains a generated password (only the count is printed).
+
+Two P3-01 checks changed meaning in Phase 3: "`datamind_business` has no schemas or tables yet" and "`datamind_activity` has no collections yet" became the strict object allowlists above, because migrations and loaders create objects.
 
 The scripts never print passwords or URLs. Error messages from the provisioning helper have any known password replaced by `***`.
 
@@ -150,9 +176,10 @@ The scripts never print passwords or URLs. Error messages from the provisioning 
 | `Port 5432 (or 27017) is used by another program` | Another server is running, for example a PostgreSQL Windows service. Stop it (`Get-NetTCPConnection -LocalPort 5432` shows the owning process) or change the port in `common.ps1`. |
 | `PostgreSQL did not start` | Read `.devtools\logs\postgresql.log`. If it mentions an existing `postmaster.pid` and no `postgres.exe` process is running (`Get-Process postgres`), the file is left from a crash: delete `.devtools\data\pg16\postmaster.pid` and start again. |
 | `MongoDB did not start` | Read `.devtools\logs\mongod.log`. If `mongod.exe` fails with a missing DLL, run `.devtools\mongodb\bin\vc_redist.x64.exe`. |
-| `password authentication failed` | The login and the env file are out of step. Run `init.ps1` again; it resets every login to the secrets file. |
+| `password authentication failed` | The login and the env file are out of step. Run `init.ps1` again; it resets the password of every login whose stored password no longer works. |
 | `the admin user exists with another password` | The MongoDB data folder was created with another secrets file. Restore that file, or stop the servers and delete `.devtools\data\mongodb` to start MongoDB empty. |
-| `secrets file is incomplete` | Run `init.ps1`; it adds any missing password. |
+| `secrets file is incomplete` | Run `init.ps1`; it adds any missing password (for example the test-set passwords after the Phase 3 update). |
+| `... is not git-ignored` | `write-env` refuses to write an env file that Git would track. Check `.gitignore` (it must ignore `server/.env.scripts` and re-include only `server/.env.scripts.example`). |
 | Host readiness shows `postgres` down | Start the servers, then run `npx prisma migrate deploy` in `host/` once for a new cluster. |
 
 To start again from nothing: run `stop.ps1`, delete `.devtools\data`, and run `init.ps1`. Keep the secrets file, or delete it as well to generate new passwords. This deletes all local data.

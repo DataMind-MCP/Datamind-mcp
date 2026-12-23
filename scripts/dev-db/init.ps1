@@ -4,8 +4,12 @@
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\dev-db\init.ps1
 #
-# Creates login roles, users and empty databases only. Tables, collections,
-# validators, indexes and data come later (P3-03 to P3-06).
+# Creates login roles (a development and a test role set), MongoDB users,
+# databases (including datamind_business_test), role-level settings and the
+# git-ignored env files (server/.env, host/.env, server/.env.scripts). It creates
+# no tables, collections, validators, indexes or data: those come from the
+# migration runner (python -m scripts.migrate, P3-03/P3-04) and mongo_setup (P3-06).
+# Cluster-wide access is not changed: template1 keeps its default PUBLIC CONNECT.
 
 . "$PSScriptRoot\common.ps1"
 Assert-Tools

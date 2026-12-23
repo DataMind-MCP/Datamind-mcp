@@ -45,7 +45,8 @@ def outage_env(valid_env: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
     port = _closed_port()
     valid_env.setenv(
         "BUSINESS_DB_URL",
-        f"postgresql://outage_user:{OUTAGE_PASSWORD}@127.0.0.1:{port}/datamind_business",
+        f"postgresql://outage_user:{OUTAGE_PASSWORD}@127.0.0.1:{port}"
+        "/datamind_business",
     )
     valid_env.setenv(
         "MONGODB_URI",
