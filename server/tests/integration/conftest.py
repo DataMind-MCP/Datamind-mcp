@@ -19,6 +19,7 @@ from typing import Any
 import psycopg
 import pytest
 from psycopg import sql
+from pymongo import MongoClient
 
 from scripts._cli_core import CommandFailure, ConfigError
 from tests.report_redaction import register_secrets
@@ -201,6 +202,43 @@ def table_counts(targets: Targets) -> dict[str, int]:
         return counts
     finally:
         conn.close()
+
+
+MONGO_ROLES = ("mongo_owner", "mongo_loader", "mongo_reader")
+
+
+def mongo_db(targets: Targets, role: str) -> tuple[MongoClient[dict[str, Any]], Any]:
+    """Client and default database for one test MongoDB user, after the guard."""
+    name = TEST_PROFILE.variables[role]  # type: ignore[index]
+    uri = targets.env.get(name)
+    if not uri:
+        pytest.skip(f"MongoDB tests need {name}")
+    client: MongoClient[dict[str, Any]] = MongoClient(
+        uri, serverSelectionTimeoutMS=10_000, tz_aware=True, appname="datamind-it-tests"
+    )
+    db = client.get_default_database()
+    if not db.name.endswith(TEST_SUFFIX) or db.name not in targets.creds.allowlist():
+        client.close()
+        pytest.fail(
+            f"refused destructive target {db.name} (not an allowlisted _test db)"
+        )
+    return client, db
+
+
+def empty_activity(targets: Targets) -> None:
+    """Delete every event of the guarded test collection (loader, deletes only)."""
+    client, db = mongo_db(targets, "mongo_loader")
+    try:
+        db["activity_events"].delete_many({})
+        assert db["activity_events"].find_one({}, projection={"_id": 1}) is None
+    finally:
+        client.close()
+
+
+def ensure_mongo_setup(targets: Targets) -> None:
+    from scripts import mongo_setup
+
+    assert mongo_setup.main(["--profile", "test"], env=targets.env) == 0
 
 
 def empty_business_db(targets: Targets) -> None:

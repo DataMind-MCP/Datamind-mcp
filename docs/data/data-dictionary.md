@@ -529,13 +529,13 @@ Every required key holds a string. A document of a listed event type that lacks 
 
 ### 12.5 Validator summary
 
-The validator file is `server/migrations/mongodb/activity_events.validator.json`, to be written in P3-06. The design (design 3.2.2) specifies:
+The validator file is `server/migrations/mongodb/activity_events.validator.json` (written in P3-06 and applied by `python -m scripts.mongo_setup` as `activity_owner`). Users: `activity_owner` holds `dbAdmin`; `activity_loader` holds the custom role `activityEventWriter` (`find`, `insert`, `update`, `remove` on `activity_events` only, because the built-in `readWrite` also grants `createIndex`, `dropIndex` and `dropCollection`); `activity_reader` holds `read`. The design (design 3.2.2) specifies:
 
 - `validationLevel: strict`, `validationAction: error`.
 - Top level: required `event_id`, `customer_id`, `event_type`, `timestamp`, `metadata`. No other field except `_id`.
 - Id patterns for `event_id` (`^EVT-[0-9]{8,}\z`) and `customer_id` (`^CUST-[0-9]{4,}\z`).
 - `event_type` enum of the nine values. `timestamp` has `bsonType: date`.
-- `metadata`: every key must match the whole-key pattern `\A[\s\S]{0,64}\z`. A key that does not match is refused by `additionalProperties: false`. Values have `bsonType` in string, double, int, long, decimal, bool or null, with `maxLength: 200`.
+- `metadata`: every key must match the whole-key pattern `(*UTF)\A[\s\S]{0,64}\z` (the `(*UTF)` verb makes MongoDB count code points, not bytes; section 16 item 1). A key that does not match is refused by `additionalProperties: false`. Values have `bsonType` in string, double, int, long, decimal, bool or null, with `maxLength: 200`.
 - `oneOf` with six mutually exclusive branches that require the metadata of section 12.2: (1) `login`, `logout`; (2) `page_view`, `dashboard_view`, `report_export`, `api_call`; (3) `support_ticket`; (4) `billing_update` with a `billing_action` other than `purchase`; (5) `billing_update` with `billing_action` `purchase`; (6) `feature_usage`. A document that satisfies no branch is refused.
 - `purchase` `amount` must be `bsonType: decimal`.
 
@@ -613,5 +613,9 @@ One policy for the Generator, the PG_Loader, the Event_Loader, the Metrics_Mater
 
 ## 16. Open points
 
-1. **MongoDB field-name behaviour is unverified (design Open issue 2).** The validator does not narrow the contract. The first integration run (P3-06) records whether MongoDB 8.0.40 stores metadata keys such as `a.b`, `$x` and the empty key. Any refusal will be stated here as a MongoDB storage constraint.
+1. **MongoDB field-name behaviour (design Open issue 2), observed on MongoDB 8.0.40 in P3-06 (2026-12-24).** The validator does not narrow the contract. Results of real inserts as `activity_test_loader` into `datamind_activity_test.activity_events`, each read back:
+   - Stored and read back intact: `a.b`, `$x`, the empty key `""`, `a$b`, `x.`, `.x`, `$`, `a-b`, `a b`, `ключ`, `キー`, 64 × `é`, 64 × `キ`, 64 emoji.
+   - Refused: a key containing NUL (`a\x00b`), by the PyMongo driver before it reaches the server (`InvalidDocument`; BSON field names cannot contain NUL). This is a storage constraint, not a contract narrowing.
+   - Key length: MongoDB's `$jsonSchema` `patternProperties` regex counts **bytes** unless the pattern starts with the PCRE verb `(*UTF)`. Without it, 33 × `é` (66 bytes) was refused. The validator therefore uses `(*UTF)\A[\s\S]{0,64}\z`, which counts Unicode code points like the contract: 64 characters of any script pass and 65 are refused. `maxLength` on values already counts code points (200 × `é` accepted, 201 refused).
+   - Only Phase 3 code paths with fixed field names read metadata (`metadata.billing_action`, `metadata.transaction_id`, `metadata.amount`); no query builds a path from a metadata key.
 2. **Python 3.11 is not verified.** Determinism will be checked in P3-05 on the locally installed Python 3.12 (server venv) and 3.14; that check has not run yet. Python 3.11 is not installed, so its verification is pending (see `docs/data/dataset.md` section 3).

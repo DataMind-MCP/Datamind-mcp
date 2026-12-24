@@ -18,9 +18,9 @@ Two PostgreSQL role sets keep development and destructive tests apart: the devel
 | PostgreSQL | `datamind_business_test` | `datamind_test_owner` (owner), `datamind_test_loader`, `datamind_test_scoring`, `datamind_test_analytics_ro` | Destructive integration tests only | `DATAMIND_DESTRUCTIVE_TEST_BUSINESS_*_URL` in `server/.env.scripts` |
 | PostgreSQL | `postgres` | `postgres` (superuser) | These scripts only | Secrets file only |
 | MongoDB | `datamind_activity` | `activity_reader` (built-in `read`) | Python server at runtime | `MONGODB_URI`, `MONGODB_DB` in `server/.env` |
-| MongoDB | `datamind_activity` | `activity_loader` (built-in `readWrite`) | Loader and reset scripts | `MONGODB_LOADER_URI` in `server/.env.scripts` |
+| MongoDB | `datamind_activity` | `activity_loader` (custom role `activityEventWriter`: `find`, `insert`, `update`, `remove` on `activity_events` only; no index, drop or `collMod` action) | Loader and reset scripts | `MONGODB_LOADER_URI` in `server/.env.scripts` |
 | MongoDB | `datamind_activity` | `activity_owner` (built-in `dbAdmin`) | Validator and index set-up (`mongo_setup`, P3-06) | `MONGODB_OWNER_URI` in `server/.env.scripts` |
-| MongoDB | `datamind_activity_test` | `activity_test_owner` (`dbAdmin`), `activity_test_loader` (`readWrite`), `activity_test_reader` (`read`) | Destructive integration tests only | `DATAMIND_DESTRUCTIVE_TEST_MONGODB_*_URI` in `server/.env.scripts` |
+| MongoDB | `datamind_activity_test` | `activity_test_owner` (`dbAdmin`), `activity_test_loader` (`activityEventWriter`), `activity_test_reader` (`read`) | Destructive integration tests only | `DATAMIND_DESTRUCTIVE_TEST_MONGODB_*_URI` in `server/.env.scripts` |
 | MongoDB | `admin` | `datamind_admin` (`root`) | These scripts only | Secrets file only |
 
 The layout follows D9 in `CONTRACT_DECISIONS.md`. The Host gets no business credentials, and the Python service gets no Host credentials. The running server reads only `BUSINESS_DB_URL`, `MONGODB_URI` and `MONGODB_DB`; it never opens `server/.env.scripts`.

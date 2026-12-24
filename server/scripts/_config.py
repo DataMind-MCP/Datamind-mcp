@@ -110,6 +110,10 @@ class Credentials:
     def has(self, variable: str) -> bool:
         return bool(self._values.get(variable))
 
+    def get(self, variable: str) -> str | None:
+        """A non-secret setting such as ``MONGODB_DB`` (None when unset)."""
+        return self._values.get(variable) or None
+
     def variable(self, role: Role) -> str:
         return self.profile.variables[role]
 

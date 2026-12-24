@@ -15,23 +15,28 @@ from functools import partial
 from pathlib import Path
 
 import pytest
-
-from scripts._config import load_credentials
+from bson.decimal128 import Decimal128
 
 from app.domain.dataset_files import (
+    EVENTS_FILE,
+    activity_checksum,
     business_checksum,
     dataset_checksum,
     dataset_version,
     sha256_file,
 )
-from scripts import load_postgres
-from scripts._export import export_business
+from scripts import load_mongo, load_postgres
+from scripts._config import load_credentials
+from scripts._export import export_business, export_events
 from scripts.generate_dataset import generate
 from scripts.gen.params import GeneratorParams
 from tests.integration.conftest import (
     Targets,
     connect_role,
+    empty_activity,
     ensure_migrated,
+    ensure_mongo_setup,
+    mongo_db,
     table_counts,
     truncate_business,
 )
@@ -237,3 +242,110 @@ def test_missing_credential_and_wrong_password_print_no_secret(
             and "Traceback" not in text
         )
     assert table_counts(pg) == EMPTY
+
+
+# --- Event_Loader (task 9.6) ---------------------------------------------------------
+
+
+@pytest.fixture
+def mongo(targets: Targets) -> Iterator[Targets]:
+    ensure_mongo_setup(targets)
+    empty_activity(targets)
+    yield targets
+    empty_activity(targets)
+
+
+def _load_events(
+    targets: Targets, directory: Path, *extra: str, env: dict[str, str] | None = None
+) -> int:
+    return load_mongo.main(
+        ["--profile", "test", "--dataset-dir", str(directory), *extra],
+        env=targets.env if env is None else env,
+    )
+
+
+def _event_count(targets: Targets) -> int:
+    client, db = mongo_db(targets, "mongo_reader")
+    try:
+        return int(db["activity_events"].count_documents({}))
+    finally:
+        client.close()
+
+
+def test_event_load_round_trip(
+    mongo: Targets, dataset: Path, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    assert _load_events(mongo, dataset) == 0
+    out = capsys.readouterr().out.splitlines()
+    manifest = _manifest(dataset)
+    counts = manifest["row_counts"]
+    assert isinstance(counts, dict)
+    assert out[-1] == f"loaded activity_events: {counts['activity_events']}"
+    assert _event_count(mongo) == counts["activity_events"]
+    client, db = mongo_db(mongo, "mongo_reader")
+    try:
+        col = db["activity_events"]
+        purchases = list(
+            col.find({"metadata.billing_action": "purchase"}, {"metadata": 1})
+        )
+        assert purchases
+        for p in purchases:
+            amount = p["metadata"]["amount"]
+            assert isinstance(amount, Decimal128)
+            assert amount.to_decimal().as_tuple().exponent == -2
+        cursor = col.find({}, {"_id": 0}).sort([("timestamp", 1)])
+        digest = export_events(cursor, tmp_path / "export", lambda v: v.to_decimal())
+    finally:
+        client.close()
+    recorded = manifest["sha256"]
+    assert isinstance(recorded, dict)
+    assert activity_checksum({EVENTS_FILE: digest}) == activity_checksum(recorded)
+
+
+def test_event_load_refuses_a_non_empty_collection(
+    mongo: Targets, dataset: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert _load_events(mongo, dataset) == 0
+    before = _event_count(mongo)
+    capsys.readouterr()
+    assert _load_events(mongo, dataset) == 1
+    assert capsys.readouterr().err.strip() == (
+        "error: load_mongo: activity collection is not empty (no override exists)"
+    )
+    assert _event_count(mongo) == before
+
+
+def test_refused_batch_removes_every_event_of_the_run(
+    mongo: Targets, dataset: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    copy = Path(shutil.copytree(dataset, tmp_path / "bad-events"))
+    path = copy / EVENTS_FILE
+    lines = path.read_text(encoding="utf-8").splitlines(True)
+    target = next(
+        i
+        for i, line in enumerate(lines)
+        if i > 2500 and '"event_type":"support_ticket"' in line
+    )
+    bad_id = json.loads(lines[target])["event_id"]
+    lines[target] = lines[target].replace('"priority":"', '"priority":"x')
+    path.write_text("".join(lines), encoding="utf-8", newline="")
+    _reseal(copy)
+    assert _load_events(mongo, copy, "--batch-size", "1000") == 1
+    err = capsys.readouterr().err.strip()
+    assert err == f"error: load_mongo: first refused event_id {bad_id}: validator"
+    assert _event_count(mongo) == 0
+
+
+def test_event_loader_wrong_password_prints_no_uri(
+    mongo: Targets, dataset: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    uri = (
+        f"mongodb://activity_test_loader:{MARKER}@127.0.0.1:27017/"
+        "datamind_activity_test?authSource=datamind_activity_test"
+    )
+    env = {**mongo.env, "DATAMIND_DESTRUCTIVE_TEST_MONGODB_LOADER_URI": uri}
+    assert _load_events(mongo, dataset, env=env) == 2
+    err = capsys.readouterr().err
+    assert err.strip() == "error: load_mongo: activity database: authentication"
+    assert MARKER not in err and "mongodb://" not in err and "Traceback" not in err
+    assert _event_count(mongo) == 0

@@ -108,16 +108,23 @@ for _db, _roles in (
         ROLE_SETTINGS[(_role, _db)] = tuple(sorted(_entries))
 
 MONGO_ADMIN = "datamind_admin"
-# Database -> user -> (secrets-file key, built-in role on that database only).
+# The built-in readWrite role also grants createIndex, dropIndex and
+# dropCollection (verified on MongoDB 8.0.40 during P3-06), which the Event_Loader
+# must not hold (Req 9.10, 10.8). The loaders get this custom role instead, defined
+# in each activity database: document access on activity_events only.
+LOADER_ROLE = "activityEventWriter"
+LOADER_ACTIONS = ("find", "insert", "remove", "update")
+EVENTS_COLLECTION = "activity_events"
+# Database -> user -> (secrets-file key, role on that database only).
 MONGO_DATABASES: dict[str, dict[str, tuple[str, str]]] = {
     ACTIVITY_DB: {
         "activity_owner": ("MONGO_OWNER_PASSWORD", "dbAdmin"),
-        "activity_loader": ("MONGO_LOADER_PASSWORD", "readWrite"),
+        "activity_loader": ("MONGO_LOADER_PASSWORD", LOADER_ROLE),
         "activity_reader": ("MONGO_READER_PASSWORD", "read"),
     },
     ACTIVITY_TEST_DB: {
         "activity_test_owner": ("MONGO_TEST_OWNER_PASSWORD", "dbAdmin"),
-        "activity_test_loader": ("MONGO_TEST_LOADER_PASSWORD", "readWrite"),
+        "activity_test_loader": ("MONGO_TEST_LOADER_PASSWORD", LOADER_ROLE),
         "activity_test_reader": ("MONGO_TEST_READER_PASSWORD", "read"),
     },
 }
@@ -343,6 +350,34 @@ def ensure_login_password(
         return False
     set_password()
     return True
+
+
+def loader_role_privileges(database: str) -> list[dict[str, Any]]:
+    return [
+        {
+            "resource": {"db": database, "collection": EVENTS_COLLECTION},
+            "actions": list(LOADER_ACTIONS),
+        }
+    ]
+
+
+def loader_role_matches(found: Mapping[str, Any] | None, database: str) -> bool:
+    """True when the role exists with exactly the wanted privileges and no roles."""
+    if not found:
+        return False
+    privileges = [
+        (
+            p["resource"].get("db"),
+            p["resource"].get("collection"),
+            tuple(sorted(p["actions"])),
+        )
+        for p in found.get("privileges", [])
+    ]
+    return (
+        privileges == [(database, EVENTS_COLLECTION, LOADER_ACTIONS)]
+        and not found.get("roles")
+        and not found.get("inheritedRoles")
+    )
 
 
 def plan_mongo_user(
@@ -859,9 +894,25 @@ def bootstrap_mongo(s: dict[str, str]) -> None:
                 ) from None
         admin = mongo_admin(s)
     counts = {"create": 0, "roles": 0, "password": 0}
+    role_changes = 0
     with admin:
         for database, users in MONGO_DATABASES.items():
             db = admin[database]
+            found_roles = db.command("rolesInfo", LOADER_ROLE, showPrivileges=True)[
+                "roles"
+            ]
+            current = found_roles[0] if found_roles else None
+            if not loader_role_matches(current, database):
+                privileges = loader_role_privileges(database)
+                if current is None:
+                    db.command(
+                        "createRole", LOADER_ROLE, privileges=privileges, roles=[]
+                    )
+                else:
+                    db.command(
+                        "updateRole", LOADER_ROLE, privileges=privileges, roles=[]
+                    )
+                role_changes += 1
             for user, (key, role) in users.items():
                 wanted = [(role, database)]
                 info = db.command("usersInfo", user)["users"]
@@ -886,7 +937,8 @@ def bootstrap_mongo(s: dict[str, str]) -> None:
     print(
         f"mongodb: {total} application users ({counts['create']} new, "
         f"{counts['roles']} role update, {counts['password']} password reset) "
-        f"in {', '.join(MONGO_DATABASES)}"
+        f"in {', '.join(MONGO_DATABASES)}; loader role {LOADER_ROLE} "
+        f"({role_changes} created or updated)"
     )
 
 
@@ -1222,6 +1274,21 @@ def verify() -> None:
             return True
 
         check("mongodb users hold only their expected role", users_have_expected_roles)
+
+        def loader_roles_exact() -> bool:
+            for database in MONGO_DATABASES:
+                found = admin[database].command(
+                    "rolesInfo", LOADER_ROLE, showPrivileges=True
+                )["roles"]
+                if not loader_role_matches(found[0] if found else None, database):
+                    return False
+            return True
+
+        check(
+            f"mongodb {LOADER_ROLE}: only find, insert, update, remove on "
+            f"{EVENTS_COLLECTION} (no index or drop actions)",
+            loader_roles_exact,
+        )
 
         def no_unexpected_users() -> bool:
             listing = admin.admin.command("usersInfo", {"forAllDBs": True})["users"]

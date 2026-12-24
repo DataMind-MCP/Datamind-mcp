@@ -172,7 +172,8 @@ def test_mongo_users_are_scoped_to_one_database() -> None:
         assert not seen & set(users)
         seen |= set(users)
         roles = {user: role for user, (_, role) in users.items()}
-        assert sorted(roles.values()) == ["dbAdmin", "read", "readWrite"]
+        # The loader uses the custom document-only role (P3-06), not readWrite.
+        assert sorted(roles.values()) == ["activityEventWriter", "dbAdmin", "read"]
         assert prov.MONGO_READERS[database] in users
     assert prov.MONGO_DATABASES["datamind_activity"]["activity_owner"][1] == "dbAdmin"
 
@@ -243,6 +244,46 @@ def test_empty_and_complete_business_databases_pass() -> None:
     assert prov.business_allowlist_problems(_full_catalog(), OWNER) == []
     subset = prov.BusinessCatalog(["public"], [("customers", "r", OWNER)])
     assert prov.business_allowlist_problems(subset, OWNER) == []
+
+
+def test_loader_role_is_document_access_on_activity_events_only() -> None:
+    db = "datamind_activity_test"
+    good = {
+        "privileges": [
+            {
+                "resource": {"db": db, "collection": "activity_events"},
+                "actions": ["update", "remove", "insert", "find"],
+            }
+        ],
+        "roles": [],
+        "inheritedRoles": [],
+    }
+    assert prov.loader_role_matches(good, db)
+    assert prov.loader_role_privileges(db)[0]["actions"] == [
+        "find",
+        "insert",
+        "remove",
+        "update",
+    ]
+    assert not prov.loader_role_matches(None, db)
+    with_index = {
+        "resource": {"db": db, "collection": "activity_events"},
+        "actions": ["find", "insert", "remove", "update", "createIndex"],
+    }
+    assert not prov.loader_role_matches({**good, "privileges": [with_index]}, db)
+    inherited = {**good, "roles": [{"role": "readWrite", "db": db}]}
+    assert not prov.loader_role_matches(inherited, db)
+    assert not prov.loader_role_matches(good, "datamind_activity")
+    loaders = {
+        user: role
+        for users in prov.MONGO_DATABASES.values()
+        for user, (_, role) in users.items()
+        if "loader" in user
+    }
+    assert loaders == {
+        "activity_loader": "activityEventWriter",
+        "activity_test_loader": "activityEventWriter",
+    }
 
 
 @pytest.mark.parametrize(

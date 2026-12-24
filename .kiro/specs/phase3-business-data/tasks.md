@@ -357,48 +357,48 @@ Working rules that apply to every task:
     - Stage by name. Message `P3-05: ...`. Follow-up commit with the SHA. No push.
     - _Requirements: 19.1, 19.2, 19.4_
 
-- [ ] 9. P3-06 MongoDB validator, indexes, users and event loader (D6, D9)
-  - [ ] 9.1 Objective, scope, files and dependencies
+- [x] 9. P3-06 MongoDB validator, indexes, users and event loader (D6, D9)
+  - [x] 9.1 Objective, scope, files and dependencies
     - Objective: a `$jsonSchema` validator and indexes administered by `activity_owner` only, and an event loader that uses `activity_loader` only.
     - Depends on: P3-01 (Completed), P3-05 (Completed). The MongoDB users exist from task 3. Set P3-06 to In Progress when work starts.
     - Files expected to change: `server/migrations/mongodb/activity_events.validator.json`, `server/migrations/mongodb/activity_events.indexes.json`, `server/scripts/mongo_setup.py`, `server/scripts/load_mongo.py`, `server/scripts/_export.py` (MongoDB part), `server/tests/test_mongo_validator_schema.py`, `server/tests/test_loaders_unit.py` (additions), `server/tests/integration/test_it_mongo_validator.py`, `server/tests/integration/test_it_loaders.py` (MongoDB part), `TASK_BREAKDOWN.md`, `PROGRESS_LOG.md`.
     - Acceptance: Requirements 9 and 10 pass.
     - _Requirements: 9.1, 10.1, 3.7_
-  - [ ] 9.2 Validator and index definition files
+  - [x] 9.2 Validator and index definition files
     - Validator: validation level `strict`, action `error`. Required `event_id`, `customer_id`, `event_type`, `timestamp` (BSON `date`), `metadata` (object). Whole-value `\z` anchors on `^EVT-[0-9]{8,}$`, `^CUST-[0-9]{4,}$`, `^TXN-[0-9]{6,}$`. Metadata keys: `patternProperties` `\A[\s\S]{0,64}\z` with `additionalProperties: false` (no character-set narrowing). Metadata value types: string (at most 200 characters), `double`, `int`, `long`, `decimal`, `bool`, `null`. Six `oneOf` branches keyed on `event_type` covering the nine types: channel branch for `login`, `logout`, `page_view`, `dashboard_view`, `report_export`, `api_call`; `support_ticket` (`ticket_category`, `priority`); `billing_update` (`billing_action`, and for `purchase` a `transaction_id` and a decimal `amount`); `feature_usage` (`feature`, `channel`). `purchase` `amount` is BSON `decimal`.
     - Indexes file: `{customer_id: 1, timestamp: -1}`, `{event_type: 1, timestamp: -1}`, unique `{event_id: 1}`.
     - _Requirements: 9.2, 9.3, 9.4, 9.5, 9.6, 9.15, 9.16, 9.17_
-  - [ ] 9.3 `mongo_setup.py` (Mongo_Setup_Command)
+  - [x] 9.3 `mongo_setup.py` (Mongo_Setup_Command)
     - Runs as `activity_owner` (or `activity_test_owner` with `--profile test`), never as the Provisioning_Administrator. Creates the collection with the validator when absent, or updates it with `collMod` when present. Leaves exactly four indexes (`_id`, the two compound indexes, unique `event_id`): drops an unexpected index and recreates one whose options differ. Idempotent on a collection that already holds events. Uses a 30 s connection and authentication timeout. A connection, authentication, validator or index failure prints the failed step without a password or URI and exits non-zero.
     - _Requirements: 9.1, 9.6, 9.7, 9.8, 9.14_
-  - [ ] 9.4 `load_mongo.py` (Event_Loader) and the exporter (MongoDB part)
+  - [x] 9.4 `load_mongo.py` (Event_Loader) and the exporter (MongoDB part)
     - Verifies the five files before any write (missing or unreadable file, event missing a required field: no insert, non-zero exit naming the file or `event_id`). Refuses when the collection holds any event, with no override flag. Parses JSONL without binary floating point (fractions as `Decimal`, accepted only as the `amount` of a `purchase` event and only as two-decimal text). Maps `user_id` to `customer_id`. Stores `timestamp` as a UTC BSON date and `amount` as decimal128 created from the canonical text. Ordered batches. On a refused document it deletes by the `event_id` set of that run (delete operations only, never `drop`), prints the first refused `event_id` and the reason, exits non-zero. Connection or authentication failure within 30 s: no insert, message says which, no URI. Prints the counts per event type and the total.
     - `_export.py` (MongoDB part): exports the collection in canonical JSONL (sorted by `timestamp`, then numeric event Id_Sequence), reading decimal128 back to `Decimal` and writing the same two-decimal text, and recomputes the activity part of the checksum.
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9_
-  - [ ] 9.5 Unit tests (no database)
+  - [x] 9.5 Unit tests (no database)
     - `test_mongo_validator_schema.py`: enums equal the contract, patterns anchored with `\z`, level and action, four index definitions, key pattern exactly `\A[\s\S]{0,64}\z` with `additionalProperties: false`, the seven allowed BSON types, six `oneOf` branches cover the nine event types, `purchase` amount is `decimal`.
     - `test_loaders_unit.py` additions: cleanup by event-id set with a fake collection (zero events after a refused batch), AST check that `load_mongo.py` has no `drop`, `drop_collection` or `drop_index` call and that `mongo_setup.py` never drops the collection (it may drop only an unexpected index), no override parameter, decimal parsing without float, refusal of a fractional number outside a `purchase` `amount`.
     - _Requirements: 9.15, 9.16, 9.17, 10.2, 10.5, 10.8, 10.9, 20.1_
-  - [ ] 9.6 Integration tests on `datamind_activity_test` (destructive harness only)
+  - [x] 9.6 Integration tests on `datamind_activity_test` (destructive harness only)
     - Run `python -m scripts.mongo_setup --profile test` first (twice; second run changes nothing).
     - `test_it_mongo_validator.py`, one test per case, count unchanged after each refusal: 65-character key; nested object; array; 201-character string; wrong primitive types (date, ObjectId, binary, regex); missing event-type-required field for each of the six branches; wrong `channel`, `priority`, `billing_action`; `purchase` without `transaction_id` or `amount`, bad `transaction_id`, non-decimal `amount`; bad `event_id` (for example seven digits), bad `customer_id` (`CUST-001`, `cust-0001`), ids with a trailing newline; non-date `timestamp` (string, number); unknown `event_type`; each of the five required fields missing. Accepted: 64-character key, 200-character string, keys `a-b`, `a b`, `ÐºÐ»ÑŽÑ‡`, `ã‚­ãƒ¼`, 64 non-ASCII letters, and one fully valid document per event type and per `billing_action` including `purchase` with decimal128 `amount` (count rises by 1 each).
     - Record, as a fact in `PROGRESS_LOG.md` and in the Data_Dictionary, how MongoDB 8.0.40 treats `a.b` and `$x` keys inside `metadata` (design open issue 2). Do not narrow the validator.
     - Indexes exist and the explain plan of a `customer_id` filter with `timestamp` descending sort shows an index scan on the compound index and no collection scan. Duplicate `event_id` refused with a duplicate-key error. Reader refused insert, update, delete. Loader refused `collMod`, `createIndex`, `dropIndexes`, `drop`. Owner can `collMod` and `createIndex` and is refused an insert. Count, validator and indexes unchanged after each refusal. `collMod` rerun with a different validator on a populated collection keeps the events.
     - `test_it_loaders.py` (MongoDB part): load a 200-customer dataset, count equals the file, `amount` stored as BSON `decimal` with scale two, export reproduces the activity part of the checksum, refusal on a non-empty collection, forced refusal in a batch deletes the run's events and leaves zero, wrong password prints no URI.
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 9.11, 9.12, 9.13, 9.15, 9.16, 9.17, 10.1, 10.2, 10.3, 10.4, 10.6, 10.7, 10.9, 17.1, 17.2, 17.3, 17.4, 17.15, 17.16, 17.17_
-  - [ ] 9.7 Apply to the development database
+  - [x] 9.7 Apply to the development database
     - After the test target passes, run `python -m scripts.mongo_setup --profile dev` against `datamind_activity` as `activity_owner`, twice. Re-run `status.ps1 -Verify` and record that the strict allowlist check for the activity databases passes. Events are loaded into the development store in task 10 only.
     - _Requirements: 9.1, 9.7, 21.10_
-  - [ ] 9.8 Security checks
+  - [x] 9.8 Security checks
     - `activity_owner` holds only `dbAdmin`, `activity_loader` only `readWrite`, `activity_reader` only `read`, each on one database. The Provisioning_Administrator is not used by `mongo_setup`. The loader has no drop or index privilege. No URI or password in any output (marker test). Validator JSON holds no credential.
     - _Requirements: 9.8, 9.10, 10.8, 18.1, 18.4_
-  - [ ] 9.9 Quality_Gate and acceptance
+  - [x] 9.9 Quality_Gate and acceptance
     - Four commands from `server/`, then the destructive tests. Record exit statuses and real counts. Acceptance check of `TASK_BREAKDOWN.md` section 5 for P3-06.
     - _Requirements: 20.1, 20.2, 20.3, 20.4_
-  - [ ] 9.10 Documentation and progress updates
+  - [x] 9.10 Documentation and progress updates
     - `TASK_BREAKDOWN.md`: P3-06 Completed with evidence; counts and progress recalculated. `PROGRESS_LOG.md`: commands, results, the 8.0.40 field-name finding, SHA. `docs/data/data-dictionary.md`: any MongoDB storage constraint on field names, stated as a MongoDB constraint and not as a contract change.
     - _Requirements: 3.8, 3.11, 20.5, 20.6, 20.8_
-  - [ ] 9.11 Commit locally on feat/phase3-data (no push, W-08)
+  - [x] 9.11 Commit locally on feat/phase3-data (no push, W-08)
     - Stage by name. Message `P3-06: ...`. Follow-up commit with the SHA. No push.
     - _Requirements: 19.1, 19.2, 19.4_
 

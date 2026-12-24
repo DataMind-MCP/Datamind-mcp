@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 90 | 306 | **29.4%** |
+| Complete project | 95 | 306 | **31.0%** |
 
-There are 88 tasks: 26 Completed, 0 In Progress, 0 Blocked, 62 Not Started. The completed points are:
+There are 88 tasks: 27 Completed, 0 In Progress, 0 Blocked, 61 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -27,6 +27,7 @@ There are 88 tasks: 26 Completed, 0 In Progress, 0 Blocked, 62 Not Started. The 
 - 5 for P3-03 (PostgreSQL business migrations, constraints and Migration_Runner).
 - 1 for P3-04 (PostgreSQL roles and table privileges).
 - 5 for P3-05 (deterministic synthetic generator and PostgreSQL loader).
+- 5 for P3-06 (MongoDB validator, indexes, users and event loader).
 - 3 for P3-02 (data dictionary and dataset specification).
 - 3 for P2-02 (Project Owner approval of D1 to D10 and contract freeze recorded on 2026-12-23).
 
@@ -108,6 +109,21 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: P3-06 MongoDB validator, indexes, users and Event_Loader (spec task 9)
+
+- Branch/ref: `feat/phase3-data`, local only (W-08). P3-05 work commit: `54fb888`.
+- Files added: `server/migrations/mongodb/activity_events.validator.json`, `activity_events.indexes.json`; `server/scripts/_mongo.py`, `mongo_setup.py`, `load_mongo.py`; tests `test_mongo_validator_schema.py`, `tests/integration/test_it_mongo_validator.py`, MongoDB parts of `test_loaders_unit.py` and `tests/integration/test_it_loaders.py`; `tests/integration/conftest.py` (`mongo_db`, `empty_activity`, `ensure_mongo_setup`). Changed: `scripts/_config.py` (`Credentials.get` for the non-secret `MONGODB_DB`), `scripts/dev-db/provision.py` (custom loader role, new verify check), `tests/test_provision_helpers.py`, `docs/data/data-dictionary.md` (12.5, 16 item 1), `docs/data/local-setup.md` (user table).
+- Defects found and fixed (both against the approved design, recorded here for review):
+  1. **Loader privileges.** Design 3.2.4 assigned the built-in `readWrite` role to `activity_loader` and `activity_test_loader`. A real `connectionStatus` with `showPrivileges` on MongoDB 8.0.40 showed that `readWrite` also grants `createIndex`, `dropIndex`, `dropCollection`, `createCollection`, `renameCollectionSameDB` and `convertToCapped`, which contradicts Req 9.10 and 10.8 (no drop or index privilege for the Event_Loader). Fix in provisioning: a custom role `activityEventWriter` in each activity database with only `find`, `insert`, `update`, `remove` on `activity_events`, assigned to both loader users (`provision.py bootstrap`: `mongodb: 6 application users (0 new, 2 role update, 0 password reset) ...; loader role activityEventWriter (2 created or updated)`; PostgreSQL part unchanged: `0 new, 0 password reset ... role settings changed for 0`). After the change the test loader holds `find`, `insert`, `update`, `remove` and none of the index, drop or collection actions. New verify check `mongodb activityEventWriter: only find, insert, update, remove on activity_events (no index or drop actions)`; `status.ps1 -Verify` now prints `verify: 31 passed, 0 failed` (30 before; the count is the count printed).
+  2. **Metadata key length.** Design 3.2.2 assumed MongoDB's PCRE counts code points. A real insert of a 64 × `é` key was refused: `patternProperties` counted 128 bytes. A read-only `$documents` + `$jsonSchema` probe showed that the pattern `\A[\s\S]{0,64}\z` refuses 33 × `é`, while `(*UTF)\A[\s\S]{0,64}\z` accepts 64 × `é`, 64 × `キ` and 64 emoji and refuses 65 of each. The validator uses the `(*UTF)` form, so the rule equals the contract (at most 64 code points, no minimum, no character-set narrowing).
+- Field-name facts on MongoDB 8.0.40 (design open issue 2; recorded in the data dictionary section 16, the validator not narrowed): `a.b`, `$x`, the empty key, `a$b`, `x.`, `.x` and `$` are stored and read back intact; a key containing NUL is refused by the PyMongo driver (`InvalidDocument`).
+- Evidence:
+  - `python -m scripts.mongo_setup --profile test`, twice: exit 0 both; first `collection activity_events: created`, then `updated`; `validator: applied`; indexes `_id_`, `customer_id_1_timestamp_-1`, `event_type_1_timestamp_-1`, `event_id_1`. Collection options identical after the second run (test).
+  - Destructive tests (`pytest tests/integration`): exit 0, `210 passed`. MongoDB coverage: 41 validator refusals (65-character ASCII and non-ASCII keys, nested object, array, 201-character ASCII and non-ASCII strings, date, ObjectId, binary and regex values, a missing required metadata key for each of the six branches, wrong `channel`, `priority`, `billing_action`, `purchase` without `transaction_id` or `amount`, bad or newline-terminated `transaction_id`, double and string `amount`, a 7-digit `event_id`, `CUST-001`, `cust-0001`, newline-terminated ids, string and number `timestamp`, unknown `event_type`, an extra top-level field, each of the five required fields missing), each with code 121 and the count unchanged; 29 acceptances (64-character keys in ASCII, `é`, kana and emoji, 200-character ASCII and non-ASCII strings, `a-b`, `a b`, `ключ`, `キー`, `a.b`, `$x`, the empty key, every primitive type, one valid document per event type and per `billing_action`, `purchase` with decimal128 `amount`), each raising the count by one and reading back equal; decimal128 `100.00` keeps its scale; duplicate `event_id` refused (11000); the explain plan of `{customer_id}` sorted by `timestamp` descending is an `IXSCAN` on `customer_id_1_timestamp_-1` with no `COLLSCAN` and no `SORT`; the reader is refused `insert`, `update`, `delete` and `collMod` (13); the loader is refused `collMod`, `createIndex`, `dropIndex` and `drop` (13) with options, indexes and count unchanged; the owner is refused `insert` and `find` (13), can `collMod` and `createIndex`, a looser validator on a populated collection keeps every event, and `mongo_setup` then restores the strict validator and prints `dropped unexpected index probe_extra`. Event_Loader (200 customers): the count equals the manifest; every purchase `amount` is decimal128 with exponent -2; the export reproduces the activity part of the checksum; a second load is refused (`activity collection is not empty (no override exists)`); a validator refusal in a later batch (`--batch-size 1000`) prints `first refused event_id EVT-...: validator` and leaves 0 events; a wrong password prints only `activity database: authentication`.
+  - Development database: `python -m scripts.mongo_setup --profile dev` twice as `activity_owner`: exit 0, `created`, then `updated`, the same four indexes. No event was loaded into `datamind_activity` (see the P3-05 entry: the development stores stay empty until the Project Owner decides). `status.ps1 -Verify`: `verify: 31 passed, 0 failed`, including `PASS datamind_activity holds only expected collections (strict allowlist)` and the same for `datamind_activity_test`.
+  - Quality_Gate (`server/`): `black --check --diff .` exit 0 (93 files); `flake8 .` exit 0; `mypy` exit 0 (93 source files); `pytest` exit 0 (`537 passed, 215 skipped`).
+- Progress after entry: complete project 31.0% (95/306 points).
 
 ### 2026-12-24: P3-05 deterministic synthetic generator and PostgreSQL loader (spec task 8)
 
