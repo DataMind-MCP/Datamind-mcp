@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 150 | 306 | **49.0%** |
+| Complete project | 155 | 306 | **50.7%** |
 
-There are 88 tasks: 42 Completed, 0 In Progress, 1 Blocked, 45 Not Started. The completed points are:
+There are 88 tasks: 43 Completed, 0 In Progress, 1 Blocked, 44 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -38,6 +38,7 @@ There are 88 tasks: 42 Completed, 0 In Progress, 1 Blocked, 45 Not Started. The 
 - 30 for P4-01 to P4-07 and P4-09 (Phase 4 MCP tools and resources; local, W-08).
 - 3 for P5-01 (snapshot, label, EDA and leakage report; local, W-08).
 - 5 for P5-02 (shared Feature_Builder and preprocessing; local, W-08).
+- 5 for P5-03 (baseline, Logistic Regression, Random Forest; local, W-08).
 
 ### Current blockers
 
@@ -117,6 +118,19 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: P5-03 baseline, Logistic Regression and Random Forest (spec task 4.1)
+
+- Branch/ref: `feat/phase5-ml`, local only (W-08).
+- Task and status: P5-03 Completed (5 points). XGBoost deferred (OD-P5-4).
+- Code: `server/ml/candidates.py`. Candidates `prior` (`DummyClassifier(prior)`), `rule_v1` (Rule_V1 recomputed at `T` from the same facts, scored 1.0 / 0.5 / 0.0, not fitted), `lr`, `lr_balanced`, `rf`, `rf_balanced`. Stratified 5-fold CV (seed `20261223`) on the training split only; each fold clones and fits the whole pipeline, preprocessing included. Selection: highest mean CV PR-AUC among the four ML candidates; within 0.005 the simpler (earlier) one wins.
+- Evidence (`python -m ml.train --profile dev`, run with the committed P5-07 orchestrator; training split 958 rows, 75 positive), mean ± std CV PR-AUC / ROC-AUC:
+  - `prior` 0.078 ± 0.000 / 0.500; `rule_v1` 0.088 ± 0.016 / 0.517 ± 0.035;
+  - `lr` 0.402 ± 0.115 / 0.859 ± 0.022; `lr_balanced` 0.404 ± 0.137 / 0.860 ± 0.025;
+  - `rf` 0.415 ± 0.155 / 0.858 ± 0.038; `rf_balanced` 0.404 ± 0.079 / 0.870 ± 0.019.
+  - Selected: `rf` (0.011 above `lr_balanced`, outside the 0.005 tie band). The fold spread (0.23 to 0.62 for `rf`) is large: 15 positives per validation fold.
+- Tests: `tests/test_ml_candidates.py` (selection and tie rule, baselines never selected, no XGBoost, Rule_V1 at the cut-off, stratified out-of-fold CV, every candidate is a full pipeline).
+- Quality_Gate (working tree with all Phase 5 training code): black 173 files unchanged; flake8 0; mypy 0 (173 files); pytest `995 passed, 287 skipped`.
 
 ### 2026-12-24: P5-02 shared Feature_Builder and preprocessing (spec task 3)
 
