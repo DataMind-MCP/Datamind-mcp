@@ -12,7 +12,7 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 |---|---:|---:|---:|
 | Complete project | 137 | 306 | **44.8%** |
 
-There are 88 tasks: 39 Completed, 0 In Progress, 0 Blocked, 49 Not Started. The completed points are:
+There are 88 tasks: 39 Completed, 0 In Progress, 1 Blocked, 48 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -114,6 +114,39 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: Checkpoint C (spec task 10): conformance and Host compatibility; P4-08 Blocked
+
+- Branch/ref: `feat/phase4-mcp-tools`, local only (W-08). P4-07 work commit: `e1e6aec`.
+- Server from `server/` (`main.py`, runtime read-only logins, development stores). `GET /health/ready`: 200.
+- `npm run contract:verify -- --url http://localhost:8000/mcp` (from `host/`): exit 1, `19 passed, 1 failed, 0 warnings`.
+  - The only FAIL is `predict_churn.advertised` ("not in tools/list"), expected under D3 and OD-3.
+  - PASS:
+    - `auth.no_token`, `auth.wrong_secret`, `auth.expired` (401);
+    - `connect`;
+    - `input_schema` of all three tools;
+    - `valid_call` of all three tools;
+    - `get_customer_metrics.reject.limit_over_cap`, `.value_outside_whitelist`, `.unknown_key`;
+    - `search_activity_logs.reject.missing_user_id`, `.bad_identifier`;
+    - `retrieve_domain_context.reject.empty_query`, `.unknown_topic` (all "refused with isError { code, message }");
+    - `search_activity_logs.rbac`;
+    - `host_client` ("Host client discovered 3 tools and read 3 customers").
+  - No WARN.
+- Host SDK `outputSchema` check (OD-7, design 10): a throw-away ES module in `%TEMP%` used the Host's installed `@modelcontextprotocol/sdk` 1.32.1 `Client.callTool`, which validates `structuredContent` against the advertised `outputSchema`. The service secret was read from `host/.env` inside the script and never printed. Result, exit 0:
+  - all three tools advertise `outputSchema`;
+  - accepted: `get_customer_metrics` (start-only date range), `search_activity_logs` (`timestamp_range: {}`), `retrieve_domain_context` (churn topic), and an empty-match `get_customer_metrics`;
+  - all three resources read with their D4 MIME types (3196, 1498 and 24 characters).
+  - No schema was refused. Requirement 10.4 was not triggered.
+- P4-08: recorded as **Blocked by P5-09** in `TASK_BREAKDOWN.md`, not Completed. No `predict_churn` tool, placeholder or verifier change was made.
+- Invariants:
+  - `check_consistency --profile dev` exit 0, all seven checks 0;
+  - development smoke (`DATAMIND_DEV_SMOKE=1`) 7 passed;
+  - `status.ps1 -Verify` 31 passed, 0 failed;
+  - `datamind_host` fingerprint `7b0bf736...91441`, unchanged;
+  - contract diff against `d981059` exit 0;
+  - 0 files under `host/` changed since `577cc8d`.
+- Next: P4-09, the only task that writes to `datamind_host` (OD-5).
+- Progress after entry: 137/306 (44.8%). P4-08 Blocked (5 points, not counted).
 
 ### 2026-12-24: P4-07 Python tool, resource, schema and RBAC tests (spec task 9)
 

@@ -90,7 +90,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | P4-05 | Three MCP resources (D4) | 3 | Python | P3-02, P4-01 | Completed (local, W-08: exactly three D4 resources with D4 MIME types; schema texts drift-tested against the migration and validator; not_trained metadata; token required, all three roles may read; 19 tests and dev-store smoke) |
 | P4-06 | MCP-boundary validation, limits and safe error mapping (masking delivered by the P3-09 service layer) | 3 | Python | P4-02 | Completed (local, W-08: contract middleware maps validation, unknown and unregistered tools (UI-7), plain-text and masked FastMCP errors and every ServiceError to {code, message}; limits at the boundary; correlation-id logs without arguments; outage test leaks no URL; 31 tests) |
 | P4-07 | Python tool, resource, schema and RBAC tests | 3 | Python | P4-02 to P4-06 | Completed (local, W-08: advertised schema tests vs the contract, full role matrix on one shared session, 180 seeded boundary property cases, layering tests; destructive suite 279 passed; unit gate 900 passed) |
-| P4-08 | Full `contract:verify` pass against Python (all four tools) | 5 | Integration | P4-07, P5-09 | Not Started |
+| P4-08 | Full `contract:verify` pass against Python (all four tools) | 5 | Integration | P4-07, P5-09 | Blocked (by P5-09: predict_churn is not advertised until a trained model exists, D3/OD-3; Checkpoint C contract:verify 19 passed, only predict_churn.advertised fails) |
 | P4-09 | Live Host multi-tool run (PostgreSQL + MongoDB) | 5 | Integration | P2-08, P4-07 | Not Started |
 
 ### Phase 5: Churn ML pipeline and prediction integration (10 tasks, 36 points)
@@ -174,7 +174,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
 | **Complete project** | **88** | **306** | **137** | **44.8%** |
 
-Status counts: 39 Completed, 0 In Progress, 0 Blocked, 49 Not Started.
+Status counts: 39 Completed, 0 In Progress, 1 Blocked, 48 Not Started.
 
 ---
 ## 5. Acceptance checks
