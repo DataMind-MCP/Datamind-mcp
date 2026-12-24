@@ -105,6 +105,43 @@ def test_no_forbidden_numeric_operation_in_migrations() -> None:
     assert offenders == []
 
 
+MONEY_PATHS = (
+    SERVER_DIR / "app" / "domain" / "formats.py",
+    SERVER_DIR / "app" / "domain" / "status_rules.py",
+    SERVER_DIR / "app" / "domain" / "dataset_files.py",
+    SERVER_DIR / "scripts" / "gen" / "assemble.py",
+    SERVER_DIR / "scripts" / "load_postgres.py",
+    SERVER_DIR / "scripts" / "_export.py",
+)
+
+
+def _float_uses(path: Path) -> list[str]:
+    """``float`` annotations and float literals in a money path (AST)."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    hits: list[str] = []
+    annotations: list[ast.expr | None] = []
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            annotations.append(node.returns)
+            annotations += [
+                a.annotation for a in (*node.args.args, *node.args.kwonlyargs)
+            ]
+        elif isinstance(node, ast.AnnAssign):
+            annotations.append(node.annotation)
+        elif isinstance(node, ast.Constant) and isinstance(node.value, float):
+            hits.append(f"float literal {node.value!r} line {node.lineno}")
+    for annotation in annotations:
+        if annotation is not None and "float" in ast.unparse(annotation):
+            hits.append(f"float annotation line {annotation.lineno}")
+    return hits
+
+
+def test_money_paths_have_no_float_annotation_or_literal() -> None:
+    offenders = {p.name: _float_uses(p) for p in MONEY_PATHS if p.exists()}
+    assert {k: v for k, v in offenders.items() if v} == {}
+    assert len(offenders) == len(MONEY_PATHS)
+
+
 def test_detector_catches_each_forbidden_form() -> None:
     for bad in (
         "SELECT round(x, 2)",

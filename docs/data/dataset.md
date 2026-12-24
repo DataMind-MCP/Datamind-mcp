@@ -82,6 +82,7 @@ GENERATOR_VERSION = f"datamind-gen-1.0.0+hist{HISTORY_MONTHS}+rng-{RNG_ID}"
 - Interpreters in scope: the 3.12 virtual environment and Python 3.14, both locally installed.
 - **Python 3.11 is not installed. Its verification is pending.** This document makes no claim of 3.11 compatibility. Installing 3.11 side by side needs the Project Owner's explicit authorisation. Python 3.15 is a pre-release and is informational only (design 20).
 - The Progress_Log records the interpreter versions that were verified, or the explicit pending verification (Req 20.9).
+- **Result (P3-05, 2026-12-24):** `tests/test_gen_cross_interpreter.py` with `DATAMIND_CROSS_PYTHONS` set to the server venv (Python 3.12.10) and Python 3.14.10: 3 passed (seed 42 as-of 2026-12-31 with 60 customers; seed 4294967295 as-of 2028-02-29 with 60; seed 0 as-of 2026-12-23 with 200). Every file digest, the manifest and the checksum were equal. Information only: the same three sets on Python 3.15.2 (pre-release) also passed. Python 3.11 compatibility is not verified; CI after Phase 6 is the first 3.11 evidence.
 
 ## 4. Customer attributes and distributions
 
@@ -347,7 +348,48 @@ Rules:
 
 ## 12. Realised figures
 
-None yet. Filled in task 8 (P3-05) from script output only, with the exact command.
+Copied from the output of one run, nothing added (P3-05, 2026-12-24).
+
+- Command, from `server/`: `.venv\Scripts\python.exe -m scripts.generate_dataset --seed 20261223 --as-of 2026-12-23 --customers 2000 --output-dir data\generated`
+- Interpreter: Python 3.12.10 (server virtual environment). Exit 0, 39.1 s wall time on the development laptop.
+- `generator_version`: `datamind-gen-1.0.0+hist24+rng-mt19937-gb-sha256sub-v1`
+- `dataset_version`: `ds-6f4f387c9517`
+- `dataset_checksum`: `6f4f387c95176fbcd383a77be7490ae77a7a9573ed5a5f48b63940b1673bbae5`
+
+| Table or file | Rows |
+|---|---:|
+| `customers` | 2,000 |
+| `subscriptions` | 6,870 |
+| `transactions` | 15,260 |
+| `activity_events` | 395,311 |
+
+| Event type | Count |
+|---|---:|
+| `api_call` | 27,772 |
+| `billing_update` | 21,665 |
+| `dashboard_view` | 41,943 |
+| `feature_usage` | 27,924 |
+| `login` | 69,133 |
+| `logout` | 58,801 |
+| `page_view` | 126,837 |
+| `report_export` | 8,069 |
+| `support_ticket` | 13,167 |
+
+- Churn label rate at `T = 2026-09-24`: 94 of 1,198 eligible customers (7.85%). This is inside the 6 to 12% design target.
+- Customers churned by the As_Of_Date: 329 of 2,000 (16.45%). This is **below** the 20 to 35% design target of section 5.4. No value was tuned: statistical tuning belongs to P5-01, and changing a probability changes `GENERATOR_VERSION`.
+- Events per customer: 197.7 on average (design target about 300). File size of `activity_events.jsonl`: 60,395,871 bytes (design estimate about 200 MB).
+
+These files are git-ignored (`server/data/`) and are not committed.
+
+### 12.1 Implementation choices where the design was silent
+
+Recorded so that the bytes can be reproduced from the text. Each is part of `generator_version` `datamind-gen-1.0.0+hist24+rng-mt19937-gb-sha256sub-v1`.
+
+- Draw order of the `attr` stream: segment, industry, region, seats, company prefix, company suffix, given name, surname, email domain, two uniforms for the signup date, three uniforms for the Latent_Risk.
+- `life` stream: initial level, initial term; then per billing date: at a renewal point the noise and the cancel uniform, then the upgrade draw (only when level < 2), the downgrade draw (only when level > 0), and on a change the keep-term draw and, when redrawn, the term. The time of day of each lifecycle `billing_update` event (`9h + below(8h)`) is drawn from the `life` stream when the change happens.
+- `txn` stream: per billing date, the time of day, then the `failed` draw and, if not failed, the `refunded` draw.
+- `evt` stream: the activity level is drawn on the first simulated day of each calendar month. Per day the behaviour types are drawn in the order login, page_view, dashboard_view, report_export, feature_usage, api_call; per event the time of day, then the metadata (`feature` before `channel`), then for a login the logout draw and its delay. The logout carries the channel of its login. The support-ticket draw comes last each day (category, then priority).
+- Event creation order inside a customer (the tie-breaker for equal timestamps): lifecycle events, then purchase events, then behavioural events.
 
 ## 13. Open points
 

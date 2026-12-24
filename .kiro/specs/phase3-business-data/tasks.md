@@ -301,59 +301,59 @@ Working rules that apply to every task:
   - Ask the Project Owner if questions arise before P3-05 starts (P3-05 needs the Python 3.11 decision in task 8).
   - _Requirements: 19.7, 20.3, 20.7_
 
-- [ ] 8. P3-05 Deterministic synthetic generator and PostgreSQL loader (D8)
-  - [ ] 8.1 Objective, scope, files and dependencies
+- [x] 8. P3-05 Deterministic synthetic generator and PostgreSQL loader (D8)
+  - [x] 8.1 Objective, scope, files and dependencies
     - Objective: a seeded generator that writes five canonical files with a checksum, and a loader that puts the business rows into `datamind_business` under the Loader_Role.
     - Depends on: P3-02, P3-03 and P3-04 (all Completed; P3-04 is the correction of Requirement 3). Set P3-05 to In Progress when work starts.
     - Files expected to change: `server/app/domain/ids.py`, `formats.py`, `status_rules.py`, `dataset_files.py` (and additions to `constants.py`); `server/scripts/gen/__init__.py`, `rng.py`, `params.py`, `lists.py`, `simulate.py`, `assemble.py`; `server/scripts/generate_dataset.py`, `load_postgres.py`, `_export.py` (PostgreSQL part); `server/tests/prop.py`; unit and integration tests listed below; `docs/data/dataset.md` (realised figures); `TASK_BREAKDOWN.md`, `PROGRESS_LOG.md`.
     - Acceptance: Requirements 7 and 8 pass. Output is byte-identical across separate processes and across the locally installed interpreters verified in 8.7.
     - _Requirements: 7.1, 8.1, 3.7_
-  - [ ] 8.2 Domain modules (standard library only)
+  - [x] 8.2 Domain modules (standard library only)
     - `ids.py`: `make_id`, `id_sequence`, numeric sort keys. Formats `CUST-` (at least four digits, widening without a 9,999 cap), `SUB-` (six), `TXN-` (six), `EVT-` (eight). Every id also matches `^[A-Za-z0-9_-]{1,64}$`.
     - `formats.py`: money as `Decimal` with `quantize` and `ROUND_HALF_EVEN` passed explicitly (never the global context), `div_round_half_even`, fixed two-decimal text, refusal of `float` arguments, date and UTC timestamp formats (`YYYY-MM-DDTHH:MM:SS.mmmZ`), CSV row writer (RFC 4180 quoting only when needed, NULL as an empty field, LF), canonical JSON line (sorted keys, `,` and `:` separators, `ensure_ascii`, `amount` as a number whose text is the two-decimal text).
     - `status_rules.py`: the Active_Predicate (`is_active_on`), windows, `whole_months`, `usage_score` (weights, `K`, rounding, clamp), Rule_V1, status, `EventAccumulator`, `derive_customer`. The only Python implementation of these rules.
     - `dataset_files.py`: write and read the five files, manifest (sorted keys, 2-space indent, LF, no timestamp), Dataset_Checksum (business part and activity part), `dataset_version = "ds-" + first 12 hex of the checksum`, atomic directory swap with retries and failure injection hooks for tests.
     - _Requirements: 4.3, 4.4, 4.5, 4.15, 4.16, 4.17, 4.18, 4.19, 4.20, 4.25, 7.19, 7.22, 7.24_
-  - [ ] 8.3 Generator
+  - [x] 8.3 Generator
     - `rng.py`: Mersenne Twister with only `random()` and `getrandbits()` as primitives, own helpers for integers, choices and shuffles, per-customer substreams from SHA-256, no libm functions. `params.py`: seed 0 to 4,294,967,295, customer count 1 to 100,000 (default 2,000), `as_of_date` a valid calendar date (default current UTC date); an invalid value exits non-zero naming the parameter and writes nothing. `lists.py`: built-in synthetic names, companies and features; emails only on `example.com`, `example.org`, `example.net`.
     - `simulate.py`: per-customer attributes, subscription lifecycle (renew, upgrade, downgrade close and open rows; cancel sets `cancelled_at`; exactly one `billing_update` per change), transactions, events. The churn hazard function `cancel_probability` takes exactly the five enumerated inputs of Requirement 4.21 (Latent_Risk, plan tier, industry, contract renewal timing, seeded noise) as six parameters, because renewal timing is `term_months` plus `renewal_index` (design 7.4, property 11). A signature test asserts these six parameters, and `churned_at` is set only there. The Latent_Risk is never written or printed. `HISTORY_MONTHS = 24` is not read from argv, environment or any argument.
     - `assemble.py`: post-pass id assignment, ordering, reference `usage_score` and `rule_churn_risk` per customer (function for tests), `customers.status` computed through `status_rules.py`, statistics.
     - `generate_dataset.py`: CLI `python -m scripts.generate_dataset --seed N [--as-of YYYY-MM-DD] [--customers N] [--output-dir PATH]` (also `DATAMIND_DATASET_DIR`, default `server/data/generated/`). Writes the five files atomically through a temporary directory next to the output directory. Prints realised row counts, event counts for the nine types, the realised churn rate and the Dataset_Checksum. Refuses an output path equal to a filesystem root or to the repository root.
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 7.10, 7.11, 7.13, 7.14, 7.15, 7.16, 7.17, 7.18, 7.19, 7.20, 7.21, 7.22, 7.23, 7.24_
-  - [ ] 8.4 PostgreSQL loader and exporter (PostgreSQL part)
+  - [x] 8.4 PostgreSQL loader and exporter (PostgreSQL part)
     - `load_postgres.py`: verifies the five files first (missing file, per-file SHA-256 against the manifest, recomputed Dataset_Checksum against `dataset_checksum`) and writes nothing on a mismatch. Refuses to load when `customers`, `subscriptions`, `transactions` or `dataset_metadata` holds any row, with no override flag. Loads customers, subscriptions, transactions and one `dataset_metadata` row in one transaction as the Loader_Role through `COPY ... FROM STDIN` with fixed column lists from an allowlist in code, and no file-derived value in SQL text. `generated_at` is set at load time and appears in no file or checksum. Writes no `customer_metrics` and no `churn_predictions` row. On a constraint failure it rolls back and prints the table and the row `id`. Prints the inserted counts. A missing credential or refused connection prints the variable or failure kind without any secret.
     - `_export.py` (PostgreSQL part): exports the six business rows in canonical form sorted by numeric Id_Sequence and recomputes the business part of the checksum.
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9, 8.10_
-  - [ ] 8.5 Unit tests (no database)
+  - [x] 8.5 Unit tests (no database)
     - `test_domain_ids.py` (width change 9,999 to 10,000, 100,000, numeric sort, entity patterns), `test_domain_formats.py` (money text, float refusal, half-way table under a changed global decimal context: 0.125 to 0.12, 0.135 to 0.14, 2.675 to 2.68, 1.005 to 1.00 at three decimals, `div_round_half_even`, all cents 0.00 to 20,000.00 round trip, CSV quoting, NULL, LF, canonical JSON), `test_status_rules.py` (predicate boundaries, windows A−89 included and A−90 excluded, `whole_months` month ends, usage score zero and range, Rule_V1 thresholds, status precedence, events after A ignored), `test_sql_fragments.py` (parity of `ACTIVE_ON_DATE_SQL` with `is_active_on` on an in-memory evaluator of the boundary table; drift test (a): every predicate user imports the constant and no other file holds the predicate's column pattern), `test_dataset_files.py` (checksum recipe, manifest keys including `history_months`, atomic swap with failure injection, stale temporary cleanup, tamper detection).
     - `test_gen_rng.py` (fixed first 20 outputs per helper, no use of other `random` APIs by AST), `test_gen_params.py` (1 and 100,000 accepted, 0 and 100,001 refused, seed bounds, invalid date, message names the parameter, nothing written), `test_gen_simulation.py` (50-customer dataset: every id format and gap-free sequences, foreign keys resolve, no date after A or before A minus 24 months, at most one active subscription on every date, `subscriptions.status` agrees with the predicate, `churned_at` equals the last subscription's `cancelled_at`, one lifecycle `billing_update` per change, one `purchase` event per completed transaction and none for refunded or failed, every metadata rule, emails on reserved domains, hazard function signature accepts exactly the enumerated inputs, generated status equals `derive_customer`), `test_gen_determinism.py` (byte equality across two separate `subprocess` runs), `test_gen_stdlib_only.py` (AST: imports only the standard library and `app.domain`; `GENERATOR_VERSION` contains `hist24`; `HISTORY_MONTHS` not read from argv, environment or a function parameter).
     - Structural leakage test: generate a dataset, then scan every output file, stdout and log lines for the latent values of all customers and assert none appears. `tests/prop.py` offers `for_seeds(n=200)` (standard library, no Hypothesis; `DATAMIND_PROP_EXAMPLES` overrides `n`).
     - `test_loaders_unit.py` (PostgreSQL part): file-verification errors, row-id extraction from a COPY error context, no override parameter, `test_numeric_policy.py` extended (no `float` annotation or literal in money paths by AST).
     - _Requirements: 7.1, 7.2, 7.4, 7.6, 7.7, 7.8, 7.9, 7.13, 7.15, 7.17, 7.18, 7.21, 7.22, 7.24, 4.15, 4.25, 8.5, 8.8, 8.9, 20.1_
-  - [ ] 8.6 Integration tests on `datamind_business_test` (destructive harness only)
+  - [x] 8.6 Integration tests on `datamind_business_test` (destructive harness only)
     - `test_it_loaders.py` (PostgreSQL part), with a 200-customer dataset generated by `generate_dataset` (the Reset_Command does not exist yet): load commits and prints counts equal to the files; `customer_metrics` and `churn_predictions` stay empty; `dataset_metadata` holds the manifest values and a load-time `generated_at`; export of the loaded rows reproduces the business part of the checksum; a second load is refused with the rows unchanged; a constraint violation rolls back everything and names the table and `id`; a tampered file is refused before any write; a missing credential or wrong password prints no secret.
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.9, 8.10, 25.3, 25.6_
-  - [ ] 8.7 Cross-interpreter determinism check (Python 3.12 vs 3.14, then 3.11 only with authorisation)
+  - [x] 8.7 Cross-interpreter determinism check (Python 3.12 vs 3.14, then 3.11 only with authorisation)
     - Step (a): run `py -0p` first and record the installed interpreters (expected 3.12, 3.14, 3.15; 3.11 absent).
     - Step (b): `test_gen_cross_interpreter.py` (opt-in, interpreters from `DATAMIND_CROSS_PYTHONS` or `py -0p`) generates in separate processes on 3.12 and 3.14 for these sets: seed 42, as-of 2026-12-31 (month end), 60 customers; seed 4294967295, as-of 2028-02-29 (leap day), 60 customers; seed 0, as-of 2026-12-23, 200 customers. It asserts equal SHA-256 of every file, equal manifest bytes and equal Dataset_Checksum. Python 3.15 (pre-release) runs for information only and is not a gate.
     - Step (c) — **Ask the Project Owner:** "May I install Python 3.11 side by side (per user, from python.org or `winget install --id Python.Python.3.11 --scope user`) to compare 3.11 with 3.12? I will not replace or modify the Python 3.12 install or the server virtual environment." Do nothing until the answer is recorded. If authorised: record `py -0p` and the SHA-256 of `server\.venv\pyvenv.cfg` before and after, create a throwaway venv outside the repository (`py -3.11 -m venv %TEMP%\dm-py311-check`), run the same test including that interpreter, delete the venv afterwards, and confirm the server venv still reports 3.12.
     - Step (d): if authorisation is not given, or the install cannot be made safely, record "Python 3.11 compatibility is not verified; CI after Phase 6 is the first 3.11 evidence" as an explicit pending verification. Never claim 3.11 compatibility without a recorded comparison. `mypy` with `python_version = 3.11` is described as syntax and typing evidence only.
     - _Requirements: 7.23, 20.9_
-  - [ ] 8.8 Realised figures from script output
+  - [x] 8.8 Realised figures from script output
     - Run, from `server/`, the generator with a fixed command, for example `python -m scripts.generate_dataset --seed 20261223 --as-of 2026-12-23 --customers 2000 --output-dir <temporary directory under server/data/>`. Copy the printed counts, event counts, churn rate and Dataset_Checksum into `docs/data/dataset.md` "Realised figures" with the exact command, parameters, interpreter version and date. Record nothing that the command did not print.
     - Confirm `git check-ignore server/data/generated/customers.csv` reports the path as ignored.
     - _Requirements: 7.11, 7.12, 7.20, 20.6_
-  - [ ] 8.9 Security checks
+  - [x] 8.9 Security checks
     - The latent value is in no file, log or output (leakage test). No password or URL in loader output (marker test). Loader runs as the Loader_Role only, never the Owner_Role or Provisioning_Administrator. Every SQL text is a constant; loader identifiers come from the allowlist. Generated emails use reserved example domains and names come from built-in lists, so no real personal data exists.
     - `git ls-files` and `git status` show no generated dataset file staged or tracked.
     - _Requirements: 7.7, 7.10, 8.8, 18.1, 18.4, 18.7_
-  - [ ] 8.10 Quality_Gate and acceptance
+  - [x] 8.10 Quality_Gate and acceptance
     - Four commands from `server/`, then the destructive tests and the cross-interpreter test. Record exit statuses and real counts. Acceptance check of `TASK_BREAKDOWN.md` section 5 for P3-05.
     - _Requirements: 20.1, 20.2, 20.3, 20.4_
-  - [ ] 8.11 Documentation and progress updates
+  - [x] 8.11 Documentation and progress updates
     - `TASK_BREAKDOWN.md`: P3-05 Completed with evidence; counts and progress recalculated. `PROGRESS_LOG.md`: commands, results, the `py -0p` listing, interpreter versions on which byte identity was verified (or the explicit pending verification), the Project Owner's answer on Python 3.11, and the SHA.
     - _Requirements: 3.8, 3.11, 20.5, 20.6, 20.8, 20.9_
-  - [ ] 8.12 Commit locally on feat/phase3-data (no push, W-08)
+  - [x] 8.12 Commit locally on feat/phase3-data (no push, W-08)
     - Stage by name. Message `P3-05: ...`. Follow-up commit with the SHA. No push.
     - _Requirements: 19.1, 19.2, 19.4_
 

@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 85 | 306 | **27.8%** |
+| Complete project | 90 | 306 | **29.4%** |
 
-There are 88 tasks: 25 Completed, 0 In Progress, 0 Blocked, 63 Not Started. The completed points are:
+There are 88 tasks: 26 Completed, 0 In Progress, 0 Blocked, 62 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -26,6 +26,7 @@ There are 88 tasks: 25 Completed, 0 In Progress, 0 Blocked, 63 Not Started. The 
 - 3 for P3-08 (connection lifecycle, timeouts and dependency health).
 - 5 for P3-03 (PostgreSQL business migrations, constraints and Migration_Runner).
 - 1 for P3-04 (PostgreSQL roles and table privileges).
+- 5 for P3-05 (deterministic synthetic generator and PostgreSQL loader).
 - 3 for P3-02 (data dictionary and dataset specification).
 - 3 for P2-02 (Project Owner approval of D1 to D10 and contract freeze recorded on 2026-12-23).
 
@@ -107,6 +108,22 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: P3-05 deterministic synthetic generator and PostgreSQL loader (spec task 8)
+
+- Branch/ref: `feat/phase3-data`, local only (W-08). Previous commits of this cycle: `a436f99` (P3-04), `32d911d` (Checkpoint B).
+- Files added: `server/app/domain/ids.py`, `formats.py`, `status_rules.py`, `dataset_files.py`; `server/scripts/gen/__init__.py`, `rng.py`, `params.py`, `lists.py`, `simulate.py`, `assemble.py`; `server/scripts/generate_dataset.py`, `load_postgres.py`, `_export.py` (PostgreSQL part and the event writer used by P3-06), `_dataset_dir.py`; tests `test_domain_ids.py`, `test_domain_formats.py`, `test_status_rules.py`, `test_dataset_files.py`, `test_gen_rng.py`, `test_gen_params.py`, `test_gen_simulation.py`, `test_gen_determinism.py`, `test_gen_cross_interpreter.py` (opt-in), `test_loaders_unit.py`, `tests/prop.py`, `tests/integration/test_it_loaders.py` (PostgreSQL part); extended `test_numeric_policy.py` (no `float` annotation or literal in money paths) and `test_sql_fragments.py` (parity of `ACTIVE_ON_DATE_SQL` with `is_active_on` on 48 boundary rows by an in-memory evaluator); `tests/integration/conftest.py` (`truncate_business`, `table_counts`). Docs: `docs/data/dataset.md` sections 3.3 and 12 (realised figures, implementation choices where the design was silent).
+- Evidence:
+  - Quality_Gate (`server/`): `black --check --diff .` exit 0 after formatting one test file (`88 files`); `flake8 .` exit 0; `mypy` exit 0 (`88 source files`); `pytest` exit 0 (`515 passed, 138 skipped`).
+  - Destructive tests (`pytest tests/integration` with the Destructive_Test_Variables): exit 0, `133 passed`. The loader tests (200 customers, seed 20261223, as-of 2026-12-23) cover: commit with printed counts equal to the manifest; `customer_metrics` and `churn_predictions` stay empty; `dataset_metadata` equals the manifest with a load-time `generated_at`; the export of the loaded rows reproduces the business part of the checksum; a second load is refused (`refused: table customers is not empty (no override exists)`) with rows unchanged; a `CHECK` violation in `subscriptions.csv` rolls back every table and prints only `table subscriptions, constraint subscriptions_price_ck, row id SUB-...`; a tampered file is refused before any write; a wrong password prints `business database: authentication` and a missing variable `missing setting DATAMIND_DESTRUCTIVE_TEST_BUSINESS_LOADER_URL`, with no marker, URL or traceback.
+  - Cross-interpreter (task 8.7): `py -0p` lists the server venv, 3.15 (`C:\Python315`), 3.14 and 3.12; 3.11 absent. `test_gen_cross_interpreter.py` with Python 3.12.10 and 3.14.10: `3 passed` (seed 42 as-of 2026-12-31, 60 customers; seed 4294967295 as-of 2028-02-29, 60; seed 0 as-of 2026-12-23, 200): every file digest, the manifest and the checksum equal. Information only: 3.12.10 against 3.15.2 also `3 passed`. Python 3.11: not installed, not authorised; **Python 3.11 compatibility is not verified**; CI after Phase 6 is the first 3.11 evidence. `mypy` with `python_version = 3.11` is syntax and typing evidence only.
+  - Realised figures (task 8.8): `python -m scripts.generate_dataset --seed 20261223 --as-of 2026-12-23 --customers 2000 --output-dir data\generated`, exit 0, 39.1 s: customers 2000, subscriptions 6870, transactions 15260, activity_events 395311; churn label rate at T=2026-09-24: 94 of 1198 eligible (7.85%); 329 customers churned by the as-of date (16.45%, below the 20 to 35% design target; not tuned, P5-01); `dataset_version` `ds-6f4f387c9517`, `dataset_checksum` `6f4f387c95176fbcd383a77be7490ae77a7a9573ed5a5f48b63940b1673bbae5`. `git check-ignore -v server/data/generated/customers.csv` reports `.gitignore:52:server/data/`.
+  - Security (task 8.9): the structural leakage test records every Latent_Risk of a 30-customer run and finds none (repr or six decimals) in any output file, stdout or stderr. The loader connects only with the Loader_Role variable; its SQL texts are constants and its identifiers come from the `COPY_PLAN` allowlist. Names come from built-in lists and emails use only `example.com`, `example.org`, `example.net`. No generated file is tracked or staged.
+- Decisions and deviations:
+  - The development stores were **not** loaded. Loading `datamind_business` and `datamind_activity` is not destructive, but once loaded any later change needs a development reset, which the Project Owner has not authorised. All loads in this cycle ran on the test targets. Recorded as an open decision for the Project Owner.
+  - `dataset_files.write_atomically` restores the previous directory if the second rename fails (stricter than design 8.6 step 3).
+  - The logout channel equals its login's channel (design 7.6 does not say); listed with the other draw-order choices in `dataset.md` 12.1.
+- Progress after entry: complete project 29.4% (90/306 points).
 
 ### 2026-12-24: Checkpoint B (spec task 7) passed: schema and privileges ready
 

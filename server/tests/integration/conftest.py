@@ -163,6 +163,46 @@ def migrated(targets: Targets) -> Targets:
     return targets
 
 
+BUSINESS_TABLES = (
+    "customers",
+    "subscriptions",
+    "transactions",
+    "customer_metrics",
+    "churn_predictions",
+    "dataset_metadata",
+)
+
+
+def truncate_business(targets: Targets) -> None:
+    """Empty the six business tables of the guarded test database (owner only).
+
+    Destructive: the guard runs again on this connection first. The schema,
+    ``migration_history`` and every privilege stay.
+    """
+    conn = connect_owner(targets)
+    try:
+        conn.execute(
+            "TRUNCATE TABLE customers, subscriptions, transactions, customer_metrics, "
+            "churn_predictions, dataset_metadata RESTART IDENTITY"
+        )
+    finally:
+        conn.close()
+
+
+def table_counts(targets: Targets) -> dict[str, int]:
+    conn = connect_owner(targets)
+    try:
+        counts: dict[str, int] = {}
+        for table in BUSINESS_TABLES:
+            row = conn.execute(
+                sql.SQL("SELECT count(*) FROM {}").format(sql.Identifier(table))
+            ).fetchone()
+            counts[table] = int(row[0]) if row else -1
+        return counts
+    finally:
+        conn.close()
+
+
 def empty_business_db(targets: Targets) -> None:
     """Drop every table in schema ``public`` of the guarded test database.
 

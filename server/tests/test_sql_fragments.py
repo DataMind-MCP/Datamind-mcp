@@ -11,9 +11,12 @@ from __future__ import annotations
 
 import ast
 import re
+from dataclasses import dataclass
+from datetime import date, timedelta
 from pathlib import Path
 
 from app.domain import sql_fragments as f
+from app.domain.status_rules import is_active_on
 
 SERVER_DIR = Path(__file__).resolve().parents[1]
 SCANNED_DIRS = ("app", "scripts", "migrations")
@@ -62,6 +65,48 @@ def test_id_order_fragments_use_numeric_casts() -> None:
     assert f.CUSTOMER_ID_ORDER_SQL == "substr(c.id, 6)::numeric"
     assert f.SUBSCRIPTION_ID_ORDER_SQL == "substr(s.id, 5)::numeric"
     assert f.TRANSACTION_ID_ORDER_SQL == "substr(t.id, 5)::numeric"
+
+
+def _evaluate_sql_predicate(sub: Sub, day: date) -> bool:
+    """A tiny in-memory evaluator of ``ACTIVE_ON_DATE_SQL`` (SQL three-valued
+    logic is not needed: the columns compared are never NULL where compared)."""
+    text = f.ACTIVE_ON_DATE_SQL
+    for column in ("start_date", "end_date", "cancelled_at"):
+        text = text.replace(f"s.{column}", f"row['{column}']")
+    text = text.replace("%(day)s", "day").replace(" IS NULL", " is None")
+    text = text.replace(" AND ", " and ").replace(" OR ", " or ")
+    assert set(re.findall(r"[A-Z]{2,}", text)) == set(), text
+    row = {
+        "start_date": sub.start_date,
+        "end_date": sub.end_date,
+        "cancelled_at": sub.cancelled_at,
+    }
+    return bool(
+        eval(text, {"__builtins__": {}}, {"row": row, "day": day})
+    )  # noqa: S307
+
+
+@dataclass(frozen=True)
+class Sub:
+    start_date: date
+    end_date: date | None
+    cancelled_at: date | None
+
+
+def test_sql_predicate_parity_with_is_active_on() -> None:
+    d = date(2026, 6, 15)
+    one = timedelta(days=1)
+    starts = (d - 5 * one, d, d + one)
+    ends = (None, d - one, d, d + one)
+    cancels = (None, d - one, d, d + one)
+    cases = 0
+    for start in starts:
+        for end in ends:
+            for cancel in cancels:
+                sub = Sub(start, end, cancel)
+                assert _evaluate_sql_predicate(sub, d) is is_active_on(sub, d), sub
+                cases += 1
+    assert cases == 48
 
 
 def test_drift_a_no_other_copy_of_the_predicate() -> None:
