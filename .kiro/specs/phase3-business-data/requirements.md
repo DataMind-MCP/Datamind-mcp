@@ -617,3 +617,12 @@ P3-01 (local PostgreSQL 16.16 and MongoDB 8.0.40, `scripts/dev-db/`) and P3-08 (
 4. IF the diff in criterion 3 contains a change to `docs/contracts/mcp-tool-contract.json`, or a `.env` file, `server/.env.scripts`, a secrets file, database data directory, log file or generated Dataset_File, THEN THE Coding_Agent SHALL record the finding in the Progress_Log and list it in the report to the Project_Owner as an unresolved issue, without marking Phase 3 complete.
 5. WHEN the final review is done, THE Coding_Agent SHALL report to the Project_Owner: each Completed task id with its local commit SHAs, each Blocked task id with its blocking task ids or stated blocker, the recalculated progress as completed points divided by total points, the Progress_Log entries that hold the evidence, and confirmation that no GitHub_Operation was performed and that the local `main` branch remains at its pre-Phase 3 commit.
 6. WHEN the report is delivered, THE Coding_Agent SHALL stop work, create no Phase 4 code or files, and leave every Phase 4 task marked Not Started in the Task_Breakdown until the Project_Owner authorises Phase 4.
+
+## Implementation notes (Phase 3 completion, 2026-12-24)
+
+No acceptance criterion was weakened. These notes record how criteria were met where the wording above names a mechanism that the real servers showed to be insufficient (details in `design.md` section 21 and `PROGRESS_LOG.md`):
+
+- Glossary, Activity_Loader_User: the loader users hold the custom MongoDB role `activityEventWriter` (document access on `activity_events` only) instead of the built-in `readWrite`, because `readWrite` grants index and drop actions that Requirement 9 criterion 10 and Requirement 10 criterion 8 forbid.
+- Requirement 9 criterion 15: the "at most 64 characters" key rule counts Unicode code points through the pattern `(*UTF)\A[\s\S]{0,64}\z`; MongoDB 8.0.40 counts bytes without the `(*UTF)` verb.
+- Requirement 12: no development store was reset or loaded in Phase 3 (task 10.7 deferred until the Project Owner authorises it); all Reset_Command runs used the Test_Targets.
+- Requirement 7 criterion 23 and Requirement 20 criterion 9: generator byte identity was verified on Python 3.12.10 and 3.14.10 (3.15.2 for information). Python 3.11 is not installed and its verification is pending.

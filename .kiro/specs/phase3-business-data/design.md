@@ -2096,3 +2096,19 @@ What remains genuinely open:
 2. **MongoDB 8.0.40 behaviour for unusual field names is unverified.** The validator does not narrow the contract. The first integration run records whether the server stores keys such as `a.b` and `$x` inside `metadata`, and the Data_Dictionary states any refusal as a MongoDB storage constraint. No design change is expected.
 3. **PUBLIC `CONNECT` on `postgres` and `template1`.** Resolved 2026-12-23: the Project Owner did not authorise a cluster-wide change. `postgres` keeps the P3-01 revoke; `template1` keeps its default PUBLIC `CONNECT`. See risk R20.
 4. **Check count in `docs/data/local-setup.md`.** Resolved 2026-12-23: the document states the count printed by `status.ps1 -Verify` and the value of the latest run (30).
+
+## 21. Implementation amendments (Phase 3 completion, 2026-12-24)
+
+Changes found necessary while implementing and verifying on the real servers. Each is recorded in `PROGRESS_LOG.md` with its evidence. Where this list and an earlier section differ, this list describes what was built.
+
+| # | Section | Amendment | Reason (observed) |
+|---|---|---|---|
+| A1 | 3.2.4 | `activity_loader` and `activity_test_loader` hold the custom role `activityEventWriter` (`find`, `insert`, `update`, `remove` on `activity_events` only), created by `provision.py bootstrap`, instead of the built-in `readWrite`. A new verify check confirms the exact privileges; `status.ps1 -Verify` prints 31 checks. | `connectionStatus` with `showPrivileges` on MongoDB 8.0.40 showed that `readWrite` grants `createIndex`, `dropIndex`, `dropCollection`, `createCollection`, `renameCollectionSameDB` and `convertToCapped`, contrary to Req 9.10 and 10.8. |
+| A2 | 3.2.2 | The metadata key pattern is `(*UTF)\A[\s\S]{0,64}\z`. | Without the `(*UTF)` verb MongoDB 8.0.40 counted key length in bytes (33 × `é` refused). With it, 64 code points of any script pass and 65 are refused. `maxLength` on values already counts code points. |
+| A3 | 6.1 | The Migration_Runner validates every file (name, number, `\r`, UTF-8, empty, non-transactional statements) before connecting, checks that the login owns the database, and refuses Host tables of `relkind` `r` and `p`. | Stricter refusal before any connection (P3-03). |
+| A4 | 11.3 | `tenure_months` and `last_login_days` are computed in Python with `status_rules` from raw columns; `monthly_spend` and the effective `churn_risk` stay in the SQL CTE. No `WHOLE_MONTHS` SQL fragment exists. | The data dictionary names Status_Rules as the single implementation of these rules. |
+| A5 | 11.2 | `sql_fragments.eff_end_sql(alias)` returns `EFF_END_SQL` for the fixed aliases `s`, `a`, `b` (any other alias raises). | The overlap self-join needs two aliases; the fragment text stays in one place. |
+| A6 | 10.2 | `reset_dataset.main` takes the test-only keyword arguments `hooks` and `credentials` (never a flag or variable); `credentials` must match `--profile`. | Task 15.5 needs a refusal test with the read-only runtime login injected without the environment. |
+| A7 | 4 | `provision.py rotate-test-pg` rotates the four PostgreSQL test-login passwords (secrets file first, `ALTER ROLE`, real login proof for new and refusal for old, `write-env`). | Credential-exposure remediation at the start of the completion cycle. |
+| A8 | 16 | `tests/report_redaction.py` and a `pytest_runtest_makereport` hook mask every known database URL and password in pytest failure reports and captured output; the integration `Targets` dataclass hides URLs from `repr`. | A failing report once printed a fixture holding a test URL (P3-03). |
+| A9 | 10.2, task 10.7 | The development stores were not loaded. Every reset ran on the Test_Targets. | The completion instruction allows destructive operations only on `_test` targets unless the Project Owner separately authorises a development reset. |

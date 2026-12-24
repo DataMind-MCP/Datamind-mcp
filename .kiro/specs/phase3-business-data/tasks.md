@@ -610,38 +610,38 @@ Working rules that apply to every task:
     - Stage by name. Message `P3-12: ...`. Follow-up commit with the SHA. No push.
     - _Requirements: 19.1, 19.2, 19.4_
 
-- [ ] 16. Checkpoint D: all Phase 3 tasks implemented
+- [x] 16. Checkpoint D: all Phase 3 tasks implemented
   - Confirm that P3-02 to P3-07 and P3-09 to P3-12 are Completed or Blocked in `TASK_BREAKDOWN.md`, with evidence and commit SHAs in `PROGRESS_LOG.md`. Run the Quality_Gate once. Compare remote-tracking SHAs with the snapshot and confirm `main` is unchanged.
   - Ask the Project Owner if questions arise before the final gate.
   - _Requirements: 19.7, 20.3, 26.1_
 
-- [ ] 17. Final Phase 3 gate and report (stop afterwards)
-  - [ ] 17.1 Objective, scope and dependencies
+- [x] 17. Final Phase 3 gate and report (stop afterwards)
+  - [x] 17.1 Objective, scope and dependencies
     - Objective: prove Phase 3 end to end, review the whole diff, confirm the W-08 and secret rules, and report. Files expected to change: `PROGRESS_LOG.md`, `TASK_BREAKDOWN.md`, `server/README.md` (how to run the commands and the tests), this file's boxes. No source change unless a check fails.
     - Depends on: every Phase 3 task P3-01 to P3-12 Completed or Blocked.
     - _Requirements: 26.1, 20.8_
-  - [ ] 17.2 Full Quality_Gate and full integration suite
+  - [x] 17.2 Full Quality_Gate and full integration suite
     - From `server/`: `black --check --diff .`, `flake8 .`, `mypy`, `pytest`, each exit status and pass, fail, skip counts as printed.
     - Full integration suite with every Destructive_Test_Variable set, and the final-gate test with `DATAMIND_FINAL_GATE=1`: one full 2,000-customer reset on the Test_Targets, `verify_dataset`, and a second reset with the same parameters whose Dataset_Checksum, row counts and event counts are compared with the first. Zero failures and zero skips are required.
     - Run the P3-08 health tests with the Health_Test_Variables, `status.ps1 -Verify`, and `GET /health/ready`. Record exit statuses and counts.
     - If a check fails or a test is skipped, set the affected task to In Progress, fix the cause, and repeat this sub-task before 17.4.
     - _Requirements: 26.1, 26.2, 25.6, 20.3, 20.7_
-  - [ ] 17.3 Secrets, tracked files and contract checks
+  - [x] 17.3 Secrets, tracked files and contract checks
     - Search the branch diff and all committable files for each development and test secret value (counts only). Run `git ls-files` and `git status` and confirm that no `.env` file, no `server/.env.scripts`, no secrets file, database data directory, log file or generated dataset file is tracked or staged. Record the commands and real output.
     - If a file of those kinds is tracked or staged: `git rm --cached` it (working copy kept), add an ignore rule, re-run the check, and report the file name. No history rewrite, no GitHub operation.
     - Confirm `git diff --exit-code d981059 -- docs/contracts/mcp-tool-contract.json` exits 0.
     - _Requirements: 18.1, 18.6, 18.7, 18.8, 26.4_
-  - [ ] 17.4 Diff review against the Phase 2 head
+  - [x] 17.4 Diff review against the Phase 2 head
     - Run `git diff --name-status d981059..HEAD`. Record the command and every changed path with its change type (added, modified, deleted). Review for unintended files. If the diff contains `docs/contracts/mcp-tool-contract.json`, a `.env` file, `server/.env.scripts`, a secrets file, a data directory, a log file or a generated dataset file, record it, list it in the report as an unresolved issue, and do not mark Phase 3 complete.
     - _Requirements: 26.3, 26.4_
-  - [ ] 17.5 Git-state confirmation (W-08)
+  - [x] 17.5 Git-state confirmation (W-08)
     - Confirm that the local `main` SHA equals the snapshot of task 1, that `feat/phase3-data` is only ahead of `origin/feat/phase3-data` (`git rev-list --left-right --count origin/feat/phase3-data...feat/phase3-data` shows 0 on the left), and that the remote-tracking SHAs equal the snapshot (otherwise record the reflog entry and report). Confirm that no commit message or log shows a GitHub operation. Record commands and real results.
     - _Requirements: 19.2, 19.4, 19.7, 19.8_
-  - [ ] 17.6 Progress recalculation, final log entry and report
+  - [x] 17.6 Progress recalculation, final log entry and report
     - Recalculate progress as the sum of points of Completed tasks divided by the sum of all points, to one decimal place. Update "Last updated", summary rows and counts. Write the final `PROGRESS_LOG.md` entry.
     - Report to the Project Owner: each Completed task id with its local commit SHAs, each Blocked task id with its blocker, the recalculated progress, the `PROGRESS_LOG.md` entries that hold the evidence, the Python 3.11 status (verified with authorisation, or pending), confirmation that no GitHub operation was performed and that `main` is at its pre-Phase 3 commit.
     - _Requirements: 26.5, 20.5, 20.6, 20.8_
-  - [ ] 17.7 Commit locally on feat/phase3-data (no push, W-08), then stop
+  - [x] 17.7 Commit locally on feat/phase3-data (no push, W-08), then stop
     - Stage by name. Message `Phase 3 final gate: ...`. Follow-up commit with the SHA. No push.
     - Stop. Create no Phase 4 code or file. Leave every Phase 4 task Not Started until the Project Owner authorises Phase 4.
     - _Requirements: 19.1, 19.2, 26.6_

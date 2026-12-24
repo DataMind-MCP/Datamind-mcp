@@ -381,6 +381,8 @@ Copied from the output of one run, nothing added (P3-05, 2026-12-24).
 
 These files are git-ignored (`server/data/`) and are not committed.
 
+Reset check (P3 final gate, 2026-12-24): two Reset_Command runs with the same parameters (`--seed 20261223 --as-of 2026-12-23 --customers 2000`) on the Test_Targets (`datamind_business_test`, `datamind_activity_test`) each printed `rows customers: 2000`, `rows subscriptions: 6870`, `rows transactions: 15260`, `rows customer_metrics: 2000`, `rows churn_predictions: 0`, `rows dataset_metadata: 1`, `events activity_events: 395311` and `dataset_checksum: 6f4f387c95176fbcd383a77be7490ae77a7a9573ed5a5f48b63940b1673bbae5`, the same checksum as the standalone generator run above. `check_consistency` reported 0 for all seven checks and `verify_dataset` passed every comparison. The development stores are not loaded yet (they wait for the Project Owner's authorisation of a development reset).
+
 ### 12.1 Implementation choices where the design was silent
 
 Recorded so that the bytes can be reproduced from the text. Each is part of `generator_version` `datamind-gen-1.0.0+hist24+rng-mt19937-gb-sha256sub-v1`.
@@ -394,6 +396,8 @@ Recorded so that the bytes can be reproduced from the text. Each is part of `gen
 ## 13. Open points
 
 1. **Python 3.11** is not installed. Its verification is pending (section 3.3).
+2. **Development stores** are empty. Loading them needs the Project Owner's confirmation of a development Reset_Command run (`docs/data/reset-runbook.md`).
+3. **Total churned share** at the As_Of_Date is 16.45%, below the 20 to 35% design target (section 12). Tuning belongs to P5-01.
 
 Resolved during the P3-02 review (recorded in `PROGRESS_LOG.md`):
 

@@ -1,6 +1,6 @@
 # DataMind MCP Python service (`server/`)
 
-FastAPI application that will host the FastMCP server (contract v1.1.0). Status: package layout and validated settings (P2-04); MCP Streamable HTTP transport at `/mcp` (P2-05); per-request Host service-token verification and the server-side RBAC gate (P2-06). Databases, tools and resources are added in later tasks (see `TASK_BREAKDOWN.md`).
+FastAPI application that will host the FastMCP server (contract v1.1.0). Status: package layout and validated settings (P2-04); MCP Streamable HTTP transport at `/mcp` (P2-05); per-request Host service-token verification and the server-side RBAC gate (P2-06); business data stores, migrations, synthetic dataset, repositories and services (Phase 3). MCP tools and resources are added in Phase 4 (see `TASK_BREAKDOWN.md`).
 
 ## Layout
 
@@ -13,8 +13,13 @@ FastAPI application that will host the FastMCP server (contract v1.1.0). Status:
 | `app/security/` | `redaction.py` (log redaction), `service_token.py` (Host token verifier), `guard.py` (ASGI guard on `/mcp`), `rbac.py` (role to tool permissions) |
 | `app/mcp/` | `server.py`: FastMCP server and its stateful Streamable HTTP app at `/mcp` (no tools registered yet) |
 | `app/tools/`, `app/resources/` | MCP tools and resources (Phase 4). No tool exists yet |
-| `app/repositories/` | PostgreSQL and MongoDB access (Phase 3). `connections.py`: pool and client lifecycle, timeouts and health checks (P3-08) |
-| `app/services/`, `app/models/`, `app/domain_context/` | Shared logic, contract models and curated business rules |
+| `app/domain/` | Standard-library business rules and formats (Phase 3): constants, ids, canonical formats and the numeric policy, `status_rules.py` (Active_Predicate, windows, `usage_score`, Rule_V1, status), `sql_fragments.py` (the one SQL Active_Predicate), `dataset_files.py` |
+| `app/repositories/` | PostgreSQL and MongoDB access. `connections.py` (P3-08); `metadata.py`, `customers.py` (P3-09) and `activity.py` (P3-10): validated, parameterised, read-only queries returning Raw_Records |
+| `app/services/` | `customers.py` and `activity.py` (Customer_Service, Activity_Service): masking, contract v1.1.0 DTOs (`dto.py`), service errors. The only importers of the query repositories. No MCP tool or REST route uses them yet (Phase 4 and 6) |
+| `app/models/`, `app/domain_context/` | Contract models and curated business rules (later phases) |
+| `migrations/postgresql/` | `0001_business_schema.sql`, `0002_table_privileges.sql` (forward-only, checksummed) |
+| `migrations/mongodb/` | `activity_events` validator and index definitions |
+| `scripts/` | Maintenance commands run as `python -m scripts.<name>` (below). Script-only credentials come from `server/.env.scripts`, never from the server's settings |
 
 ## Configuration
 
@@ -55,6 +60,29 @@ uvicorn main:app --reload
 ```
 
 CI runs these on Python 3.11 (`.github/workflows/ci.yml`).
+
+## Business data commands (Phase 3)
+
+Run from `server/`. `--profile dev` (default) uses the development script variables and reaches only `datamind_business` and `datamind_activity`; `--profile test` uses only the `DATAMIND_DESTRUCTIVE_TEST_*` variables and reaches only allowlisted `_test` databases. Every command prints fixed messages without URLs or passwords and exits 0 (success), 1 (refused or a failed check) or 2 (configuration, connection or timeout).
+
+| Command | Purpose |
+|---|---|
+| `python -m scripts.migrate` | Apply the PostgreSQL migrations as the database owner (advisory lock, SHA-256 history) |
+| `python -m scripts.mongo_setup` | Create or update the `activity_events` validator and its four indexes (`dbAdmin` user) |
+| `python -m scripts.generate_dataset --seed N --as-of YYYY-MM-DD [--customers N] [--output-dir PATH]` | Write the five canonical Dataset_Files (standard library only, deterministic) |
+| `python -m scripts.load_postgres` / `python -m scripts.load_mongo` | Load a verified dataset into empty stores (no override flag exists) |
+| `python -m scripts.materialize_metrics` | Compute `customer_metrics` and `customers.status` |
+| `python -m scripts.check_consistency` | Seven read-only cross-store checks |
+| `python -m scripts.verify_dataset` | Read-only export, checksum and regeneration comparison |
+| `python -m scripts.reset_dataset --confirm-business-db NAME --confirm-activity-db NAME --seed N --as-of YYYY-MM-DD` | The only command that empties the stores: generate and validate first, then replace both stores. See `docs/data/reset-runbook.md` |
+
+## Tests
+
+- `pytest`: unit tests and every integration test that needs no database. Database tests skip and name the missing variables.
+- Destructive integration tests (`tests/integration/`, marker `destructive`): set the `DATAMIND_DESTRUCTIVE_TEST_*` variables (for example from `server/.env.scripts`) and run `pytest tests/integration`. The harness refuses any database that is not an allowlisted `_test` target. Known secrets are masked in pytest reports.
+- Final-gate test (marker `final_gate`): additionally set `DATAMIND_FINAL_GATE=1` for two full 2,000-customer resets.
+- Cross-interpreter check: set `DATAMIND_CROSS_PYTHONS` to two or more interpreter paths separated by `;` and run `pytest tests/test_gen_cross_interpreter.py`.
+- P3-08 live health tests: set `DATAMIND_TEST_BUSINESS_DB_URL` and `DATAMIND_TEST_MONGODB_URI` (read-only logins).
 
 ## MCP transport
 
