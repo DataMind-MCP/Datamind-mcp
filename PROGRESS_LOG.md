@@ -40,7 +40,7 @@ There are 88 tasks: 40 Completed, 0 In Progress, 1 Blocked, 47 Not Started. The 
 
 | Task | Owner / dependency | Evidence | Unblocks when |
 |---|---|---|---|
-| None | n/a | The Project Owner approved D1 to D10 on 2026-12-23 and contract v1.1.0 is frozen from 2026-12-23 (`CONTRACT_DECISIONS.md` D2). Phase 3 tasks now wait only on their own task dependencies. | n/a |
+| P4-08 Full `contract:verify` (all four tools) | P5-09 (trained churn model and `predict_churn`), Phase 5 | Checkpoint C (2026-12-24): 19 passed, 1 failed; the only failure is `predict_churn.advertised` (D3: not advertised before a trained model exists, OD-3) | P5-09 registers `predict_churn` with a loaded model artifact and the verifier exits 0 |
 
 ## 2. Verified branch state (after `git fetch origin --prune`, 2026-12-22)
 
@@ -114,6 +114,58 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: Phase 4 final gate and completion (spec task 12)
+
+- Branch/ref: `feat/phase4-mcp-tools`, local only (W-08), 14 commits on `577cc8d` before this entry.
+  - Commits: `d4e621a` (report), `fe2a52e` (spec), `781bb02`, `710fc02`, `af69e37` (P4-01), `3232dbd` (P4-02), `3207ede` (P4-03), `0538d88` (Checkpoint B), `b77f291` (P4-04), `5dc0e35` (P4-05), `f81c714` (P4-06), `e1e6aec` (P4-07), `86f2918` (Checkpoint C, P4-08 Blocked), `31c1eea` (P4-09).
+- Task matrix:
+  - P4-01 to P4-07 and P4-09 Completed (30 points).
+  - P4-08 **Blocked by P5-09** (5 points, not counted). No `predict_churn` tool or placeholder exists, and the verifier was not changed.
+  - Phase 4: 30/35. Project: 142/306 (46.4%); 40 Completed, 1 Blocked, 47 Not Started.
+- Code quality (`server/`): `black --check --diff .` exit 0 (146 files unchanged); `flake8 .` exit 0; `mypy` strict exit 0 (146 source files); `pytest` exit 0, `900 passed, 287 skipped`. The skips are the opt-in destructive, health, cross-interpreter and development smoke tests.
+- Destructive integration on the Test_Targets with `DATAMIND_FINAL_GATE=1`: `280 passed in 336.12s`, no skip. This includes the two full 2,000-customer test resets and the new open-ended date-range test.
+- Development smoke over `/mcp` (`DATAMIND_DEV_SMOKE=1`): 7 passed. All three tools and all three resources ran on the real development data with read-only logins.
+- Database and service checks:
+  - `verify_dataset --profile dev` exit 0, 5 PASS (export checksum equals `dataset_metadata`; all four files equal the regenerated ones). The business and activity data are unchanged.
+  - `check_consistency --profile dev` exit 0, all seven checks 0.
+  - `status.ps1 -Verify` 31 passed, 0 failed.
+  - Python `GET /health/ready` 200 `ready`, postgres up (4 ms), mongodb up (27 ms).
+- MCP checks:
+  - Exactly three advertised tools (`get_customer_metrics`, `search_activity_logs`, `retrieve_domain_context`) and exactly three resources with the D4 MIME types. `predict_churn` is absent.
+  - Schemas match the contract recursively, and the Host SDK accepts every advertised `outputSchema` (Checkpoint C).
+  - The role matrix, error mapping and correlation-id logging are covered by tests.
+  - Checkpoint C `contract:verify`: 19 passed, 1 failed (`predict_churn.advertised` only).
+- Host checks (P4-09):
+  - The live question as DATA_ANALYST used both data tools, each with status `success`; `demoFallbackMode: false`; `llmProvider: local-rule`.
+  - Sessions and audit rows were persisted. No credential or unmasked email appeared in any recorded output.
+- Host database changes (OD-5): rows only.
+  - `users` 0 → 3 (seed), `refresh_tokens` 0 → 5, `query_sessions` 0 → 5, `mcp_tool_audit_logs` 0 → 9.
+  - Structure is unchanged (5 tables, 43 columns, 9 constraints, 20 indexes, 2 migrations). Fingerprint `7b0bf736...91441` became `b7336738...5d47d41` because of the row counts only.
+- Preservation:
+  - Contract SHA-256 `df6b40b03e8e38a5a1219d6620bf8b7ea0c310bd96fc209a77935f6c1fe4fdf0`; diff against `d981059` exit 0.
+  - `CONTRACT_DECISIONS.md` (D1 to D10, FC-01 to FC-05) and `docs/contracts/README.md` unchanged since `577cc8d`.
+  - No `churn_risk_source` in any wire model, tool or resource.
+  - No tracked `.env`, `.env.scripts` or `server/data/` file. 0 Host files changed.
+  - `main` `1922ef6` unchanged. Remote-tracking refs equal the recorded snapshot (last reflog entries: `origin/feat/phase3-data` and `origin/develop` 2026-12-23, `origin/main` 2026-12-22). `feat/phase3-data` is still `577cc8d`.
+  - The Coding Agent ran no fetch, pull, push, sync, publish, PR, merge or GitHub Actions run.
+- Approved Phase 3 changes:
+  - UI-1: `CustomerRepository.validate_date_range` and its SQL (open-ended ranges).
+  - UI-2: `ActivityRepository.validate` (`{}` means no range).
+  - UI-3: `services/dto.py` re-exports and a typed `filters`.
+  - Their tests were updated, and the data dictionary section 8 records the rules.
+- Dependency change: `jsonschema==4.26.0` in `requirements-dev.txt` only (UI-4). No runtime pin changed.
+- Documentation: spec `tasks.md` ticked with implementation notes; `TASK_BREAKDOWN.md`; `IMPLEMENTATION_PLAN.md` Phase 4 status; `ARCHITECTURE.md` components and MCP surface; `server/README.md`; `docs/data/data-dictionary.md` section 8; the readiness report outcome.
+- Known limitations:
+  1. P4-08 is Blocked by P5-09.
+  2. The P4-09 console logs were not captured for a credential scan.
+  3. The P4-09 run count is higher than one (five sessions; see the P4-09 entry).
+  4. The start-up summary log prints database host and port without credentials (Phase 2 behaviour).
+  5. Redis is not installed (Host degraded, not unready).
+  6. Python 3.11 is not verified locally; CI runs after Phase 6.
+  7. IDE `git.autofetch` is still `true`.
+- Phase 4 is complete except P4-08. Phase 5 has not been started.
+- Progress after entry: complete project 46.4% (142/306 points).
 
 ### 2026-12-24: P4-09 live Host multi-tool run on PostgreSQL and MongoDB (spec task 11)
 

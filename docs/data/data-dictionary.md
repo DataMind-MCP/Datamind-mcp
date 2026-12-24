@@ -362,11 +362,17 @@ last_login_days = min(3650, max(0, A - date(latest login event on or before A)))
 Other window rules:
 
 - These windows are the single definition used by the Status_Rules module, the Metrics_Materializer, the Customer_Repository and the Consistency_Checker.
-- The signup `date_range` filter of `get_customer_metrics` is inclusive on both bounds (`signup_date BETWEEN start AND end`) and independent of `A`. The contract limits it to 365 days.
+- The signup `date_range` filter of `get_customer_metrics` is inclusive and independent of `A`. Each bound is optional, as in the contract (Phase 4 decision UI-1, 2026-12-24):
+  - `start` only keeps `signup_date >= start`;
+  - `end` only keeps `signup_date <= end`;
+  - both keep `signup_date` between them, and then the range may span at most 365 days with `start` not after `end`;
+  - `{}` applies no date filter.
+  - An explicit `null` bound is refused. The echoed `date_range` holds exactly the supplied bounds (`null` when no range was supplied).
 - Activity `timestamp_range` (D6, Req 15.8):
   - Both supplied bounds are inclusive. A bound without an offset is UTC. A bound with an offset is converted to UTC.
   - When `timestamp_range` is absent, only events at or before 23:59:59.999 UTC on `A` match (the as-of cap). This is how the Activity_Repository reads D6's "full history up to the as-of time": the as-of time is the end of the UTC day `A`.
-  - When `timestamp_range` is supplied, even with one bound, only the supplied bounds apply and there is no implicit as-of cap. A range without `end` has no upper limit. Python adds no stricter range limit than the contract. This read path returns stored events; it computes no derived value, so the "Nothing after `A`" rule above does not apply to it. The generator writes no event after `A`, so on a generated dataset both readings return the same events.
+  - An empty `timestamp_range` (`{}`) has no bound and is read exactly like an absent range, with the as-of cap (Phase 4 decision UI-2, 2026-12-24).
+  - When `timestamp_range` is supplied with at least one bound, only the supplied bounds apply and there is no implicit as-of cap. A range without `end` has no upper limit. Python adds no stricter range limit than the contract. This read path returns stored events; it computes no derived value, so the "Nothing after `A`" rule above does not apply to it. The generator writes no event after `A`, so on a generated dataset both readings return the same events.
 
 ## 9. Derived fields
 

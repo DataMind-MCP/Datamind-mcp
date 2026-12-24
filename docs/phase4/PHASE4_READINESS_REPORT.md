@@ -308,3 +308,30 @@ Deliverable (plan): a live answer from PostgreSQL and MongoDB with `meta.demoFal
 ## 11. Stop
 
 No Phase 4 work has started. The next step needs the Project Owner's authorisation of Phase 4 and answers to OD-1 to OD-10 (at least OD-1, OD-2 and OD-3 before Step 1; OD-5 and OD-6 before P4-09).
+
+## 12. Final outcome (added 2026-12-24 after the Phase 4 cycle)
+
+The Project Owner approved OD-1 to OD-10 and UI-1 to UI-8. Phase 4 then ran as one continuous cycle on `feat/phase4-mcp-tools`, with local commits only.
+
+| Task | Status | Commit |
+|---|---|---|
+| P4-01 Strict contract models | Completed | `af69e37` |
+| P4-02 `get_customer_metrics` (and service wiring) | Completed | `3232dbd` |
+| P4-03 `search_activity_logs` | Completed | `3207ede` |
+| P4-04 `retrieve_domain_context` | Completed | `b77f291` |
+| P4-05 Three MCP resources | Completed | `5dc0e35` |
+| P4-06 Boundary validation and safe errors | Completed | `f81c714` |
+| P4-07 Tool, resource, schema and RBAC tests | Completed | `e1e6aec` |
+| P4-08 Full `contract:verify` | **Blocked by P5-09** | Checkpoint C `86f2918` |
+| P4-09 Live Host multi-tool run | Completed | `31c1eea` |
+
+Points: 30 of 35 for Phase 4. The project stands at 142/306 (46.4%).
+
+Results:
+- **Checkpoint C `contract:verify`:** 19 passed, 1 failed. The only failure is `predict_churn.advertised`.
+- **Host SDK output-schema check:** all three tools accepted.
+- **Live Host question:** `get_customer_metrics` then `search_activity_logs` on the development stores, with `demoFallbackMode: false`, `llmProvider: local-rule`, and session and audit rows stored.
+- **Final gates:** unit 900 passed, 287 skipped; destructive 280 passed with the final-gate test; development smoke 7 passed; `verify_dataset` 5 PASS; consistency all 0; provisioning 31/31.
+- **Contract:** SHA-256 unchanged.
+
+Known limitations are listed in `PROGRESS_LOG.md` (final Phase 4 entry) and in `.kiro/specs/phase4-mcp-tools/tasks.md` (implementation notes).

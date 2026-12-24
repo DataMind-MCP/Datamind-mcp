@@ -205,6 +205,7 @@ A dependent phase starts only after its prerequisites pass their acceptance chec
 - **Acceptance:** P4-01 to P4-09 checks pass. Before Phase 5, `predict_churn.advertised` is the only expected verifier failure.
 - **Verification:** pytest; Host `contract:verify`; live SSE run; inspection of the session and audit rows.
 - **Dependencies:** P4-08 also waits for P5-09.
+- **Status (2026-12-24, local, W-08):** P4-01 to P4-07 and P4-09 are Completed on `feat/phase4-mcp-tools`. P4-08 is Blocked by P5-09. `contract:verify` gives 19 passed and 1 failed; the only failure is `predict_churn.advertised`. The live Host run used `get_customer_metrics` then `search_activity_logs` with `demoFallbackMode=false`. Evidence is in `PROGRESS_LOG.md`.
 
 ### Phase 5: Churn ML pipeline and prediction integration (P5-01 to P5-10)
 
