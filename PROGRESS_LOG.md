@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 115 | 306 | **37.6%** |
+| Complete project | 120 | 306 | **39.2%** |
 
-There are 88 tasks: 33 Completed, 0 In Progress, 0 Blocked, 55 Not Started. The completed points are:
+There are 88 tasks: 34 Completed, 0 In Progress, 0 Blocked, 54 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -114,6 +114,56 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: P4-02 service wiring and `get_customer_metrics` (spec task 3)
+
+- Branch/ref: `feat/phase4-mcp-tools`, local only (W-08). P4-01 work commit: `af69e37`.
+- Service wiring:
+  - `server/app/services/runtime.py` (new) holds `ToolServices`, `ToolServicesPort` (the protocol the tools use) and `build_tool_services(connections, settings)`. It composes MetadataRepository, CustomerRepository and ActivityRepository (query timeout from settings), CustomerService and ActivityService on the application's single `DatabaseConnections`.
+  - Every call runs through `run_blocking` in a worker thread with budget `(max(pool, connect, server-selection timeout) + 3 × query timeout) / 1000 + 1` s (21 s with the defaults). Expiry gives `ServiceError("timeout")`. The worker is not killed; the driver timeouts end it.
+  - Cancellation propagates.
+  - `churn_risk_sources` is dropped (FC-01).
+- `server/app/main.py`: connections and Tool_Services are built first. The default MCP server is `build_contract_server(tool_services)`. `app.state.tool_services` is set. The lifespan is unchanged (open once, close once).
+- `server/app/mcp/server.py`: `build_mcp_server()` is unchanged in behaviour (bare, for Phase 2 tests); `build_contract_server(services)` registers the tools.
+- `server/app/mcp/rbac_middleware.py`: `ContractMiddleware` (`RoleGateMiddleware` kept as an alias) keeps the Phase 2 role gate and adds error shaping:
+  - FastMCP argument validation gives `INVALID_TOOL_ARGUMENTS` with a safe message (FastMCP's own text repeats the input value, probe F1).
+  - `NotFoundError` gives `UNKNOWN_TOOL`.
+  - A non-contract `ToolError` text gives `TOOL_FAILED`.
+  - Any other exception gives `TOOL_FAILED`.
+  - It also adds the resource access check used in P4-05.
+  - Logs carry the tool, role and correlation id only.
+- `server/app/mcp/errors.py`:
+  - The `ServiceError` → code table with fixed messages (`validation` → `INVALID_TOOL_ARGUMENTS` "Invalid value for '<field>'"; every other category → `TOOL_FAILED` with a fixed text).
+  - `validation_message` builds `<path>: <rule>` from Pydantic `errors(include_input=False)`. Path segments are shown only if plain identifiers, and unknown keys always become `<field>`.
+  - `is_contract_error`, and a 300-character cap.
+- `server/app/mcp/identity.py`: `current_correlation_id()`. `server/app/security/guard.py`: public `correlation_id(scope)`. `server/app/security/rbac.py`: `RESOURCE_ROLES` and `can_read_resource` (OD-8).
+- `server/app/tools/_common.py` (`invoke`, `supplied`, `READ_ONLY`) and `server/app/tools/get_customer_metrics.py`:
+  - The contract description is used verbatim, with `readOnlyHint: true`.
+  - Parameters are the contract properties, typed with the strict models (optional, no `null`).
+  - The explicit `outputSchema` comes from `CustomerMetricsOutput` via `app.models.contract.json_schema` (dereferenced).
+  - The result is `structuredContent` plus the same JSON as text.
+- Defect found and fixed during the task: a caller-supplied unknown argument name was echoed in the validation message (`zz-marker...: unknown argument`). Unknown keys are now always shown as `<field>`. A test covers it.
+- UI-8: `tests/test_mcp_transport.py` now asserts that `tools/list` holds exactly `REGISTERED_TOOLS` and no `predict_churn` (was `== []`). `resources/list` is still `[]` until P4-05.
+- New tests:
+  - `tests/mcp_client.py`: a live MCP client with a Host session and a fresh token per request.
+  - `tests/fake_services.py`.
+  - `tests/test_tool_get_customer_metrics.py` (43 tests):
+    - advertised schemas vs the contract, with no `$ref`;
+    - a valid call validated against the contract and the advertised `outputSchema`;
+    - all three roles;
+    - supplied arguments reach the service unchanged, including every allowed filter value and open-ended date ranges;
+    - 21 invalid argument sets refused with no service call and no marker or input in the message;
+    - all seven `ServiceError` categories;
+    - an unexpected exception leaks no SQL or URL;
+    - caller field names sanitised.
+  - `tests/test_tool_services.py` (10): budget formula, argument passing, timeout without killing the worker, error propagation, cancellation, composition on the given connections, `create_app` wiring, no store configured.
+  - `tests/test_mcp_errors.py` (18): mapping table, path sanitising, no input echo, placeholder, contract-error detection, cap.
+  - `tests/test_dev_smoke.py`: an MCP-level `get_customer_metrics` call over `/mcp` on the development stores.
+- Results:
+  - Quality_Gate: `black --check` 0; `flake8` 0; `mypy` 0 (133 source files); `pytest` exit 0, `759 passed, 280 skipped`. The shell still had `DATAMIND_DEV_SMOKE=1` set, so the 5 development smoke tests ran and passed inside this run.
+  - Separate development smoke run: 5 passed in 4.12 s, including the MCP call. Results: 20 customers, summary 2000, emails masked, numeric id order, start-only plus end-only counts add to 2000, the `at_risk` filter count equals `by_status.at_risk`.
+- Contract JSON unchanged. No database write, credential or Host change.
+- Progress after entry: complete project 39.2% (120/306 points).
 
 ### 2026-12-24: P4-01 strict contract models (spec task 2)
 

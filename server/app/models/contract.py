@@ -366,6 +366,30 @@ class ContractErrorBody(BaseModel):
     message: str = Field(min_length=1, max_length=500)
 
 
+def json_schema(model: type[BaseModel]) -> dict[str, Any]:
+    """The model's validation JSON schema with every local ``$ref`` inlined.
+
+    Used as the advertised MCP ``outputSchema`` (OD-7): no ``$defs`` for the
+    Host's validator to resolve.
+    """
+    raw = model.model_json_schema(mode="validation")
+    defs: dict[str, Any] = raw.get("$defs", {})
+
+    def walk(node: Any) -> Any:
+        if isinstance(node, dict):
+            if "$ref" in node:
+                target = defs[node["$ref"].rsplit("/", 1)[-1]]
+                rest = {k: v for k, v in node.items() if k != "$ref"}
+                return walk({**target, **rest})
+            return {k: walk(v) for k, v in node.items() if k != "$defs"}
+        if isinstance(node, list):
+            return [walk(v) for v in node]
+        return node
+
+    schema: dict[str, Any] = walk(raw)
+    return schema
+
+
 ARGUMENT_MODELS: dict[str, type[BaseModel]] = {
     "get_customer_metrics": GetCustomerMetricsArgs,
     "search_activity_logs": SearchActivityLogsArgs,

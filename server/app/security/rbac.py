@@ -24,9 +24,17 @@ TOOL_PERMISSIONS: Final[dict[str, frozenset[str]]] = {
 }
 
 
+# The three D4 resources hold no data rows; every role may read them (OD-8).
+RESOURCE_ROLES: Final[frozenset[str]] = frozenset(ROLES)
+
+
 def is_contract_tool(tool: str) -> bool:
     return tool in CONTRACT_TOOLS
 
 
 def can_call_tool(role: str, tool: str) -> bool:
     return tool in TOOL_PERMISSIONS.get(role, frozenset())
+
+
+def can_read_resource(role: str) -> bool:
+    return role in RESOURCE_ROLES

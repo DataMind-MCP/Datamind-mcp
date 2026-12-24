@@ -12,10 +12,11 @@ from app import __version__
 from app.api.health import router as health_router
 from app.config.log_config import configure_logging
 from app.config.settings import Settings, load_settings
-from app.mcp.server import MCP_PATH, build_mcp_http_app, build_mcp_server
+from app.mcp.server import MCP_PATH, build_contract_server, build_mcp_http_app
 from app.repositories.connections import DatabaseConnections
 from app.security.guard import ServiceTokenGuard
 from app.security.service_token import ReplayGuard, ServiceTokenVerifier
+from app.services.runtime import build_tool_services
 
 logger = logging.getLogger(__name__)
 
@@ -35,14 +36,17 @@ def create_app(
     settings = settings or load_settings()
     configure_logging(settings)
 
-    mcp_server = mcp_server or build_mcp_server()
+    # One set of connections for the process (P3-08); the tools read through the
+    # services composed on it (Phase 4, design 4.2).
+    connections = DatabaseConnections(settings)
+    tool_services = build_tool_services(connections, settings)
+
+    mcp_server = mcp_server or build_contract_server(tool_services)
     mcp_app = build_mcp_http_app(mcp_server)
     verifier = ServiceTokenVerifier(
         settings.internal_service_secret.get_secret_value(),
         replay_guard=ReplayGuard(),
     )
-
-    connections = DatabaseConnections(settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -68,6 +72,7 @@ def create_app(
     application.state.settings = settings
     application.state.mcp_server = mcp_server
     application.state.connections = connections
+    application.state.tool_services = tool_services
 
     if settings.cors_origins:
         application.add_middleware(

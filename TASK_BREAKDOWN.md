@@ -84,7 +84,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | ID | Task | Pts | Area | Depends on | Status |
 |---|---|---:|---|---|---|
 | P4-01 | Strict Pydantic models mirroring v1.1.0 | 3 | Python | P2-02 | Completed (local, W-08: strict contract models for all four tools in app/models/contract.py, re-exported by services/dto.py; UI-1 open-ended date_range and UI-2 empty timestamp_range in the repositories; 38 model tests vs the contract JSON) |
-| P4-02 | `get_customer_metrics` | 5 | Python | P2-06, P3-09, P4-01 | Not Started |
+| P4-02 | `get_customer_metrics` | 5 | Python | P2-06, P3-09, P4-01 | Completed (local, W-08: Tool_Services composition with worker-thread bridge and 21 s budget; ContractMiddleware error shaping; get_customer_metrics with contract input and output schemas; 43 live tool tests, UI-1 open-ended ranges, dev-store MCP smoke) |
 | P4-03 | `search_activity_logs` | 5 | Python | P2-06, P3-10, P4-01 | Not Started |
 | P4-04 | `retrieve_domain_context` with curated business rules (D4) | 3 | Python | P4-01 | Not Started |
 | P4-05 | Three MCP resources (D4) | 3 | Python | P3-02, P4-01 | Not Started |
@@ -167,14 +167,14 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | 1 Existing Host baseline | 11 | 43 | 43 | 100.0% |
 | 2 Contract, branch, transport and auth | 9 | 27 | 27 | 100.0% |
 | 3 Business data | 12 | 42 | 42 | 100.0% |
-| 4 MCP tools and integration | 9 | 35 | 3 | 8.6% |
+| 4 MCP tools and integration | 9 | 35 | 8 | 22.9% |
 | 5 Churn ML | 10 | 36 | 0 | 0.0% |
 | 6 Host APIs and eight screens | 18 | 68 | 0 | 0.0% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **115** | **37.6%** |
+| **Complete project** | **88** | **306** | **120** | **39.2%** |
 
-Status counts: 33 Completed, 0 In Progress, 0 Blocked, 55 Not Started.
+Status counts: 34 Completed, 0 In Progress, 0 Blocked, 54 Not Started.
 
 ---
 ## 5. Acceptance checks
