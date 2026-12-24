@@ -56,6 +56,14 @@ os.environ.setdefault("BUSINESS_DB_URL", "")
 os.environ.setdefault("MONGODB_URI", "")
 
 
+@pytest.fixture(scope="session")
+def trained_churn(tmp_path_factory: pytest.TempPathFactory) -> Any:
+    """A churn model trained once per session on synthetic facts (Phase 5)."""
+    from tests.ml_trained import train_small
+
+    return train_small(tmp_path_factory.mktemp("churn"))
+
+
 @pytest.fixture
 def clean_env(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
     """Remove every configuration variable and ignore any local ``.env`` file."""

@@ -1,0 +1,367 @@
+{
+  "artifact_file": "model.joblib",
+  "artifact_sha256": "5321837c8e435c47391bdde89419bb68370f662ab2587d9dd806eedc9d5b783a",
+  "bands": {
+    "medium_from": 0.0904,
+    "rule": "low: p < t/2; medium: t/2 <= p < t; high: p >= t.",
+    "threshold": 0.1808
+  },
+  "candidate": "rf",
+  "confusion_matrix": {
+    "fn": 4,
+    "fp": 26,
+    "tn": 195,
+    "tp": 15
+  },
+  "cv_metrics": {
+    "lr": {
+      "at_threshold": {
+        "accuracy": 0.9269311064718163,
+        "f1": 0.396551724137931,
+        "precision": 0.5609756097560976,
+        "recall": 0.30666666666666664
+      },
+      "pr_auc_mean": 0.4019678422237753,
+      "pr_auc_std": 0.11505115692796566,
+      "roc_auc_mean": 0.8586757404554014,
+      "roc_auc_std": 0.02191267351735756,
+      "threshold": 0.3459
+    },
+    "lr_balanced": {
+      "at_threshold": {
+        "accuracy": 0.9290187891440501,
+        "f1": 0.4137931034482759,
+        "precision": 0.5853658536585366,
+        "recall": 0.32
+      },
+      "pr_auc_mean": 0.4039287053160187,
+      "pr_auc_std": 0.13735571756000683,
+      "roc_auc_mean": 0.8598001198424928,
+      "roc_auc_std": 0.02498397684632583,
+      "threshold": 0.8584
+    },
+    "prior": {
+      "at_threshold": {
+        "accuracy": 0.07828810020876827,
+        "f1": 0.1452081316553727,
+        "precision": 0.07828810020876827,
+        "recall": 1.0
+      },
+      "pr_auc_mean": 0.07828861256544503,
+      "pr_auc_std": 0.00022403573196382753,
+      "roc_auc_mean": 0.5,
+      "roc_auc_std": 0.0,
+      "threshold": 0.0782
+    },
+    "rf": {
+      "at_threshold": {
+        "accuracy": 0.8810020876826722,
+        "f1": 0.4411764705882353,
+        "precision": 0.3488372093023256,
+        "recall": 0.6
+      },
+      "pr_auc_mean": 0.4152083197480841,
+      "pr_auc_std": 0.15511034863828055,
+      "roc_auc_mean": 0.858325629173087,
+      "roc_auc_std": 0.038218273195203926,
+      "threshold": 0.1808
+    },
+    "rf_balanced": {
+      "at_threshold": {
+        "accuracy": 0.8716075156576201,
+        "f1": 0.44843049327354256,
+        "precision": 0.33783783783783783,
+        "recall": 0.6666666666666666
+      },
+      "pr_auc_mean": 0.4040656122276517,
+      "pr_auc_std": 0.07947736714462213,
+      "roc_auc_mean": 0.8697735832905324,
+      "roc_auc_std": 0.01929276741684481,
+      "threshold": 0.3757
+    },
+    "rule_v1": {
+      "at_threshold": {
+        "accuracy": 0.15970772442588727,
+        "f1": 0.14270500532481364,
+        "precision": 0.0775462962962963,
+        "recall": 0.8933333333333333
+      },
+      "pr_auc_mean": 0.0883146924618205,
+      "pr_auc_std": 0.015961320223743254,
+      "roc_auc_mean": 0.5172391285738743,
+      "roc_auc_std": 0.03542168611160123,
+      "threshold": 0.5
+    }
+  },
+  "dataset": {
+    "as_of_date": "2026-12-23",
+    "dataset_checksum": "6f4f387c95176fbcd383a77be7490ae77a7a9573ed5a5f48b63940b1673bbae5",
+    "dataset_seed": 20261223,
+    "dataset_version": "ds-6f4f387c9517",
+    "generator_version": "datamind-gen-1.0.0+hist24+rng-mt19937-gb-sha256sub-v1",
+    "snapshot_date": "2026-09-24"
+  },
+  "estimator_params": {
+    "bootstrap": true,
+    "ccp_alpha": 0.0,
+    "class_weight": null,
+    "criterion": "gini",
+    "max_depth": null,
+    "max_features": "sqrt",
+    "max_leaf_nodes": null,
+    "max_samples": null,
+    "min_impurity_decrease": 0.0,
+    "min_samples_leaf": 5,
+    "min_samples_split": 2,
+    "min_weight_fraction_leaf": 0.0,
+    "monotonic_cst": null,
+    "n_estimators": 300,
+    "n_jobs": 1,
+    "oob_score": false,
+    "random_state": 20261223,
+    "verbose": 0,
+    "warm_start": false
+  },
+  "feature_importance": {
+    "method": "permutation importance (average_precision), CV validation folds, 10 repeats",
+    "report": "docs/ml/feature_importance.md",
+    "top_features": [
+      "days_to_renewal",
+      "history_days",
+      "purchase_count",
+      "last_login_days",
+      "seats"
+    ]
+  },
+  "feature_schema_version": "fs-1",
+  "features": [
+    {
+      "kind": "categorical",
+      "name": "segment",
+      "vocabulary": [
+        "starter",
+        "growth",
+        "enterprise"
+      ]
+    },
+    {
+      "kind": "categorical",
+      "name": "industry",
+      "vocabulary": [
+        "fintech",
+        "healthcare",
+        "retail",
+        "manufacturing",
+        "logistics",
+        "education",
+        "saas"
+      ]
+    },
+    {
+      "kind": "categorical",
+      "name": "region",
+      "vocabulary": [
+        "north_america",
+        "europe",
+        "apac",
+        "middle_east"
+      ]
+    },
+    {
+      "kind": "numeric",
+      "name": "seats",
+      "vocabulary": []
+    },
+    {
+      "kind": "numeric",
+      "name": "history_days",
+      "vocabulary": []
+    },
+    {
+      "kind": "numeric",
+      "name": "short_history",
+      "vocabulary": []
+    },
+    {
+      "kind": "numeric",
+      "name": "tenure_months",
+      "vocabulary": []
+    },
+    {
+      "kind": "numeric",
+      "name": "contract_months",
+      "vocabulary": []
+    },
+    {
+      "kind": "numeric",
+      "name": "monthly_price",
+      "vocabulary": []
+    },
+    {
+      "kind": "numeric",
+      "name": "days_to_renewal",
+      "vocabulary": []
+    },
+    {
+      "kind": "numeric",
+      "name": "purchase_count",
+      "vocabulary": []
+    },
+    {
+      "kind": "numeric",
+      "name": "total_spending",
+      "vocabulary": []
+    },
+    {
+      "kind": "numeric",
+      "name": "failed_payments_90d",
+      "vocabulary": []
+    },
+    {
+      "kind": "numeric",
+      "name": "failed_payment_share",
+      "vocabulary": []
+    },
+    {
+      "kind": "numeric",
+      "name": "downgrades_90d",
+      "vocabulary": []
+    },
+    {
+      "kind": "numeric",
+      "name": "support_tickets_90d",
+      "vocabulary": []
+    },
+    {
+      "kind": "numeric",
+      "name": "high_priority_tickets_90d",
+      "vocabulary": []
+    },
+    {
+      "kind": "numeric",
+      "name": "logins_30d",
+      "vocabulary": []
+    },
+    {
+      "kind": "numeric",
+      "name": "last_login_days",
+      "vocabulary": []
+    },
+    {
+      "kind": "numeric",
+      "name": "usage_score",
+      "vocabulary": []
+    },
+    {
+      "kind": "numeric",
+      "name": "feature_usage_30d",
+      "vocabulary": []
+    },
+    {
+      "kind": "numeric",
+      "name": "days_since_last_activity",
+      "vocabulary": []
+    }
+  ],
+  "holdout_comparison": {
+    "prior": {
+      "accuracy": 0.07916666666666666,
+      "f1": 0.14671814671814673,
+      "precision": 0.07916666666666666,
+      "recall": 1.0
+    },
+    "rf": {
+      "accuracy": 0.875,
+      "f1": 0.4999999999999999,
+      "precision": 0.36585365853658536,
+      "recall": 0.7894736842105263
+    },
+    "rule_v1": {
+      "accuracy": 0.17916666666666667,
+      "f1": 0.13973799126637557,
+      "precision": 0.0761904761904762,
+      "recall": 0.8421052631578947
+    }
+  },
+  "holdout_metrics": {
+    "accuracy": 0.875,
+    "bootstrap_resamples": 2000,
+    "brier": 0.05838530775,
+    "ci95": {
+      "accuracy": {
+        "high": 0.9166666666666666,
+        "low": 0.8333333333333334
+      },
+      "f1": {
+        "high": 0.6521960958296361,
+        "low": 0.33333333333333337
+      },
+      "pr_auc": {
+        "high": 0.5772674022583844,
+        "low": 0.22693510382306933
+      },
+      "precision": {
+        "high": 0.51925,
+        "low": 0.225
+      },
+      "recall": {
+        "high": 0.9500595238095234,
+        "low": 0.6
+      },
+      "roc_auc": {
+        "high": 0.9456607755209707,
+        "low": 0.8603013963124556
+      }
+    },
+    "f1": 0.4999999999999999,
+    "pr_auc": 0.3789537428651829,
+    "precision": 0.36585365853658536,
+    "prevalence": 0.07916666666666666,
+    "recall": 0.7894736842105263,
+    "roc_auc": 0.9056918313884258
+  },
+  "holdout_ranking_comparison": {
+    "prior": {
+      "pr_auc": 0.07916666666666666,
+      "roc_auc": 0.5
+    },
+    "rf": {
+      "pr_auc": 0.3789537428651829,
+      "roc_auc": 0.9056918313884258
+    },
+    "rule_v1": {
+      "pr_auc": 0.07640977443609023,
+      "roc_auc": 0.4804715408430579
+    }
+  },
+  "libraries": {
+    "joblib": "1.6.0",
+    "numpy": "2.4.6",
+    "python": "3.12.10",
+    "scikit_learn": "1.9.1",
+    "scipy": "1.17.1"
+  },
+  "model_type": "RandomForestClassifier",
+  "model_version": "churn-rf-ds-6f4f387c9517-v1",
+  "preprocessing": "ColumnTransformer: numeric features -> SimpleImputer(median, add_indicator) -> StandardScaler; categorical vocabulary indices -> OneHotEncoder(fixed categories, handle_unknown=ignore). Fitted on training data only.",
+  "schema_id": "datamind-churn-model-metadata/1",
+  "statement": "Trained and evaluated on deterministic synthetic data (D8). The metrics do not estimate real-world performance; probabilities are not calibrated; the risk bands are operational categories.",
+  "synthetic_data": true,
+  "trained_at": "2026-12-24T19:23:53+00:00",
+  "training": {
+    "cv_folds": 5,
+    "eligible": 1198,
+    "positives": 94,
+    "seed": 20261223,
+    "selection_metric": "average_precision",
+    "selection_rule": "highest mean cross-validated PR-AUC among lr, lr_balanced, rf, rf_balanced; a candidate within 0.005 of the best that comes earlier in that order (simpler model, unweighted before weighted) wins.",
+    "split": "stratified train_test_split, test_size=0.2, random_state=20261223, by customer",
+    "test_negatives": 221,
+    "test_positives": 19,
+    "test_size": 240,
+    "threshold_rule": "the 4-decimal probability that maximises F1 on the out-of-fold predictions of the training split; ties go to the higher precision, then the higher threshold.",
+    "train_negatives": 883,
+    "train_positives": 75,
+    "train_size": 958
+  }
+}

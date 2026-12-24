@@ -36,11 +36,12 @@ Working rules:
   - EDA section 3 (single-feature ROC-AUC at `T`, from the shared builder): strongest `days_to_renewal` 0.206 (cancellations happen only at renewal points), `contract_months` 0.354, `seats` 0.379, `history_days` 0.659; behavioural features 0.46 to 0.56.
   - _Requirements: 3, 6, 7_
 
-- [ ] 4. P5-03 to P5-07 Training, evaluation, importance, artifact
-  - [ ] 4.1 `ml/train.py`: split, CV of every candidate, selection, threshold and bands, final fit, holdout, bootstrap, permutation importance.
-  - [ ] 4.2 `ml/report.py`: `docs/ml/evaluation.md`, `docs/ml/feature_importance.md`, SVG figures.
-  - [ ] 4.3 `app/ml/artifact.py` (Model_Metadata, Model_Loader), `app/ml/scoring.py`; artifact and metadata written; rerun reproduces the checksum.
-  - [ ] 4.4 Tests: loader refusals and success on a tiny artifact; scoring edges; training helpers on synthetic data.
+- [x] 4. P5-03 to P5-07 Training, evaluation, importance, artifact
+  - [x] 4.1 `ml/candidates.py` (P5-03, `568688d`), `ml/threshold.py` and `app/ml/scoring.py` (P5-04, `2f59aef`), orchestrated by `ml/train.py`: split, CV of every candidate, selection, threshold and bands, final fit, holdout, bootstrap, permutation importance.
+  - [x] 4.2 Reports: `ml/evaluate.py` (`docs/ml/evaluation.md`, SVG figures) and `ml/importance.py` (`docs/ml/feature_importance.md`). (Design named one `ml/report.py`; the renderers sit beside the code they report on.)
+  - [x] 4.3 `app/ml/artifact.py` (Model_Metadata, Model_Loader). Artifact `server/.artifacts/churn/churn-rf-ds-6f4f387c9517-v1/model.joblib` (430,666 bytes, SHA-256 `5321837c...5b783a`), metadata `server/models/churn/churn-rf-ds-6f4f387c9517-v1.json`. Two further runs into temporary directories reproduced the artifact SHA-256, both reports and the three figures byte for byte.
+  - [x] 4.4 Tests: loader refusals and success on a model trained per session on synthetic facts; scoring edges; orchestrator outputs and reproducibility.
+  - P5-05, P5-06 and P5-07 share one commit: the report renderers read the Model_Metadata model, so they cannot be committed before it.
   - _Requirements: 8, 9, 10_
 
 - [ ] 5. P5-08 Serving feature extraction at `A`

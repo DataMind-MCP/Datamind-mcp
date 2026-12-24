@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 158 | 306 | **51.6%** |
+| Complete project | 167 | 306 | **54.6%** |
 
-There are 88 tasks: 44 Completed, 0 In Progress, 1 Blocked, 43 Not Started. The completed points are:
+There are 88 tasks: 47 Completed, 0 In Progress, 1 Blocked, 40 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -40,6 +40,7 @@ There are 88 tasks: 44 Completed, 0 In Progress, 1 Blocked, 43 Not Started. The 
 - 5 for P5-02 (shared Feature_Builder and preprocessing; local, W-08).
 - 5 for P5-03 (baseline, Logistic Regression, Random Forest; local, W-08).
 - 3 for P5-04 (class-imbalance experiments and threshold selection; local, W-08).
+- 9 for P5-05, P5-06 and P5-07 (evaluation report, feature importance, versioned artifact and metadata; local, W-08).
 
 ### Current blockers
 
@@ -119,6 +120,22 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: P5-05 evaluation report, P5-06 feature importance, P5-07 artifact and metadata (spec task 4)
+
+- Branch/ref: `feat/phase5-ml`, local only (W-08). One commit for the three tasks: the report renderers (`ml/evaluate.py`, `ml/importance.py`) read the Model_Metadata model of `app/ml/artifact.py`, so they cannot be committed before it.
+- Tasks and status: P5-05 Completed (3), P5-06 Completed (3), P5-07 Completed (3).
+- Command: `python -m ml.train --profile dev` (read-only logins; no database write), about 25 s. Output `model_version churn-rf-ds-6f4f387c9517-v1`, `artifact_sha256 5321837c8e435c47391bdde89419bb68370f662ab2587d9dd806eedc9d5b783a`.
+- P5-05 (`docs/ml/evaluation.md`, `docs/ml/figures/roc.svg`, `pr.svg`, `reliability.svg`). Holdout (240 customers, 19 positive), used once, at `t` = 0.1808, with 95% percentile bootstrap intervals (2,000 resamples):
+  - accuracy 0.875 (0.833 to 0.917), precision 0.366 (0.225 to 0.519), recall 0.789 (0.600 to 0.950), F1 0.500 (0.333 to 0.652), ROC-AUC 0.906 (0.860 to 0.946), PR-AUC 0.379 (0.227 to 0.577); Brier 0.0584; prevalence 0.079.
+  - Confusion matrix: TN 195, FP 26, FN 4, TP 15.
+  - Same holdout: prior PR-AUC 0.079 / ROC-AUC 0.500; Rule_V1 at `T` PR-AUC 0.076 / ROC-AUC 0.480.
+- P5-06 (`docs/ml/feature_importance.md`): permutation importance (average precision) on the 5 CV validation folds, 10 repeats. Top: `days_to_renewal` 0.2616 ± 0.1317, `history_days` 0.0334, `purchase_count` 0.0308, `last_login_days` 0.0263, `seats` 0.0236. The generator cancels only at renewal points, so renewal timing dominates; documented as a dataset property.
+- P5-07: full fitted `Pipeline` at `server/.artifacts/churn/churn-rf-ds-6f4f387c9517-v1/model.joblib` (git-ignored, 430,666 bytes); committed metadata `server/models/churn/churn-rf-ds-6f4f387c9517-v1.json` (all OD-P5-8 fields: versions, dataset version and checksum, seed, dates, sizes and class counts, features, preprocessing, model type and parameters, Python 3.12.10, NumPy 2.4.6, SciPy 1.17.1, scikit-learn 1.9.1, joblib 1.6.0, CV and holdout metrics, confusion matrix, threshold and bands, importance reference, artifact name and SHA-256, `synthetic_data: true`).
+- Model_Loader (`app/ml/artifact.py`): loads only the named version; checks the strict metadata, version and file name, path inside the artifact directory, SHA-256 before opening, Feature_Schema and feature list, exact scikit-learn, NumPy, SciPy and joblib versions, then `Pipeline`, `predict_proba`, `classes_ == [0, 1]` and 22 inputs. Fixed reason words; no fallback. The real artifact loads (`Pipeline`, 22 inputs, bands 0.1808 / 0.0904).
+- Reproducibility: two more runs into temporary directories gave the same artifact SHA-256, the same two reports and the same three SVG files, byte for byte.
+- Tests: `tests/test_ml_evaluate.py`, `tests/test_ml_training.py` (orchestrator on 260 synthetic customers, once per session; outputs, metadata round trip, reproducibility), `tests/test_ml_artifact.py` (success and every refusal; a tampered artifact is never opened).
+- Quality_Gate: black 173 files unchanged; flake8 0; mypy 0 (173 files); pytest `995 passed, 287 skipped`.
 
 ### 2026-12-24: P5-04 class-imbalance experiments and threshold selection (spec task 4.1)
 
