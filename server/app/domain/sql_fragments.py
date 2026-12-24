@@ -24,6 +24,15 @@ ACTIVE_ON_DATE_SQL: Final = (
 
 # Exclusive effective end of a subscription row, for the overlap check.
 EFF_END_SQL: Final = "COALESCE(LEAST(s.end_date + 1, s.cancelled_at), 'infinity'::date)"
+_EFF_END_ALIASES: Final = frozenset({"s", "a", "b"})
+
+
+def eff_end_sql(alias: str) -> str:
+    """``EFF_END_SQL`` for another fixed alias (``a``/``b`` of the self-join)."""
+    if alias not in _EFF_END_ALIASES:
+        raise ValueError("unknown alias")
+    return EFF_END_SQL.replace("s.", f"{alias}.")
+
 
 # Canonical order by the numeric part of an id (ids widen beyond their minimum
 # digits, so text order is not numeric order). The id formats are enforced by

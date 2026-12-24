@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 95 | 306 | **31.0%** |
+| Complete project | 98 | 306 | **32.0%** |
 
-There are 88 tasks: 27 Completed, 0 In Progress, 0 Blocked, 61 Not Started. The completed points are:
+There are 88 tasks: 28 Completed, 0 In Progress, 0 Blocked, 60 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -28,6 +28,7 @@ There are 88 tasks: 27 Completed, 0 In Progress, 0 Blocked, 61 Not Started. The 
 - 1 for P3-04 (PostgreSQL roles and table privileges).
 - 5 for P3-05 (deterministic synthetic generator and PostgreSQL loader).
 - 5 for P3-06 (MongoDB validator, indexes, users and event loader).
+- 3 for P3-07 (materialised metrics, reset command and consistency check).
 - 3 for P3-02 (data dictionary and dataset specification).
 - 3 for P2-02 (Project Owner approval of D1 to D10 and contract freeze recorded on 2026-12-23).
 
@@ -109,6 +110,18 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: P3-07 materialised metrics, Reset_Command, Consistency_Checker and verify_dataset (spec task 10)
+
+- Branch/ref: `feat/phase3-data`, local only (W-08). P3-06 work commit: `b3f35c7`.
+- Files added: `server/scripts/materialize_metrics.py`, `check_consistency.py`, `verify_dataset.py`, `reset_dataset.py`; `docs/data/reset-runbook.md`; tests `test_consistency_logic.py`, `test_reset_order.py`, `tests/integration/test_it_reset.py`. Changed: `app/domain/sql_fragments.py` (`eff_end_sql(alias)` for the overlap self-join, fixed aliases only), `app/domain/dataset_files.py` (`swap_into`, used by the generator and by reset step 8), `tests/integration/conftest.py` (`migrated` also empties the business tables of the test target).
+- Evidence:
+  - Reset on the Test_Targets: `python -m scripts.reset_dataset --profile test --confirm-business-db datamind_business_test --confirm-activity-db datamind_activity_test --seed 20261223 --as-of 2026-12-23 --customers 200 --dataset-dir <temp>`: exit 0 in 9 s; `rows customers: 200`, `rows subscriptions: 695`, `rows transactions: 1468`, `rows customer_metrics: 200`, `rows churn_predictions: 0`, `rows dataset_metadata: 1`, `events activity_events: 36966`, `dataset_checksum: b88f2c5d86b8c2bbbc2cfbd039ab8f6881ec5da14a74189c05bff8eaf7c248f9`. Then `check_consistency --profile test`: exit 0, all seven checks 0 (`orphan-event`, `transaction-to-event`, `event-to-transaction`, `support-ticket`, `metrics-row`, `subscription-status`, `subscription-overlap`); `verify_dataset --profile test`: exit 0, five `PASS` lines (export checksum equals `dataset_metadata`, each of the four files equals the regenerated file).
+  - Destructive tests (`pytest tests/integration`): exit 0, `216 passed`. The reset tests cover: reset, checker and verify as above; a second materialiser run prints `customer_metrics rows written: 200` and `customer status changes: 0` and leaves every metric value, metric `id` and status unchanged; a reset on a populated store replaces it (one `dataset_metadata` row, a later `generated_at`, the same output bytes); a corrupted staged file (`step 2 (validate) failed: sha256 mismatch: transactions.csv`) and a hook exception (`step 1 (generate) failed (RuntimeError)`) each exit 1 and leave the table counts, event count, metadata row, metrics, statuses and output directory digests unchanged, with no staging directory left; a confirmation mismatch is refused (`refused database datamind_business_test (confirmation differs)`) and a wrong MongoDB password exits 2 (`activity database: authentication`) with nothing changed and no marker printed; a materialiser run with a wrong reader password exits 2 and changes nothing; removing one in-window `support_ticket` event makes the checker exit 1 with `support-ticket 1` and that customer id, and `verify_dataset` exit 1 with `FAIL export checksum equals dataset_metadata`.
+  - Unit tests without a database: the reset call-order log shows the five guard calls (three pre-flight, two repeated) before the first destructive call, then `TRUNCATE`, `delete_many`, load PostgreSQL, load MongoDB, materialise, checks, swap; a corrupted staged file, a hook exception and a generator `OSError` make zero destructive calls; failures in steps 4, 5 and 6 print the observed states (`empty/empty`, `loaded/empty`, `loaded/loaded`) and the recovery line; only the test targets' hosts and databases are requested; a parameter error exits 2 before any connection. Checker logic: orphan set, exact `Decimal` amount and millisecond comparison, duplicate and missing purchase events, support counts, ascending numeric order and the 20-id cap. Materialiser model check: the streamed accumulation of a 50-customer dataset equals the generator's reference values for two seeds.
+  - Quality_Gate (`server/`): `black --check --diff .` exit 0 (100 files); `flake8 .` exit 0; `mypy` exit 0 (100 source files); `pytest` exit 0 (`552 passed, 221 skipped`).
+- Deferred (not run, needs the Project Owner): task 10.7, loading the development stores through the Reset_Command with `--seed 20261223 --as-of 2026-12-23 --customers 2000`. The instruction for this cycle allows destructive operations only on the `_test` targets unless a development reset is separately authorised. `datamind_business` and `datamind_activity` hold the schema, privileges, validator and indexes and no rows. The development realised figures in `docs/data/dataset.md` therefore come from the generator run (P3-05), not from a loaded store.
+- Progress after entry: complete project 32.0% (98/306 points).
 
 ### 2026-12-24: P3-06 MongoDB validator, indexes, users and Event_Loader (spec task 9)
 

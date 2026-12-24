@@ -160,7 +160,9 @@ def ensure_migrated(targets: Targets) -> None:
 
 @pytest.fixture(scope="module")
 def migrated(targets: Targets) -> Targets:
+    """Canonical schema and empty business tables (guarded owner TRUNCATE)."""
     ensure_migrated(targets)
+    truncate_business(targets)
     return targets
 
 

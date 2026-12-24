@@ -72,11 +72,11 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | P3-04 | PostgreSQL roles: owner, loader, scoring, analytics read-only (D9) | 1 | Data | P3-03 | Completed (local, W-08: 0002_table_privileges.sql applied to datamind_business and datamind_business_test, second run up to date; privilege matrix 56/56 on dev by catalog and in real sessions on test; 128 destructive tests pass; verify 30/30; /health/ready 200) |
 | P3-05 | Deterministic synthetic generator and PostgreSQL loader (D8) | 5 | Data | P3-02, P3-03, P3-04 | Completed (local, W-08: seeded stdlib-only generator, canonical files and checksum, PG_Loader; byte-identical on Python 3.12.10 and 3.14.10, 3.11 not verified; 2,000-customer run ds-6f4f387c9517; 133 destructive and 515 unit tests pass) |
 | P3-06 | MongoDB validator, indexes, users and event loader (D6, D9) | 5 | Data | P3-01, P3-05 | Completed (local, W-08: validator with (*UTF) key rule, four indexes, mongo_setup as dbAdmin, Event_Loader as the custom activityEventWriter role; applied to datamind_activity and datamind_activity_test; 210 destructive tests pass; verify 31/31) |
-| P3-07 | Materialised `customer_metrics`, reset command and cross-database consistency check | 3 | Data | P3-05, P3-06 | Not Started (P3-05, P3-06 Completed) |
+| P3-07 | Materialised `customer_metrics`, reset command and cross-database consistency check | 3 | Data | P3-05, P3-06 | Completed (local, W-08: materialiser, Reset_Command, seven-check Consistency_Checker and verify_dataset; reset on both test targets exit 0, all checks 0, verify PASS; 216 destructive tests pass; development-store load deferred pending Project Owner authorisation) |
 | P3-08 | Connection lifecycle, timeouts and dependency health | 3 | Data | P2-04, P3-01 | Completed (local, W-08: pool and client open once and close on shutdown; timeouts from settings; /health/ready 503 on outage without URL leaks and 200 on recovery; 170 pytest + 2 opt-in DB tests) |
 | P3-09 | Parameterised customer and metrics repository | 5 | Data | P3-03, P3-04, P3-08 | Not Started (P3-03, P3-04, P3-08 Completed) |
 | P3-10 | Validated MongoDB activity repository | 3 | Data | P3-06, P3-08 | Not Started (P3-06, P3-08 Completed) |
-| P3-11 | PostgreSQL migration and repository integration tests | 3 | Data | P3-07, P3-09 | Not Started (waits for P3-07, P3-09) |
+| P3-11 | PostgreSQL migration and repository integration tests | 3 | Data | P3-07, P3-09 | Not Started (P3-07 Completed; waits for P3-09) |
 | P3-12 | MongoDB and cross-database integration tests | 3 | Data | P3-07, P3-10 | Not Started (waits for P3-07, P3-10) |
 
 ### Phase 4: MCP tools, resources and live Host integration (9 tasks, 35 points)
@@ -166,15 +166,15 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 |---|---:|---:|---:|---:|
 | 1 Existing Host baseline | 11 | 43 | 43 | 100.0% |
 | 2 Contract, branch, transport and auth | 9 | 27 | 27 | 100.0% |
-| 3 Business data | 12 | 42 | 25 | 59.5% |
+| 3 Business data | 12 | 42 | 28 | 66.7% |
 | 4 MCP tools and integration | 9 | 35 | 0 | 0.0% |
 | 5 Churn ML | 10 | 36 | 0 | 0.0% |
 | 6 Host APIs and eight screens | 18 | 68 | 0 | 0.0% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **95** | **31.0%** |
+| **Complete project** | **88** | **306** | **98** | **32.0%** |
 
-Status counts: 27 Completed, 0 In Progress, 0 Blocked, 61 Not Started.
+Status counts: 28 Completed, 0 In Progress, 0 Blocked, 60 Not Started.
 
 ---
 ## 5. Acceptance checks

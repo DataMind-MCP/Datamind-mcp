@@ -402,50 +402,51 @@ Working rules that apply to every task:
     - Stage by name. Message `P3-06: ...`. Follow-up commit with the SHA. No push.
     - _Requirements: 19.1, 19.2, 19.4_
 
-- [ ] 10. P3-07 Metrics materialisation, reset, consistency check and verify
-  - [ ] 10.1 Objective, scope, files and dependencies
+- [x] 10. P3-07 Metrics materialisation, reset, consistency check and verify
+  - [x] 10.1 Objective, scope, files and dependencies
     - Objective: compute `customer_metrics` and `customers.status` from both stores, give the Project Owner one explicit, privileged, generate-validate-then-destroy reset command, a consistency checker, and a non-destructive `verify_dataset`.
     - Depends on: P3-05 and P3-06 (both Completed). Set P3-07 to In Progress when work starts.
     - Files expected to change: `server/scripts/materialize_metrics.py`, `reset_dataset.py`, `check_consistency.py`, `verify_dataset.py`; `docs/data/reset-runbook.md`; tests listed below; `docs/data/dataset.md` (dev realised figures); `TASK_BREAKDOWN.md`, `PROGRESS_LOG.md`.
     - Acceptance: Requirements 11, 12 and 13 pass.
     - _Requirements: 11.1, 12.3, 13.1, 3.7_
-  - [ ] 10.2 `materialize_metrics.py` (Metrics_Materializer)
+  - [x] 10.2 `materialize_metrics.py` (Metrics_Materializer)
     - Roles: Loader_Role for PostgreSQL, Activity_Reader_User for MongoDB. Reads the As_Of_Date from `dataset_metadata`; no dataset (no metadata row or no customer) exits non-zero with "no dataset is loaded" and writes nothing. Streams events from MongoDB sorted by the index. Computes `purchase_count`, `total_spending` (exact `Decimal`), `support_requests` (90-day window), `last_login_date`, `last_activity_date`, `login_frequency` (count in the 30-day window times 7 divided by 30, exact integer arithmetic, rounded once with ROUND_HALF_EVEN), `usage_score`, `rule_churn_risk` (Rule_V1), and `customers.status` through `status_rules.py` only. Writes one row per customer with `INSERT ... ON CONFLICT (customer_id) DO UPDATE` in one transaction. Passes quantised `Decimal` values as bound parameters; no SQL rounding. Prints rows written and status changes. Failure in either store rolls back and names the store. `--statement-timeout-ms` and `DATAMIND_MAINTENANCE_STATEMENT_TIMEOUT_MS` accepted (1,000 to 600,000; invalid value exits before connecting).
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.9, 11.10, 11.11_
-  - [ ] 10.3 `check_consistency.py` (Consistency_Checker) and `verify_dataset.py`
+  - [x] 10.3 `check_consistency.py` (Consistency_Checker) and `verify_dataset.py`
     - Roles: Analytics_Role and Activity_Reader_User only, read-only session, session timeout via `SET`. Named checks: orphan events; transaction-to-event; event-to-transaction (`transaction_id`, amount to the cent, timestamp); support tickets (90-day window up to the As_Of_Date from `dataset_metadata`); metrics rows (zero or more than one per customer); subscription status plus `churned_at` rule; subscription overlap (using the Shared_SQL_Predicate). Exit 0 with each name and count 0; exit 1 and up to 20 customer ids per failing check, in numeric order; exit 2 for connection failure, timeout, bad timeout setting (before connecting), or no `dataset_metadata` row (without running checks). No password, URL or secret in output. Pure comparison functions are separated for unit tests.
     - `verify_dataset.py`: non-destructive. Exports both stores, compares them with the `dataset_metadata` checksum and with a regenerated dataset, removes its temporary directory (under `server/data/`) in `finally`.
     - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.9, 13.10, 13.11, 13.12, 8.7, 10.4_
-  - [ ] 10.4 `reset_dataset.py` (Reset_Command) and `docs/data/reset-runbook.md`
+  - [x] 10.4 `reset_dataset.py` (Reset_Command) and `docs/data/reset-runbook.md`
     - Required arguments: `--seed`, `--as-of`, `--confirm-business-db`, `--confirm-activity-db` (customers optional). Parameter errors exit before step 1.
     - Read-only cheap refusals first (confirmation equals `current_database()` and the Mongo database name; allowlist `datamind_business`, `datamind_activity` or a Test_Target; refuse `datamind_host` and any database with a `users` or `_prisma_migrations` table). The same checks repeat on the destructive connection before the truncation.
     - Eight steps in order: (1) generate into a staging directory next to the output directory; (2) validate (re-hash each file against the manifest, recompute the checksum, check manifest against parameters, row and event counts, id formats); (3) after steps 1 and 2 and the repeated guards, one `TRUNCATE` listing the six tables as the Owner_Role in one transaction (leaves `migration_history`), then delete all documents as the Activity_Loader_User; (4) PG_Loader; (5) Event_Loader; (6) Metrics_Materializer; (7) Consistency_Checker; (8) atomic directory swap. Never drops the collection, an index or the validator. Passes no override flag to either loader. Writes nothing to `datamind_host` and opens no other connection.
     - A failure at step 1 or 2 removes the staging directory, names the step and file, exits non-zero, and leaves both stores and the output directory unchanged. A failure from step 3 on prints `business store: unchanged | empty | loaded | materialised` and `activity store: unchanged | empty | loaded`, states that a re-run with the same parameters replaces everything, exits non-zero. A test-only hook (keyword argument of the command function, not a flag or variable) runs after step 1 and before step 2.
     - `reset-runbook.md`: confirmation arguments, allowlist and refusal rules, the eight steps and the order, credentials per step, the advisory lock key, the profile switch, the command list for `python -m scripts.*`, the statement that no ordinary loader can empty a store, the statement that the two stores cannot form one atomic transaction and each PostgreSQL step is its own transaction, the failure states and recovery (re-run with the same parameters, then `verify_dataset`).
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7, 12.8, 12.9, 12.10, 12.11, 12.12, 12.13, 12.14, 12.15, 12.16, 5.19_
-  - [ ] 10.5 Unit tests (no database)
+  - [x] 10.5 Unit tests (no database)
     - `test_reset_guards.py`: confirmation mismatch, allowlist, Host-table refusal with fakes, a connection that reports `datamind_business` under the `test` profile is refused, a connection recorder proves no other connection opens.
     - `test_reset_order.py`: with fakes and a call-order log, no destructive call happens before step 2 passes; a corrupted staged file, a generator `OSError` and a hook exception each give a non-zero exit and zero destructive calls; the guards repeat before the truncation; per-step state lines for failures at steps 3 to 7; loaders accept no override parameter.
     - `test_consistency_logic.py`: the comparison functions on small dictionaries, ascending numeric order and the 20-id cap. A materialiser unit test checks `login_frequency` and `usage_score` rounding and the independent reference calculation over a generated 50-customer dataset (model-based check of Requirement 11.8).
     - _Requirements: 11.4, 11.5, 11.6, 11.8, 12.1, 12.2, 12.3, 12.6, 12.13, 12.15, 12.16, 13.9, 20.1_
-  - [ ] 10.6 Integration tests on the Test_Targets (200 customers, destructive harness only)
+  - [x] 10.6 Integration tests on the Test_Targets (200 customers, destructive harness only)
     - `test_it_loaders.py` additions: after the PG and Mongo loads, the materialiser reports 0 status changes, a second run leaves every `customer_metrics` value and every `customers.status` unchanged, export after materialisation reproduces the business part of the checksum, a store failure rolls back.
     - A reset run on both Test_Targets with `--seed 20261223 --as-of 2026-12-23 --customers 200` exits 0, `check_consistency` exits 0 with every count 0, `verify_dataset` passes. Reset on a populated store replaces it (one `dataset_metadata` row). The full reset suite (`test_it_reset.py`) is completed in task 15.
     - _Requirements: 11.1, 11.7, 11.8, 12.3, 12.9, 12.10, 13.8, 17.11_
   - [ ] 10.7 Load the development stores through the reset (explicit confirmation required)
+    - **Deferred (2026-12-24):** not run. The Phase 3 completion instruction allows destructive operations only on the `_test` targets unless the Project Owner separately authorises a development reset. The development stores hold the schema, privileges, validator and indexes and no rows. The same command ran on both Test_Targets (200 customers) with exit 0, all seven checks 0 and `verify_dataset` PASS.
     - **Ask the Project Owner** to confirm before running: "I will run the Reset_Command against `datamind_business` and `datamind_activity` (development stores, currently empty) with `--seed 20261223 --as-of 2026-12-23 --customers 2000` and both confirmation arguments. Proceed?" Record the answer.
     - Run it, then `check_consistency`, `verify_dataset`, `status.ps1 -Verify` and `GET /health/ready`. Copy the real counts, event counts, checksum and durations from the output into `docs/data/dataset.md` "Realised figures" with the exact commands. Confirm `datamind_host` holds the same tables and row counts as before (read-only check).
     - _Requirements: 12.7, 12.9, 12.12, 20.6, 20.7_
-  - [ ] 10.8 Security checks
+  - [x] 10.8 Security checks
     - The Owner_Role truncates only inside the reset and only after the guards. Loader has no `DELETE` or `TRUNCATE`. Checker and `verify_dataset` use read-only roles. No secret in any output (marker test across all new commands, success and failure). The staged and output directories hold synthetic data only and are git-ignored.
     - _Requirements: 6.9, 12.12, 13.12, 18.4, 18.5_
-  - [ ] 10.9 Quality_Gate and acceptance
+  - [x] 10.9 Quality_Gate and acceptance
     - Four commands from `server/`, then the destructive tests. Record exit statuses and real counts. Acceptance check of `TASK_BREAKDOWN.md` section 5 for P3-07.
     - _Requirements: 20.1, 20.2, 20.3, 20.4_
-  - [ ] 10.10 Documentation and progress updates
+  - [x] 10.10 Documentation and progress updates
     - `TASK_BREAKDOWN.md`: P3-07 Completed with evidence; counts and progress recalculated; P3-09 to P3-12 statuses re-derived by dependencies. `PROGRESS_LOG.md`: commands, results, the dev-store load figures, SHA.
     - _Requirements: 3.8, 3.11, 20.5, 20.6, 20.8_
-  - [ ] 10.11 Commit locally on feat/phase3-data (no push, W-08)
+  - [x] 10.11 Commit locally on feat/phase3-data (no push, W-08)
     - Stage by name (no dataset file, no env file). Message `P3-07: ...`. Follow-up commit with the SHA. No push.
     - _Requirements: 19.1, 19.2, 19.4, 18.7_
 

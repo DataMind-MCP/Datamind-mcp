@@ -233,23 +233,42 @@ def write_atomically(
     except BaseException:
         shutil.rmtree(tmp, ignore_errors=True)
         raise
+    swap_into(tmp, output, hooks=hooks, command=command)
+
+
+def swap_into(
+    source: Path,
+    output: Path,
+    *,
+    hooks: WriteHooks | None = None,
+    command: str = "generator",
+    keep_source_on_failure: bool = False,
+) -> None:
+    """Replace ``output`` by the directory ``source`` with the two-step swap."""
+    hooks = hooks or WriteHooks()
+    output = output.resolve()
+    old = output.with_name(f"{output.name}.old-{os.getpid()}")
+    if old.exists():
+        shutil.rmtree(old)
     try:
         if hooks.before_replace:
-            hooks.before_replace(tmp)
+            hooks.before_replace(source)
         if output.exists():
             _retry(lambda: os.replace(output, old))
-        _retry(lambda: os.replace(tmp, output))
+        _retry(lambda: os.replace(source, output))
     except OSError:
         if not output.exists() and old.exists():
             os.replace(old, output)
-        shutil.rmtree(tmp, ignore_errors=True)
+        if not keep_source_on_failure:
+            shutil.rmtree(source, ignore_errors=True)
         raise DatasetFileError(
             f"{command}: could not replace the output directory"
         ) from None
     except BaseException:
         if not output.exists() and old.exists():
             os.replace(old, output)
-        shutil.rmtree(tmp, ignore_errors=True)
+        if not keep_source_on_failure:
+            shutil.rmtree(source, ignore_errors=True)
         raise
     if old.exists():
         shutil.rmtree(old, ignore_errors=True)
