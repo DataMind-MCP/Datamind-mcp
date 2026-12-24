@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 155 | 306 | **50.7%** |
+| Complete project | 158 | 306 | **51.6%** |
 
-There are 88 tasks: 43 Completed, 0 In Progress, 1 Blocked, 44 Not Started. The completed points are:
+There are 88 tasks: 44 Completed, 0 In Progress, 1 Blocked, 43 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -39,6 +39,7 @@ There are 88 tasks: 43 Completed, 0 In Progress, 1 Blocked, 44 Not Started. The 
 - 3 for P5-01 (snapshot, label, EDA and leakage report; local, W-08).
 - 5 for P5-02 (shared Feature_Builder and preprocessing; local, W-08).
 - 5 for P5-03 (baseline, Logistic Regression, Random Forest; local, W-08).
+- 3 for P5-04 (class-imbalance experiments and threshold selection; local, W-08).
 
 ### Current blockers
 
@@ -118,6 +119,15 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: P5-04 class-imbalance experiments and threshold selection (spec task 4.1)
+
+- Branch/ref: `feat/phase5-ml`, local only (W-08).
+- Task and status: P5-04 Completed (3 points).
+- Code: `server/ml/threshold.py` (threshold that maximises F1 on the out-of-fold probabilities, rounded as in serving; ties to the higher precision, then the higher threshold) and `server/app/ml/scoring.py` (one rounding rule, 4 decimals half to even; bands low `p < t/2`, medium `t/2 <= p < t`, high `p >= t`; `will_churn = p >= t`), shared by training, `predict_churn` and the Batch_Scorer.
+- Class imbalance: each family run with and without class weighting (`balanced`, `balanced_subsample`); no resampling library (OD-P5-4). Out-of-fold F1 at each candidate's own threshold: `lr` 0.397, `lr_balanced` 0.414, `rf` 0.441, `rf_balanced` 0.448; `prior` 0.145, `rule_v1` 0.143. Weighting changed the threshold scale (`lr` 0.3459, `lr_balanced` 0.8584) more than the ranking quality.
+- Result for the selected `rf`: `t` = 0.1808, `medium_from` = 0.0904 (stored in the Model_Metadata; inference reads them from there). Out-of-fold precision 0.349, recall 0.600.
+- Tests: `tests/test_ml_threshold.py`, `tests/test_ml_scoring.py` (rounding, edges at exactly `t/2` and `t`, refused band values, round-then-band).
 
 ### 2026-12-24: P5-03 baseline, Logistic Regression and Random Forest (spec task 4.1)
 

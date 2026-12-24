@@ -100,7 +100,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | P5-01 | Snapshot, label, EDA and leakage report (D8) | 3 | ML | P3-07 | Completed (local, W-08: Facts_Reader filters every source at the cut-off; snapshot/eligibility/label code; EDA and leakage report from the dev stores: 1,198 eligible, 94 positive; candidate allowlist docs/ml/features.md) |
 | P5-02 | Shared preprocessing and feature builder (training and serving) | 5 | ML | P5-01 | Completed (local, W-08: Feature_Schema fs-1, 22 features, one build_row for training at T and serving at A; preprocessing inside the sklearn Pipeline; docs/ml/features.md equals the code; runtime works with pandas/matplotlib blocked) |
 | P5-03 | Baseline, Logistic Regression, Random Forest, optional XGBoost | 5 | ML | P5-02 | Completed (local, W-08: prior, Rule_V1 at T, LR and RF with and without class weights; stratified 5-fold CV on the training split; selection by mean CV PR-AUC: rf 0.415; XGBoost deferred, OD-P5-4) |
-| P5-04 | Class-imbalance experiments and threshold selection | 3 | ML | P5-03 | Not Started |
+| P5-04 | Class-imbalance experiments and threshold selection | 3 | ML | P5-03 | Completed (local, W-08: class weighting compared per family; threshold maximises out-of-fold F1 with serving rounding: t 0.1808; bands low < t/2 <= medium < t <= high, stored in metadata; shared scoring rules) |
 | P5-05 | Evaluation report: metrics, confusion matrix, ROC and PR curves | 3 | ML | P5-04 | Not Started |
 | P5-06 | Feature importance analysis | 3 | ML | P5-03 | Not Started |
 | P5-07 | Versioned model artifact and metadata JSON | 3 | ML | P5-05, P5-06 | Not Started |
@@ -168,13 +168,13 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | 2 Contract, branch, transport and auth | 9 | 27 | 27 | 100.0% |
 | 3 Business data | 12 | 42 | 42 | 100.0% |
 | 4 MCP tools and integration | 9 | 35 | 30 | 85.7% |
-| 5 Churn ML | 10 | 36 | 13 | 36.1% |
+| 5 Churn ML | 10 | 36 | 16 | 44.4% |
 | 6 Host APIs and eight screens | 18 | 68 | 0 | 0.0% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **155** | **50.7%** |
+| **Complete project** | **88** | **306** | **158** | **51.6%** |
 
-Status counts: 43 Completed, 0 In Progress, 1 Blocked, 44 Not Started.
+Status counts: 44 Completed, 0 In Progress, 1 Blocked, 43 Not Started.
 
 ---
 ## 5. Acceptance checks
