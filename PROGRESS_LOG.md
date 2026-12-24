@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 145 | 306 | **47.4%** |
+| Complete project | 150 | 306 | **49.0%** |
 
-There are 88 tasks: 41 Completed, 0 In Progress, 1 Blocked, 46 Not Started. The completed points are:
+There are 88 tasks: 42 Completed, 0 In Progress, 1 Blocked, 45 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -37,6 +37,7 @@ There are 88 tasks: 41 Completed, 0 In Progress, 1 Blocked, 46 Not Started. The 
 - 3 for P2-02 (Project Owner approval of D1 to D10 and contract freeze recorded on 2026-12-23).
 - 30 for P4-01 to P4-07 and P4-09 (Phase 4 MCP tools and resources; local, W-08).
 - 3 for P5-01 (snapshot, label, EDA and leakage report; local, W-08).
+- 5 for P5-02 (shared Feature_Builder and preprocessing; local, W-08).
 
 ### Current blockers
 
@@ -116,6 +117,19 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: P5-02 shared Feature_Builder and preprocessing (spec task 3)
+
+- Branch/ref: `feat/phase5-ml`, local only (W-08).
+- Task and status: P5-02 Completed (5 points).
+- Code:
+  - `server/app/ml/features.py`: Feature_Schema `fs-1` (22 features: 3 categorical, 19 numeric) and `build_row(facts)`, the one Feature_Builder for training at `T` and serving at `A`. Uses the Status_Rules functions; categorical values are vocabulary indices (`-1` unknown); `NaN` only for `failed_payment_share` (no transaction) and `days_since_last_activity` (no event). `matrix()` gives `float64`; no pandas.
+  - `server/app/ml/pipeline.py`: `ColumnTransformer` (numeric: median `SimpleImputer` with missing indicators, `StandardScaler`; categorical: `OneHotEncoder` with fixed categories, `handle_unknown="ignore"`) inside a `Pipeline`, so every fit (each CV fold, the final model) learns preprocessing from its own training rows.
+  - `ml/eda.py` section 3: per-feature summaries by label and single-feature ROC-AUC at `T` from the shared builder (pandas used here only).
+- Evidence: `python -m ml.eda --profile dev`: `days_to_renewal` ROC-AUC 0.206 (lower values go with churn; the generator cancels only at renewal points), `contract_months` 0.354, `seats` 0.379, `monthly_price` 0.407, `history_days` 0.659, `tenure_months` 0.658, `purchase_count` 0.655; behavioural features 0.46 to 0.56. No missing value at `T`.
+- Tests: `tests/test_ml_features.py` (docs table equals the code; every feature on hand-built facts; short history; missing values; unknown vocabulary; not scorable; determinism; pipeline width and imputation; runtime fits and predicts with `pandas`, `matplotlib` and `ml` blocked). Finding: scikit-learn 1.9.1 imports pandas by itself when it is installed; that optional import is not ours, and the runtime works without it.
+- Quality_Gate: black 159 files unchanged; flake8 0; mypy 0 (159 files); pytest `933 passed, 287 skipped`.
+- Next: P5-03 to P5-07 (training, evaluation, importance, artifact) and P5-08 (serving).
 
 ### 2026-12-24: P5-01 snapshot, label, EDA and leakage report (spec task 2)
 

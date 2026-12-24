@@ -29,10 +29,11 @@ Working rules:
   - [x] 2.3 Unit tests for eligibility, labels, the reader's SQL and MongoDB filter; import rules 9 and 10. `python -m ml.eda --profile dev`: eligible 1,198, positives 94 (7.85%), excluded 219 churned by `T`, 441 signed up after `T`, 142 in `(T - 30, T]`; post-`T` rows excluded: 972 subscriptions, 3,374 transactions (after the end of `T`; the readiness figure 3,409 also counted day `T`), 92,280 events.
   - _Requirements: 4, 5_
 
-- [ ] 3. P5-02 Shared Feature_Builder and preprocessing
-  - [ ] 3.1 `app/ml/features.py` (Feature_Schema `fs-1`, `build_row`, `matrix`), `app/ml/pipeline.py`.
-  - [ ] 3.2 `docs/ml/features.md` allowlist; test that it equals the code.
-  - [ ] 3.3 Unit tests: every feature, short history, missing values, encoding, determinism; no pandas or matplotlib in `app` (AST rule 9 and a subprocess check).
+- [x] 3. P5-02 Shared Feature_Builder and preprocessing
+  - [x] 3.1 `app/ml/features.py` (Feature_Schema `fs-1`, 22 features, `build_row`, `matrix`), `app/ml/pipeline.py`.
+  - [x] 3.2 `docs/ml/features.md` allowlist; test that it equals the code.
+  - [x] 3.3 Unit tests: every feature, short history, missing values, encoding, determinism; AST rule 9 and a subprocess check that imports, fits and predicts with `pandas`, `matplotlib` and `ml` blocked. Finding: scikit-learn 1.9.1 imports pandas by itself when pandas is installed (optional, not our import); the blocked-import check and the clean venv of Checkpoint C prove the runtime does not need it.
+  - EDA section 3 (single-feature ROC-AUC at `T`, from the shared builder): strongest `days_to_renewal` 0.206 (cancellations happen only at renewal points), `contract_months` 0.354, `seats` 0.379, `history_days` 0.659; behavioural features 0.46 to 0.56.
   - _Requirements: 3, 6, 7_
 
 - [ ] 4. P5-03 to P5-07 Training, evaluation, importance, artifact
