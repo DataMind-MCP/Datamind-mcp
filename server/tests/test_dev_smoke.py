@@ -170,6 +170,45 @@ def test_mcp_get_customer_metrics(mcp: McpTestClient) -> None:
     assert at_risk["summary"]["customers"] == data["summary"]["by_status"]["at_risk"]
 
 
+def test_mcp_search_activity_logs(mcp: McpTestClient) -> None:
+    first = mcp.call("get_customer_metrics", {"limit": 1})["structuredContent"]
+    user_id = first["customers"][0]["customer_id"]
+    full = mcp.call("search_activity_logs", {"user_id": user_id})["structuredContent"]
+    assert contract_errors(contract_result("search_activity_logs"), full) == []
+    total = sum(full["event_counts"].values())
+    assert total > 0 and full["returned"] == min(DEFAULT_ACTIVITY_LIMIT, total)
+    stamps = [e["timestamp"] for e in full["events"]]
+    assert stamps == sorted(stamps, reverse=True) and all(
+        s.endswith("Z") for s in stamps
+    )
+    assert "event_id" not in json.dumps(full)
+    empty_range = mcp.call(
+        "search_activity_logs", {"user_id": user_id, "timestamp_range": {}}
+    )["structuredContent"]
+    assert empty_range == full  # UI-2: {} is no range
+    later = mcp.call(
+        "search_activity_logs",
+        {"user_id": user_id, "timestamp_range": {"start": "2026-12-01T00:00:00Z"}},
+    )["structuredContent"]
+    earlier = mcp.call(
+        "search_activity_logs",
+        {"user_id": user_id, "timestamp_range": {"end": "2026-11-30T23:59:59.999Z"}},
+    )["structuredContent"]
+    assert (
+        sum(later["event_counts"].values()) + sum(earlier["event_counts"].values())
+        == total
+    )
+    unknown = mcp.call("search_activity_logs", {"user_id": "CUST-99999"})
+    assert unknown["structuredContent"] == {
+        "user_id": "CUST-99999",
+        "returned": 0,
+        "event_counts": {},
+        "events": [],
+    }
+    denied = mcp.call("search_activity_logs", {"user_id": user_id}, role="VIEWER")
+    assert json.loads(denied["content"][0]["text"])["code"] == "FORBIDDEN_ROLE"
+
+
 def test_activity_service(connections: DatabaseConnections) -> None:
     customers = CustomerService(
         MetadataRepository(connections), CustomerRepository(connections)

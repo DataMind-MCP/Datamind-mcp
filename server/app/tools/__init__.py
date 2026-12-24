@@ -11,10 +11,11 @@ from __future__ import annotations
 from fastmcp import FastMCP
 
 from app.services.runtime import ToolServicesPort
-from app.tools import get_customer_metrics
+from app.tools import get_customer_metrics, search_activity_logs
 
-REGISTERED_TOOLS = ("get_customer_metrics",)
+REGISTERED_TOOLS = ("get_customer_metrics", "search_activity_logs")
 
 
 def register_tools(server: FastMCP, services: ToolServicesPort) -> None:
     get_customer_metrics.register(server, services)
+    search_activity_logs.register(server, services)

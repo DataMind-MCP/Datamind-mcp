@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 120 | 306 | **39.2%** |
+| Complete project | 125 | 306 | **40.8%** |
 
-There are 88 tasks: 34 Completed, 0 In Progress, 0 Blocked, 54 Not Started. The completed points are:
+There are 88 tasks: 35 Completed, 0 In Progress, 0 Blocked, 53 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -114,6 +114,40 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: P4-03 `search_activity_logs` (spec task 4)
+
+- Branch/ref: `feat/phase4-mcp-tools`, local only (W-08). P4-02 work commit: `3232dbd`.
+- `server/app/tools/search_activity_logs.py`:
+  - Contract description verbatim and `readOnlyHint: true`.
+  - Required `user_id` (contract id pattern); optional `event_types` (1 to 9 contract values), `timestamp_range` (each bound optional, offset-aware order check) and `limit` (1 to 50). None of them may be `null`.
+  - Explicit `outputSchema` from `ActivityLogsOutput`.
+  - Calls the Phase 3 Activity_Service through Tool_Services; VIEWER is refused by the middleware before the call.
+  - `REGISTERED_TOOLS` is now `get_customer_metrics`, `search_activity_logs`.
+- UI-2 (repository part done in P4-01): `timestamp_range: {}` is no range (full history up to the As_Of_Date). A start or end alone is honoured. An explicit `null` is refused at the boundary.
+- Unknown customer: the Activity_Service returns `returned: 0`, `event_counts: {}`, `events: []`. Seen in `tests/test_services_unit.py` and on the development stores (`CUST-99999`).
+- Tests:
+  - `tests/test_tool_search_activity_logs.py` (44):
+    - advertised schemas vs the contract (`required == ["user_id"]`);
+    - ADMIN and DATA_ANALYST results validated against the contract;
+    - VIEWER gets `FORBIDDEN_ROLE` with no service call;
+    - the token `sub` is never the data filter;
+    - nine argument combinations reach the service unchanged;
+    - unknown customer gives an empty valid result;
+    - 23 invalid argument sets refused safely (including `customer_id` and `sub` as extra keys, operator objects, 10 event types, reversed ranges, explicit `null` values);
+    - six `ServiceError` categories.
+  - `tests/test_dev_smoke.py` `test_mcp_search_activity_logs` (development stores over `/mcp`):
+    - `returned == min(50, total)`;
+    - newest first with `Z` timestamps and no `event_id`;
+    - `{}` gives the same result as no range;
+    - start-only plus end-only counts add up to the full total;
+    - unknown customer empty;
+    - VIEWER refused.
+- Results:
+  - Quality_Gate: `black --check` 0; `flake8` 0; `mypy` 0; `pytest` exit 0, `798 passed, 286 skipped` (smoke tests skipped without the opt-in).
+  - Development smoke with `DATAMIND_DEV_SMOKE=1`: 6 passed in 4.67 s.
+- Contract JSON unchanged. No database write.
+- Progress after entry: complete project 40.8% (125/306 points).
 
 ### 2026-12-24: P4-02 service wiring and `get_customer_metrics` (spec task 3)
 
