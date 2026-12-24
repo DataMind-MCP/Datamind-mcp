@@ -108,6 +108,14 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 
 ## 6. Entries
 
+### 2026-12-24: Checkpoint B (spec task 7) passed: schema and privileges ready
+
+- Commits: P3-04 work commit `a436f99` (`P3-04: table privileges migration 0002; rotate test logins; report redaction`). This entry is the follow-up that records it.
+- Checks, all on the code of `a436f99` (run immediately before the commit, no code change since): Quality_Gate exit 0 for each tool (`396 passed, 130 skipped`); destructive tests `128 passed`; `status.ps1 -Verify` `30 passed, 0 failed`; `GET /health/ready` 200.
+- Git (Req 19.7): `main` `1922ef6` unchanged; remote-tracking refs equal the snapshot (`origin/develop` `595d642`, `origin/feat/phase3-data` `d981059`, `origin/main` `1922ef6`, 16 refs listed); `git rev-list --left-right --count origin/feat/phase3-data...feat/phase3-data` = `0 16`; the remote-ref reflogs show no entry after 2026-12-23 10:40:48. `.git/FETCH_HEAD` was rewritten at 2026-12-24 14:07:56 by the IDE background fetch (`git.autofetch` is `true`, user setting left unchanged); no remote-tracking ref moved. The Coding Agent ran no fetch, pull or push.
+- Python 3.11: the Project Owner's instruction stands (no install without separate authorisation). P3-05 verifies determinism on 3.12 and 3.14 only and records 3.11 as pending.
+- Result: Checkpoint B passed. Progress unchanged at 85/306 (27.8%).
+
 ### 2026-12-24: Test credential rotation and P3-04 PostgreSQL roles and table privileges (spec task 6)
 
 - Branch/ref: `feat/phase3-data`, local only (W-08). Authorised by the Project Owner as part of the Phase 3 completion cycle (P3-04 to P3-12).

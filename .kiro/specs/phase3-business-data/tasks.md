@@ -296,7 +296,7 @@ Working rules that apply to every task:
     - Stage by name. Message `P3-04: ...`. Follow-up commit with the SHA. No push.
     - _Requirements: 19.1, 19.2, 19.4_
 
-- [ ] 7. Checkpoint B: schema and privileges ready
+- [x] 7. Checkpoint B: schema and privileges ready
   - Run the Quality_Gate and the destructive tests built so far. Confirm `status.ps1 -Verify` passes and `/health/ready` returns 200. Compare remote-tracking SHAs with the snapshot. Confirm `main` is unchanged.
   - Ask the Project Owner if questions arise before P3-05 starts (P3-05 needs the Python 3.11 decision in task 8).
   - _Requirements: 19.7, 20.3, 20.7_
