@@ -21,6 +21,7 @@ import pytest
 from psycopg import sql
 
 from scripts._cli_core import CommandFailure, ConfigError
+from tests.report_redaction import register_secrets
 from scripts._config import (
     TARGETS_VARIABLE,
     TEST_PROFILE,
@@ -94,6 +95,7 @@ def targets() -> Targets:
     if missing:
         pytest.skip("destructive tests need " + ", ".join(missing))
     creds = Credentials(TEST_PROFILE, values)
+    register_secrets(creds.secrets())
     try:
         assert_test_logins(creds)
     except ConfigError as exc:
@@ -117,6 +119,48 @@ def owner_conn(targets: Targets) -> Iterator[psycopg.Connection[Any]]:
         yield conn
     finally:
         conn.close()
+
+
+ROLES = ("owner", "loader", "scoring", "analytics")
+
+
+def connect_role(targets: Targets, role: str) -> psycopg.Connection[Any]:
+    """Autocommit session as one test login; skips when its variable is unset.
+
+    The session keeps the role's own settings (no SET is issued), so tests see
+    exactly what the role-level configuration gives. The database name is
+    checked against the allowlist before the connection is returned.
+    """
+    if role == "owner":
+        return connect_owner(targets)
+    name = TEST_PROFILE.variables[role]  # type: ignore[index]
+    url = targets.env.get(name)
+    if not url:
+        pytest.skip(f"privilege tests need {name}")
+    conn = psycopg.connect(
+        url, autocommit=True, connect_timeout=10, application_name="datamind-it-tests"
+    )
+    row = conn.execute("SELECT current_database()").fetchone()
+    database = str(row[0]) if row else ""
+    if database != targets.database:
+        conn.close()
+        pytest.fail(f"{name} does not point at {targets.database}")
+    return conn
+
+
+def ensure_migrated(targets: Targets) -> None:
+    """Bring the guarded test database to the canonical migrations."""
+    from scripts import migrate
+
+    if migrate.main(["--profile", "test"], env=targets.env) != 0:
+        empty_business_db(targets)
+        assert migrate.main(["--profile", "test"], env=targets.env) == 0
+
+
+@pytest.fixture(scope="module")
+def migrated(targets: Targets) -> Targets:
+    ensure_migrated(targets)
+    return targets
 
 
 def empty_business_db(targets: Targets) -> None:

@@ -1424,7 +1424,59 @@ def mongo_shutdown() -> None:
     print("mongodb: shutdown requested")
 
 
+def rotate_test_pg() -> None:
+    """New random passwords for the four PostgreSQL test logins only.
+
+    Order keeps recovery simple: the secrets file gets the new values first
+    (``bootstrap`` re-applies stored passwords if a later step fails), then
+    ``ALTER ROLE`` runs as the superuser, then every new password is proven by
+    a real login and every old one by a refused login, then ``write-env``
+    rewrites ``server/.env.scripts`` and the derived section. Development and
+    Host passwords are not touched. Nothing secret is printed.
+    """
+    keys = {role: PG_ROLES[role] for role in TEST_BUSINESS_ROLES}
+    path = secret_file()
+    text = path.read_text(encoding="utf-8")
+    values = load_secrets()
+    old = {role: values[key] for role, key in keys.items()}
+    new: dict[str, str] = {}
+    for role in keys:
+        candidate = secrets.token_hex(24)
+        while candidate in values.values():
+            candidate = secrets.token_hex(24)
+        new[role] = candidate
+    unchanged = {k: v for k, v in values.items() if k not in keys.values()}
+    values.update({keys[role]: value for role, value in new.items()})
+    write_atomic(path, render_secrets(text, values))
+    restrict_to_current_user(path)
+    with pg_connect(PG_SUPERUSER, values["PG_SUPERUSER_PASSWORD"], "postgres") as conn:
+        for role, password in new.items():
+            conn.execute(
+                sql.SQL("ALTER ROLE {} PASSWORD {}").format(
+                    sql.Identifier(role), sql.Literal(password)
+                )
+            )
+    failures = [
+        role
+        for role in keys
+        if not pg_login_works(role, new[role], HOME_DB[role])
+        or pg_login_works(role, old[role], HOME_DB[role])
+    ]
+    if failures:
+        raise ProvisionError(f"rotation check failed for {', '.join(failures)}")
+    after = load_secrets()
+    if any(after[k] != v for k, v in unchanged.items()):
+        raise ProvisionError("a non-test password changed")
+    write_env()
+    restrict_to_current_user(path)  # write_env replaced the file atomically
+    print(
+        f"rotate-test-pg: {len(new)} test logins rotated; new passwords log in, "
+        f"old passwords refused; {len(unchanged)} other secrets unchanged"
+    )
+
+
 COMMANDS: dict[str, Callable[[], None]] = {
+    "rotate-test-pg": rotate_test_pg,
     "ensure-secrets": ensure_secrets,
     "bootstrap": bootstrap,
     "write-env": write_env,

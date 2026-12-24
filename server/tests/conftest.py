@@ -6,11 +6,29 @@ It is not a real secret and is never used outside the tests.
 """
 
 import os
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
+from typing import Any
 
 import pytest
 
+from tests.report_redaction import redact_report, register_environment
+
+pytest_plugins = ["pytester"]
+
 TEST_SECRET = "unit-test-only-secret-0123456789-abcdefghij"
+
+# Every database URL in the environment (and its password) is masked in reports.
+register_environment()
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(
+    item: pytest.Item, call: pytest.CallInfo[Any]
+) -> Generator[None, Any, None]:
+    """Redact known secrets from failure text and captured output (all phases)."""
+    outcome = yield
+    redact_report(outcome.get_result())
+
 
 _CONFIG_VARIABLES = (
     "APP_ENV",

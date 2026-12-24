@@ -19,8 +19,7 @@ import psycopg
 import pytest
 from psycopg import sql
 
-from scripts import migrate
-from tests.integration.conftest import Targets, connect_owner, empty_business_db
+from tests.integration.conftest import Targets, connect_owner
 
 pytestmark = pytest.mark.destructive
 
@@ -241,14 +240,6 @@ def _seed(conn: psycopg.Connection[Any]) -> None:
     _insert(conn, T, dict(BASE[T], id="TXN-000001"))
     _insert(conn, M, dict(BASE[M], customer_id="CUST-0001"))
     _insert(conn, P, dict(BASE[P], customer_id="CUST-0001", model_version="m1"))
-
-
-@pytest.fixture(scope="module")
-def migrated(targets: Targets) -> Targets:
-    if migrate.main(["--profile", "test"], env=targets.env) != 0:
-        empty_business_db(targets)
-        assert migrate.main(["--profile", "test"], env=targets.env) == 0
-    return targets
 
 
 @pytest.fixture

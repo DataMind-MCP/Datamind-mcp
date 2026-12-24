@@ -146,7 +146,10 @@ def test_missing_directory_is_a_configuration_error(tmp_path: Path) -> None:
 
 def test_shipped_migrations_pass_discovery() -> None:
     files = discover_migrations(DEFAULT_MIGRATIONS_DIR)
-    assert [f.filename for f in files] == ["0001_business_schema.sql"]
+    assert [f.filename for f in files] == [
+        "0001_business_schema.sql",
+        "0002_table_privileges.sql",
+    ]
 
 
 # --- plan rules ---------------------------------------------------------------

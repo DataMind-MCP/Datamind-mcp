@@ -254,23 +254,23 @@ Working rules that apply to every task:
     - Stage by name. Message `P3-03: ...`. Follow-up commit with the SHA and ticked boxes. No push, no amend.
     - _Requirements: 19.1, 19.2, 19.4_
 
-- [ ] 6. P3-04 PostgreSQL roles and table privileges (D9)
-  - [ ] 6.1 Objective, scope, files and dependencies
+- [x] 6. P3-04 PostgreSQL roles and table privileges (D9)
+  - [x] 6.1 Objective, scope, files and dependencies
     - Objective: one idempotent privilege migration that gives each role only the access it needs, for both role sets, and tests that prove every grant and refusal.
     - Depends on: P3-03 (Completed). Role logins and role settings already exist from task 3. Set P3-04 to In Progress when work starts.
     - Files expected to change: `server/migrations/postgresql/0002_table_privileges.sql`, `server/tests/integration/test_it_privileges.py`, `server/tests/integration/test_it_isolation.py` (PostgreSQL part), `server/tests/test_migration_files.py` (additions), `TASK_BREAKDOWN.md`, `PROGRESS_LOG.md`.
     - Acceptance: Requirement 6 criteria 6.1 to 6.17 pass on `datamind_business_test` (Test_Role_Set) and on `datamind_business` (Development_Role_Set).
     - _Requirements: 6.1, 6.16, 3.7_
-  - [ ] 6.2 Write `0002_table_privileges.sql`
+  - [x] 6.2 Write `0002_table_privileges.sql`
     - Two literal role maps in the file (development and test). The file selects the map by `current_database()` and refuses with an error (rolling back) when `current_database()` is neither of the two names or when `current_user` is not the Owner_Role of the matched set. No role name comes from a setting, argument or environment variable. No `current_setting` call.
     - Ownership: the Owner_Role owns the six tables, `migration_history` and the identity sequence. `REVOKE ALL` from PUBLIC on the six tables, `migration_history` and the `public` schema `CREATE`. Revoke-then-grant, with `format('%I')` for identifiers, so a second run leaves identical privileges.
     - Analytics_Role: `CONNECT`, `USAGE` on `public`, `SELECT` on the six tables only. Scoring_Role: the same plus `INSERT`, `UPDATE`, `DELETE` on `churn_predictions` only. Loader_Role: `CONNECT`, `USAGE`, `SELECT`, `INSERT`, `UPDATE` on `customers`, `subscriptions`, `transactions`, `customer_metrics`, `dataset_metadata`, the sequence privilege for `customer_metrics`, no `DELETE`, no `TRUNCATE`, nothing on `churn_predictions`. No role gets a privilege on `migration_history` beyond the Owner_Role.
     - Same bytes and checksum on both databases.
     - _Requirements: 6.1, 6.2, 6.3, 6.7, 6.9, 6.11, 6.12, 6.13, 6.14, 5.16_
-  - [ ] 6.3 Unit tests (no database)
+  - [x] 6.3 Unit tests (no database)
     - `test_migration_files.py` additions: `0002` holds exactly the two role maps and the eight role literals equal the role lists in `provision.py`; no `current_setting`; each table named in the privilege file; no role-setting statement; file has LF endings.
     - _Requirements: 5.16, 6.2, 6.16, 20.1_
-  - [ ] 6.4 Integration tests on `datamind_business_test` (destructive harness only)
+  - [x] 6.4 Integration tests on `datamind_business_test` (destructive harness only)
     - `test_it_privileges.py`, run as the `datamind_test_*` logins: Analytics_Role `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `CREATE`, `DROP` refused (permission or read-only error), session shows `default_transaction_read_only = on`, `statement_timeout` 5 s and `search_path = public, pg_catalog` by `SHOW` and `pg_db_role_setting`; `SELECT pg_sleep(6)` is cancelled with a query-cancelled error and `pg_sleep(1)` completes; Owner, Loader and Scoring sessions show no read-only default and no role timeout; `SET statement_timeout` on a Loader session works and changes no role setting.
     - Scoring_Role: `INSERT`, `UPDATE`, `DELETE` on `churn_predictions` succeed (the test inserts a customer as Owner first and removes its rows afterwards); the same three on the other five tables are refused.
     - Loader_Role: `INSERT` and `UPDATE` on the five loader tables succeed; `DELETE` and `TRUNCATE` on every Business_Table and any statement on `churn_predictions` are refused; `CREATE`, `ALTER`, `DROP` refused for Loader and Scoring.
@@ -278,21 +278,21 @@ Working rules that apply to every task:
     - Run the privilege migration a second time and compare ACLs on every table, the sequence and the schema (identical). Run the body of `0002` as `datamind_test_loader` on the test database: it fails with the owner-check error and changes no ACL.
     - `test_it_isolation.py` (PostgreSQL part): a test login connecting to `datamind_business`, `datamind_host` or `postgres` is refused; a development login connecting to `datamind_business_test` is refused; the same facts from `has_database_privilege`. No destructive connection is opened.
     - _Requirements: 6.3, 6.4, 6.5, 6.6, 6.7, 6.8, 6.9, 6.10, 6.11, 6.12, 6.13, 6.14, 6.15, 6.16, 6.17, 16.4, 16.5, 16.6, 25.8_
-  - [ ] 6.5 Apply to the development database
+  - [x] 6.5 Apply to the development database
     - After the test target passes: `python -m scripts.migrate --profile dev` applies `0002` to `datamind_business` as `datamind_owner`. Run it twice. Check the privilege matrix on the development roles by catalog queries (read-only, no data change) and record the results.
     - Re-run `status.ps1 -Verify` and `/health/ready` (the runtime role must still read after the revoke).
     - _Requirements: 5.16, 6.1, 6.2, 6.11, 20.7_
-  - [ ] 6.6 Security checks
+  - [x] 6.6 Security checks
     - PUBLIC holds no privilege on the six tables, `migration_history` and `CREATE` on `public`. No application role is a superuser. Runtime has only `datamind_analytics_ro`. The migration cannot be steered by external input.
     - Output holds no secret (marker test again for the privilege tests).
     - _Requirements: 6.2, 6.5, 6.16, 18.4_
-  - [ ] 6.7 Quality_Gate and acceptance
+  - [x] 6.7 Quality_Gate and acceptance
     - Same four commands from `server/`, then the destructive tests. Record exit statuses and real counts. Acceptance check of `TASK_BREAKDOWN.md` section 5 for P3-04.
     - _Requirements: 20.1, 20.2, 20.3, 20.4_
-  - [ ] 6.8 Documentation and progress updates
+  - [x] 6.8 Documentation and progress updates
     - `TASK_BREAKDOWN.md`: P3-04 Completed with evidence; counts and progress recalculated. `PROGRESS_LOG.md`: entry with commands, results, SHA. `docs/data/data-dictionary.md`: privilege matrix table for the four roles.
     - _Requirements: 3.8, 3.11, 20.5, 20.6, 20.8_
-  - [ ] 6.9 Commit locally on feat/phase3-data (no push, W-08)
+  - [x] 6.9 Commit locally on feat/phase3-data (no push, W-08)
     - Stage by name. Message `P3-04: ...`. Follow-up commit with the SHA. No push.
     - _Requirements: 19.1, 19.2, 19.4_
 

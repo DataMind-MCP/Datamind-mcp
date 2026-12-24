@@ -208,6 +208,19 @@ Constraints beyond the literal list of Req 5.7 and 5.8, added by the design as s
 | `customers.status` equals the Status_Rules result | The materialiser writes it. The PG_Loader round trip proves it does not change. |
 | Transaction and purchase event correspond one to one, support counts agree, no orphan events | Consistency_Checker checks 1 to 4 |
 
+### 4.11 Role privileges (migration `0002_table_privileges.sql`, P3-04)
+
+One file, one checksum, both databases: it selects the development or the test role map by `current_database()` and refuses any other database or a login that is not the database owner (design 3.1.5). PUBLIC holds no privilege on any table, on the sequence or on schema `public`. No application role is a superuser.
+
+| Role (development / test) | Schema `public` | `customers`, `subscriptions`, `transactions`, `customer_metrics`, `dataset_metadata` | `churn_predictions` | `migration_history` | `customer_metrics_id_seq` |
+|---|---|---|---|---|---|
+| `datamind_owner` / `datamind_test_owner` | owner of the database (DDL) | owner | owner | owner | owner |
+| `datamind_loader` / `datamind_test_loader` | `USAGE` | `SELECT`, `INSERT`, `UPDATE` (no `DELETE`, no `TRUNCATE`) | none | none | `USAGE` |
+| `datamind_scoring` / `datamind_test_scoring` | `USAGE` | `SELECT` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` | none | none |
+| `datamind_analytics_ro` / `datamind_test_analytics_ro` | `USAGE` | `SELECT` | `SELECT` | none | none |
+
+Role-level settings (provisioning, design 3.1.6): every role has `search_path = public, pg_catalog` in its own database; the analytics roles also have `statement_timeout = 5s` and `default_transaction_read_only = on`. A login of one set has no `CONNECT` on the other set's database, on `datamind_host` or on `postgres`. `template1` keeps PostgreSQL's default PUBLIC `CONNECT`, so isolation from it is not claimed.
+
 ## 5. Enumerations
 
 | Column | Values | Contract check |

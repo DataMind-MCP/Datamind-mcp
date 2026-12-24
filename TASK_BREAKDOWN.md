@@ -69,12 +69,12 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | P3-01 | Local PostgreSQL 16 and MongoDB development environment (Compose dev file or documented native setup) | 3 | Integration | P2-03 | Completed (local, W-08: native PostgreSQL 16.16 and MongoDB 8.0.40 via scripts/dev-db; start, connect, verify 15/15 and clean shutdown shown; no committed secrets) |
 | P3-02 | Data dictionary and generator specification (D5 to D8) | 3 | Data | P2-02 | Completed (local, W-08: docs/data/data-dictionary.md and docs/data/dataset.md; review checklist 4.1 to 4.21 and 4.25 all PASS after two fixes; consistency script OVERALL PASS; no approved D5 to D8 value changed) |
 | P3-03 | PostgreSQL business migrations and constraints (D7) | 5 | Data | P3-01, P3-02 | Completed (local, W-08: Migration_Runner and 0001_business_schema.sql; applied to datamind_business and datamind_business_test, second run up to date; 98 destructive integration tests and 377 unit tests pass; verify 30/30; Host fingerprint unchanged; Req 5.16 completes with 0002 in P3-04) |
-| P3-04 | PostgreSQL roles: owner, loader, scoring, analytics read-only (D9) | 1 | Data | P3-03 | Not Started (P3-03 Completed; starts when the Project Owner authorises it) |
-| P3-05 | Deterministic synthetic generator and PostgreSQL loader (D8) | 5 | Data | P3-02, P3-03, P3-04 | Not Started (waits for P3-04) |
+| P3-04 | PostgreSQL roles: owner, loader, scoring, analytics read-only (D9) | 1 | Data | P3-03 | Completed (local, W-08: 0002_table_privileges.sql applied to datamind_business and datamind_business_test, second run up to date; privilege matrix 56/56 on dev by catalog and in real sessions on test; 128 destructive tests pass; verify 30/30; /health/ready 200) |
+| P3-05 | Deterministic synthetic generator and PostgreSQL loader (D8) | 5 | Data | P3-02, P3-03, P3-04 | Not Started (P3-02, P3-03, P3-04 Completed) |
 | P3-06 | MongoDB validator, indexes, users and event loader (D6, D9) | 5 | Data | P3-01, P3-05 | Not Started (waits for P3-05) |
 | P3-07 | Materialised `customer_metrics`, reset command and cross-database consistency check | 3 | Data | P3-05, P3-06 | Not Started (waits for P3-05, P3-06) |
 | P3-08 | Connection lifecycle, timeouts and dependency health | 3 | Data | P2-04, P3-01 | Completed (local, W-08: pool and client open once and close on shutdown; timeouts from settings; /health/ready 503 on outage without URL leaks and 200 on recovery; 170 pytest + 2 opt-in DB tests) |
-| P3-09 | Parameterised customer and metrics repository | 5 | Data | P3-03, P3-04, P3-08 | Not Started (waits for P3-04) |
+| P3-09 | Parameterised customer and metrics repository | 5 | Data | P3-03, P3-04, P3-08 | Not Started (P3-03, P3-04, P3-08 Completed) |
 | P3-10 | Validated MongoDB activity repository | 3 | Data | P3-06, P3-08 | Not Started (waits for P3-06) |
 | P3-11 | PostgreSQL migration and repository integration tests | 3 | Data | P3-07, P3-09 | Not Started (waits for P3-07, P3-09) |
 | P3-12 | MongoDB and cross-database integration tests | 3 | Data | P3-07, P3-10 | Not Started (waits for P3-07, P3-10) |
@@ -166,15 +166,15 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 |---|---:|---:|---:|---:|
 | 1 Existing Host baseline | 11 | 43 | 43 | 100.0% |
 | 2 Contract, branch, transport and auth | 9 | 27 | 27 | 100.0% |
-| 3 Business data | 12 | 42 | 14 | 33.3% |
+| 3 Business data | 12 | 42 | 15 | 35.7% |
 | 4 MCP tools and integration | 9 | 35 | 0 | 0.0% |
 | 5 Churn ML | 10 | 36 | 0 | 0.0% |
 | 6 Host APIs and eight screens | 18 | 68 | 0 | 0.0% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **84** | **27.5%** |
+| **Complete project** | **88** | **306** | **85** | **27.8%** |
 
-Status counts: 24 Completed, 0 In Progress, 0 Blocked, 64 Not Started.
+Status counts: 25 Completed, 0 In Progress, 0 Blocked, 63 Not Started.
 
 ---
 ## 5. Acceptance checks

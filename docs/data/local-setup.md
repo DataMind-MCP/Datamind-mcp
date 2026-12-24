@@ -98,6 +98,9 @@ Run from the repository root in PowerShell. `-ExecutionPolicy Bypass` applies to
 | Check they run and accept the credentials | `powershell -ExecutionPolicy Bypass -File scripts\dev-db\status.ps1` |
 | Same, plus the security checks | `powershell -ExecutionPolicy Bypass -File scripts\dev-db\status.ps1 -Verify` |
 | One SHA-256 over roles, credential hashes, settings, database ACLs and MongoDB users (idempotence check; prints only the digest) | `$env:DM_DEVTOOLS='E:\MCP-FYP\.devtools'; server\.venv\Scripts\python.exe scripts\dev-db\provision.py state-digest` |
+| Rotate the four PostgreSQL test-login passwords (after an exposure) | `$env:DM_DEVTOOLS='E:\MCP-FYP\.devtools'; server\.venv\Scripts\python.exe scripts\dev-db\provision.py rotate-test-pg` |
+
+`rotate-test-pg` writes four new random passwords for the `datamind_test_*` logins to the secrets file first, applies them with `ALTER ROLE` as the superuser, proves each new password by a real login and each old one by a refused login, then rewrites `server/.env.scripts` and the derived section and restores the single-user access list. Development, MongoDB and Host passwords are not changed. Nothing secret is printed. If it stops part-way, `init.ps1` (bootstrap) re-applies the stored passwords.
 
 `init.ps1` does the following:
 

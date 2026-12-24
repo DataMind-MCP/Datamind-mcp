@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 84 | 306 | **27.5%** |
+| Complete project | 85 | 306 | **27.8%** |
 
-There are 88 tasks: 24 Completed, 0 In Progress, 0 Blocked, 64 Not Started. The completed points are:
+There are 88 tasks: 25 Completed, 0 In Progress, 0 Blocked, 63 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -25,6 +25,7 @@ There are 88 tasks: 24 Completed, 0 In Progress, 0 Blocked, 64 Not Started. The 
 - 3 for P2-08 (live Host readiness with Python running, stopped and restarted).
 - 3 for P3-08 (connection lifecycle, timeouts and dependency health).
 - 5 for P3-03 (PostgreSQL business migrations, constraints and Migration_Runner).
+- 1 for P3-04 (PostgreSQL roles and table privileges).
 - 3 for P3-02 (data dictionary and dataset specification).
 - 3 for P2-02 (Project Owner approval of D1 to D10 and contract freeze recorded on 2026-12-23).
 
@@ -106,6 +107,24 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: Test credential rotation and P3-04 PostgreSQL roles and table privileges (spec task 6)
+
+- Branch/ref: `feat/phase3-data`, local only (W-08). Authorised by the Project Owner as part of the Phase 3 completion cycle (P3-04 to P3-12).
+- Credential remediation (first, before any further integration test):
+  - Cause: during P3-03 a failing pytest report printed a fixture holding the `datamind_test_loader` URL. Scan before rotation (`dm_leakscan.py`: repository, `%TEMP%`, devtools logs, `git log -p --all`, tracked files; prints paths and counts only): 0 files outside the two legitimate stores, 0 git-history hits, 0 tracked files.
+  - New provisioning command `provision.py rotate-test-pg`: four new `secrets.token_hex(24)` passwords for `datamind_test_owner`, `datamind_test_loader`, `datamind_test_scoring`, `datamind_test_analytics_ro`, written to the secrets file first, applied with `ALTER ROLE` as the superuser, each new password proven by a real login and each old one by a refused login, then `write-env`. Output: `rotate-test-pg: 4 test logins rotated; new passwords log in, old passwords refused; 26 other secrets unchanged`; `host\.env unchanged`, `server\.env unchanged` (file hashes equal before and after). `icacls`: one entry (current user) on `server/.env.scripts` and on the secrets file (re-applied after `write-env`; the command now does this itself).
+  - Independent check from `server/.env.scripts`: the four `DATAMIND_DESTRUCTIVE_TEST_BUSINESS_*_URL` logins connect as the expected role to `datamind_business_test`.
+  - Report redaction: `tests/report_redaction.py` plus a `pytest_runtest_makereport` hook in `tests/conftest.py` mask every database URL found in the environment, its raw and decoded password, and every secret registered by the integration `targets` fixture, in failure text and captured output of every test phase. `tests/test_report_redaction.py` runs an inner pytest session with `-l` whose fixture holds a marker URL and asserts the marker is absent from its output.
+- P3-04 files: `server/migrations/postgresql/0002_table_privileges.sql` (design 3.1.5: two literal role maps selected by `current_database()`, owner check, `format('%I')`, revoke-then-grant); `server/tests/integration/test_it_privileges.py`, `test_it_isolation.py` (PostgreSQL part); `conftest.py` (`connect_role`, shared `migrated` fixture); `test_migration_files.py` and `test_migrate_unit.py` (0002 checks); `test_it_migrations.py` (two canonical files); `docs/data/data-dictionary.md` 4.11 (privilege matrix); `docs/data/local-setup.md` (rotation command); `scripts/dev-db/provision.py` (`rotate-test-pg`).
+- Evidence:
+  - Destructive tests (`pytest tests/integration` with the Destructive_Test_Variables from `server/.env.scripts`): exit 0, `128 passed` (first run: 1 failure, a wrong expectation in the test, `statement_timeout=5000` where PostgreSQL stores `5s`; fixed). Covered: the full `has_table_privilege` matrix of the four test roles and the four development roles on seven tables and seven privileges; schema `USAGE`/`CREATE`, sequence `USAGE`; PUBLIC holds no privilege on any relation or on schema `public`; no `datamind%` superuser; analytics session `default_transaction_read_only = on`, `statement_timeout = 5s`, `search_path = public, pg_catalog`, `pg_sleep(1)` completes, `pg_sleep(6)` cancelled (`57014`); analytics `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `CREATE`, `DROP` refused with the read-only default and again with it switched off (`42501`); owner, loader, scoring sessions not read-only, timeout 0; a loader `SET statement_timeout` changes no `pg_db_role_setting` row; loader `INSERT`/`UPDATE` on its five tables succeed (rolled back), `DELETE`/`TRUNCATE` on all six tables, every statement on `churn_predictions` and `migration_history`, and `CREATE`/`ALTER`/`DROP`/`CREATE INDEX` refused; scoring `INSERT`/`UPDATE`/`DELETE` on `churn_predictions` succeed, writes to the other five tables refused; a second execution of the `0002` body leaves the ACLs of the seven tables, the sequence and the schema identical; the body run as `datamind_test_loader` fails with `P0001` "must run as the owner" and changes no ACL; history holds versions 1 and 2 with the file checksums; test logins refused by `datamind_business`, `datamind_host`, `postgres`; development logins refused by `datamind_business_test`; the same facts by `has_database_privilege`; `template1` still accepts the test logins (recorded, not claimed as isolation).
+  - Development database: `python -m scripts.migrate --profile dev` exit 0 `applied: 0002_table_privileges.sql`; second run exit 0 `up to date`. Catalog check as the runtime role (`dm_dev_matrix.py`, read-only session, `has_*_privilege` only): `dev matrix: 56 of 56 role/table checks match the design`; loader sequence `USAGE` True; analytics and loader schema `CREATE` False; PUBLIC grants on public relations 0 and on schema `public` 0; superuser application roles 0; analytics read of `migration_history` refused (`42501`).
+  - `status.ps1 -Verify`: `verify: 30 passed, 0 failed`. `GET /health/ready` with the server running: 200, postgres up, mongodb up (the runtime role still reads after the revokes).
+  - Quality_Gate (`server/`): `black --check --diff .` exit 0 (62 files unchanged); `flake8 .` exit 0; `mypy` exit 0 (62 source files); `pytest` exit 0 (`396 passed, 130 skipped`; the skips are the 128 destructive tests without their variables and the 2 opt-in health tests).
+  - Host fingerprint unchanged (`7b0bf736...91441`); contract JSON unchanged (`git diff --quiet` exit 0).
+- Notes: Req 5.16 is now met (the same two files with the same checksums are applied on both business databases). Owner privileges are those of ownership (DDL and maintenance); the owner is used only by `migrate` and the reset command.
+- Progress after entry: complete project 27.8% (85/306 points).
 
 ### 2026-12-24: P3-03 PostgreSQL business migrations and Migration_Runner (spec task 5)
 

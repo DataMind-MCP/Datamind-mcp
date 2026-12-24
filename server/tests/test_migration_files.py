@@ -27,6 +27,7 @@ from scripts.migrate import (
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PROVISION = REPO_ROOT / "scripts" / "dev-db" / "provision.py"
 SCHEMA_FILE = DEFAULT_MIGRATIONS_DIR / "0001_business_schema.sql"
+PRIVILEGE_FILE = DEFAULT_MIGRATIONS_DIR / "0002_table_privileges.sql"
 BUSINESS_TABLES = (
     "customers",
     "subscriptions",
@@ -124,19 +125,109 @@ def parse_objects(sql: str) -> dict[str, set[str]]:
 
 
 SCHEMA_SQL = SCHEMA_FILE.read_text(encoding="utf-8")
+PRIVILEGE_SQL = PRIVILEGE_FILE.read_text(encoding="utf-8")
 PARSED = parse_objects(SCHEMA_SQL + "\n;\n" + MIGRATION_HISTORY_DDL + ";\n")
 
 
 def test_shipped_file_names_match_the_pattern() -> None:
     names = sorted(p.name for p in DEFAULT_MIGRATIONS_DIR.iterdir())
-    assert names == ["0001_business_schema.sql"]
+    assert names == ["0001_business_schema.sql", "0002_table_privileges.sql"]
     assert all(FILENAME_PATTERN.match(n) for n in names)
 
 
-def test_schema_file_has_lf_only_and_no_bom() -> None:
-    data = SCHEMA_FILE.read_bytes()
+@pytest.mark.parametrize("path", [SCHEMA_FILE, PRIVILEGE_FILE])
+def test_migration_files_have_lf_only_and_no_bom(path: Path) -> None:
+    data = path.read_bytes()
     assert b"\r" not in data
     assert not data.startswith(b"\xef\xbb\xbf")
+
+
+# --- 0002 privilege migration (P3-04) --------------------------------------------
+
+
+def _privilege_code() -> str:
+    return _strip_comments(PRIVILEGE_SQL)
+
+
+def test_privilege_file_holds_exactly_the_two_role_maps() -> None:
+    code = _privilege_code()
+    selectors = re.findall(r"current_database\(\) = '(\w+)'", code)
+    assert selectors == ["datamind_business", "datamind_business_test"]
+    literals = re.findall(r":= '(\w+)'", code)
+    assert len(literals) == 16
+    dev = set(prov.DEV_BUSINESS_ROLES)
+    test = set(prov.TEST_BUSINESS_ROLES)
+    assert set(literals[:4]) == dev and set(literals[4:8]) == test
+    assert set(literals[8:12]) == test and set(literals[12:]) == dev
+    assert set(literals) == dev | test
+    # Every role name in the file is one of the eight provisioning roles.
+    named = set(re.findall(r"\bdatamind_\w+", code)) - {
+        "datamind_business",
+        "datamind_business_test",
+    }
+    assert named == dev | test
+    assert "RAISE EXCEPTION 'privilege migration refused for this database'" in code
+    assert "IF current_user <> v_owner THEN" in code
+
+
+@pytest.mark.parametrize(
+    "pattern",
+    [
+        r"\bcurrent_setting\b",
+        r"\bALTER\s+ROLE\b",
+        r"\bALTER\s+DATABASE\b",
+        r"\bCREATE\s+ROLE\b",
+        r"\bSET\s+(LOCAL\s+)?\w+\s*(=|TO)",
+        r"\bGRANT\s+CONNECT\b",
+        r"\bTRUNCATE\b",
+        r"\bDROP\b",
+        r"password",
+        r"://",
+        r"%s",
+        r"\|\|",
+    ],
+)
+def test_privilege_file_has_no_settings_or_external_input(pattern: str) -> None:
+    assert not re.search(pattern, _privilege_code(), re.IGNORECASE), pattern
+
+
+def test_privilege_file_names_every_object() -> None:
+    code = _privilege_code()
+    for name in (*BUSINESS_TABLES, "migration_history", "customer_metrics_id_seq"):
+        assert re.search(rf"\b{name}\b", code), name
+    # Identifiers reach SQL only through %I inside format().
+    assert code.count("%I") == 7 + 3 + 7 + 7 + 2 + 1 + 1 + 1
+
+
+def test_privilege_grants_match_the_design_matrix() -> None:
+    flat = " ".join(_privilege_code().split())
+    grants = re.findall(r"'GRANT ([A-Z, ]+?) ON ([A-Za-z_, ]+?) TO ([%I, ]+)'", flat)
+    found = {
+        (
+            privs.strip(),
+            tuple(t.strip() for t in objects.split(",")),
+            targets.count("%I"),
+        )
+        for privs, objects, targets in grants
+    }
+    assert found == {
+        ("USAGE", ("SCHEMA public",), 3),
+        ("SELECT", tuple(BUSINESS_TABLES), 2),
+        ("INSERT, UPDATE, DELETE", ("churn_predictions",), 1),
+        (
+            "SELECT, INSERT, UPDATE",
+            (
+                "customers",
+                "subscriptions",
+                "transactions",
+                "customer_metrics",
+                "dataset_metadata",
+            ),
+            1,
+        ),
+        ("USAGE", ("SEQUENCE customer_metrics_id_seq",), 1),
+    }
+    assert "TRUNCATE" not in flat and "migration_history TO" not in flat
 
 
 @pytest.mark.parametrize(

@@ -33,6 +33,7 @@ pytestmark = pytest.mark.destructive
 REPO_ROOT = SERVER_DIR.parent
 CANONICAL = migrate.DEFAULT_MIGRATIONS_DIR
 SCHEMA_NAME = "0001_business_schema.sql"
+CANONICAL_NAMES = ("0001_business_schema.sql", "0002_table_privileges.sql")
 DICTIONARY = REPO_ROOT / "docs" / "data" / "data-dictionary.md"
 DICTIONARY_TABLES = (
     "customers",
@@ -195,14 +196,15 @@ def test_fresh_apply_creates_the_dictionary_schema(
     before = state(empty_db)
     assert before[0] == [] and before[1][0] == []
     code, out, err = run(empty_db, capsys)
-    assert (code, out, err) == (0, f"applied: {SCHEMA_NAME}\n", "")
+    applied = "".join(f"applied: {name}\n" for name in CANONICAL_NAMES)
+    assert (code, out, err) == (0, applied, "")
 
     conn = connect_owner(empty_db)
     try:
         rows = history(conn)
-        assert [(r[0], r[1]) for r in rows] == [(1, SCHEMA_NAME)]
-        digest = migrate.sha256_hex((CANONICAL / SCHEMA_NAME).read_bytes())
-        assert rows[0][2] == digest
+        assert [(r[0], r[1]) for r in rows] == list(enumerate(CANONICAL_NAMES, 1))
+        for row in rows:
+            assert row[2] == migrate.sha256_hex((CANONICAL / row[1]).read_bytes())
         assert rows[0][3].utcoffset().total_seconds() == 0
         _, columns, _ = schema_state(conn)
         actual: dict[str, list[tuple[str, str, bool, str]]] = {}
