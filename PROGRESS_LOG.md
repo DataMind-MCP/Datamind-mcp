@@ -115,6 +115,26 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 
 ## 6. Entries
 
+### 2026-12-24: Authorised development reset and smoke checks (spec tasks 10.7 and 12.7)
+
+- Branch/ref: `feat/phase3-data`, local only (W-08). Base commit: `48561f9`.
+- Authorisation: the Project Owner authorised one controlled development reset with seed `20261223`, As_Of_Date `2026-12-23`, 2,000 customers, targets `datamind_business` (PostgreSQL) and `datamind_activity` (MongoDB). It ran once; no second reset.
+- Pre-flight (read-only, before the reset): target names are not `_test` databases and are the only two the dev profile allows. Session as `datamind_analytics_ro` on `datamind_business` with read-only `on`. All six business tables held 0 rows; the public schema held those six tables and `migration_history`; no Host table was present. `datamind_activity` held only `activity_events` with 0 documents, the strict validator and the four indexes (`_id_`, `customer_id_1_timestamp_-1`, `event_id_1`, `event_type_1_timestamp_-1`). No unexpected or valuable data. `datamind_host` excluded; fingerprint `7b0bf736...91441`.
+- Reset (from `server/`): `python -m scripts.reset_dataset --profile dev --confirm-business-db datamind_business --confirm-activity-db datamind_activity --seed 20261223 --as-of 2026-12-23 --customers 2000`, exit 0 in 72.6 s. Rows: customers 2000, subscriptions 6870, transactions 15260, customer_metrics 2000, churn_predictions 0, dataset_metadata 1; events activity_events 395311. Dataset_Checksum `6f4f387c95176fbcd383a77be7490ae77a7a9573ed5a5f48b63940b1673bbae5`, Dataset_Version `ds-6f4f387c9517` (same as the P3-05 generator run and the final-gate test-target resets).
+- Checks after the reset, each actually run:
+  - `verify_dataset --profile dev`: exit 0 in 50.5 s, 5 PASS.
+  - `check_consistency --profile dev`: exit 0 in 1.8 s; all seven checks 0.
+  - New `server/tests/test_dev_smoke.py` (opt-in `DATAMIND_DEV_SMOKE=1`; only the runtime read-only logins from `server/.env`): 4 passed in 0.91 s. It checks the session login and read-only flag, the metadata (as-of, seed, count, checksum, version), Customer_Service (20 customers by default, summary 2000 equal to the sum of `by_status`, every email masked, no `churn_risk_source` in the DTO, every source `rule`, a `status=active` filter agreeing with `by_status`) and Activity_Service for one customer (`returned = min(50, total)`, UTC `Z` timestamps in descending order, no `event_id`).
+  - `GET /health/ready`: 200 `ready`, postgres up (4 ms), mongodb up (51 ms).
+  - `status.ps1 -Verify`: 31 passed, 0 failed.
+  - `datamind_host` after: 5 tables, `_prisma_migrations` 2 rows and the other four tables 0; fingerprint `7b0bf736...91441`, unchanged.
+  - Contract JSON: `git diff --exit-code --quiet d981059 -- docs/contracts/mcp-tool-contract.json` exit 0.
+  - Quality_Gate (`server/`): `black --check --diff .` exit 0 (122 files); `flake8 .` exit 0; `mypy` exit 0 (122 source files); `pytest` exit 0 (`635 passed, 283 skipped`; the 4 new skips are the opt-in smoke tests).
+- Failures: none.
+- Documentation: `tasks.md` 10.7 and 12.7 ticked with these results; `docs/data/dataset.md` section 12.2 and open point 2; `docs/data/reset-runbook.md` safety rules; TASK_BREAKDOWN status texts of P3-07 and P3-09.
+- Not changed: credentials, roles, migrations, contract files, `datamind_host` and every other database. No fetch, pull, push, PR, merge or GitHub Actions. Phase 4 not started.
+- Progress after entry: complete project 36.6% (112/306 points), unchanged; the two sub-tasks belong to P3-07 and P3-09, which were already counted.
+
 ### 2026-12-24: Checkpoint D (task 16) and Phase 3 final gate (task 17)
 
 - Branch/ref: `feat/phase3-data`, local only (W-08). Phase 3 completion-cycle commits: `a436f99` (P3-04 and test-login rotation), `32d911d` (Checkpoint B), `54fb888` (P3-05), `b3f35c7` (P3-06), `702c985` (P3-07), `b85926d` (Checkpoint C), `f8c2982` (P3-09), `ad10da7` (P3-10), `0c838a3` (P3-11), `b0aed7d` (P3-12). Earlier Phase 3 commits: `cbac8c0`, `2c9e836`, `ca7ff1f`, `7a56328`, `459f749`, `12dc979`, `13d9767`, `9ee66a8`, `ce051ef` (P3-03).
@@ -131,7 +151,7 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 - Diff review (task 17.4): `git diff --name-status d981059..HEAD` lists 123 paths: 105 added, 18 modified, 0 deleted. All are under `server/`, `scripts/dev-db/`, `docs/`, `.kiro/specs/` or are the planning documents. None is the contract JSON, an env file, a secrets file, a data directory, a log or a generated dataset file.
 - Git state (task 17.5): `main` `1922ef6` (unchanged); `origin/main` `1922ef6`, `origin/develop` `595d642`, `origin/feat/phase3-data` `d981059` (16 remote-tracking refs, last reflog entries 2026-12-23 10:40:34 push and 10:40:48 fetch, both before Phase 3 work and not made by the Coding Agent); `git rev-list --left-right --count origin/feat/phase3-data...feat/phase3-data` = `0 25` before this commit. No commit message mentions a push, pull, merge or pull request. The Coding Agent ran no fetch, pull, push, PR, merge or GitHub Actions operation. The IDE's own background fetch (`git.autofetch` is `true`, a user setting left unchanged) rewrote `.git/FETCH_HEAD` during the cycle without moving any ref.
 - Correction to the P3-12 entry: the PostgreSQL part of `test_it_isolation.py` holds 16 refusal tests (12 for the test logins on three databases, 4 for the development logins on the test database) plus the catalog test, not 12.
-- Open items for the Project Owner: (1) authorise, or not, a development Reset_Command run to load `datamind_business` and `datamind_activity` (tasks 10.7 and 12.7); (2) Python 3.11 verification pending (not installed, not authorised); (3) the total churned share is 16.45%, below the 20 to 35% design target (tuning is P5-01); (4) IDE `git.autofetch` is `true`; (5) `template1` keeps PostgreSQL's default PUBLIC `CONNECT` (isolation from it not claimed); (6) D8 supervisor confirmation pending only if academically required; FC-01 to FC-05 unapproved; no `churn_risk_source` in any v1.1.0 DTO.
+- Open items for the Project Owner: (1) authorise, or not, a development Reset_Command run to load `datamind_business` and `datamind_activity` (tasks 10.7 and 12.7) (resolved 2026-12-24: authorised and run once, see the entry above); (2) Python 3.11 verification pending (not installed, not authorised); (3) the total churned share is 16.45%, below the 20 to 35% design target (tuning is P5-01); (4) IDE `git.autofetch` is `true`; (5) `template1` keeps PostgreSQL's default PUBLIC `CONNECT` (isolation from it not claimed); (6) D8 supervisor confirmation pending only if academically required; FC-01 to FC-05 unapproved; no `churn_risk_source` in any v1.1.0 DTO.
 - Final gate commit: `3442d7b` (`Phase 3 final gate: ...`); this follow-up commit records it. Phase 3 stops here; no Phase 4 code or file was created and every Phase 4 task stays Not Started until the Project Owner authorises Phase 4.
 - Progress after entry: complete project 36.6% (112/306 points). Phase 3: 12 tasks, 42 of 42 points. Phase 4 not started.
 

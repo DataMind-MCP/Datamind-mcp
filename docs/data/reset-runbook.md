@@ -78,7 +78,7 @@ The schema migrations use the advisory lock key `0x444D4D4947` (`DMMIG`); do not
 
 ## 4. Safety rules
 
-- A development reset is a deliberate act. It needs the Project Owner's explicit confirmation for the named databases; in Phase 3 every reset ran on `datamind_business_test` and `datamind_activity_test` only.
+- A development reset is a deliberate act. It needs the Project Owner's explicit confirmation for the named databases; in Phase 3 the resets ran on `datamind_business_test` and `datamind_activity_test`, plus one development reset of `datamind_business` and `datamind_activity` that the Project Owner authorised on 2026-12-24 (`docs/data/dataset.md` section 12.2).
 - Never point `--profile dev` variables at a test database or the reverse: the profile guard refuses it.
 - The Host database (`datamind_host`) is never a target. Any database holding the Host tables is refused.
 - Output never contains a password or a connection URL.

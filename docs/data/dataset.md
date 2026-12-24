@@ -381,7 +381,7 @@ Copied from the output of one run, nothing added (P3-05, 2026-12-24).
 
 These files are git-ignored (`server/data/`) and are not committed.
 
-Reset check (P3 final gate, 2026-12-24): two Reset_Command runs with the same parameters (`--seed 20261223 --as-of 2026-12-23 --customers 2000`) on the Test_Targets (`datamind_business_test`, `datamind_activity_test`) each printed `rows customers: 2000`, `rows subscriptions: 6870`, `rows transactions: 15260`, `rows customer_metrics: 2000`, `rows churn_predictions: 0`, `rows dataset_metadata: 1`, `events activity_events: 395311` and `dataset_checksum: 6f4f387c95176fbcd383a77be7490ae77a7a9573ed5a5f48b63940b1673bbae5`, the same checksum as the standalone generator run above. `check_consistency` reported 0 for all seven checks and `verify_dataset` passed every comparison. The development stores are not loaded yet (they wait for the Project Owner's authorisation of a development reset).
+Reset check (P3 final gate, 2026-12-24): two Reset_Command runs with the same parameters (`--seed 20261223 --as-of 2026-12-23 --customers 2000`) on the Test_Targets (`datamind_business_test`, `datamind_activity_test`) each printed `rows customers: 2000`, `rows subscriptions: 6870`, `rows transactions: 15260`, `rows customer_metrics: 2000`, `rows churn_predictions: 0`, `rows dataset_metadata: 1`, `events activity_events: 395311` and `dataset_checksum: 6f4f387c95176fbcd383a77be7490ae77a7a9573ed5a5f48b63940b1673bbae5`, the same checksum as the standalone generator run above. `check_consistency` reported 0 for all seven checks and `verify_dataset` passed every comparison. The development stores were loaded afterwards (section 12.2).
 
 ### 12.1 Implementation choices where the design was silent
 
@@ -393,10 +393,23 @@ Recorded so that the bytes can be reproduced from the text. Each is part of `gen
 - `evt` stream: the activity level is drawn on the first simulated day of each calendar month. Per day the behaviour types are drawn in the order login, page_view, dashboard_view, report_export, feature_usage, api_call; per event the time of day, then the metadata (`feature` before `channel`), then for a login the logout draw and its delay. The logout carries the channel of its login. The support-ticket draw comes last each day (category, then priority).
 - Event creation order inside a customer (the tie-breaker for equal timestamps): lifecycle events, then purchase events, then behavioural events.
 
+### 12.2 Development stores (task 10.7, 2026-12-24)
+
+One controlled reset of the development stores, authorised by the Project Owner, run once. Commands from `server/` with the server venv (Python 3.12.10):
+
+1. Read-only pre-flight as `datamind_analytics_ro` (session read-only `on`): the six business tables of `datamind_business` held 0 rows, no Host table was present, and `datamind_activity.activity_events` held 0 documents with the strict validator and the four indexes in place. `datamind_host` fingerprint `7b0bf736da78c24c3658cf864cc03e49707108a45111590bb65acaf248f91441`.
+2. `.venv\Scripts\python.exe -m scripts.reset_dataset --profile dev --confirm-business-db datamind_business --confirm-activity-db datamind_activity --seed 20261223 --as-of 2026-12-23 --customers 2000`: exit 0, 72.6 s. Printed `rows customers: 2000`, `rows subscriptions: 6870`, `rows transactions: 15260`, `rows customer_metrics: 2000`, `rows churn_predictions: 0`, `rows dataset_metadata: 1`, `events activity_events: 395311`, `dataset_checksum: 6f4f387c95176fbcd383a77be7490ae77a7a9573ed5a5f48b63940b1673bbae5`. Dataset_Version `ds-6f4f387c9517`, equal to the generator run above.
+3. `.venv\Scripts\python.exe -m scripts.verify_dataset --profile dev`: exit 0, 50.5 s, 5 PASS (export checksum equals `dataset_metadata`; each of the four exported files equals the regenerated file).
+4. `.venv\Scripts\python.exe -m scripts.check_consistency --profile dev`: exit 0, 1.8 s, all seven checks 0.
+5. `DATAMIND_DEV_SMOKE=1` with `.venv\Scripts\python.exe -m pytest tests/test_dev_smoke.py -v`: 4 passed in 0.91 s (runtime read-only logins only; see task 12.7).
+6. `GET /health/ready` on the running server: HTTP 200, `ready`, PostgreSQL and MongoDB `up`.
+7. From the repository root, `scripts\dev-db\status.ps1 -Verify`: 31 passed, 0 failed.
+8. `datamind_host` after the run: 5 tables, row counts unchanged (`_prisma_migrations` 2, all other tables 0), fingerprint unchanged.
+
 ## 13. Open points
 
 1. **Python 3.11** is not installed. Its verification is pending (section 3.3).
-2. **Development stores** are empty. Loading them needs the Project Owner's confirmation of a development Reset_Command run (`docs/data/reset-runbook.md`).
+2. **Development stores**: resolved on 2026-12-24. Loaded by one authorised Reset_Command run (section 12.2).
 3. **Total churned share** at the As_Of_Date is 16.45%, below the 20 to 35% design target (section 12). Tuning belongs to P5-01.
 
 Resolved during the P3-02 review (recorded in `PROGRESS_LOG.md`):
