@@ -89,7 +89,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | P4-04 | `retrieve_domain_context` with curated business rules (D4) | 3 | Python | P4-01 | Completed (local, W-08: four versioned curated topic files with cited sources; Rule_V1 as an operational business rule and no trained churn model statement; deterministic matcher, at most 5 matches; 34 tests) |
 | P4-05 | Three MCP resources (D4) | 3 | Python | P3-02, P4-01 | Completed (local, W-08: exactly three D4 resources with D4 MIME types; schema texts drift-tested against the migration and validator; not_trained metadata; token required, all three roles may read; 19 tests and dev-store smoke) |
 | P4-06 | MCP-boundary validation, limits and safe error mapping (masking delivered by the P3-09 service layer) | 3 | Python | P4-02 | Completed (local, W-08: contract middleware maps validation, unknown and unregistered tools (UI-7), plain-text and masked FastMCP errors and every ServiceError to {code, message}; limits at the boundary; correlation-id logs without arguments; outage test leaks no URL; 31 tests) |
-| P4-07 | Python tool, resource, schema and RBAC tests | 3 | Python | P4-02 to P4-06 | Not Started |
+| P4-07 | Python tool, resource, schema and RBAC tests | 3 | Python | P4-02 to P4-06 | Completed (local, W-08: advertised schema tests vs the contract, full role matrix on one shared session, 180 seeded boundary property cases, layering tests; destructive suite 279 passed; unit gate 900 passed) |
 | P4-08 | Full `contract:verify` pass against Python (all four tools) | 5 | Integration | P4-07, P5-09 | Not Started |
 | P4-09 | Live Host multi-tool run (PostgreSQL + MongoDB) | 5 | Integration | P2-08, P4-07 | Not Started |
 
@@ -167,14 +167,14 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | 1 Existing Host baseline | 11 | 43 | 43 | 100.0% |
 | 2 Contract, branch, transport and auth | 9 | 27 | 27 | 100.0% |
 | 3 Business data | 12 | 42 | 42 | 100.0% |
-| 4 MCP tools and integration | 9 | 35 | 22 | 62.9% |
+| 4 MCP tools and integration | 9 | 35 | 25 | 71.4% |
 | 5 Churn ML | 10 | 36 | 0 | 0.0% |
 | 6 Host APIs and eight screens | 18 | 68 | 0 | 0.0% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **134** | **43.8%** |
+| **Complete project** | **88** | **306** | **137** | **44.8%** |
 
-Status counts: 38 Completed, 0 In Progress, 0 Blocked, 50 Not Started.
+Status counts: 39 Completed, 0 In Progress, 0 Blocked, 49 Not Started.
 
 ---
 ## 5. Acceptance checks

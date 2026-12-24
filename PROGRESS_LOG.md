@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 134 | 306 | **43.8%** |
+| Complete project | 137 | 306 | **44.8%** |
 
-There are 88 tasks: 38 Completed, 0 In Progress, 0 Blocked, 50 Not Started. The completed points are:
+There are 88 tasks: 39 Completed, 0 In Progress, 0 Blocked, 49 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -114,6 +114,22 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: P4-07 Python tool, resource, schema and RBAC tests (spec task 9)
+
+- Branch/ref: `feat/phase4-mcp-tools`, local only (W-08). P4-06 work commit: `f81c714`.
+- New cross-cutting tests (the per-task tests of P4-01 to P4-06 stay):
+  - `tests/test_tool_schemas.py` (10): the production server (in-memory FastMCP client) advertises exactly the three Phase 4 tools, with no `predict_churn`. Each has `readOnlyHint`, draft 2020-12 valid input and output schemas without `$ref` or `$defs`, an input schema equal to the contract arguments and an output schema equal to the contract result (recursive comparison). Sample results, including empty and open-ended ones, validate against both the advertised `outputSchema` and the contract. A `churn_risk_source` key is refused by both.
+  - `tests/test_mcp_rbac_matrix.py` (4): 3 roles × 4 contract tools, twice, interleaved on one Host session with a different user token per call. Outcomes are stable and equal the design 9 matrix. Refused calls never reach the services. Every role reads all three resources on the same session. A token with an unknown role gets 401 for tools, resource read and list. `tools/list` is identical for all roles.
+  - `tests/test_mcp_properties.py` (3): 60 seeded argument sets per tool (`tests/prop.py`), mixing valid values, wrong types, `null`, operator objects, unknown keys and marker strings. Every response is either a contract-valid result (the model accepts the arguments) or `INVALID_TOOL_ARGUMENTS` (the model refuses them) with no marker in the message, and never plain text. Results hold no `churn_risk_source`, `event_id` or unmasked email. Both branches occur for each tool.
+  - `tests/test_mcp_layering.py` (3): `app/tools`, `app/resources`, `app/mcp` and `app/models` import no database driver and nothing under `app.repositories`. `app/models` depends only on `app.domain`. Tools hold no `execute(`, `.find(` or `connections`. `tests/test_import_boundary.py` is unchanged and green.
+- Coverage of the P4-07 list:
+  - Already covered: exact tool and resource lists (`test_mcp_transport.py`, `test_resources.py`, `test_tool_schemas.py`); explicit `null` and extra-property refusal (`test_contract_models.py` and the three tool files); authentication (Phase 2 `test_mcp_auth.py`, 401 for resources); UI-7 (`test_mcp_boundary.py`); sanitised errors and timeouts (`test_mcp_errors.py`, `test_tool_services.py`, `test_mcp_boundary.py`); correlation ids (`test_mcp_boundary.py`); data minimisation (contract email pattern in every result check; development smoke).
+  - New in this task: the role matrix and the property and layering tests.
+- Destructive integration suite on the Test_Targets (`tests/integration`, variables loaded by the masked helper): `279 passed, 1 skipped in 158.57s`. The skip is the opt-in final-gate test (`DATAMIND_FINAL_GATE=1`); it runs in the Phase 4 final gate.
+- Quality_Gate: `black --check` 0; `flake8` 0 (one over-long docstring line fixed after the first run); `mypy` 0; `pytest` exit 0, `900 passed, 287 skipped`.
+- Contract JSON unchanged.
+- Progress after entry: complete project 44.8% (137/306 points).
 
 ### 2026-12-24: P4-06 boundary validation, limits and safe error mapping (spec task 8)
 
