@@ -141,6 +141,7 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 - Gap found: the contract (and the Host schema) allow a half-open or empty `date_range`, but the Phase 3 `CustomerRepository.validate_date_range` requires both bounds. Recorded as UI-1 for a Project Owner decision. No code was changed.
 - Spec: `.kiro/specs/phase4-mcp-tools/` (`requirements.md` with 18 requirements, `design.md`, `tasks.md` with 12 tasks, `.config.kiro`). Open items UI-1 to UI-10 are in design section 13.
 - Not changed: application code, tests, Host files, contract, decisions, databases, credentials, dependencies. No fetch, pull, push, PR or merge.
+- Commits: `d4e621a` (readiness report), `fe2a52e` (spec files only), `781bb02` (this entry), plus a follow-up that records these SHAs and ticks spec task 1.5.
 - Next: Project Owner review of the spec (task 1.6). Implementation of P4-01 waits for that approval.
 - Progress after entry: complete project 36.6% (112/306 points), unchanged.
 

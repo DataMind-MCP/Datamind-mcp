@@ -39,7 +39,8 @@ Working rules for every task:
   - [x] 1.4 Dependency verification (OD-9, read-only)
     - Installed `fastmcp 4.2.7`, `mcp 2.3.0`, `pydantic 2.14.4`, `jsonschema 4.26.0` (transitive). PyPI: newest `fastmcp 4.2.11`, `mcp 2.4.1`; no advisory on the pinned versions. FastMCP behaviour probes F1 to F12 (design 1.4). No dependency change proposed.
     - _Requirements: 16.1_
-  - [ ] 1.5 Commit this spec
+  - [x] 1.5 Commit this spec
+    - Done: `fe2a52e` (spec files only); the Progress_Log entry is in `781bb02`.
     - Stage `.kiro/specs/phase4-mcp-tools/requirements.md`, `design.md`, `tasks.md`, `.config.kiro` by name. Commit `Phase 4: spec phase4-mcp-tools (W-08, local)`. Nothing else staged.
     - _Requirements: 1.4, 17.2_
   - [ ] 1.6 Project Owner review (Checkpoint A)
