@@ -12,16 +12,21 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import date
 from typing import Literal, Protocol
 
 from pydantic import ValidationError
 
 from app.domain.formats import fmt_date
 from app.repositories.errors import RepositoryError, RepositoryValidationError
-from app.repositories.records import CustomerPage, CustomerRecord, DatasetInfo
+from app.repositories.records import (
+    CustomerPage,
+    CustomerRecord,
+    DatasetInfo,
+    DateWindow,
+)
 from app.services.dto import (
     CustomerDTO,
+    CustomerFilters,
     CustomerMetricsOutput,
     DateRangeDTO,
     SummaryDTO,
@@ -78,12 +83,16 @@ def to_dto(record: CustomerRecord) -> CustomerDTO:
     )
 
 
-def _range(window: tuple[date, date] | None) -> DateRangeDTO | None:
-    return (
-        None
-        if window is None
-        else DateRangeDTO(start=fmt_date(window[0]), end=fmt_date(window[1]))
-    )
+def _range(window: DateWindow | None) -> DateRangeDTO | None:
+    """Echo exactly the supplied bounds; ``None`` when no range was supplied."""
+    if window is None:
+        return None
+    bounds = {
+        key: fmt_date(value)
+        for key, value in zip(("start", "end"), window)
+        if value is not None
+    }
+    return DateRangeDTO.model_validate(bounds)
 
 
 class CustomerService:
@@ -118,7 +127,7 @@ class CustomerService:
         try:
             s = page.summary
             output = CustomerMetricsOutput(
-                filters=dict(page.filters),
+                filters=CustomerFilters.model_validate(dict(page.filters)),
                 date_range=_range(page.date_range),
                 limit=page.limit,
                 summary=SummaryDTO(

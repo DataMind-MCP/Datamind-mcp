@@ -94,7 +94,11 @@ ROW = (
         ({"filter_params": {"$where": "1"}}, "filter_params"),
         ({"filter_params": {"segment": "growth"}}, "filter_params"),
         ({"filter_params": ["industry"]}, "filter_params"),
-        ({"date_range": {"start": "2026-01-01"}}, "date_range"),
+        # Phase 4 UI-1: a bound may be absent, never null.
+        ({"date_range": {"start": "2026-01-01", "end": None}}, "date_range.end"),
+        ({"date_range": {"start": None}}, "date_range.start"),
+        ({"date_range": {"x": "2026-01-01"}}, "date_range"),
+        ({"date_range": "2026-01-01"}, "date_range"),
         ({"date_range": {"start": "2026-01-01", "end": "2027-01-02"}}, "date_range"),
         ({"date_range": {"start": "2026-02-01", "end": "2026-01-01"}}, "date_range"),
         (
@@ -139,6 +143,12 @@ def test_accepted_bounds() -> None:
         date(2027, 1, 1),
     )
     assert repo.validate_date_range({"start": "2028-02-29", "end": "2028-02-29"})
+    # Phase 4 UI-1: open-ended and empty windows; the cap needs both bounds.
+    assert repo.validate_date_range({"start": "2026-01-01"}) == (date(2026, 1, 1), None)
+    assert repo.validate_date_range({"end": "2026-01-01"}) == (None, date(2026, 1, 1))
+    assert repo.validate_date_range({}) == (None, None)
+    assert repo.validate_date_range(None) is None
+    assert repo.validate_date_range({"start": "2000-01-01"}) == (date(2000, 1, 1), None)
     assert repo.validate_limit(1) == 1 and repo.validate_limit(50) == 50
     assert repo.validate_limit(None) == 20
 
@@ -161,6 +171,27 @@ def test_bound_parameters_and_one_snapshot() -> None:
     assert record.tenure_months == 23 and record.last_login_days == 0
     assert record.churn_risk_source == "rule"
     assert page.filters == {"industry": "saas"} and page.limit == 5
+
+
+@pytest.mark.parametrize(
+    ("window", "start", "end"),
+    [
+        ({"start": "2025-01-01"}, date(2025, 1, 1), None),
+        ({"end": "2025-12-31"}, None, date(2025, 12, 31)),
+        ({}, None, None),
+    ],
+)
+def test_open_ended_windows_bind_each_bound_alone(
+    window: dict[str, str], start: date | None, end: date | None
+) -> None:
+    conn = FakeConn([[], []])
+    page = _repo(conn).list_customers(as_of_date=A, date_range=window)
+    params = conn.sent[1][1]
+    assert params["date_start"] == start and params["date_end"] == end
+    assert page.date_range == (start, end)
+    assert "BETWEEN" not in repo.WHERE_SQL
+    assert ">= %(date_start)s::date" in repo.WHERE_SQL
+    assert "<= %(date_end)s::date" in repo.WHERE_SQL
 
 
 def test_sql_constants_hold_only_named_placeholders() -> None:

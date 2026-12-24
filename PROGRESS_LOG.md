@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 112 | 306 | **36.6%** |
+| Complete project | 115 | 306 | **37.6%** |
 
-There are 88 tasks: 32 Completed, 0 In Progress, 0 Blocked, 56 Not Started. The completed points are:
+There are 88 tasks: 33 Completed, 0 In Progress, 0 Blocked, 55 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -114,6 +114,34 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: P4-01 strict contract models (spec task 2)
+
+- Branch/ref: `feat/phase4-mcp-tools`, local only (W-08). Base: `710fc02`.
+- `server/app/models/contract.py` (new) is the single definition of every contract v1.1.0 shape:
+  - Argument models for the four tools: `GetCustomerMetricsArgs`, `SearchActivityLogsArgs`, `PredictChurnArgs`, `RetrieveDomainContextArgs`.
+  - Result models for the four tools, plus the nested `CustomerFilters`, `DateRange`, `TimestampRange`, `SummaryDTO`, `CustomerDTO`, `ActivityEventDTO`, `ChurnPredictionDTO`, `DomainMatchDTO` and the error body `ContractErrorBody`.
+  - All models are strict, frozen and `extra="forbid"`.
+  - Optional properties use `omittable()`: they may be absent, an explicit `null` is refused, and the schema has no `null` branch and no default.
+  - The all-optional objects drop unset keys when dumped.
+  - Semantic validators: `date_range` start ≤ end and at most 365 days when both bounds are present; `timestamp_range` start ≤ end with offset-aware ordering; `returned == len(events)`.
+  - The `predict_churn` models exist for P5-09 and are not registered.
+- UI-3: `server/app/services/dto.py` now re-exports these classes (same objects; Phase 3 import paths unchanged). `CustomerMetricsOutput.filters` is the typed `CustomerFilters` (was `dict[str, str]`), and the Customer_Service builds it with `model_validate`. Contract bounds were added where the old DTOs had none (event metadata string ≤ 200 and key ≤ 64; counts ≤ 2**53-1). Event `metadata` is optional as in the contract, and the service always sets it.
+- UI-1 (Phase 3 change, approved): `CustomerRepository.validate_date_range` accepts `start` only, `end` only and `{}`. Each bound is bound on its own (`signup_date >= start`, `signup_date <= end`), the 365-day cap applies only when both are given, and an explicit `null` bound is refused. `CustomerPage.date_range` is `(start | None, end | None)`, and the service echoes exactly the supplied bounds (`null` when no range was given).
+- UI-2 (Phase 3 change, approved): `ActivityRepository.validate` treats `timestamp_range: {}` like no range (D6 as-of cap). A supplied bound is honoured on its own, as before.
+- UI-4: `jsonschema==4.26.0` added to `server/requirements-dev.txt` only (already installed at that version as a dependency of `mcp`; no runtime change). `mypy.ini` gains `[mypy-jsonschema.*] ignore_missing_imports = True`, because the package has no type information and the stub package would be an unapproved dependency.
+- Tests:
+  - `tests/contract_schema.py` (new helper) compares any schema with the contract recursively: properties, required, `additionalProperties`, nullability, types, enum, pattern, numeric, length and item bounds.
+  - `tests/test_contract_models.py` (38 tests): every argument and result model vs the contract; a mutation test proving the comparison reports drift; strictness; draft 2020-12 validity; forbidden field names; no `null` or default on optional arguments; re-export identity; valid samples accepted by both model and contract schema; invalid samples refused by the model (and by the contract schema where it can express the rule); exclude-unset dumps; offset ordering; sample results round-trip and validate against both schemas; unmasked email, `churn_risk_source`, `event_id` and over-long metadata refused; open-ended echo and required `null` values.
+  - `tests/test_customer_repository_unit.py`: the old "start only is refused" case was replaced by explicit-`null` and non-mapping cases; accepted open-ended windows and their bound parameters were added.
+  - `tests/test_activity_repository_unit.py`: the empty range, end only and both bounds with offsets.
+  - `tests/integration/test_it_customer_repository.py`: start only, end only and `{}` counts checked against the owner's own SQL counts.
+- Results:
+  - `black --check` exit 0; `flake8` exit 0; `mypy` exit 0 (125 source files).
+  - `pytest` unit run: 680 passed, 284 skipped (before the last lint fixes); the model and repository unit files 101 passed.
+  - Destructive integration on the Test_Targets: `test_it_customer_repository.py` 34 passed, `test_it_activity_repository.py` 9 passed (output masked, 0 secret hits).
+- Contract JSON unchanged. No database, credential or Host change.
+- Progress after entry: complete project 37.6% (115/306 points).
 
 ### 2026-12-24: Phase 4 start, baseline and spec (Checkpoint A, spec tasks 1.1 to 1.5)
 

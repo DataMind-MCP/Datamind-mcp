@@ -4,3 +4,6 @@ flake8==7.2.0
 black==25.1.0
 mypy==1.15.0
 httpx==0.28.1
+# Test-only JSON Schema validation (Phase 4 UI-4). Already installed at this
+# version as a dependency of mcp; declared so the tests do not rely on that.
+jsonschema==4.26.0

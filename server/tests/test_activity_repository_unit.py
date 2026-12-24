@@ -119,6 +119,35 @@ def test_filter_shape_and_as_of_cap() -> None:
     assert validate(_args())["limit"] == 50
 
 
+def test_empty_timestamp_range_is_no_range() -> None:
+    """Phase 4 UI-2: ``{}`` means full history up to the As_Of_Date."""
+    cap = {"$lte": datetime(2026, 12, 23, 23, 59, 59, 999000, tzinfo=UTC)}
+    empty = validate(_args(timestamp_range={}))
+    assert empty["has_range"] is False and build_filter(empty)["timestamp"] == cap
+    assert build_filter(validate(_args()))["timestamp"] == cap
+    only_end = build_filter(
+        validate(_args(timestamp_range={"end": "2026-06-01T00:00:00Z"}))
+    )
+    assert only_end["timestamp"] == {"$lte": datetime(2026, 6, 1, tzinfo=UTC)}
+    both = build_filter(
+        validate(
+            _args(
+                timestamp_range={
+                    "start": "2026-05-01T00:00:00+02:00",
+                    "end": "2026-06-01T00:00:00",
+                }
+            )
+        )
+    )
+    assert both["timestamp"] == {
+        "$gte": datetime(2026, 4, 30, 22, tzinfo=UTC),
+        "$lte": datetime(2026, 6, 1, tzinfo=UTC),
+    }
+    for bad in ("2026-01-01", ["start"], 5):
+        with pytest.raises(RepositoryValidationError):
+            validate(_args(timestamp_range=bad))
+
+
 class FakeCursor:
     def __init__(self, docs: list[dict[str, Any]]) -> None:
         self.docs = docs
