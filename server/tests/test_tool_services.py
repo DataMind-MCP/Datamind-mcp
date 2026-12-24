@@ -19,6 +19,7 @@ from app.models.contract import GetCustomerMetricsArgs, SearchActivityLogsArgs
 from app.repositories.connections import DatabaseConnections
 from app.services.activity import ActivityService
 from app.services.customers import CustomerMetricsResult, CustomerService
+from app.services.domain_context import DomainContextIndex
 from app.services.errors import ServiceError
 from app.services.runtime import ToolServices, build_tool_services, call_budget_s
 from tests.conftest import TEST_SECRET
@@ -63,7 +64,10 @@ def _services(customers: Any = None, activity: Any = None, budget: float = 5.0) 
     fake_customers: Any = customers or FakeCustomers()
     fake_activity: Any = activity or FakeActivity()
     return ToolServices(
-        customers=fake_customers, activity=fake_activity, budget_s=budget
+        customers=fake_customers,
+        activity=fake_activity,
+        domain_context=DomainContextIndex.load(),
+        budget_s=budget,
     )
 
 

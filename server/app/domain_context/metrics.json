@@ -1,0 +1,62 @@
+{
+  "version": "1.0.0",
+  "topic": "metrics",
+  "entries": [
+    {
+      "id": "CTX-METRICS-01",
+      "title": "monthly_spend",
+      "content": "monthly_spend is the monthly price of the customer's subscription that is active on the as-of date. It is 0 when no subscription is active. It is a money amount with two decimals.",
+      "keywords": ["monthly_spend", "monthly", "spend", "spending", "price", "revenue", "money", "subscription"],
+      "source": "docs/data/data-dictionary.md 9; CONTRACT_DECISIONS.md D7 9.1"
+    },
+    {
+      "id": "CTX-METRICS-02",
+      "title": "usage_score",
+      "content": "usage_score is an engagement index from 0 to 100 over the 30 days up to the as-of date. Each event in that window adds points: page_view 1, dashboard_view 2, report_export 5, api_call 1, feature_usage 3. Logins, logouts, support tickets and billing updates add nothing. usage_score = 100 * points / (points + 60), rounded half to even to two decimals. No events gives 0.",
+      "keywords": ["usage_score", "usage", "score", "engagement", "activity", "points", "weights", "page_view", "dashboard_view", "report_export", "api_call", "feature_usage"],
+      "source": "docs/data/data-dictionary.md 10"
+    },
+    {
+      "id": "CTX-METRICS-03",
+      "title": "tenure_months",
+      "content": "tenure_months is the number of whole months from signup to the as-of date, or to the churn date for a churned customer. It is between 0 and 600.",
+      "keywords": ["tenure_months", "tenure", "months", "age", "signup", "lifetime"],
+      "source": "docs/data/data-dictionary.md 9"
+    },
+    {
+      "id": "CTX-METRICS-04",
+      "title": "last_login_days",
+      "content": "last_login_days is the number of days from the customer's latest login on or before the as-of date to the as-of date. When the customer never logged in, it counts from the signup date. It is between 0 and 3650.",
+      "keywords": ["last_login_days", "last", "login", "logins", "days", "inactive", "recency"],
+      "source": "docs/data/data-dictionary.md 8, 9"
+    },
+    {
+      "id": "CTX-METRICS-05",
+      "title": "support_tickets_90d",
+      "content": "support_tickets_90d is the number of support tickets the customer raised in the 90 days up to the as-of date. It is between 0 and 1000.",
+      "keywords": ["support_tickets_90d", "support", "tickets", "ticket", "90", "requests", "complaints"],
+      "source": "docs/data/data-dictionary.md 8, 9"
+    },
+    {
+      "id": "CTX-METRICS-06",
+      "title": "Customer status: active, at_risk, churned",
+      "content": "status is computed at the as-of date. churned: no subscription is active. at_risk: an active subscription plus a failed payment or a subscription downgrade in the last 30 days. active: every other customer with an active subscription.",
+      "keywords": ["status", "active", "at_risk", "risk", "churned", "failed", "payment", "downgrade", "downgraded"],
+      "source": "docs/data/data-dictionary.md 11.1; CONTRACT_DECISIONS.md D7 9.3"
+    },
+    {
+      "id": "CTX-METRICS-07",
+      "title": "Inactive customers",
+      "content": "Inactive is not a status value. It is a derived figure: a customer who is not churned and whose last_login_days is above 30.",
+      "keywords": ["inactive", "inactivity", "dormant", "status", "last_login_days", "derived"],
+      "source": "docs/data/data-dictionary.md 11.1"
+    },
+    {
+      "id": "CTX-METRICS-08",
+      "title": "Summary figures of get_customer_metrics",
+      "content": "The summary covers every customer that matches the filters, before the row limit is applied: customers (count), total_monthly_spend (sum), avg_monthly_spend and avg_usage_score (means to two decimals, null when nothing matches) and by_status (counts for active, at_risk and churned). Rows are ordered by customer id.",
+      "keywords": ["summary", "total", "average", "avg", "count", "by_status", "aggregate", "aggregates", "totals", "mean"],
+      "source": "docs/data/data-dictionary.md 6.1; CONTRACT_DECISIONS.md D1, D7 9.1"
+    }
+  ]
+}

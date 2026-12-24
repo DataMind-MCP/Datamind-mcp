@@ -12,10 +12,15 @@ from typing import Any
 from app.models.contract import (
     ActivityLogsOutput,
     CustomerMetricsOutput,
+    DomainContextOutput,
     GetCustomerMetricsArgs,
+    RetrieveDomainContextArgs,
     SearchActivityLogsArgs,
 )
+from app.services.domain_context import DomainContextIndex
 from tests.test_contract_models import SAMPLE_RESULTS
+
+CONTEXT = DomainContextIndex.load()
 
 
 class FakeToolServices:
@@ -42,3 +47,10 @@ class FakeToolServices:
     ) -> ActivityLogsOutput:
         self._record("search_activity_logs", args)
         return ActivityLogsOutput.model_validate(self.results["search_activity_logs"])
+
+    async def retrieve_domain_context(
+        self, args: RetrieveDomainContextArgs
+    ) -> DomainContextOutput:
+        """The real curated content and matcher (pure, no I/O)."""
+        self._record("retrieve_domain_context", args)
+        return CONTEXT.search(args)

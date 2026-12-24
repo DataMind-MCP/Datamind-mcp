@@ -1,0 +1,55 @@
+{
+  "version": "1.0.0",
+  "topic": "guardrails",
+  "entries": [
+    {
+      "id": "CTX-GUARDRAILS-01",
+      "title": "Read-only access",
+      "content": "Every DataMind tool and resource is read-only. No tool can change, delete or add business or activity data.",
+      "keywords": ["read-only", "readonly", "read", "only", "write", "change", "delete", "update", "modify", "access"],
+      "source": "CONTRACT_DECISIONS.md D1, D9"
+    },
+    {
+      "id": "CTX-GUARDRAILS-02",
+      "title": "Row and id limits",
+      "content": "get_customer_metrics returns at most 50 customers per call (20 by default) and search_activity_logs at most 50 events (50 by default). Summary figures and event_counts still cover every match. Churn prediction, when available, takes at most 50 customer ids. retrieve_domain_context returns at most 5 matches.",
+      "keywords": ["limit", "limits", "rows", "maximum", "max", "50", "20", "cap", "caps", "ids", "page", "matches"],
+      "source": "docs/contracts/mcp-tool-contract.json constants; CONTRACT_DECISIONS.md D4"
+    },
+    {
+      "id": "CTX-GUARDRAILS-03",
+      "title": "Date and time windows",
+      "content": "A signup date_range may give a start, an end or both; both bounds are inclusive. When both are given, the range may span at most 365 days and start must not be after end. A timestamp_range may give a start, an end or both, with start not after end. An empty range means no range.",
+      "keywords": ["date", "date_range", "range", "window", "365", "days", "timestamp_range", "start", "end", "period"],
+      "source": "docs/contracts/mcp-tool-contract.json rules; Phase 4 UI-1, UI-2"
+    },
+    {
+      "id": "CTX-GUARDRAILS-04",
+      "title": "Whitelisted filters",
+      "content": "Customer filters accept exact values only: industry (fintech, healthcare, retail, manufacturing, logistics, education, saas), plan_tier (starter, growth, enterprise), region (north_america, europe, apac, middle_east), status (active, at_risk, churned) and churn_risk (low, medium, high). Any other key or value is refused.",
+      "keywords": ["filter", "filters", "filter_params", "whitelist", "whitelisted", "allowed", "values", "industry", "plan_tier", "region", "status", "churn_risk"],
+      "source": "docs/contracts/mcp-tool-contract.json CUSTOMER_FILTER_VALUES"
+    },
+    {
+      "id": "CTX-GUARDRAILS-05",
+      "title": "Masking and data minimisation",
+      "content": "Contact emails are masked to the first character and the domain (for example p***@example.com) and contact names are shortened to the given name and last initial before any data leaves the server. Internal event ids are never returned.",
+      "keywords": ["mask", "masked", "masking", "email", "privacy", "pii", "personal", "minimisation", "contact", "name"],
+      "source": "CONTRACT_DECISIONS.md D1, D5, D7 9.1; docs/data/data-dictionary.md 13"
+    },
+    {
+      "id": "CTX-GUARDRAILS-06",
+      "title": "No queries or operators accepted",
+      "content": "Tools accept only their documented arguments. They never accept SQL, MongoDB operators, file paths or model feature values. Unknown arguments are refused.",
+      "keywords": ["sql", "query", "queries", "operator", "operators", "injection", "mongodb", "arguments", "unknown", "features"],
+      "source": "docs/contracts/mcp-tool-contract.json rules; CONTRACT_DECISIONS.md D1, D3"
+    },
+    {
+      "id": "CTX-GUARDRAILS-07",
+      "title": "Who may use which tool",
+      "content": "Administrators and data analysts may use every tool. Viewers may use get_customer_metrics and retrieve_domain_context only; activity logs are not available to viewers. Every role may read the schema and model-status resources.",
+      "keywords": ["role", "roles", "permission", "permissions", "viewer", "analyst", "admin", "rbac", "access", "allowed"],
+      "source": "CONTRACT_DECISIONS.md D1; docs/contracts/README.md 2; OD-8"
+    }
+  ]
+}

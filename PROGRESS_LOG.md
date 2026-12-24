@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 125 | 306 | **40.8%** |
+| Complete project | 128 | 306 | **41.8%** |
 
-There are 88 tasks: 35 Completed, 0 In Progress, 0 Blocked, 53 Not Started. The completed points are:
+There are 88 tasks: 36 Completed, 0 In Progress, 0 Blocked, 52 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -114,6 +114,43 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: P4-04 `retrieve_domain_context` and curated business rules (spec task 6)
+
+- Branch/ref: `feat/phase4-mcp-tools`, local only (W-08). Checkpoint B commit: `0538d88`.
+- Curated content: `server/app/domain_context/churn.json` (5 entries), `metrics.json` (8), `schema.json` (6) and `guardrails.json` (7), version `1.0.0` each.
+  - Ids follow `CTX-<TOPIC>-NN`.
+  - Every entry records its source (data dictionary sections, `dataset.md` 7, D1 to D9, the contract, OD-4, OD-8, UI-1, UI-2, UI-5).
+  - Nothing was invented: text is copied or paraphrased from those documents only.
+- OD-4 and UI-5:
+  - `CTX-CHURN-01` states the Rule_V1 thresholds exactly as in data dictionary 11.2 and labels Rule_V1 an operational business rule: "not a trained machine-learning prediction, not a probability and not a model-derived risk band".
+  - `CTX-CHURN-02` says "No trained churn model is available in this version." and that there are no probabilities, no model version, no model bands and no model threshold.
+  - `CTX-CHURN-03` gives the D8 label definition (training data, not a prediction). `CTX-CHURN-04` gives the D3 `not_found` meaning, framed as "when churn prediction becomes available". `CTX-CHURN-05` explains churned status versus churn risk.
+- `server/app/services/domain_context.py`:
+  - Loads exactly the four file names from the package directory and validates them with strict models (ids, topic and file name agree, lengths, semver, no extra keys, unique ids).
+  - A broken or missing file raises `ConfigurationError` naming the file and field, never its content, so `main.py` refuses to start.
+  - Deterministic matcher: NFKC and casefold, `[a-z0-9_]` tokens, stop words; score 3 per keyword, 2 per title token, 1 per content token; score 0 dropped; order by score then id; at most 5.
+- `ToolServices` gained `domain_context` and `retrieve_domain_context` (pure, no worker thread). The tool is `server/app/tools/retrieve_domain_context.py`:
+  - contract description, `readOnlyHint`;
+  - `query` 1 to 500 and optional `topic` (no `null`);
+  - `outputSchema` from `DomainContextOutput`;
+  - echoes `query`, and `topic` as `null` when none was given;
+  - every role may call it.
+- `REGISTERED_TOOLS` now holds all three Phase 4 tools.
+- Tests: `tests/test_domain_context.py` (34):
+  - four topics, versions, ids and lengths;
+  - every cited source file exists;
+  - Rule_V1 equality with the data dictionary;
+  - the business rule kept separate from ML, with no percentages or probability-like numbers in the churn topic;
+  - no credentials, internal role names or emails (only the masked example);
+  - eight broken-file cases and missing or unreadable files;
+  - the verifier question returns `CTX-CHURN-01` first;
+  - topic filter, five-match cap, empty result, normalised tokens;
+  - 200 seeded queries give identical results from two independent loads;
+  - advertised schemas vs the contract, all three roles, nine invalid argument sets.
+- Quality_Gate: `black --check` 0; `flake8` 0; `mypy` 0; `pytest` exit 0, `830 passed, 286 skipped`.
+- Contract JSON unchanged.
+- Progress after entry: complete project 41.8% (128/306 points).
 
 ### 2026-12-24: Checkpoint B (spec task 5): early verifier run on the development stores
 

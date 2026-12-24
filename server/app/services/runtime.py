@@ -28,7 +28,9 @@ from app.config.settings import Settings
 from app.models.contract import (
     ActivityLogsOutput,
     CustomerMetricsOutput,
+    DomainContextOutput,
     GetCustomerMetricsArgs,
+    RetrieveDomainContextArgs,
     SearchActivityLogsArgs,
 )
 from app.repositories.activity import ActivityRepository
@@ -37,6 +39,7 @@ from app.repositories.customers import CustomerRepository
 from app.repositories.metadata import MetadataRepository
 from app.services.activity import ActivityService
 from app.services.customers import CustomerService
+from app.services.domain_context import DomainContextIndex
 from app.services.errors import ServiceError
 
 T = TypeVar("T")
@@ -70,12 +73,23 @@ class ToolServicesPort(Protocol):
         self, args: SearchActivityLogsArgs
     ) -> ActivityLogsOutput: ...
 
+    async def retrieve_domain_context(
+        self, args: RetrieveDomainContextArgs
+    ) -> DomainContextOutput: ...
+
 
 @dataclass(frozen=True)
 class ToolServices:
     customers: CustomerService
     activity: ActivityService
+    domain_context: DomainContextIndex
     budget_s: float
+
+    async def retrieve_domain_context(
+        self, args: RetrieveDomainContextArgs
+    ) -> DomainContextOutput:
+        """Pure in-memory matching: no I/O, no worker thread."""
+        return self.domain_context.search(args)
 
     async def _run(self, func: Callable[[], T]) -> T:
         try:
@@ -137,5 +151,6 @@ def build_tool_services(
                 connections, query_timeout_ms=settings.db_query_timeout_ms
             ),
         ),
+        domain_context=DomainContextIndex.load(),
         budget_s=call_budget_s(settings),
     )
