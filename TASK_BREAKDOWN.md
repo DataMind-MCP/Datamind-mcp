@@ -91,7 +91,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | P4-06 | MCP-boundary validation, limits and safe error mapping (masking delivered by the P3-09 service layer) | 3 | Python | P4-02 | Completed (local, W-08: contract middleware maps validation, unknown and unregistered tools (UI-7), plain-text and masked FastMCP errors and every ServiceError to {code, message}; limits at the boundary; correlation-id logs without arguments; outage test leaks no URL; 31 tests) |
 | P4-07 | Python tool, resource, schema and RBAC tests | 3 | Python | P4-02 to P4-06 | Completed (local, W-08: advertised schema tests vs the contract, full role matrix on one shared session, 180 seeded boundary property cases, layering tests; destructive suite 279 passed; unit gate 900 passed) |
 | P4-08 | Full `contract:verify` pass against Python (all four tools) | 5 | Integration | P4-07, P5-09 | Blocked (by P5-09: predict_churn is not advertised until a trained model exists, D3/OD-3; Checkpoint C contract:verify 19 passed, only predict_churn.advertised fails) |
-| P4-09 | Live Host multi-tool run (PostgreSQL + MongoDB) | 5 | Integration | P2-08, P4-07 | Not Started |
+| P4-09 | Live Host multi-tool run (PostgreSQL + MongoDB) | 5 | Integration | P2-08, P4-07 | Completed (local, W-08: live Host question as DATA_ANALYST used get_customer_metrics then search_activity_logs on the development stores; demoFallbackMode false, local-rule; sessions and audit rows persisted; seed via protected credentials; Host structure unchanged) |
 
 ### Phase 5: Churn ML pipeline and prediction integration (10 tasks, 36 points)
 
@@ -167,14 +167,14 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | 1 Existing Host baseline | 11 | 43 | 43 | 100.0% |
 | 2 Contract, branch, transport and auth | 9 | 27 | 27 | 100.0% |
 | 3 Business data | 12 | 42 | 42 | 100.0% |
-| 4 MCP tools and integration | 9 | 35 | 25 | 71.4% |
+| 4 MCP tools and integration | 9 | 35 | 30 | 85.7% |
 | 5 Churn ML | 10 | 36 | 0 | 0.0% |
 | 6 Host APIs and eight screens | 18 | 68 | 0 | 0.0% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **137** | **44.8%** |
+| **Complete project** | **88** | **306** | **142** | **46.4%** |
 
-Status counts: 39 Completed, 0 In Progress, 1 Blocked, 48 Not Started.
+Status counts: 40 Completed, 0 In Progress, 1 Blocked, 47 Not Started.
 
 ---
 ## 5. Acceptance checks

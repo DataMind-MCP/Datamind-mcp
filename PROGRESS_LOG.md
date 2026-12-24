@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 137 | 306 | **44.8%** |
+| Complete project | 142 | 306 | **46.4%** |
 
-There are 88 tasks: 39 Completed, 0 In Progress, 1 Blocked, 48 Not Started. The completed points are:
+There are 88 tasks: 40 Completed, 0 In Progress, 1 Blocked, 47 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -114,6 +114,50 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: P4-09 live Host multi-tool run on PostgreSQL and MongoDB (spec task 11)
+
+- Branch/ref: `feat/phase4-mcp-tools`, local only (W-08). Checkpoint C commit: `86f2918`.
+- Pre-inspection (read-only):
+  - `datamind_host`: 5 tables, 43 columns, 9 constraints, 20 indexes, 2 Prisma migrations; rows `_prisma_migrations` 2, every other table 0 (no users, no valuable data); fingerprint `7b0bf736...91441`.
+  - `npx prisma migrate status`: "2 migrations found", "Database schema is up to date!".
+  - `host/prisma/seed.ts` creates three accounts only when absent, never changes an existing one, and prints a generated password only when `SEED_*_PASSWORD` is unset.
+- UI-6 credentials:
+  - `E:\MCP-FYP\.devtools\secrets\host-seed.env` (outside the repository) was created with three `secrets.token_urlsafe(24)` values. Its ACL was reduced to the current Windows user (`icacls /inheritance:r /grant:r`; 1 entry).
+  - No value was printed, and none was put on a command line: a wrapper placed them only in the seed's child-process environment.
+- Seed (OD-5, minimum writes):
+  - `npx prisma db seed` from `host/` created `admin@datamind.com` (ADMIN), `analyst@datamind.com` (DATA_ANALYST) and `viewer@datamind.com` (VIEWER).
+  - The first run's captured output could not be decoded by the wrapper (cp1252), so it was neither shown nor scanned. A second, idempotent run (UTF-8) printed "already exists (unchanged)" for all three and "password in output: False".
+  - No migrate, reset, push or SQL write was run. `datamind_business` and `datamind_activity` were not written.
+- Run, with `host/.env` unchanged (`DEMO_FALLBACK_MODE=false`, `LLM_PROVIDER=local-rule`, no paid key):
+  - Python: `.venv\Scripts\python.exe main.py` in `server/`. Host: `npx tsx src/server.ts` in `host/`; no build output was created.
+  - `GET /api/v1/health/ready`: HTTP 200 `ready`, with postgres up (critical), `mcp_server` up (critical), `mcpMode` `live`, and redis down (non-critical, not installed).
+  - Analyst login HTTP 200. Capabilities: `mode` `live`, `demoFallbackMode` false, `llmProvider` `local-rule`, `contractVersion` `1.1.0`.
+- Question as DATA_ANALYST (`POST /api/v1/analytics/query`, JSON mode): "Show enterprise customers and their recent login activity".
+  - HTTP 200, `meta` `{"demoFallbackMode": false, "llmProvider": "local-rule"}`.
+  - Trace step 1: `get_customer_metrics` success, "10 customers returned". Step 2: `search_activity_logs` success, "22 events returned".
+  - Summary: "Found 230 customers (enterprise) with total monthly spend of 172,064.65 (average 748.11). CUST-0009 has 22 recent activity events; the latest is page view at 2026-12-23T12:38:36.246Z."
+  - Host-built table (9 columns, 10 rows) and bar chart.
+  - No email in the answer (the Host masks before the model; any email would be masked). No `"event_id"`, `churn_risk_source`, `"_id"` or connection URL.
+- The same question as VIEWER: HTTP 200 live. Only `get_customer_metrics` ran ("Not available for your role: search activity logs"). The Host withholds the analyst-only tool, as the Python gate would.
+- Run count, recorded as observed: the live script ran four times.
+  - Two early runs printed nothing to the tool console and stopped at an over-broad `_id` check (it matched inside `customer_id`) after their analyst question.
+  - One run printed and stopped at the same check.
+  - The fixed run completed both roles.
+- Host rows after the run (read-only aggregates, no parameters):
+  - `users` 3;
+  - `refresh_tokens` 5 (five logins);
+  - `query_sessions` 5, all `COMPLETED` (analyst 4, viewer 1);
+  - `mcp_tool_audit_logs` 9, all `SUCCESS` and all linked to a session (analyst 4 × `get_customer_metrics`, 4 × `search_activity_logs`; viewer 1 × `get_customer_metrics`), with 5 distinct trace ids;
+  - the latest analyst session has exactly the two tool rows in order;
+  - no audit parameter holds an `@`.
+- After:
+  - `datamind_host` structure unchanged (5 tables, 43 columns, 9 constraints, 20 indexes, 2 migrations). Rows `users` 3, `refresh_tokens` 5, `query_sessions` 5, `mcp_tool_audit_logs` 9. The new fingerprint `b73367387a38bc6fc404e0debb2d47af17134e6cf30fddbe918e4535b5d47d41` differs only by these row counts.
+  - `check_consistency --profile dev` exit 0, all seven checks 0.
+  - `status.ps1 -Verify` 31 passed, 0 failed.
+  - 0 Host files changed.
+- Limitation: the Python and Host console logs of this run were not captured to a file and were not scanned for credentials before the processes were stopped. The P2-08 run and the Python unit tests (`test_mcp_boundary.py`) cover the redaction. All recorded output above was scanned by the scripts (passwords replaced, JWTs masked) before display.
+- Progress after entry: complete project 46.4% (142/306 points).
 
 ### 2026-12-24: Checkpoint C (spec task 10): conformance and Host compatibility; P4-08 Blocked
 
