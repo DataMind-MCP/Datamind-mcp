@@ -131,6 +131,7 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
   - Contract JSON: `git diff --exit-code --quiet d981059 -- docs/contracts/mcp-tool-contract.json` exit 0.
   - Quality_Gate (`server/`): `black --check --diff .` exit 0 (122 files); `flake8 .` exit 0; `mypy` exit 0 (122 source files); `pytest` exit 0 (`635 passed, 283 skipped`; the 4 new skips are the opt-in smoke tests).
 - Failures: none.
+- Commit: `f58b2c7` (`Phase 3: development reset and smoke checks ...`); a follow-up commit records it here.
 - Documentation: `tasks.md` 10.7 and 12.7 ticked with these results; `docs/data/dataset.md` section 12.2 and open point 2; `docs/data/reset-runbook.md` safety rules; TASK_BREAKDOWN status texts of P3-07 and P3-09.
 - Not changed: credentials, roles, migrations, contract files, `datamind_host` and every other database. No fetch, pull, push, PR, merge or GitHub Actions. Phase 4 not started.
 - Progress after entry: complete project 36.6% (112/306 points), unchanged; the two sub-tasks belong to P3-07 and P3-09, which were already counted.
