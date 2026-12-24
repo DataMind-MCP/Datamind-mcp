@@ -44,13 +44,13 @@ Working rules:
   - P5-05, P5-06 and P5-07 share one commit: the report renderers read the Model_Metadata model, so they cannot be committed before it.
   - _Requirements: 8, 9, 10_
 
-- [ ] 5. P5-08 Serving feature extraction at `A`
-  - [ ] 5.1 `FeatureFactsRepository` on the runtime pool; serving builds rows at `A` with the same builder.
-  - [ ] 5.2 Destructive tests: serving equals training features at the same date; post-`T` changes and deletions leave features at `T` unchanged.
+- [x] 5. P5-08 Serving feature extraction at `A`
+  - [x] 5.1 `FeatureFactsRepository` on the runtime pool; serving builds rows at `A` with the same builder.
+  - [x] 5.2 Destructive tests `tests/integration/test_it_ml_features.py`: serving equals training features at `T` and `A`; rows at `A` equal `customer_metrics`; post-`T` changes and deletions leave features at `T` unchanged while rows at `A` move. `5 passed in 13.16s`.
   - _Requirements: 14.1, 14.2_
 
-- [ ] 6. Checkpoint B: parity and leakage audit
-  - Run the parity and mutation tests; check the excluded sources by name in code; record results.
+- [x] 6. Checkpoint B: parity and leakage audit
+  - Parity and mutation tests passed (task 5.2). Excluded sources by name: only docstrings in `app/ml/`, the Facts_Reader and the model code; `ml/eda.py` (evidence) and `ml/dataset.py` (labels) are the only readers of `status`, `customer_metrics` and `churned_at`.
 
 - [ ] 7. P5-09 Prediction service, `predict_churn` and batch scoring
   - [ ] 7.1 Settings, Model_Loader wiring in `build_tool_services`, `PredictionService`, `app/tools/predict_churn.py`, conditional registration.
