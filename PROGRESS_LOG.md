@@ -115,6 +115,24 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 
 ## 6. Entries
 
+### 2026-12-24: Checkpoint B (spec task 5): early verifier run on the development stores
+
+- Branch/ref: `feat/phase4-mcp-tools`, local only (W-08). P4-03 work commit: `3207ede`.
+- Server started from `server/` with `.venv\Scripts\python.exe main.py` (runtime read-only logins from `server/.env`). `GET /health/ready`: 200.
+- `npm run contract:verify -- --url http://localhost:8000/mcp`, run from `host/`: exit 1, `15 passed, 2 failed, 0 warnings`.
+  - PASS: `auth.no_token`, `auth.wrong_secret`, `auth.expired` (all 401); `connect`; `get_customer_metrics.input_schema`, `search_activity_logs.input_schema`; both `valid_call` checks; `get_customer_metrics.reject.limit_over_cap`, `.reject.value_outside_whitelist`, `.reject.unknown_key`; `search_activity_logs.reject.missing_user_id`, `.reject.bad_identifier` (all "refused with isError { code, message }"); `search_activity_logs.rbac` (VIEWER refused); `host_client` ("Host client discovered 2 tools and read 3 customers"). The Host SDK validates `structuredContent` against the advertised `outputSchema` there.
+  - FAIL, as expected at this point: `retrieve_domain_context.advertised` (built in P4-04) and `predict_churn.advertised` (D3; Blocked by P5-09).
+- Both data tools were also exercised on the real data by the development smoke test (P4-02 and P4-03 entries).
+- `predict_churn`: not in `tools/list`.
+- Data and invariants:
+  - `check_consistency --profile dev` exit 0, all seven checks 0.
+  - The smoke test `test_dataset_metadata` still sees checksum `6f4f387c...bbae5`.
+  - `status.ps1 -Verify` 31 passed, 0 failed.
+  - `datamind_host` fingerprint `7b0bf736...91441` (unchanged).
+  - Contract diff against `d981059` exit 0.
+  - No file under `host/` changed since `577cc8d`.
+- Progress unchanged: 125/306 (40.8%).
+
 ### 2026-12-24: P4-03 `search_activity_logs` (spec task 4)
 
 - Branch/ref: `feat/phase4-mcp-tools`, local only (W-08). P4-02 work commit: `3232dbd`.
