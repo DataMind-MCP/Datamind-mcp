@@ -115,6 +115,16 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 
 ## 6. Entries
 
+### 2026-12-24: Phase 5 start and Checkpoint A (spec `phase5-ml`, task 1)
+
+- Branch/ref: `feat/phase5-ml` created locally from `9486ccb5278c11b33d504981a3704c12bbc752c6` (OD-P5-16, W-08). Readiness report committed as `8e20f1f`.
+- Authorisation: the Phase 5 master implementation prompt approved OD-P5-1 to OD-P5-16 and the whole Phase 5 cycle plus P4-08 in one run. Academic supervisor confirmation (R-12) stays pending.
+- Baseline (before any Phase 5 code): black 146 files unchanged; flake8 0; mypy 0 (146 files); pytest `900 passed, 287 skipped`; `status.ps1 -Verify` 31 passed; Host fingerprint `b73367387a38bc6fc404e0debb2d47af17134e6cf30fddbe918e4535b5d47d41` (users 3, refresh_tokens 5, query_sessions 5, mcp_tool_audit_logs 9, 2 migrations); contract SHA-256 `df6b40b03e8e38a5a1219d6620bf8b7ea0c310bd96fc209a77935f6c1fe4fdf0`.
+- Dependencies (OD-P5-1): runtime `numpy==2.4.6`, `scipy==1.17.1`, `scikit-learn==1.9.1`, `joblib==1.6.0` in `server/requirements.txt`; training-only `pandas==3.1.2`, `matplotlib==3.11.2` in `server/requirements-dev.txt`. Each is the newest release at least 14 days old with `cp311` and `cp312` `win_amd64` wheels; numpy 2.5.x, scipy 1.18.x and scikit-learn 1.10.x had no qualifying release. Installed in `server/.venv` only; `pip check` reports no broken requirement.
+- Files: `.kiro/specs/phase5-ml/` (requirements, design, tasks), `.gitignore` (`server/.artifacts/`), the two requirement files, this entry.
+- Next: P5-01.
+- Progress after entry: complete project 46.4% (142/306 points).
+
 ### 2026-12-24: Phase 4 final gate and completion (spec task 12)
 
 - Branch/ref: `feat/phase4-mcp-tools`, local only (W-08), 14 commits on `577cc8d` before this entry.

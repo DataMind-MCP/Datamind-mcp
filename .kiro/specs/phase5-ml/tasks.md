@@ -1,0 +1,73 @@
+# Implementation Plan
+
+## Overview
+
+This plan implements the spec `phase5-ml` on the local branch `feat/phase5-ml` (from `9486ccb`). It covers P5-01 to P5-10, three checkpoints, P4-08, the final gate and the final documentation. The Project Owner approved OD-P5-1 to OD-P5-16 and authorised the whole cycle in one run (Phase 5 master implementation prompt); there is no approval pause between tasks. Work stops after task 14. No Phase 6 work.
+
+W-08 applies to every step: local commits only; no fetch, pull, push, sync, pull request, merge or GitHub Actions run; no change to `main`, `feat/phase3-data` or `feat/phase4-mcp-tools`; no history rewrite.
+
+Working rules:
+
+- **Gate.** Every code task runs the Quality_Gate from `server/` (`black --check .`, `flake8 .`, `mypy`, `pytest`); all four exit 0.
+- **Evidence.** Every figure in a document comes from a command run in this cycle.
+- **Commits.** One commit per task (message names the task id), staged by file name, after the staged-diff review, secret scan (0 hits), contract SHA-256 check and a check that no `.env`, dataset file, artifact or unrelated file is staged.
+- **Invariants at each checkpoint:** contract SHA-256 `df6b40b0...4fdf0`; `status.ps1 -Verify` 31 passed; no Host source change; business and activity data unchanged except `churn_predictions`.
+
+## Tasks
+
+- [x] 1. Start (OD-P5-16)
+  - [x] 1.1 Branch `feat/phase5-ml` from `9486ccb`; baseline recorded.
+    - Baseline: black 146 files unchanged, flake8 0, mypy 0 (146 files), pytest `900 passed, 287 skipped`; `status.ps1 -Verify` 31 passed; Host fingerprint `b7336738...5d47d41` (users 3, refresh_tokens 5, query_sessions 5, audit 9, migrations 2); contract SHA-256 `df6b40b0...4fdf0`.
+  - [x] 1.2 Commit the readiness report: `8e20f1f`.
+  - [x] 1.3 Pin and install the dependencies (OD-P5-1); spec, `.gitignore` entry for `server/.artifacts/`; Checkpoint A commit.
+    - PyPI check (release at least 14 days old, `cp311` and `cp312` `win_amd64` wheels): numpy 2.4.6, scipy 1.17.1, scikit-learn 1.9.1, joblib 1.6.0 (runtime); pandas 3.1.2, matplotlib 3.11.2 (training only). Skipped: numpy 2.5.x, scipy 1.18.x, scikit-learn 1.10.x (no qualifying release). Installed in `server/.venv` only; `pip check` clean.
+  - _Requirements: 1, 2.1 to 2.3_
+
+- [ ] 2. P5-01 Snapshot, label, EDA and leakage report
+  - [ ] 2.1 `app/ml/facts.py`, `app/repositories/features.py` (Facts_Reader with the cut-off filters and hiding rule).
+  - [ ] 2.2 `ml/dataset.py`: snapshot from `dataset_metadata`, eligibility, labels; `ml/eda.py` writes `docs/ml/eda_leakage.md`.
+  - [ ] 2.3 Unit tests for eligibility, labels, the reader's SQL and MongoDB filter; run against the development store and record 1,198 / 94.
+  - _Requirements: 4, 5_
+
+- [ ] 3. P5-02 Shared Feature_Builder and preprocessing
+  - [ ] 3.1 `app/ml/features.py` (Feature_Schema `fs-1`, `build_row`, `matrix`), `app/ml/pipeline.py`.
+  - [ ] 3.2 `docs/ml/features.md` allowlist; test that it equals the code.
+  - [ ] 3.3 Unit tests: every feature, short history, missing values, encoding, determinism; no pandas or matplotlib in `app` (AST rule 9 and a subprocess check).
+  - _Requirements: 3, 6, 7_
+
+- [ ] 4. P5-03 to P5-07 Training, evaluation, importance, artifact
+  - [ ] 4.1 `ml/train.py`: split, CV of every candidate, selection, threshold and bands, final fit, holdout, bootstrap, permutation importance.
+  - [ ] 4.2 `ml/report.py`: `docs/ml/evaluation.md`, `docs/ml/feature_importance.md`, SVG figures.
+  - [ ] 4.3 `app/ml/artifact.py` (Model_Metadata, Model_Loader), `app/ml/scoring.py`; artifact and metadata written; rerun reproduces the checksum.
+  - [ ] 4.4 Tests: loader refusals and success on a tiny artifact; scoring edges; training helpers on synthetic data.
+  - _Requirements: 8, 9, 10_
+
+- [ ] 5. P5-08 Serving feature extraction at `A`
+  - [ ] 5.1 `FeatureFactsRepository` on the runtime pool; serving builds rows at `A` with the same builder.
+  - [ ] 5.2 Destructive tests: serving equals training features at the same date; post-`T` changes and deletions leave features at `T` unchanged.
+  - _Requirements: 14.1, 14.2_
+
+- [ ] 6. Checkpoint B: parity and leakage audit
+  - Run the parity and mutation tests; check the excluded sources by name in code; record results.
+
+- [ ] 7. P5-09 Prediction service, `predict_churn` and batch scoring
+  - [ ] 7.1 Settings, Model_Loader wiring in `build_tool_services`, `PredictionService`, `app/tools/predict_churn.py`, conditional registration.
+  - [ ] 7.2 Metadata resource, schema resource and domain-context model variants.
+  - [ ] 7.3 `scripts/score_batch.py`; run on `datamind_business_test`, then the limited development smoke batch; record counts and version.
+  - _Requirements: 11, 12, 13_
+
+- [ ] 8. P5-10 ML and prediction tests
+  - Both modes for tools list, schemas, RBAC matrix and boundary; service, determinism, unknown and churned ids; batch idempotency (destructive).
+  - _Requirements: 14.3, 14.4_
+
+- [ ] 9. Checkpoint C
+  - Clean runtime venv from `requirements.txt` only; Host SDK output-schema check; live Host churn question with consoles captured to files and scanned.
+
+- [ ] 10. P4-08 `contract:verify` exit 0 with the model active; records updated.
+  - _Requirements: 15_
+
+- [ ] 11. Final gate (Requirement 16.1).
+
+- [ ] 12. Final documentation (Requirement 16.2) and commit.
+
+- [ ] 13. Final report, then stop.

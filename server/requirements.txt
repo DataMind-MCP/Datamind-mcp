@@ -19,3 +19,11 @@ python-dotenv==1.2.4
 psycopg[binary]==3.3.10
 psycopg-pool==3.3.4
 pymongo==4.20.2
+# Churn model inference (Phase 5, OD-P5-1 and OD-P5-11), added 2026-12-24. Newest
+# releases at least 14 days old with win_amd64 wheels for both CPython 3.11 (CI)
+# and 3.12 (local): numpy 2.5.x, scipy 1.18.x and scikit-learn 1.10.x were skipped
+# because no such release qualified. The serving path imports only these four.
+numpy==2.4.6
+scipy==1.17.1
+scikit-learn==1.9.1
+joblib==1.6.0
