@@ -115,6 +115,35 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 
 ## 6. Entries
 
+### 2026-12-24: Phase 4 start, baseline and spec (Checkpoint A, spec tasks 1.1 to 1.5)
+
+- Authorisation: the Project Owner approved the Phase 4 readiness report decisions OD-1 to OD-10 (OD-4, OD-5 with limits and safeguards) and asked for Checkpoint A only: branch, baseline, report commit, spec. No Phase 4 task is implemented.
+- Branch: `git switch -c feat/phase4-mcp-tools 577cc8d` from `feat/phase3-data` at `577cc8d` (clean apart from the untracked report). Afterwards `feat/phase3-data` `577cc8d`, `main` `1922ef6`, both unchanged.
+- Baseline on `feat/phase4-mcp-tools` at `577cc8d`:
+  - Quality_Gate (`server/`): `black --check --diff .` exit 0 (122 files unchanged); `flake8 .` exit 0; `mypy` exit 0 (122 source files); `pytest` exit 0 (`635 passed, 283 skipped`).
+  - `status.ps1 -Verify`: `verify: 31 passed, 0 failed`.
+  - `datamind_host`: 5 tables, 43 columns, 9 constraints, 20 indexes, 2 Prisma migrations; rows `_prisma_migrations` 2, `mcp_tool_audit_logs` 0, `query_sessions` 0, `refresh_tokens` 0, `users` 0; fingerprint `7b0bf736da78c24c3658cf864cc03e49707108a45111590bb65acaf248f91441`.
+  - Contract: SHA-256 `df6b40b03e8e38a5a1219d6620bf8b7ea0c310bd96fc209a77935f6c1fe4fdf0`; `git diff --exit-code --quiet d981059 -- docs/contracts/mcp-tool-contract.json` exit 0.
+  - Working tree: only `docs/phase4/` untracked.
+- Readiness report committed: `d4e621a` (`Phase 4: readiness report (W-08, local)`), staged-diff secret scan 0 hits.
+- Dependency verification (OD-9, read-only, no change):
+  - Installed `fastmcp 4.2.7`, `mcp 2.3.0`, `pydantic 2.14.4`; `jsonschema 4.26.0` is installed only as a dependency of `mcp`.
+  - PyPI JSON API: newest `fastmcp 4.2.11` (2026-12-22) and `mcp 2.4.1` (2026-12-23); no advisory listed for the pinned versions. No pin change is proposed.
+- FastMCP 4.2.7 behaviour, observed with two throw-away scripts in `%TEMP%` (not committed; design 1.4, F1 to F12):
+  - Strict input validation returns plain Pydantic text that repeats the input value, not `{code, message}`.
+  - A tool exception is masked into plain text before middleware.
+  - An unregistered tool gives plain `Unknown tool`.
+  - `X | None = None` accepts an explicit `null`.
+  - Middleware can catch `ValidationError` and `NotFoundError`.
+  - Resource MIME types and the `on_read_resource` and `on_list_resources` hooks work.
+  - The spec designs around each of these.
+- Seed inspection for P4-09 (read-only): `host/prisma/seed.ts` creates three accounts only when absent and never changes an existing one, but prints a generated password when `SEED_*_PASSWORD` is unset. The spec therefore requires the variables from a protected file.
+- Gap found: the contract (and the Host schema) allow a half-open or empty `date_range`, but the Phase 3 `CustomerRepository.validate_date_range` requires both bounds. Recorded as UI-1 for a Project Owner decision. No code was changed.
+- Spec: `.kiro/specs/phase4-mcp-tools/` (`requirements.md` with 18 requirements, `design.md`, `tasks.md` with 12 tasks, `.config.kiro`). Open items UI-1 to UI-10 are in design section 13.
+- Not changed: application code, tests, Host files, contract, decisions, databases, credentials, dependencies. No fetch, pull, push, PR or merge.
+- Next: Project Owner review of the spec (task 1.6). Implementation of P4-01 waits for that approval.
+- Progress after entry: complete project 36.6% (112/306 points), unchanged.
+
 ### 2026-12-24: Authorised development reset and smoke checks (spec tasks 10.7 and 12.7)
 
 - Branch/ref: `feat/phase3-data`, local only (W-08). Base commit: `48561f9`.
