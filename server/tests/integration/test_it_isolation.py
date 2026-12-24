@@ -91,3 +91,60 @@ def test_connect_privileges_in_the_catalog(targets: Targets) -> None:
         assert can("datamind_test_loader", "template1")
     finally:
         conn.close()
+
+
+# --- MongoDB role-set isolation (Req 17.18, 25.8) -------------------------------------
+
+MONGO_ROLES = ("mongo_owner", "mongo_loader", "mongo_reader")
+
+
+def _mongo_refused(uri: str) -> bool:
+    from pymongo import MongoClient
+    from pymongo.errors import OperationFailure, PyMongoError
+
+    client: MongoClient[dict[str, Any]] = MongoClient(
+        uri, serverSelectionTimeoutMS=5000
+    )
+    try:
+        client.get_default_database().command("ping")
+    except OperationFailure as exc:
+        return exc.code == 18  # AuthenticationFailed
+    except PyMongoError:
+        return False
+    finally:
+        client.close()
+    return False
+
+
+def _retarget(uri: str, source: str, target: str) -> str:
+    return uri.replace(f"/{source}?", f"/{target}?").replace(
+        f"authSource={source}", f"authSource={target}"
+    )
+
+
+@pytest.mark.parametrize("role", MONGO_ROLES)
+def test_test_mongo_users_are_refused_by_the_development_database(
+    targets: Targets, role: str
+) -> None:
+    name = TEST_PROFILE.variables[role]  # type: ignore[index]
+    uri = targets.env.get(name)
+    if not uri:
+        pytest.skip(f"needs {name}")
+    other = _retarget(uri, "datamind_activity_test", "datamind_activity")
+    assert "datamind_activity_test" not in other
+    assert _mongo_refused(other)
+
+
+@pytest.mark.parametrize("role", MONGO_ROLES)
+def test_development_mongo_users_are_refused_by_the_test_database(
+    targets: Targets, role: str
+) -> None:
+    creds = load_credentials(DEV_PROFILE)
+    register_secrets(creds.secrets())
+    name = DEV_PROFILE.variables[role]  # type: ignore[index]
+    if not creds.has(name):
+        pytest.skip(f"needs {name}")
+    uri = creds.require(role)  # type: ignore[arg-type]
+    other = _retarget(uri, "datamind_activity", "datamind_activity_test")
+    assert "datamind_activity_test" in other
+    assert _mongo_refused(other)

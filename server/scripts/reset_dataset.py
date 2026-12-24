@@ -196,7 +196,9 @@ def main(
     *,
     env: Mapping[str, str] | None = None,
     hooks: ResetHooks | None = None,
+    credentials: Credentials | None = None,
 ) -> int:
+    """``hooks`` and ``credentials`` are test-only keyword arguments (no flag)."""
     args = build_parser().parse_args(argv)
     environment = dict(os.environ) if env is None else dict(env)
     hooks = hooks or ResetHooks()
@@ -209,7 +211,9 @@ def main(
             raise ConfigError(str(exc)) from None
         timeout_ms = parse_statement_timeout(args.statement_timeout_ms, environment)
         output = resolve_dataset_dir(args.dataset_dir, environment)
-        creds = load_credentials(PROFILES[args.profile], env=environment)
+        creds = credentials or load_credentials(PROFILES[args.profile], env=environment)
+        if creds.profile.name != args.profile:
+            raise ConfigError("credentials do not match the profile")
         report = Reporter(creds.secrets())
         state["reporter"] = report
         configured = creds.get("MONGODB_DB") if args.profile == "dev" else None

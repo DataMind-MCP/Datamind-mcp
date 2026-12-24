@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 109 | 306 | **35.6%** |
+| Complete project | 112 | 306 | **36.6%** |
 
-There are 88 tasks: 31 Completed, 0 In Progress, 0 Blocked, 57 Not Started. The completed points are:
+There are 88 tasks: 32 Completed, 0 In Progress, 0 Blocked, 56 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -32,6 +32,7 @@ There are 88 tasks: 31 Completed, 0 In Progress, 0 Blocked, 57 Not Started. The 
 - 5 for P3-09 (parameterised customer and metrics repository).
 - 3 for P3-10 (validated MongoDB activity repository).
 - 3 for P3-11 (PostgreSQL migration and repository integration tests).
+- 3 for P3-12 (MongoDB and cross-database integration tests).
 - 3 for P3-02 (data dictionary and dataset specification).
 - 3 for P2-02 (Project Owner approval of D1 to D10 and contract freeze recorded on 2026-12-23).
 
@@ -113,6 +114,37 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: P3-12 MongoDB and cross-database integration tests (spec task 15)
+
+- Branch/ref: `feat/phase3-data`, local only (W-08). P3-11 commit: `0c838a3`.
+- Files: new `server/tests/integration/test_it_activity_repository.py`, `test_it_consistency.py`; additions to `test_it_reset.py` (owner URL redirected to `datamind_host` and `postgres`, Host-table refusal, the read-only runtime login against `datamind_business`) and `test_it_isolation.py` (MongoDB role-set isolation); `server/scripts/reset_dataset.py` gains a test-only keyword argument `credentials` (no flag, no variable), refused when its profile differs from `--profile`.
+- Evidence: `pytest tests/integration` with the Destructive_Test_Variables: exit 0, `278 passed` (211 s); `test_it_isolation.py` alone: `23 passed`. Without the variables: `5 passed, 267 skipped`, each skip naming the two missing variables.
+- Requirement 17 criterion matrix:
+
+| Criterion | Test(s) |
+|---|---|
+| 17.1 validator refusals, count unchanged | `test_it_mongo_validator.py::test_validator_refuses` (41 named cases) |
+| 17.2 64-character keys, 200-character strings, punctuation, spaces, non-ASCII | `test_it_mongo_validator.py::test_validator_accepts` (`key-64`, `string-200`, `key-dash`, `key-space`, `key-cyrillic`, `key-japanese`, `key-64-non-ascii`, `key-64-kana`, `key-64-emoji`, `string-200-non-ascii`) |
+| 17.3 indexes, duplicate `event_id`, explain plan | `test_it_mongo_validator.py::test_indexes_and_query_plan`, `::test_duplicate_event_id_is_refused` |
+| 17.4 reader, loader and owner privileges | `test_it_mongo_validator.py::test_reader_cannot_write`, `::test_loader_cannot_change_structure`, `::test_owner_administers_but_cannot_read_or_write` |
+| 17.5 injection values reach no database | `test_it_activity_repository.py::test_injection_values_never_reach_the_database` (5; the connections stand-in fails on any store access) |
+| 17.6 order, default 50, limits 1 to 50, 0 and 51 refused, full counts | `test_it_activity_repository.py::test_order_default_limit_and_full_counts` |
+| 17.7 no-offset equals `Z`, empty range, `Z` through the service | `test_it_activity_repository.py::test_event_type_filter_and_offsets`, `::test_activity_service_end_to_end` |
+| 17.8 clean checker run | `test_it_consistency.py::test_clean_dataset_passes`; `test_it_reset.py::test_reset_check_verify_and_rerun` |
+| 17.9 orphan event, deleted purchase event | `test_it_consistency.py::test_orphan_event`, `::test_deleted_purchase_event` |
+| 17.10 identical resets, refusals without change | `test_it_reset.py::test_reset_check_verify_and_rerun` (same checksum, counts and output bytes), `::test_confirmation_mismatch_and_wrong_password_refuse_without_change`, `::test_owner_url_pointing_at_another_database_fails_to_connect` (`datamind_host`, `postgres`: exit 2, `business database: permission`), `::test_read_only_runtime_login_against_the_development_database_is_refused` (exit 1, `login is not the owner`, development counts unchanged, read-only sessions only), `::test_host_table_refusal` (`users`, `_prisma_migrations`) |
+| 17.11 materialiser 0 changes, export after materialisation | `test_it_reset.py::test_reset_check_verify_and_rerun` (second materialiser run 0 changes, values unchanged); `verify_dataset` PASS on the same data |
+| 17.12 Requirement 25, skips name variables | `conftest.py` guard; the skip run above |
+| 17.13 status and overlap checks | `test_it_consistency.py::test_changed_subscription_status`, `::test_overlapping_subscription` (restored, then a clean run) |
+| 17.14 as-of cap and start-only range | `test_it_activity_repository.py::test_as_of_cap_and_explicit_range` (inserted as the loader, removed in `finally`) |
+| 17.15 one valid document per type and per `billing_action` | `test_it_mongo_validator.py::test_validator_accepts` (9 types and 6 actions) |
+| 17.16 separate named refusal tests | the 41 parametrised ids of `test_validator_refuses` |
+| 17.17 decimal round trip | `test_it_loaders.py::test_event_load_round_trip`; `test_it_mongo_validator.py::test_purchase_amount_keeps_decimal128_scale` |
+| 17.18 role-set isolation both ways | `test_it_isolation.py` (PostgreSQL: 12 refusals plus catalog facts; MongoDB: `test_test_mongo_users_are_refused_by_the_development_database`, `test_development_mongo_users_are_refused_by_the_test_database`, 3 each, authentication refused) |
+
+- Requirement 25.10 (no change on validation failure): `test_it_reset.py::test_staging_failure_changes_nothing` (corrupted staged file and hook exception).
+- Progress after entry: complete project 36.6% (112/306 points).
 
 ### 2026-12-24: P3-11 PostgreSQL migration and repository integration tests (spec task 14)
 

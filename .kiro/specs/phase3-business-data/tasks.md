@@ -573,40 +573,40 @@ Working rules that apply to every task:
     - Stage by name. Message `P3-11: ...`. Follow-up commit with the SHA. No push.
     - _Requirements: 19.1, 19.2, 19.4_
 
-- [ ] 15. P3-12 MongoDB and cross-database integration tests
-  - [ ] 15.1 Objective, scope, files and dependencies
+- [x] 15. P3-12 MongoDB and cross-database integration tests
+  - [x] 15.1 Objective, scope, files and dependencies
     - Objective: verify the validator, indexes, users, Activity_Repository, Activity_Service, Consistency_Checker and Reset_Command on real servers, using only the Test_Targets.
     - Depends on: P3-07 and P3-10 (both Completed). Set P3-12 to In Progress when work starts.
     - Files expected to change: `server/tests/integration/test_it_mongo_validator.py` (reviewed against Requirement 17.1 to 17.4, 17.15 to 17.17, completed in task 9), new `test_it_activity_repository.py`, `test_it_consistency.py`, `test_it_reset.py`, `test_it_isolation.py` (completed), `test_it_loaders.py` (reviewed), `TASK_BREAKDOWN.md`, `PROGRESS_LOG.md`.
     - Acceptance: Requirement 17 (all 18 criteria) and Requirements 25.8 and 25.10 pass. Tests skip, naming each missing variable, when a variable is absent.
     - _Requirements: 17.1, 17.12, 3.7_
-  - [ ] 15.2 Validator, indexes, users, decimal round trip
+  - [x] 15.2 Validator, indexes, users, decimal round trip
     - Map each of 17.1 to 17.4, 17.15 to 17.17 to a named test in a table in `PROGRESS_LOG.md`. Add any case missing from task 9, keeping the 17.16 cases as separate, named tests.
     - _Requirements: 17.1, 17.2, 17.3, 17.4, 17.15, 17.16, 17.17_
-  - [ ] 15.3 Activity_Repository and Activity_Service (`test_it_activity_repository.py`)
+  - [x] 15.3 Activity_Repository and Activity_Service (`test_it_activity_repository.py`)
     - Injection values `{"$ne": null}`, `{"$where": "1"}`, `{"$gt": ""}`, a list of mappings and the string `$where` each raise a validation error and no query reaches the database (command monitor or a counting client wrapper).
     - On the 200-customer dataset: newest first; 50 events by default when the customer has more than 50; exactly N for limit N from 1 to 50; limits 0 and 51 refused; the sum of raw counts equals all matching events whatever the limit. A bound without an offset returns the same events as the bound with `Z`; an empty range gives an empty list and empty counts; through the Activity_Service every timestamp ends in `Z`.
     - With no `timestamp_range`, an event dated after the As_Of_Date that the test inserts as the Activity_Loader_User is not returned. With a range holding only a `start` before it, the event is returned. The test removes the event afterwards.
     - _Requirements: 17.5, 17.6, 17.7, 17.14, 15.8_
-  - [ ] 15.4 Consistency checker tests (`test_it_consistency.py`)
+  - [x] 15.4 Consistency checker tests (`test_it_consistency.py`)
     - Clean run on a dataset built by the Reset_Command: exit 0 and every count 0. Separate tests, each restored by a reset or by deleting the inserted rows: an orphan event (an event with no `customers` row); a deleted `purchase` event; a changed `subscriptions.status` (status check); an extra overlapping subscription inserted by the Owner_Role (overlap check). Each exits 1 and lists the affected customer id.
     - Materialiser: 0 status changes on a fresh load; export after materialisation reproduces the business part of the checksum.
     - _Requirements: 17.8, 17.9, 17.11, 17.13_
-  - [ ] 15.5 Reset tests (`test_it_reset.py`) and role-set isolation
+  - [x] 15.5 Reset tests (`test_it_reset.py`) and role-set isolation
     - Two resets with identical parameters give the same Dataset_Checksum and the same Activity_Collection count. A wrong `--confirm-business-db` exits 1 with unchanged counts. A reset run with the read-only runtime Analytics login injected through a test-only `main` argument (never the environment) against `datamind_business` is refused by the guard before any generation, and the development row counts read through the same read-only login are unchanged. A `--profile test` run whose owner URL points at `datamind_host` or `postgres` fails at connection with exit 2. Host-table refusal: as the Owner_Role create `users` (and separately `_prisma_migrations`) in `datamind_business_test`, run the reset, expect exit 1 and unchanged counts, drop the table in `finally`.
     - Validation-failure test: the hook corrupts a staged file after step 1; the run exits non-zero; every Business_Table row count, the Activity_Collection count, the `dataset_metadata` checksum and the output directory are equal before and after.
     - `test_it_isolation.py` (completed): `activity_test_*` users refused on `datamind_activity`; `activity_*` development users refused on `datamind_activity_test`; catalog facts via `has_database_privilege` and `usersInfo`; no destructive connection opened.
     - _Requirements: 17.10, 17.18, 25.8, 25.10, 12.1, 12.2, 12.15, 12.16, 6.17_
-  - [ ] 15.6 Security checks
+  - [x] 15.6 Security checks
     - No destructive step against a non-target database; refusal tests use read-only connections only. Secret scan of test output with the marker. Every test that inserts, deletes, resets or drops goes through the harness guard, and a test with a missing variable is reported skipped, not passed or failed.
     - _Requirements: 17.12, 25.3, 25.4, 25.5, 25.7_
-  - [ ] 15.7 Quality_Gate and acceptance
+  - [x] 15.7 Quality_Gate and acceptance
     - Four commands from `server/`, then `pytest tests/integration` with the variables set (pass, fail, skip counts as printed) and without them (all destructive tests skipped with named variables). Acceptance check of `TASK_BREAKDOWN.md` section 5 for P3-12.
     - _Requirements: 20.1, 20.2, 20.3, 20.4, 17.12_
-  - [ ] 15.8 Documentation and progress updates
+  - [x] 15.8 Documentation and progress updates
     - `TASK_BREAKDOWN.md`: P3-12 Completed with evidence; counts and progress recalculated. `PROGRESS_LOG.md`: commands, results, the Requirement 17 test table, SHA.
     - _Requirements: 3.8, 3.11, 20.5, 20.6, 20.8_
-  - [ ] 15.9 Commit locally on feat/phase3-data (no push, W-08)
+  - [x] 15.9 Commit locally on feat/phase3-data (no push, W-08)
     - Stage by name. Message `P3-12: ...`. Follow-up commit with the SHA. No push.
     - _Requirements: 19.1, 19.2, 19.4_
 

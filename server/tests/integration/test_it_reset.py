@@ -51,15 +51,20 @@ def stores(targets: Targets) -> Iterator[Targets]:
 def _reset(targets: Targets, out: Path, *extra: str, **kw: Any) -> int:
     return reset_dataset.main(
         [
-            "--profile", "test",
-            "--confirm-business-db", targets.database,
-            "--confirm-activity-db", "datamind_activity_test",
-            "--dataset-dir", str(out),
-            *ARGS, *extra,
+            "--profile",
+            "test",
+            "--confirm-business-db",
+            targets.database,
+            "--confirm-activity-db",
+            "datamind_activity_test",
+            "--dataset-dir",
+            str(out),
+            *ARGS,
+            *extra,
         ],
         env=kw.pop("env", targets.env),
         **kw,
-    )  # fmt: skip
+    )
 
 
 def _events(targets: Targets) -> int:
@@ -244,3 +249,110 @@ def test_checker_reports_a_broken_store(
     assert lines[0] == "orphan-event 0"
     assert verify_dataset.main(["--profile", "test"], env=stores.env) == 1
     assert "FAIL export checksum equals dataset_metadata" in capsys.readouterr().out
+
+
+# --- task 15.5: refusals --------------------------------------------------------------
+
+
+@pytest.mark.parametrize("database", ["datamind_host", "postgres"])
+def test_owner_url_pointing_at_another_database_fails_to_connect(
+    stores: Targets, tmp_path: Path, capsys: pytest.CaptureFixture[str], database: str
+) -> None:
+    owner_url = stores.env["DATAMIND_DESTRUCTIVE_TEST_BUSINESS_OWNER_URL"]
+    redirected = owner_url.rsplit("/", 1)[0] + f"/{database}"
+    env = {**stores.env, "DATAMIND_DESTRUCTIVE_TEST_BUSINESS_OWNER_URL": redirected}
+    out = tmp_path / "generated"
+    before = _snapshot(stores, out)
+    assert _reset(stores, out, env=env) == 2
+    assert capsys.readouterr().err.strip() == (
+        "error: reset_dataset: business database: permission"
+    )
+    assert _snapshot(stores, out) == before
+
+
+@pytest.mark.parametrize("table", ["users", "_prisma_migrations"])
+def test_host_table_refusal(
+    stores: Targets, tmp_path: Path, capsys: pytest.CaptureFixture[str], table: str
+) -> None:
+    from psycopg import sql
+
+    out = tmp_path / "generated"
+    owner = connect_role(stores, "owner")
+    try:
+        owner.execute(
+            sql.SQL("CREATE TABLE public.{} (id int)").format(sql.Identifier(table))
+        )
+        before = _snapshot(stores, out)
+        assert _reset(stores, out) == 1
+        assert "(host tables present)" in capsys.readouterr().err
+        assert _snapshot(stores, out) == before
+    finally:
+        owner.execute(
+            sql.SQL("DROP TABLE IF EXISTS public.{}").format(sql.Identifier(table))
+        )
+        owner.close()
+
+
+def test_read_only_runtime_login_against_the_development_database_is_refused(
+    stores: Targets, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The runtime analytics login on ``datamind_business``: refused before generation.
+
+    Injected through the test-only ``credentials`` argument, never the
+    environment. Only read-only sessions reach the development database.
+    """
+    import psycopg
+
+    from scripts._config import DEV_PROFILE, Credentials, load_credentials
+    from tests.report_redaction import register_secrets
+
+    dev = load_credentials(DEV_PROFILE)
+    register_secrets(dev.secrets())
+    runtime_url = dev.require("analytics")
+    reader_uri = dev.require("mongo_reader")
+    creds = Credentials(
+        DEV_PROFILE,
+        {
+            "BUSINESS_DB_OWNER_URL": runtime_url,
+            "BUSINESS_DB_LOADER_URL": runtime_url,
+            "BUSINESS_DB_URL": runtime_url,
+            "MONGODB_LOADER_URI": reader_uri,
+            "MONGODB_URI": reader_uri,
+            "MONGODB_DB": "datamind_activity",
+        },
+    )
+
+    def dev_counts() -> list[Any]:
+        with psycopg.connect(runtime_url, connect_timeout=5) as conn:
+            return [
+                conn.execute(f"SELECT count(*) FROM {t}".encode()).fetchone()
+                for t in (
+                    "customers",
+                    "subscriptions",
+                    "transactions",
+                    "dataset_metadata",
+                )
+            ]
+
+    before = dev_counts()
+    out = tmp_path / "generated"
+    code = reset_dataset.main(
+        [
+            "--profile",
+            "dev",
+            "--confirm-business-db",
+            "datamind_business",
+            "--confirm-activity-db",
+            "datamind_activity",
+            "--dataset-dir",
+            str(out),
+            *ARGS,
+        ],
+        env={},
+        credentials=creds,
+    )
+    err = capsys.readouterr().err
+    assert code == 1
+    assert "refused database datamind_business (login is not the owner)" in err
+    assert not out.exists() and not any(tmp_path.iterdir())
+    assert dev_counts() == before
