@@ -487,7 +487,8 @@ Working rules that apply to every task:
   - [x] 12.6 Import-boundary test (Requirement 24)
     - `tests/test_import_boundary.py`: parses every `*.py` under `server/app/` and `server/scripts/` with `ast`, resolves relative imports, treats `from app.repositories import customers` as `app.repositories.customers`. Rules: only `app/services/` imports the three query repositories; `app/main.py` and the health module may import `connections` only; `app/tools/`, `app/resources/`, `app/mcp/` and non-health `app/api/` import no `app.repositories.*`; `app` never imports `scripts`; `scripts` never import the services or the three repositories; `app/domain/` imports only the standard library and `app.domain`; repositories do not import services; any `importlib.import_module` or `__import__` call fails. A missing directory passes and is scanned once it exists. A failure names the file, line and import. No database is needed.
     - _Requirements: 24.1, 24.2, 24.3, 24.4, 24.5_
-  - [x] 12.7 Integration smoke check (read-only, development stores)
+  - [ ] 12.7 Integration smoke check (read-only, development stores)
+    - **Deferred (2026-12-24):** the development stores are empty because task 10.7 is deferred. The same Customer_Service call ran on the Test_Target dataset (`test_it_customer_repository.py::test_customer_service_end_to_end`, P3-11).
     - With the development stores loaded in task 10, call the Customer_Service through a short script or test that uses only the runtime Analytics_Role and `activity_reader` (read-only): `get customers with no filter` returns 20 customers, summary count equals the total, no email appears in the DTO. Record the result. The full integration suite is task 14.
     - _Requirements: 14.1, 14.3, 22.1_
   - [x] 12.8 Security checks
@@ -503,37 +504,37 @@ Working rules that apply to every task:
     - Stage by name. Message `P3-09: ...`. Follow-up commit with the SHA. No push.
     - _Requirements: 19.1, 19.2, 19.4_
 
-- [ ] 13. P3-10 Validated MongoDB activity repository plus the Activity_Service (D5, D6)
-  - [ ] 13.1 Objective, scope, files and dependencies
+- [x] 13. P3-10 Validated MongoDB activity repository plus the Activity_Service (D5, D6)
+  - [x] 13.1 Objective, scope, files and dependencies
     - Objective: a read-only activity repository that builds queries only from validated fields, and a service that owns the `user_id` to `customer_id` mapping. Function interfaces only.
     - Depends on: P3-06 and P3-08 (Completed). Set P3-10 to In Progress when work starts.
     - Files expected to change: `server/app/repositories/activity.py`, `server/app/services/activity.py`, `server/app/services/dto.py` (activity DTOs), tests listed below, `TASK_BREAKDOWN.md`, `PROGRESS_LOG.md`.
     - Acceptance: Requirements 15 and 23 pass.
     - _Requirements: 15.1, 23.1, 3.7_
-  - [ ] 13.2 Activity_Repository
+  - [x] 13.2 Activity_Repository
     - One entry that takes a single mapping so unknown keys are detectable. Allowed keys: `customer_id`, `event_types`, `timestamp_range`, `limit`, `as_of_date`; allowed `timestamp_range` keys: `start`, `end`. Anything else raises a validation error naming the key, before any query.
     - `customer_id` must be a string matching `^[A-Za-z0-9_-]{1,64}$`. A mapping, list of mappings or `$`-prefixed string raises a validation error naming the field. `event_types`: one to nine values from the Contract_Event_Types. `limit`: integer 1 to 50 (not boolean), default 50.
     - `timestamp_range` bounds follow the contract ISO-8601 pattern; a bound without an offset is UTC, a bound with an offset is converted to UTC; both inclusive; `start` after `end` is refused. With no `timestamp_range` the filter matches only events at or before 23:59:59.999 UTC on the caller's `as_of_date`. With a range the repository applies only the supplied bounds and no implicit cap.
     - Reads only (find, count, aggregate) as the Activity_Reader_User through the P3-08 client. Never imports or queries PostgreSQL. Results are Raw_Records ordered by `timestamp` descending then `event_id` ascending, holding `customer_id`, `event_type`, UTC `timestamp`, `metadata`. Raw `event_counts` come from an aggregation over every matching event regardless of the limit, with one entry per type that has a match. `decimal128` `amount` comes back as `Decimal`. No match gives an empty list and an empty mapping. Database, authentication or timeout errors become a `RepositoryError` with no query text, filter values, URI or credential and no partial list. Redacted `repr`.
     - _Requirements: 15.1, 15.2, 15.3, 15.4, 15.5, 15.6, 15.7, 15.8, 15.9, 15.10, 15.11, 15.12, 15.13, 15.14, 15.15, 15.16_
-  - [ ] 13.3 Activity_Service
+  - [x] 13.3 Activity_Service
     - Reads the As_Of_Date through the Metadata_Repository and passes it on; passes a supplied `timestamp_range` through unchanged and adds no cap. Maps wire `user_id` to `customer_id` and back. No parameter for a token, `sub` or user context (signature test). Strict DTOs with exactly the contract `search_activity_logs` event fields. Timestamps as UTC ISO-8601 strings with milliseconds ending in `Z`. `event_counts` has one key per type with at least one match and counts of at least 1. `returned` equals the number of events and equals `min(limit, sum(event_counts))`. No match gives an empty list, `returned` 0, empty `event_counts`. A `Decimal` `amount` becomes a JSON number only at this boundary. Repository errors become a `ServiceError` with category and field only. Raw_Records are never serialised or logged. No dataset loaded raises that error, no wall clock.
     - _Requirements: 23.1, 23.2, 23.3, 23.4, 23.5, 23.6, 23.7, 23.8, 23.9, 22.10_
-  - [ ] 13.4 Unit tests (no database, fake collection and fake repositories)
+  - [x] 13.4 Unit tests (no database, fake collection and fake repositories)
     - `test_activity_repository_unit.py`: validation tables (bad id, `{"$ne": null}`, `{"$where": "1"}`, `{"$gt": ""}`, list of mappings, `$where`, empty and over-long event type lists, unknown key, unknown range key, limit 0, 51, `True`, `"5"`), timestamp parsing (no offset equals `Z`, offsets converted, `start` after `end`), as-of cap only when `timestamp_range` is absent, range without `end` has no upper cap, filter dict shape using only `$in`, `$gte`, `$lte` constants, ordering, projection, aggregation pipeline, empty result, error mapping, redacted `repr`.
     - `test_activity_service.py`: `user_id` mapping both ways, signature has no token parameter, `returned` invariant over many seeded cases, `event_counts` shape, timestamp format, no-dataset error, error mapping, `Decimal` amount to number. `test_contract_dto_keys.py` addition: event DTO field set equals the contract's, extra keys forbidden.
     - The import-boundary test of task 12 is re-run with the new modules present.
     - _Requirements: 15.3, 15.4, 15.5, 15.6, 15.7, 15.8, 15.9, 15.10, 15.11, 15.12, 15.14, 15.15, 15.16, 23.2, 23.3, 23.4, 23.5, 23.6, 23.7, 23.8, 23.10, 24.4, 20.1_
-  - [ ] 13.5 Security checks
+  - [x] 13.5 Security checks
     - No operator can reach MongoDB: only validated scalars and code constants build the filter. The repository opens no PostgreSQL connection and no write operation (AST check for insert, update, delete, drop). No token or `sub` flows into the service. No URI, filter value or query text in errors.
     - _Requirements: 15.1, 15.2, 15.4, 15.13, 23.2, 23.8, 18.1_
-  - [ ] 13.6 Quality_Gate and acceptance
+  - [x] 13.6 Quality_Gate and acceptance
     - Four commands from `server/`. Record exit statuses and real counts. Acceptance check of `TASK_BREAKDOWN.md` section 5 for P3-10.
     - _Requirements: 20.1, 20.2, 20.3, 20.4_
-  - [ ] 13.7 Documentation and progress updates
+  - [x] 13.7 Documentation and progress updates
     - `TASK_BREAKDOWN.md`: P3-10 Completed with evidence; counts and progress recalculated. `PROGRESS_LOG.md`: commands, results, SHA.
     - _Requirements: 3.8, 3.11, 20.5, 20.6, 20.8_
-  - [ ] 13.8 Commit locally on feat/phase3-data (no push, W-08)
+  - [x] 13.8 Commit locally on feat/phase3-data (no push, W-08)
     - Stage by name. Message `P3-10: ...`. Follow-up commit with the SHA. No push.
     - _Requirements: 19.1, 19.2, 19.4_
 

@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 103 | 306 | **33.7%** |
+| Complete project | 106 | 306 | **34.6%** |
 
-There are 88 tasks: 29 Completed, 0 In Progress, 0 Blocked, 59 Not Started. The completed points are:
+There are 88 tasks: 30 Completed, 0 In Progress, 0 Blocked, 58 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -30,6 +30,7 @@ There are 88 tasks: 29 Completed, 0 In Progress, 0 Blocked, 59 Not Started. The 
 - 5 for P3-06 (MongoDB validator, indexes, users and event loader).
 - 3 for P3-07 (materialised metrics, reset command and consistency check).
 - 5 for P3-09 (parameterised customer and metrics repository).
+- 3 for P3-10 (validated MongoDB activity repository).
 - 3 for P3-02 (data dictionary and dataset specification).
 - 3 for P2-02 (Project Owner approval of D1 to D10 and contract freeze recorded on 2026-12-23).
 
@@ -111,6 +112,14 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: P3-10 Activity_Repository and Activity_Service (spec task 13)
+
+- Branch/ref: `feat/phase3-data`, local only (W-08). P3-09 work commit: `f8c2982`.
+- Files added: `server/app/repositories/activity.py`, `server/app/services/activity.py`; tests `test_activity_repository_unit.py`, `test_services_unit.py` (minimisation, Customer_Service and Activity_Service with fakes). The activity DTOs were committed with P3-09 in `app/services/dto.py`.
+- Behaviour: one entry point with a single mapping (unknown keys refused, naming the key); `customer_id` must be a plain string matching `^[A-Za-z0-9_-]{1,64}$` (mappings, lists and `$where` refused before any query); `event_types` 1 to 9 contract values, duplicates removed; contract timestamp bounds, no offset means UTC, offsets converted, sub-millisecond digits round a start up and an end down, `start > end` refused; limit 1 to 50, default 50, `bool` refused; with no `timestamp_range` the filter caps at 23:59:59.999 UTC on the As_Of_Date, with a range only the supplied bounds apply; read-only `find` (fixed projection without `event_id`, newest first, then `event_id`) and an `aggregate` count over every matching event; decimal128 comes back as `Decimal`; errors become fixed `RepositoryError` kinds. The Activity_Service takes no token, `sub`, role or principal (signature test), passes the As_Of_Date from the Metadata_Repository, maps `customer_id` to `user_id`, turns a `Decimal` amount into a JSON number at this boundary only, and sets `returned = len(events)`.
+- Evidence: 19 validation cases naming the field, the timestamp parsing table (Z, no offset, minutes only, `+02:30`, sub-millisecond rounding both ways), the filter shape including the as-of cap and the start-only range with no cap, plain records and counts from a fake collection, error mapping for `ExecutionTimeout`, `ServerSelectionTimeoutError` with a URI in its text, authentication and other failures; service tests for the `user_id` mapping, `Z` timestamps, float amounts, `returned == min(limit, sum(counts))`, no `event_id` in output, the no-dataset error before any search, validation mapping, and an empty result. Integration evidence is in the P3-12 entry. Quality_Gate as recorded for P3-09 (same tree).
+- Progress after entry: complete project 34.6% (106/306 points).
 
 ### 2026-12-24: P3-09 Customer_Repository, Metadata_Repository and Customer_Service (spec task 12)
 
