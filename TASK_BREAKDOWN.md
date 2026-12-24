@@ -104,7 +104,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | P5-05 | Evaluation report: metrics, confusion matrix, ROC and PR curves | 3 | ML | P5-04 | Completed (local, W-08: docs/ml/evaluation.md from the script: CV table, holdout once with bootstrap 95% CIs, confusion matrix, Brier, baselines; ROC, PR and reliability SVGs; holdout PR-AUC 0.379, ROC-AUC 0.906, F1 0.500 on synthetic data) |
 | P5-06 | Feature importance analysis | 3 | ML | P5-03 | Completed (local, W-08: permutation importance on the 5 CV validation folds, docs/ml/feature_importance.md; days_to_renewal dominates because the generator cancels only at renewal points) |
 | P5-07 | Versioned model artifact and metadata JSON | 3 | ML | P5-05, P5-06 | Completed (local, W-08: churn-rf-ds-6f4f387c9517-v1; full Pipeline artifact in server/.artifacts (ignored), SHA-256 5321837c...5b783a; committed metadata JSON; verified loader with no fallback; reruns byte-identical) |
-| P5-08 | Serving feature extraction at the as-of date from approved data | 3 | ML | P3-09, P3-10, P5-02 | Not Started |
+| P5-08 | Serving feature extraction at the as-of date from approved data | 3 | ML | P3-09, P3-10, P5-02 | Completed (local, W-08: runtime FeatureFactsRepository uses the training reader and builder at A; destructive tests: serving equals training rows at T and A, rows at A equal customer_metrics, post-T changes and deletions leave rows at T unchanged) |
 | P5-09 | Prediction service, `predict_churn` (ids only) and batch scoring into `churn_predictions` | 5 | ML | P4-01, P5-07, P5-08 | Not Started |
 | P5-10 | ML and prediction tests | 3 | ML | P5-09 | Not Started |
 
@@ -168,13 +168,13 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | 2 Contract, branch, transport and auth | 9 | 27 | 27 | 100.0% |
 | 3 Business data | 12 | 42 | 42 | 100.0% |
 | 4 MCP tools and integration | 9 | 35 | 30 | 85.7% |
-| 5 Churn ML | 10 | 36 | 25 | 69.4% |
+| 5 Churn ML | 10 | 36 | 28 | 77.8% |
 | 6 Host APIs and eight screens | 18 | 68 | 0 | 0.0% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **167** | **54.6%** |
+| **Complete project** | **88** | **306** | **170** | **55.6%** |
 
-Status counts: 47 Completed, 0 In Progress, 1 Blocked, 40 Not Started.
+Status counts: 48 Completed, 0 In Progress, 1 Blocked, 39 Not Started.
 
 ---
 ## 5. Acceptance checks

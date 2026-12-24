@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 167 | 306 | **54.6%** |
+| Complete project | 170 | 306 | **55.6%** |
 
-There are 88 tasks: 47 Completed, 0 In Progress, 1 Blocked, 40 Not Started. The completed points are:
+There are 88 tasks: 48 Completed, 0 In Progress, 1 Blocked, 39 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -41,6 +41,7 @@ There are 88 tasks: 47 Completed, 0 In Progress, 1 Blocked, 40 Not Started. The 
 - 5 for P5-03 (baseline, Logistic Regression, Random Forest; local, W-08).
 - 3 for P5-04 (class-imbalance experiments and threshold selection; local, W-08).
 - 9 for P5-05, P5-06 and P5-07 (evaluation report, feature importance, versioned artifact and metadata; local, W-08).
+- 3 for P5-08 (serving feature extraction at the as-of date; local, W-08).
 
 ### Current blockers
 
@@ -120,6 +121,19 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: P5-08 serving feature extraction at the as-of date; Checkpoint B (spec tasks 5 and 6)
+
+- Branch/ref: `feat/phase5-ml`, local only (W-08).
+- Task and status: P5-08 Completed (3 points). Checkpoint B (parity and leakage audit) passed.
+- Serving path: `FeatureFactsRepository.load(A, ids)` (in `app/repositories/features.py` since P5-01) runs the same `read_postgres`/`read_events` code as training on the runtime read-only pool (`datamind_analytics_ro`, `default_transaction_read_only`) and the `activity_reader` client; rows come from the one `build_row`.
+- Destructive tests `tests/integration/test_it_ml_features.py` on the reset-built test stores (200 customers, seed `20261223`, `A` 2026-12-23): `dm_it2.ps1` -> `5 passed in 13.16s`, 0 masked secret hits.
+  - Runtime repository rows equal training-reader rows for a sample of at least 20 customers, at `T` and at `A` (NaN-aware equality); an unknown id is simply absent.
+  - Rows at `A` equal the Phase 3 `customer_metrics` values (support tickets, usage score, last-login days, purchase count, total spending) for every scorable customer.
+  - D8 control 3: after changing every transaction and subscription dated after `T` and the excluded sources (`customers.status`, `churned_at`, `customer_metrics`), then deleting every transaction, subscription and MongoDB event after `T` and the later end and cancel dates, every feature row at `T` is unchanged; rows at `A` did change (the mutation was real).
+  - The reader returns no row dated after its cut-off.
+- Checkpoint B audit: excluded sources appear in `app/ml/`, `app/repositories/features.py` and the model code (`ml/candidates.py`, `threshold.py`, `evaluate.py`, `importance.py`, `train.py`) only in docstrings; `t.status` there is `transactions.transaction_status`. `customers.status`, `customer_metrics` and `churned_at` are read only by `ml/eda.py` (leakage evidence) and `ml/dataset.py` (labels).
+- Quality_Gate on the working tree: black, flake8 and mypy (174 files) clean.
 
 ### 2026-12-24: P5-05 evaluation report, P5-06 feature importance, P5-07 artifact and metadata (spec task 4)
 
