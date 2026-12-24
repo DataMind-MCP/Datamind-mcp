@@ -76,8 +76,8 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | P3-08 | Connection lifecycle, timeouts and dependency health | 3 | Data | P2-04, P3-01 | Completed (local, W-08: pool and client open once and close on shutdown; timeouts from settings; /health/ready 503 on outage without URL leaks and 200 on recovery; 170 pytest + 2 opt-in DB tests) |
 | P3-09 | Parameterised customer and metrics repository | 5 | Data | P3-03, P3-04, P3-08 | Completed (local, W-08: allowlisted parameterised Customer_Repository and Metadata_Repository, Customer_Service with masking and contract DTOs; churn_risk_source beside the DTO; import boundary and SQL-construction tests; integration in P3-11) |
 | P3-10 | Validated MongoDB activity repository | 3 | Data | P3-06, P3-08 | Completed (local, W-08: validated read-only Activity_Repository with full-match event_counts and as-of cap, Activity_Service owning the user_id mapping; no token or sub parameter; integration in P3-12) |
-| P3-11 | PostgreSQL migration and repository integration tests | 3 | Data | P3-07, P3-09 | Not Started (P3-07 Completed; waits for P3-09) |
-| P3-12 | MongoDB and cross-database integration tests | 3 | Data | P3-07, P3-10 | Not Started (waits for P3-07, P3-10) |
+| P3-11 | PostgreSQL migration and repository integration tests | 3 | Data | P3-07, P3-09 | Completed (local, W-08: Requirement 16 matrix 16.1 to 16.17 mapped to named tests; 278 destructive tests pass on the test targets, 267 skip with named variables when unset) |
+| P3-12 | MongoDB and cross-database integration tests | 3 | Data | P3-07, P3-10 | Not Started (P3-07, P3-10 Completed) |
 
 ### Phase 4: MCP tools, resources and live Host integration (9 tasks, 35 points)
 
@@ -166,15 +166,15 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 |---|---:|---:|---:|---:|
 | 1 Existing Host baseline | 11 | 43 | 43 | 100.0% |
 | 2 Contract, branch, transport and auth | 9 | 27 | 27 | 100.0% |
-| 3 Business data | 12 | 42 | 36 | 85.7% |
+| 3 Business data | 12 | 42 | 39 | 92.9% |
 | 4 MCP tools and integration | 9 | 35 | 0 | 0.0% |
 | 5 Churn ML | 10 | 36 | 0 | 0.0% |
 | 6 Host APIs and eight screens | 18 | 68 | 0 | 0.0% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **106** | **34.6%** |
+| **Complete project** | **88** | **306** | **109** | **35.6%** |
 
-Status counts: 30 Completed, 0 In Progress, 0 Blocked, 58 Not Started.
+Status counts: 31 Completed, 0 In Progress, 0 Blocked, 57 Not Started.
 
 ---
 ## 5. Acceptance checks

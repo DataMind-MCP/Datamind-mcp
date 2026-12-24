@@ -14,6 +14,7 @@ from __future__ import annotations
 import os
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import psycopg
@@ -241,6 +242,59 @@ def ensure_mongo_setup(targets: Targets) -> None:
     from scripts import mongo_setup
 
     assert mongo_setup.main(["--profile", "test"], env=targets.env) == 0
+
+
+BUILD_ARGS = ("--seed", "20261223", "--as-of", "2026-12-23", "--customers", "200")
+
+
+def build_dataset_with_reset(targets: Targets, out: Path) -> None:
+    """The Reset_Command, in-process, on both Test_Targets (200 customers)."""
+    from scripts import reset_dataset
+
+    ensure_migrated(targets)
+    ensure_mongo_setup(targets)
+    argv = ["--profile", "test", "--confirm-business-db", targets.database]
+    argv += [
+        "--confirm-activity-db",
+        "datamind_activity_test",
+        "--dataset-dir",
+        str(out),
+    ]
+    assert reset_dataset.main([*argv, *BUILD_ARGS], env=targets.env) == 0
+
+
+@pytest.fixture(scope="module")
+def built_dataset(
+    targets: Targets, tmp_path_factory: pytest.TempPathFactory
+) -> Iterator[Targets]:
+    build_dataset_with_reset(targets, tmp_path_factory.mktemp("built") / "generated")
+    yield targets
+
+
+@pytest.fixture(scope="module")
+def runtime(built_dataset: Targets) -> Iterator[Any]:
+    """P3-08 ``DatabaseConnections`` with the read-only test logins only."""
+    from app.config.settings import load_settings
+    from app.repositories.connections import DatabaseConnections
+
+    analytics = built_dataset.env.get(TEST_PROFILE.variables["analytics"])
+    reader = built_dataset.env.get(TEST_PROFILE.variables["mongo_reader"])
+    if not analytics or not reader:
+        pytest.skip("runtime tests need the analytics and reader test variables")
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("BUSINESS_DB_URL", analytics)
+        mp.setenv("MONGODB_URI", reader)
+        mp.setenv("MONGODB_DB", "datamind_activity_test")
+        mp.setenv(
+            "INTERNAL_SERVICE_SECRET", "unit-test-only-secret-0123456789-abcdefghij"
+        )
+        settings = load_settings(_env_file=None)
+    connections = DatabaseConnections(settings)
+    connections.open()
+    try:
+        yield connections
+    finally:
+        connections.close()
 
 
 def empty_business_db(targets: Targets) -> None:

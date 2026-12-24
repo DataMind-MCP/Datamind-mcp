@@ -538,38 +538,38 @@ Working rules that apply to every task:
     - Stage by name. Message `P3-10: ...`. Follow-up commit with the SHA. No push.
     - _Requirements: 19.1, 19.2, 19.4_
 
-- [ ] 14. P3-11 PostgreSQL migration and repository integration tests
-  - [ ] 14.1 Objective, scope, files and dependencies
+- [x] 14. P3-11 PostgreSQL migration and repository integration tests
+  - [x] 14.1 Objective, scope, files and dependencies
     - Objective: finish and consolidate the PostgreSQL integration tests so that migrations, constraints, foreign keys, privileges, the predicate, rounding and the Customer_Repository and Customer_Service are verified on a real server without risk to development data.
     - Depends on: P3-09 and P3-07 (both Completed; P3-07 is the correction of Requirement 3, because the tests run on a dataset built by the Reset_Command). Set P3-11 to In Progress when work starts.
     - Files expected to change: `server/tests/integration/conftest.py` (`schema_ready` and `built_dataset` session fixtures), `test_it_migrations.py`, `test_it_constraints.py`, `test_it_privileges.py` (completed in tasks 5 and 6, reviewed here), new `test_it_predicate_parity.py`, `test_it_numeric.py`, `test_it_customer_repository.py`, `TASK_BREAKDOWN.md`, `PROGRESS_LOG.md`.
     - Acceptance: Requirement 16 (all 17 criteria) passes with the destructive variables set. Tests skip, naming each missing variable, when a variable is absent.
     - _Requirements: 16.1, 16.11, 3.7_
-  - [ ] 14.2 Fixtures and criterion matrix
+  - [x] 14.2 Fixtures and criterion matrix
     - `schema_ready` (migrate then `mongo_setup` on the test targets, idempotent) and `built_dataset` (the Reset_Command run in-process once with `--seed 20261223 --as-of 2026-12-23 --customers 200`). Tests that change data restore it in `finally` or re-run the reset when restoration is not exact.
     - Build a table in `PROGRESS_LOG.md` that maps each criterion 16.1 to 16.17 to its test name, and add any case that earlier tasks did not cover (migration cases 16.1, 16.10, 16.12 to 16.14; constraint and foreign-key cases 16.2, 16.3; privilege cases 16.4 to 16.6).
     - _Requirements: 16.1, 16.2, 16.3, 16.4, 16.5, 16.6, 16.10, 16.11, 16.12, 16.13, 16.14, 25.1, 25.3, 25.4_
-  - [ ] 14.3 Customer_Repository and Customer_Service integration tests (`test_it_customer_repository.py`)
+  - [x] 14.3 Customer_Repository and Customer_Service integration tests (`test_it_customer_repository.py`)
     - On the 200-customer dataset: each allowed filter returns only matching customers; a 365-day `date_range` is accepted and a 366-day and a start-after-end range raise a validation error; no limit returns at most 20; limits 1 and 50 accepted, 0 and 51 refused; order by numeric `customer_id`; the summary count equals all matching rows when it exceeds the limit; a non-matching filter gives an empty list, count 0, `total_monthly_spend` 0 and null averages; `repr` contains no email; `churn_risk_source` is `rule` for every customer with `active_model_version=None`, and `model` only for a customer with a `churn_predictions` row for a test-only version string that the test inserts as the Scoring_Role or Owner_Role on the Test_Target and removes afterwards.
     - SQL-injection literals `' OR '1'='1` and `'; DROP TABLE customers; --` either raise a validation error before SQL or return only rows equal to the literal; the tables and row counts are unchanged afterwards.
     - A database error or a statement timeout during a repository call gives an error text with no SQL text, URL, password or credential.
     - Subscription invariants on the dataset: every `subscriptions.status` agrees with the Active_Predicate at the As_Of_Date; each customer has at most one active subscription on every date from the earliest `start_date` to the As_Of_Date; `churned_at` follows the lifecycle rule; `monthly_spend` equals the `monthly_price` of the active subscription or 0; `contract_months` equals the `term_months` of the subscription with the highest (`start_date`, numeric `id`).
     - A non-target database is refused by the harness (skip with the database name).
     - _Requirements: 16.7, 16.8, 16.9, 16.15, 25.3, 25.4, 4.15, 4.16, 4.17_
-  - [ ] 14.4 Predicate parity and numeric policy (`test_it_predicate_parity.py`, `test_it_numeric.py`)
+  - [x] 14.4 Predicate parity and numeric policy (`test_it_predicate_parity.py`, `test_it_numeric.py`)
     - Parity: as the Owner_Role in a transaction that is rolled back, create a table of subscription edge cases covering `start_date` = D, `end_date` = D, `end_date` = D − 1, `cancelled_at` = D, `cancelled_at` = D + 1, `start_date` = D + 1, NULL `end_date` and NULL `cancelled_at` in every combination. Evaluate `ACTIVE_ON_DATE_SQL` with D bound and `is_active_on` on the same rows and assert identical results. Check the overlap formula against day-by-day activity.
     - Numeric: persisted money and rounded figures equal the Python ROUND_HALF_EVEN results for a table of half-way values (0.125, 0.135, 2.675, 1.005 at three decimals, rounded in Python before persistence); the repository summary averages equal the Python computation from the exact sums; a contrast test records that PostgreSQL `round(0.125, 2)` gives `0.13` while the code never uses it.
     - _Requirements: 16.16, 16.17, 4.15, 4.25_
-  - [ ] 14.5 Security checks
+  - [x] 14.5 Security checks
     - Test output, skip messages and tracebacks hold no Destructive_Test_Variable value (assert by scanning captured output for the marker). No destructive step ran against `datamind_host`, `datamind_business` or `datamind_activity` (connection recorder in the harness). The P3-08 health tests and the Health_Test_Variables are unchanged.
     - _Requirements: 16.9, 16.11, 25.1, 25.5, 25.7_
-  - [ ] 14.6 Quality_Gate and acceptance
+  - [x] 14.6 Quality_Gate and acceptance
     - Four commands from `server/`, then `pytest tests/integration` with the Destructive_Test_Variables set (record pass, fail, skip counts) and once without them (every destructive test skipped with named variables, exit 0). Acceptance check of `TASK_BREAKDOWN.md` section 5 for P3-11.
     - _Requirements: 20.1, 20.2, 20.3, 20.4, 25.4_
-  - [ ] 14.7 Documentation and progress updates
+  - [x] 14.7 Documentation and progress updates
     - `TASK_BREAKDOWN.md`: P3-11 Completed with evidence; counts and progress recalculated. `PROGRESS_LOG.md`: commands, results, the criterion matrix, SHA.
     - _Requirements: 3.8, 3.11, 20.5, 20.6, 20.8_
-  - [ ] 14.8 Commit locally on feat/phase3-data (no push, W-08)
+  - [x] 14.8 Commit locally on feat/phase3-data (no push, W-08)
     - Stage by name. Message `P3-11: ...`. Follow-up commit with the SHA. No push.
     - _Requirements: 19.1, 19.2, 19.4_
 

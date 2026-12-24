@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 106 | 306 | **34.6%** |
+| Complete project | 109 | 306 | **35.6%** |
 
-There are 88 tasks: 30 Completed, 0 In Progress, 0 Blocked, 58 Not Started. The completed points are:
+There are 88 tasks: 31 Completed, 0 In Progress, 0 Blocked, 57 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -31,6 +31,7 @@ There are 88 tasks: 30 Completed, 0 In Progress, 0 Blocked, 58 Not Started. The 
 - 3 for P3-07 (materialised metrics, reset command and consistency check).
 - 5 for P3-09 (parameterised customer and metrics repository).
 - 3 for P3-10 (validated MongoDB activity repository).
+- 3 for P3-11 (PostgreSQL migration and repository integration tests).
 - 3 for P3-02 (data dictionary and dataset specification).
 - 3 for P2-02 (Project Owner approval of D1 to D10 and contract freeze recorded on 2026-12-23).
 
@@ -112,6 +113,35 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: P3-11 PostgreSQL migration and repository integration tests (spec task 14)
+
+- Branch/ref: `feat/phase3-data`, local only (W-08). P3-10 work commit: `ad10da7`.
+- Files: `server/tests/integration/conftest.py` (`build_dataset_with_reset`, module-scoped `built_dataset` that runs the Reset_Command in-process with `--seed 20261223 --as-of 2026-12-23 --customers 200`, and `runtime`, a P3-08 `DatabaseConnections` built from the read-only test analytics and reader logins only); new `test_it_customer_repository.py`, `test_it_predicate_parity.py`. The design named a separate `test_it_numeric.py`; the numeric cases live in `test_it_predicate_parity.py`.
+- Evidence: `pytest tests/integration` with the Destructive_Test_Variables: exit 0, `278 passed` (211 s). Without them: exit 0, `5 passed, 267 skipped`, every skip reading `destructive tests need DATAMIND_DESTRUCTIVE_TEST_BUSINESS_OWNER_URL, DATAMIND_DESTRUCTIVE_TEST_TARGETS` (the 5 passing tests are the database-free injection checks of `test_it_activity_repository.py`). Report redaction: the wrapper found 0 known passwords in the output (`secret_hits_masked=0`).
+- Requirement 16 criterion matrix:
+
+| Criterion | Test(s) |
+|---|---|
+| 16.1 fresh migration and idempotent re-run | `test_it_migrations.py::test_fresh_apply_creates_the_dictionary_schema`, `::test_second_run_is_up_to_date_and_changes_nothing` |
+| 16.2 enum, numeric and format `CHECK` refusals, count unchanged | `test_it_constraints.py::test_violating_insert_is_refused` (70 cases) |
+| 16.3 foreign-key refusals incl. `transactions.subscription_id` | `test_it_constraints.py::test_violating_insert_is_refused` (FK cases), `::test_referenced_rows_cannot_be_deleted_or_rekeyed` |
+| 16.4 analytics refusals, read-only, `search_path`, timeout | `test_it_privileges.py::test_analytics_writes_and_ddl_are_refused`, `::test_analytics_session_is_read_only_with_timeout_and_path` |
+| 16.5 scoring writes only `churn_predictions` | `test_it_privileges.py::test_scoring_writes_only_churn_predictions` |
+| 16.6 loader no `DELETE`/`TRUNCATE`/predictions, `INSERT`/`UPDATE` succeed | `test_it_privileges.py::test_loader_can_insert_and_update_its_five_tables`, `::test_loader_cannot_delete_truncate_or_touch_predictions_or_ddl` |
+| 16.7 repository filters, ranges, limits, order, summary, empty, `repr`, source | `test_it_customer_repository.py::test_each_filter_returns_only_matching_customers` (21 values), `::test_defaults_order_limits_and_summary`, `::test_date_range_rules`, `::test_no_match_gives_an_empty_summary`, `::test_derived_fields_match_the_stored_facts`, `::test_model_source_only_for_the_inserted_prediction` |
+| 16.8 SQL-injection literals | `test_it_customer_repository.py::test_injection_literals_never_reach_sql` (4 cases, counts unchanged) |
+| 16.9 error text without SQL, URL or credential | `test_it_customer_repository.py::test_store_errors_carry_no_sql_or_secret`; unit `test_customer_repository_unit.py::test_error_mapping_has_no_driver_text` |
+| 16.10 failing file and checksum mismatch | `test_it_migrations.py::test_failing_file_rolls_back_and_adds_no_history_row`, `::test_failing_first_file_leaves_only_the_empty_history`, `::test_checksum_mismatch_is_refused_and_changes_nothing` |
+| 16.11 Requirement 25 harness, health tests unchanged | `conftest.py` `targets` guard on every destructive test; `test_connections.py` unchanged |
+| 16.12 advisory lock | `test_it_migrations.py::test_second_runner_waits_for_the_lock_then_refuses` |
+| 16.13 misnamed, duplicate, lower-numbered | `test_it_migrations.py::test_misnamed_or_duplicate_file_is_refused` (3), `::test_lower_numbered_new_file_is_refused` |
+| 16.14 non-transactional statements | `test_it_migrations.py::test_non_transactional_statement_is_refused_before_any_pending_file` (4) |
+| 16.15 subscription invariants on the dataset | `test_it_customer_repository.py::test_subscription_invariants_on_the_dataset`, `::test_derived_fields_match_the_stored_facts` |
+| 16.16 predicate parity | `test_it_predicate_parity.py::test_active_predicate_sql_equals_python` (48 rows), `::test_overlap_formula_equals_day_by_day_activity` |
+| 16.17 numeric policy | `test_it_predicate_parity.py::test_persisted_money_equals_python_half_even` (with the PostgreSQL `round(0.125, 2) = 0.13` contrast), `::test_summary_averages_equal_python_from_exact_sums` |
+
+- Progress after entry: complete project 35.6% (109/306 points).
 
 ### 2026-12-24: P3-10 Activity_Repository and Activity_Service (spec task 13)
 
