@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 142 | 306 | **46.4%** |
+| Complete project | 145 | 306 | **47.4%** |
 
-There are 88 tasks: 40 Completed, 0 In Progress, 1 Blocked, 47 Not Started. The completed points are:
+There are 88 tasks: 41 Completed, 0 In Progress, 1 Blocked, 46 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -35,6 +35,8 @@ There are 88 tasks: 40 Completed, 0 In Progress, 1 Blocked, 47 Not Started. The 
 - 3 for P3-12 (MongoDB and cross-database integration tests).
 - 3 for P3-02 (data dictionary and dataset specification).
 - 3 for P2-02 (Project Owner approval of D1 to D10 and contract freeze recorded on 2026-12-23).
+- 30 for P4-01 to P4-07 and P4-09 (Phase 4 MCP tools and resources; local, W-08).
+- 3 for P5-01 (snapshot, label, EDA and leakage report; local, W-08).
 
 ### Current blockers
 
@@ -114,6 +116,20 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: P5-01 snapshot, label, EDA and leakage report (spec task 2)
+
+- Branch/ref: `feat/phase5-ml`, local only (W-08).
+- Task and status: P5-01 Completed (3 points).
+- Code:
+  - `server/app/ml/facts.py`: raw-fact dataclasses and `ActivityFacts` (wraps `status_rules.EventAccumulator`; skips events after the cut-off and `billing_update` `cancelled` events).
+  - `server/app/repositories/features.py`: the Facts_Reader. Customers signed up by the cut-off, subscriptions started by it (later `end_date` and `cancelled_at` read as NULL), transactions and events before the end of the cut-off day; one read-only `REPEATABLE READ` transaction; bound parameters only. Used by training, batch scoring and serving.
+  - `server/ml/` (training package; OD-P5-2 location of the "`ml/`" entry points): `dataset.py` (snapshot check `T = A - 90`, eligibility, labels; the only reader of `churned_at`), `eda.py`, `_stores.py` (read-only logins, target checks).
+  - Import rules 9 (no `pandas`, `matplotlib` or `ml` under `app/`) and 10 (`ml/` uses no service or query repository). mypy covers `ml`; `ignore_missing_imports` for sklearn, joblib, scipy and pandas (no `py.typed`; stub packages would be unapproved dependencies).
+- Evidence: `python -m ml.eda --profile dev` (6.6 s) wrote `docs/ml/eda_leakage.md`: eligible 1,198, positives 94 (7.85%); excluded 219 churned by `T`, 441 signed up after `T`, 142 signed up in `(T - 30 days, T]`. `status` at `A` reproduces the label (churned 94/94, others 0); stored `rule_churn_risk` high has 66 of the 94 positives; Rule_V1 recomputed at `T` high: 8 positives of 61. Post-`T` rows excluded for eligible customers: 972 subscriptions, 428 hidden end dates, 64 hidden cancel dates, 3,374 transactions, 92,280 events; 0 `cancelled` events on or before `T`.
+- Candidate allowlist: `docs/ml/features.md` (22 features with source, logic, time boundary, kind, missing values, leakage assessment).
+- Quality_Gate: black 156 files unchanged; flake8 0; mypy 0 (156 files); pytest `923 passed, 287 skipped`.
+- Next: P5-02.
 
 ### 2026-12-24: Phase 5 start and Checkpoint A (spec `phase5-ml`, task 1)
 

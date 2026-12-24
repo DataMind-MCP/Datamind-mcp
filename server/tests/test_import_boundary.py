@@ -12,6 +12,10 @@ from pathlib import Path
 SERVER_DIR = Path(__file__).resolve().parents[1]
 APP = SERVER_DIR / "app"
 SCRIPTS = SERVER_DIR / "scripts"
+ML = SERVER_DIR / "ml"
+# Phase 5 (OD-P5-11): training-only libraries and the training package never
+# reach the runtime.
+TRAINING_ONLY = ("pandas", "matplotlib", "ml")
 SERVICES_DIR = APP / "services"
 HEALTH_MODULES = {APP / "api" / "health.py"}
 QUERY_REPOSITORIES = {
@@ -77,7 +81,7 @@ def _inside(path: Path, root: Path) -> bool:
 
 def test_import_rules() -> None:
     violations: list[str] = []
-    for path in _files(APP) + _files(SCRIPTS):
+    for path in _files(APP) + _files(SCRIPTS) + _files(ML):
         rel = path.relative_to(SERVER_DIR)
         for line, module in imports(path):
             where = f"{rel}:{line} imports {module}"
@@ -114,6 +118,15 @@ def test_import_rules() -> None:
                 "app.services"
             ):
                 violations.append(f"{where} (rule 7)")
+            if _inside(path, APP) and any(
+                module == name or module.startswith(f"{name}.")
+                for name in TRAINING_ONLY
+            ):
+                violations.append(f"{where} (rule 9)")
+            if _inside(path, ML) and (
+                module.startswith("app.services") or module in QUERY_REPOSITORIES
+            ):
+                violations.append(f"{where} (rule 10)")
     assert violations == []
 
 

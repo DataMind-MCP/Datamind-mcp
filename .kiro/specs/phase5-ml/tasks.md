@@ -23,10 +23,10 @@ Working rules:
     - PyPI check (release at least 14 days old, `cp311` and `cp312` `win_amd64` wheels): numpy 2.4.6, scipy 1.17.1, scikit-learn 1.9.1, joblib 1.6.0 (runtime); pandas 3.1.2, matplotlib 3.11.2 (training only). Skipped: numpy 2.5.x, scipy 1.18.x, scikit-learn 1.10.x (no qualifying release). Installed in `server/.venv` only; `pip check` clean.
   - _Requirements: 1, 2.1 to 2.3_
 
-- [ ] 2. P5-01 Snapshot, label, EDA and leakage report
-  - [ ] 2.1 `app/ml/facts.py`, `app/repositories/features.py` (Facts_Reader with the cut-off filters and hiding rule).
-  - [ ] 2.2 `ml/dataset.py`: snapshot from `dataset_metadata`, eligibility, labels; `ml/eda.py` writes `docs/ml/eda_leakage.md`.
-  - [ ] 2.3 Unit tests for eligibility, labels, the reader's SQL and MongoDB filter; run against the development store and record 1,198 / 94.
+- [x] 2. P5-01 Snapshot, label, EDA and leakage report
+  - [x] 2.1 `app/ml/facts.py`, `app/repositories/features.py` (Facts_Reader with the cut-off filters and hiding rule).
+  - [x] 2.2 `ml/dataset.py`: snapshot from `dataset_metadata`, eligibility, labels; `ml/eda.py` writes `docs/ml/eda_leakage.md`; candidate allowlist `docs/ml/features.md`.
+  - [x] 2.3 Unit tests for eligibility, labels, the reader's SQL and MongoDB filter; import rules 9 and 10. `python -m ml.eda --profile dev`: eligible 1,198, positives 94 (7.85%), excluded 219 churned by `T`, 441 signed up after `T`, 142 in `(T - 30, T]`; post-`T` rows excluded: 972 subscriptions, 3,374 transactions (after the end of `T`; the readiness figure 3,409 also counted day `T`), 92,280 events.
   - _Requirements: 4, 5_
 
 - [ ] 3. P5-02 Shared Feature_Builder and preprocessing

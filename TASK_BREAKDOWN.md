@@ -97,7 +97,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 
 | ID | Task | Pts | Area | Depends on | Status |
 |---|---|---:|---|---|---|
-| P5-01 | Snapshot, label, EDA and leakage report (D8) | 3 | ML | P3-07 | Not Started |
+| P5-01 | Snapshot, label, EDA and leakage report (D8) | 3 | ML | P3-07 | Completed (local, W-08: Facts_Reader filters every source at the cut-off; snapshot/eligibility/label code; EDA and leakage report from the dev stores: 1,198 eligible, 94 positive; candidate allowlist docs/ml/features.md) |
 | P5-02 | Shared preprocessing and feature builder (training and serving) | 5 | ML | P5-01 | Not Started |
 | P5-03 | Baseline, Logistic Regression, Random Forest, optional XGBoost | 5 | ML | P5-02 | Not Started |
 | P5-04 | Class-imbalance experiments and threshold selection | 3 | ML | P5-03 | Not Started |
@@ -168,13 +168,13 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | 2 Contract, branch, transport and auth | 9 | 27 | 27 | 100.0% |
 | 3 Business data | 12 | 42 | 42 | 100.0% |
 | 4 MCP tools and integration | 9 | 35 | 30 | 85.7% |
-| 5 Churn ML | 10 | 36 | 0 | 0.0% |
+| 5 Churn ML | 10 | 36 | 3 | 8.3% |
 | 6 Host APIs and eight screens | 18 | 68 | 0 | 0.0% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **142** | **46.4%** |
+| **Complete project** | **88** | **306** | **145** | **47.4%** |
 
-Status counts: 40 Completed, 0 In Progress, 1 Blocked, 47 Not Started.
+Status counts: 41 Completed, 0 In Progress, 1 Blocked, 46 Not Started.
 
 ---
 ## 5. Acceptance checks
