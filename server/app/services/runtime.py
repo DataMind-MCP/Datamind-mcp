@@ -38,9 +38,16 @@ from app.repositories.connections import DatabaseConnections, run_blocking
 from app.repositories.customers import CustomerRepository
 from app.repositories.metadata import MetadataRepository
 from app.services.activity import ActivityService
+from app.repositories.errors import RepositoryError, RepositoryValidationError
+from app.repositories.records import DatasetInfo
 from app.services.customers import CustomerService
 from app.services.domain_context import DomainContextIndex
-from app.services.errors import ServiceError
+from app.services.errors import ServiceError, from_repository
+from app.services.resources import (
+    MODEL_METADATA_NOT_TRAINED,
+    render_mongo_schema,
+    render_postgres_schema,
+)
 
 T = TypeVar("T")
 
@@ -77,13 +84,39 @@ class ToolServicesPort(Protocol):
         self, args: RetrieveDomainContextArgs
     ) -> DomainContextOutput: ...
 
+    async def read_postgres_schema(self) -> str: ...
+
+    async def read_mongo_schema(self) -> str: ...
+
+    async def read_model_metadata(self) -> str: ...
+
+
+class MetadataReader(Protocol):
+    def get_dataset_info(self) -> DatasetInfo: ...
+
 
 @dataclass(frozen=True)
 class ToolServices:
     customers: CustomerService
     activity: ActivityService
     domain_context: DomainContextIndex
+    metadata: MetadataReader
     budget_s: float
+
+    async def read_postgres_schema(self) -> str:
+        """Schema text with the live as-of date and dataset version (P4-05)."""
+        try:
+            info = await self._run(self.metadata.get_dataset_info)
+        except (RepositoryError, RepositoryValidationError) as exc:
+            raise from_repository(exc) from None
+        return render_postgres_schema(info)
+
+    async def read_mongo_schema(self) -> str:
+        return render_mongo_schema()
+
+    async def read_model_metadata(self) -> str:
+        """``{"status":"not_trained"}`` until P5-07 produces a model (OD-4)."""
+        return MODEL_METADATA_NOT_TRAINED
 
     async def retrieve_domain_context(
         self, args: RetrieveDomainContextArgs
@@ -144,6 +177,7 @@ def build_tool_services(
 ) -> ToolServices:
     metadata = MetadataRepository(connections)
     return ToolServices(
+        metadata=metadata,
         customers=CustomerService(metadata, CustomerRepository(connections)),
         activity=ActivityService(
             metadata,

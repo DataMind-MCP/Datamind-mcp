@@ -14,6 +14,7 @@ from app import __version__
 from app.config.settings import load_settings
 from app.main import create_app
 from app.mcp.server import SERVER_NAME
+from app.resources import REGISTERED_RESOURCES
 from app.tools import REGISTERED_TOOLS
 from tests.live_server import serve
 from tests.tokens import HostTokenAuth
@@ -116,7 +117,9 @@ def test_session_bearing_post_ping_and_exact_lists(
         headers=headers,
         json={"jsonrpc": "2.0", "id": 4, "method": "resources/list"},
     )
-    assert jsonrpc(resources)["result"]["resources"] == []
+    listed = jsonrpc(resources)["result"]["resources"]
+    assert sorted(r["uri"] for r in listed) == sorted(REGISTERED_RESOURCES)
+    assert "datamind://business/rules" not in [r["uri"] for r in listed]
 
 
 def test_get_event_stream_opens_for_a_session(

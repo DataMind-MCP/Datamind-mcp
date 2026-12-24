@@ -18,6 +18,7 @@ from fastmcp.server.http import StarletteWithLifespan
 
 from app import __version__
 from app.mcp.rbac_middleware import ContractMiddleware
+from app.resources import register_resources
 from app.services.runtime import ToolServicesPort
 from app.tools import register_tools
 
@@ -49,6 +50,7 @@ def build_contract_server(services: ToolServicesPort) -> FastMCP:
     """The production server: the Phase 4 tools and resources on ``services``."""
     server = build_mcp_server()
     register_tools(server, services)
+    register_resources(server, services)
     return server
 
 

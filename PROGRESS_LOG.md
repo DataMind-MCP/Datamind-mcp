@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 128 | 306 | **41.8%** |
+| Complete project | 131 | 306 | **42.8%** |
 
-There are 88 tasks: 36 Completed, 0 In Progress, 0 Blocked, 52 Not Started. The completed points are:
+There are 88 tasks: 37 Completed, 0 In Progress, 0 Blocked, 51 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -114,6 +114,39 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: P4-05 three MCP resources (spec task 7)
+
+- Branch/ref: `feat/phase4-mcp-tools`, local only (W-08). P4-04 work commit: `b77f291`.
+- `server/app/resources/catalog.py` registers exactly three resources: `datamind://schema/postgresql` (`text/markdown`), `datamind://schema/mongodb` (`text/markdown`) and `datamind://models/churn/metadata` (`application/json`). `datamind://business/rules` is not exposed (FC-02). A failure gives a fixed "Resource unavailable" protocol error and no partial content; logs carry the URI, category and correlation id only.
+- `server/app/services/resources.py`:
+  - **PostgreSQL text:** the 17 customer fields with source column and rule (data dictionary 6.1, D7), the filter values, the ordering, limit, summary, date-range, status and Rule_V1 rules, plus live `dataset_metadata` values (as-of date, dataset version, customer count). It states "Active `churn_risk` source: `rule` (Rule_V1, an operational business rule). No trained churn model is active."
+  - **MongoDB text:** the event fields, the nine event types with metadata keys, the channel, priority and billing values, timestamp rules (UTC `Z`, `{}` means no range), the `user_id` = `customer_id` mapping, and the statement that no internal event id is returned.
+  - **Model metadata:** exactly `{"status":"not_trained"}`.
+- `ToolServices` gained `metadata` and `read_postgres_schema` (metadata read through the worker-thread bridge; repository errors become `ServiceError`), plus `read_mongo_schema` and `read_model_metadata`.
+- Access (OD-8):
+  - No valid token gives 401 from the service-token guard before MCP.
+  - `ContractMiddleware.check_resource_access` (FastMCP's documented resource authorization hook) and `on_list_resources` require a verified identity whose role is in `RESOURCE_ROLES` (ADMIN, DATA_ANALYST, VIEWER). The Host's connection identity (`datamind-host`/VIEWER) may read.
+- UI-8: `tests/test_mcp_transport.py` asserts that `resources/list` holds exactly `REGISTERED_RESOURCES` and no `datamind://business/rules`.
+- Tests:
+  - `tests/test_resources.py` (19):
+    - every source column named in the PostgreSQL text exists in `0001_business_schema.sql`;
+    - the event types and metadata keys of the MongoDB text match `activity_events.validator.json`;
+    - no role names, credentials, hosts, `event_id` or `churn_risk_source`;
+    - the exact `not_trained` JSON;
+    - the metadata bridge (no dataset gives `no_dataset`, slow gives `timeout`);
+    - exactly three resources with D4 MIME types;
+    - 3 roles × 3 resources allowed;
+    - the Host identity may read;
+    - list and read without a token give 401;
+    - unknown or unapproved URIs refused;
+    - a failing read returns no content and no secret.
+  - `tests/test_dev_smoke.py` `test_mcp_resources`, on the development stores: as-of `2026-12-23`, `ds-6f4f387c9517`, 2000 customers, MIME types, `not_trained`, the verifier's domain question, and exactly three tools.
+- Results:
+  - Quality_Gate: `black --check` 0; `flake8` 0; `mypy` 0; `pytest` exit 0, `849 passed, 287 skipped`.
+  - Development smoke (`DATAMIND_DEV_SMOKE=1`): 7 passed in 4.36 s.
+- Contract JSON unchanged. No database write.
+- Progress after entry: complete project 42.8% (131/306 points).
 
 ### 2026-12-24: P4-04 `retrieve_domain_context` and curated business rules (spec task 6)
 

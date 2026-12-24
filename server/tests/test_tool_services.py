@@ -23,7 +23,7 @@ from app.services.domain_context import DomainContextIndex
 from app.services.errors import ServiceError
 from app.services.runtime import ToolServices, build_tool_services, call_budget_s
 from tests.conftest import TEST_SECRET
-from tests.fake_services import FakeToolServices
+from tests.fake_services import SAMPLE_INFO, FakeToolServices
 from tests.test_contract_models import SAMPLE_RESULTS
 
 METRICS = FakeToolServices().results["get_customer_metrics"]
@@ -60,15 +60,33 @@ class FakeActivity:
         return ActivityLogsOutput.model_validate(SAMPLE_RESULTS["search_activity_logs"])
 
 
-def _services(customers: Any = None, activity: Any = None, budget: float = 5.0) -> Any:
+def _services(
+    customers: Any = None,
+    activity: Any = None,
+    budget: float = 5.0,
+    metadata: Any = None,
+) -> Any:
     fake_customers: Any = customers or FakeCustomers()
     fake_activity: Any = activity or FakeActivity()
     return ToolServices(
         customers=fake_customers,
         activity=fake_activity,
         domain_context=DomainContextIndex.load(),
+        metadata=metadata or FakeMetadata(),
         budget_s=budget,
     )
+
+
+class FakeMetadata:
+    def __init__(self, error: Exception | None = None, delay: float = 0.0) -> None:
+        self.error = error
+        self.delay = delay
+
+    def get_dataset_info(self) -> Any:
+        time.sleep(self.delay)
+        if self.error:
+            raise self.error
+        return SAMPLE_INFO
 
 
 def _settings(**kw: Any) -> Any:

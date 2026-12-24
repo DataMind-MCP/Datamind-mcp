@@ -209,6 +209,41 @@ def test_mcp_search_activity_logs(mcp: McpTestClient) -> None:
     assert json.loads(denied["content"][0]["text"])["code"] == "FORBIDDEN_ROLE"
 
 
+def test_mcp_resources(mcp: McpTestClient) -> None:
+    listed = mcp.resources(role="VIEWER")["result"]["resources"]
+    assert sorted(r["uri"] for r in listed) == [
+        "datamind://models/churn/metadata",
+        "datamind://schema/mongodb",
+        "datamind://schema/postgresql",
+    ]
+    pg = mcp.read("datamind://schema/postgresql", role="VIEWER")["result"]["contents"]
+    assert pg[0]["mimeType"] == "text/markdown"
+    assert "As-of date: `2026-12-23`" in pg[0]["text"]
+    assert "Dataset version: `ds-" + EXPECTED_CHECKSUM[:12] + "`" in pg[0]["text"]
+    assert "Customers: 2000" in pg[0]["text"]
+    mongo = mcp.read("datamind://schema/mongodb")["result"]["contents"]
+    assert (
+        mongo[0]["mimeType"] == "text/markdown"
+        and "activity_events" in mongo[0]["text"]
+    )
+    model = mcp.read("datamind://models/churn/metadata", role="ADMIN")["result"]
+    assert model["contents"][0]["mimeType"] == "application/json"
+    assert json.loads(model["contents"][0]["text"]) == {"status": "not_trained"}
+    domain = mcp.call(
+        "retrieve_domain_context",
+        {"query": "what does high churn risk mean", "topic": "churn"},
+        role="VIEWER",
+    )["structuredContent"]
+    assert domain["matches"][0]["id"] == "CTX-CHURN-01"
+    assert contract_errors(contract_result("retrieve_domain_context"), domain) == []
+    names = sorted(t["name"] for t in mcp.tools())
+    assert names == [
+        "get_customer_metrics",
+        "retrieve_domain_context",
+        "search_activity_logs",
+    ]
+
+
 def test_activity_service(connections: DatabaseConnections) -> None:
     customers = CustomerService(
         MetadataRepository(connections), CustomerRepository(connections)
