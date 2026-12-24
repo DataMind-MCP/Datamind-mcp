@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 131 | 306 | **42.8%** |
+| Complete project | 134 | 306 | **43.8%** |
 
-There are 88 tasks: 37 Completed, 0 In Progress, 0 Blocked, 51 Not Started. The completed points are:
+There are 88 tasks: 38 Completed, 0 In Progress, 0 Blocked, 50 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -114,6 +114,29 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: P4-06 boundary validation, limits and safe error mapping (spec task 8)
+
+- Branch/ref: `feat/phase4-mcp-tools`, local only (W-08). P4-05 work commit: `5dc0e35`.
+- Implementation: the error layer was built during P4-02 (`ContractMiddleware`, `app/mcp/errors.py`, `app/tools/_common.py`) and applied to every tool and resource since. This task closes the remaining paths and proves them:
+  - Unknown and unregistered tools (UI-7): a non-contract name gives `UNKNOWN_TOOL` for every role. `predict_churn` gives `UNKNOWN_TOOL` for ADMIN and DATA_ANALYST and `FORBIDDEN_ROLE` for VIEWER, whatever the arguments. The role comes from the verified token only (a `role` argument is refused as an unknown key). No placeholder tool is registered.
+  - FastMCP's own outcomes: a plain-text `ToolError` and a masked crash both give `TOOL_FAILED` "The tool failed"; a contract-shaped `ToolError` passes unchanged. The exception text never reaches the client.
+  - Limits at the boundary: `limit` 1 and 50 accepted, 0 and 51 refused; `user_id` 64 characters accepted, 65 refused; `query` 500 accepted, 501 refused; a 365-day range accepted, 366 refused. The repositories re-check the same rules.
+  - Logs: one record per refusal or failure with tool, role and `X-Correlation-ID`; no arguments, values or exception text.
+  - Store outage with the real Tool_Services (unreachable PostgreSQL and MongoDB): both data tools return `TOOL_FAILED` with a fixed store message; the PostgreSQL schema resource returns "Resource unavailable"; the static MongoDB resource still works. No URL, host or password appears in any result or log line.
+  - Cancellation: the middleware and tool wrapper catch `Exception` only, so cancellation propagates (tested in `test_tool_services.py`).
+- Known, pre-existing behaviour (recorded, not changed): the Phase 2 start-up summary log line prints database host and port without credentials (`settings.safe_summary()`).
+- Tests: `tests/test_mcp_boundary.py` (31):
+  - UI-7 for three roles × three argument sets;
+  - role from the token, not the arguments;
+  - 3 roles × 4 non-contract names;
+  - plain-text, masked and shaped error normalisation;
+  - 12 limit cases;
+  - correlation ids and no arguments in logs (`capfd`);
+  - the real outage case.
+- Results: Quality_Gate `black --check` 0; `flake8` 0 (after shortening two comment rules); `mypy` 0; `pytest` exit 0, `880 passed, 287 skipped`.
+- Contract JSON unchanged.
+- Progress after entry: complete project 43.8% (134/306 points).
 
 ### 2026-12-24: P4-05 three MCP resources (spec task 7)
 
