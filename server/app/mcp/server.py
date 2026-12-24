@@ -8,9 +8,9 @@ The transport here therefore runs in stateful mode at exactly ``/mcp``.
 
 :func:`build_mcp_server` creates the bare server (middleware, masking, strict
 argument validation, nothing registered); Phase 2 tests register their own
-contract-named test tools on it. :func:`build_contract_server` adds the Phase 4
-tools and resources. ``predict_churn`` is never registered before a trained
-model exists (CONTRACT_DECISIONS D3).
+contract-named test tools on it. :func:`build_contract_server` adds the tools
+and resources. ``predict_churn`` is registered only when a verified trained
+model is active (CONTRACT_DECISIONS D3, Phase 5 OD-P5-10).
 """
 
 from fastmcp import FastMCP

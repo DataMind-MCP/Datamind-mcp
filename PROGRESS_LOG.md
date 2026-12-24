@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 170 | 306 | **55.6%** |
+| Complete project | 175 | 306 | **57.2%** |
 
-There are 88 tasks: 48 Completed, 0 In Progress, 1 Blocked, 39 Not Started. The completed points are:
+There are 88 tasks: 49 Completed, 0 In Progress, 1 Blocked, 38 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -42,6 +42,7 @@ There are 88 tasks: 48 Completed, 0 In Progress, 1 Blocked, 39 Not Started. The 
 - 3 for P5-04 (class-imbalance experiments and threshold selection; local, W-08).
 - 9 for P5-05, P5-06 and P5-07 (evaluation report, feature importance, versioned artifact and metadata; local, W-08).
 - 3 for P5-08 (serving feature extraction at the as-of date; local, W-08).
+- 5 for P5-09 (prediction service, `predict_churn` and batch scoring; local, W-08).
 
 ### Current blockers
 
@@ -121,6 +122,23 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: P5-09 prediction service, `predict_churn` and batch scoring (spec task 7)
+
+- Branch/ref: `feat/phase5-ml`, local only (W-08).
+- Task and status: P5-09 Completed (5 points).
+- Code:
+  - Settings `CHURN_MODEL_VERSION` (unset = no model), `CHURN_MODEL_DIR` (default `server/models/churn`), `CHURN_ARTIFACT_DIR` (default `server/.artifacts/churn`); the version is in the safe start-up summary.
+  - `app/services/runtime.py`: `load_active_model` (exact version, Model_Loader checks; on failure one line `Churn model not loaded: <reason>` and the no-model state); with a model, a `PredictionService`, `CustomerService(active_model_version=...)` (D7 source switch), the model-state domain context, and a prediction budget of 5 statements (31 s with the defaults).
+  - `app/services/prediction.py`: `A` from `dataset_metadata`; facts at `A` through the Facts_Reader; unknown and already-churned ids in `not_found`; duplicates answered once in first-seen order; rounding, bands and `will_churn` from `app.ml.scoring` and the metadata.
+  - `app/tools/predict_churn.py`, registered only when `prediction_available` (`MODEL_TOOLS`, `advertised_tools`); description and schemas from the contract; ids only.
+  - Resources (OD-P5-15): the metadata resource returns the public Model_Metadata plus `"status": "active"` (no path), else exactly `{"status":"not_trained"}`; the PostgreSQL schema text names the model as the `churn_risk` source for the customers it scored and Rule_V1 for the others. No new URI.
+  - Domain context: `app/domain_context/churn_model.json` holds model-state variants of `CTX-CHURN-01`, `02`, `04`, `05` with fixed placeholders filled from the metadata (version, model type, dataset, threshold, bands, holdout PR-AUC with interval, prior PR-AUC, ROC-AUC); validated at every start; the no-model wording is unchanged.
+  - `scripts/score_batch.py`: Scoring_Role only, target and `--confirm-business-db` checks, shared reader, builder and scoring; one-transaction upsert `ON CONFLICT ... DO UPDATE ... WHERE ... IS DISTINCT FROM`; counts and version only in the output.
+- Batch scoring runs (OD-P5-9), model `churn-rf-ds-6f4f387c9517-v1`:
+  - Test store `datamind_business_test` (200-customer test dataset): first run `customers read: 200; scored: 165; inserted: 165; updated: 0; unchanged: 0`; second run `inserted: 0; updated: 0; unchanged: 165`.
+  - Development store `datamind_business`, limited smoke batch `--limit 50`: first run `customers read: 2000; scored: 50; inserted: 50`; second run `unchanged: 50`. Stored bands: high 7 (`will_churn` true), medium 11, low 32. No other table was written; no row was deleted.
+- Quality_Gate: black 180 files unchanged; flake8 0; mypy 0 (180 files); pytest `1028 passed, 298 skipped` (includes the P5-10 tests committed next).
 
 ### 2026-12-24: P5-08 serving feature extraction at the as-of date; Checkpoint B (spec tasks 5 and 6)
 

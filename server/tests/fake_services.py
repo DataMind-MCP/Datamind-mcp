@@ -2,6 +2,11 @@
 
 Records every call (tool name and the arguments the service received) and
 returns contract-valid sample outputs, or raises the configured error.
+
+``FakeToolServices()`` is the no-model state (``predict_churn`` not offered);
+``FakeToolServices(model)`` with a verified ``LoadedModel`` is the model state
+(Phase 5): ``predict_churn`` is offered, the metadata resource and the churn
+domain context describe that model.
 """
 
 from __future__ import annotations
@@ -10,18 +15,21 @@ import copy
 from datetime import date, datetime, timezone
 from typing import Any
 
+from app.ml.artifact import LoadedModel, public_metadata
 from app.models.contract import (
     ActivityLogsOutput,
     CustomerMetricsOutput,
     DomainContextOutput,
     GetCustomerMetricsArgs,
+    PredictChurnArgs,
+    PredictChurnOutput,
     RetrieveDomainContextArgs,
     SearchActivityLogsArgs,
 )
 from app.repositories.records import DatasetInfo
-from app.services.domain_context import DomainContextIndex
+from app.services.domain_context import DomainContextIndex, model_context_values
 from app.services.resources import (
-    MODEL_METADATA_NOT_TRAINED,
+    render_model_metadata,
     render_mongo_schema,
     render_postgres_schema,
 )
@@ -41,10 +49,22 @@ SAMPLE_INFO = DatasetInfo(
 
 
 class FakeToolServices:
-    def __init__(self) -> None:
+    def __init__(self, model: LoadedModel | None = None) -> None:
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self.error: BaseException | None = None
         self.results: dict[str, dict[str, Any]] = copy.deepcopy(SAMPLE_RESULTS)
+        self.model = model
+        self.context = (
+            DomainContextIndex.load(model=model_context_values(model.metadata))
+            if model is not None
+            else CONTEXT
+        )
+        if model is not None:
+            self.results["predict_churn"]["model_version"] = model.model_version
+
+    @property
+    def prediction_available(self) -> bool:
+        return self.model is not None
 
     def _record(self, tool: str, args: Any) -> None:
         self.calls.append((tool, args.model_dump(mode="json", exclude_unset=True)))
@@ -65,12 +85,16 @@ class FakeToolServices:
         self._record("search_activity_logs", args)
         return ActivityLogsOutput.model_validate(self.results["search_activity_logs"])
 
+    async def predict_churn(self, args: PredictChurnArgs) -> PredictChurnOutput:
+        self._record("predict_churn", args)
+        return PredictChurnOutput.model_validate(self.results["predict_churn"])
+
     async def retrieve_domain_context(
         self, args: RetrieveDomainContextArgs
     ) -> DomainContextOutput:
         """The real curated content and matcher (pure, no I/O)."""
         self._record("retrieve_domain_context", args)
-        return CONTEXT.search(args)
+        return self.context.search(args)
 
     def _resource(self, uri: str) -> None:
         self.calls.append(("resource", {"uri": uri}))
@@ -79,7 +103,9 @@ class FakeToolServices:
 
     async def read_postgres_schema(self) -> str:
         self._resource("datamind://schema/postgresql")
-        return render_postgres_schema(SAMPLE_INFO)
+        return render_postgres_schema(
+            SAMPLE_INFO, self.model.model_version if self.model else None
+        )
 
     async def read_mongo_schema(self) -> str:
         self._resource("datamind://schema/mongodb")
@@ -87,4 +113,6 @@ class FakeToolServices:
 
     async def read_model_metadata(self) -> str:
         self._resource("datamind://models/churn/metadata")
-        return MODEL_METADATA_NOT_TRAINED
+        return render_model_metadata(
+            public_metadata(self.model.metadata) if self.model else None
+        )

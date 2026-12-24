@@ -15,7 +15,12 @@ import pytest
 from app.config.settings import ConfigurationError
 from app.mcp.server import build_contract_server
 from app.models.contract import RetrieveDomainContextArgs
-from app.services.domain_context import CONTENT_FILES, DomainContextIndex, tokens
+from app.services.domain_context import (
+    CONTENT_FILES,
+    MODEL_VARIANTS_FILE,
+    DomainContextIndex,
+    tokens,
+)
 from tests.contract_schema import (
     compare,
     contract_arguments,
@@ -134,7 +139,7 @@ def test_no_personal_data_credentials_or_internal_names() -> None:
 def _broken(
     tmp_path: Path, name: str, mutate: Callable[[dict[str, Any]], object]
 ) -> Path:
-    for file in CONTENT_FILES:
+    for file in (*CONTENT_FILES, MODEL_VARIANTS_FILE):
         shutil.copy(CONTENT_DIR / file, tmp_path / file)
     data = json.loads((tmp_path / name).read_text(encoding="utf-8"))
     mutate(data)

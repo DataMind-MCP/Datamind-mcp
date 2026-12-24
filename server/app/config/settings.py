@@ -13,6 +13,7 @@ Rules (see CONTRACT_DECISIONS.md, D1 and D9):
 
 import ipaddress
 import re
+from pathlib import Path
 from typing import Annotated, Any, Literal
 from urllib.parse import unquote, urlsplit
 
@@ -30,6 +31,7 @@ from app.security.redaction import safe_url
 AppEnv = Literal["development", "test", "production"]
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 
+SERVER_DIR = Path(__file__).resolve().parents[2]
 MIN_SECRET_LENGTH = 32
 MAX_SECRET_LENGTH = 512
 MAX_URL_LENGTH = 2048
@@ -195,6 +197,13 @@ class Settings(BaseSettings):
     # server to server, so the default is no CORS at all.
     cors_origins: Annotated[tuple[str, ...], NoDecode] = ()
 
+    # Churn model (Phase 5, OD-P5-10). Unset means no model: predict_churn is not
+    # offered. The version is loaded exactly, never "the latest"; the Model_Loader
+    # verifies it (app.ml.artifact) and refuses anything that does not check out.
+    churn_model_version: str | None = Field(default=None, max_length=64)
+    churn_model_dir: Path = SERVER_DIR / "models" / "churn"
+    churn_artifact_dir: Path = SERVER_DIR / ".artifacts" / "churn"
+
     # --- normalisation -------------------------------------------------------
 
     @field_validator("app_env", mode="before")
@@ -207,7 +216,9 @@ class Settings(BaseSettings):
     def _normalise_level(cls, value: Any) -> Any:
         return value.strip().upper() if isinstance(value, str) else value
 
-    @field_validator("business_db_url", "mongodb_uri", mode="before")
+    @field_validator(
+        "business_db_url", "mongodb_uri", "churn_model_version", mode="before"
+    )
     @classmethod
     def _empty_is_unset(cls, value: Any) -> Any:
         return _blank_to_none(value)
@@ -329,6 +340,7 @@ class Settings(BaseSettings):
                 self.mongodb_server_selection_timeout_ms
             ),
             "cors_origins": list(self.cors_origins),
+            "churn_model_version": self.churn_model_version,
         }
 
 

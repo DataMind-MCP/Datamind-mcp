@@ -14,63 +14,83 @@ when its driver timeout fires (``statement_timeout``, ``max_time_ms``, pool and
 server-selection timeouts), which bound every statement it can run. Cancelling
 the awaiting task (for example a Host disconnect) is propagated, not swallowed.
 
+Phase 5 (P5-09, OD-P5-10): when ``CHURN_MODEL_VERSION`` names a model that the
+Model_Loader verifies, a :class:`PredictionService` is composed here, the
+Customer_Service reads model bands for that version (D7), the metadata resource
+and the churn domain context describe the model, and ``predict_churn`` is
+registered. Any load failure leaves all of that in the no-model state, with one
+log line naming the failed check; there is no fallback to another version.
+
 Nothing here takes a token, ``sub`` or role (D5): RBAC stays in the MCP
 middleware.
 """
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Protocol, TypeVar
 
 from app.config.settings import Settings
+from app.ml.artifact import LoadedModel, ModelLoadError, load_model, public_metadata
 from app.models.contract import (
     ActivityLogsOutput,
     CustomerMetricsOutput,
     DomainContextOutput,
     GetCustomerMetricsArgs,
+    PredictChurnArgs,
+    PredictChurnOutput,
     RetrieveDomainContextArgs,
     SearchActivityLogsArgs,
 )
 from app.repositories.activity import ActivityRepository
 from app.repositories.connections import DatabaseConnections, run_blocking
 from app.repositories.customers import CustomerRepository
+from app.repositories.features import FeatureFactsRepository
 from app.repositories.metadata import MetadataRepository
 from app.services.activity import ActivityService
 from app.repositories.errors import RepositoryError, RepositoryValidationError
 from app.repositories.records import DatasetInfo
 from app.services.customers import CustomerService
-from app.services.domain_context import DomainContextIndex
+from app.services.domain_context import DomainContextIndex, model_context_values
 from app.services.errors import ServiceError, from_repository
+from app.services.prediction import PredictionService
 from app.services.resources import (
-    MODEL_METADATA_NOT_TRAINED,
+    render_model_metadata,
     render_mongo_schema,
     render_postgres_schema,
 )
 
 T = TypeVar("T")
+logger = logging.getLogger(__name__)
 
 # Statements one customer call can run: dataset_metadata, page, summary.
 STATEMENTS_PER_CALL = 3
+# predict_churn: dataset_metadata, customers, subscriptions, transactions, events.
+PREDICTION_STATEMENTS = 5
 
 
-def call_budget_s(settings: Settings) -> float:
+def call_budget_s(settings: Settings, statements: int = STATEMENTS_PER_CALL) -> float:
     """Seconds one tool call may take before ``ServiceError("timeout")``.
 
-    The longest wait for a connection or server, plus three statement timeouts,
-    plus one second (design 4.1). With the default settings this is 21 s.
+    The longest wait for a connection or server, plus one statement timeout per
+    statement, plus one second (design 4.1). With the default settings this is
+    21 s for a customer call and 31 s for ``predict_churn``.
     """
     wait_ms = max(
         settings.db_pool_timeout_ms,
         settings.db_connect_timeout_ms,
         settings.mongodb_server_selection_timeout_ms,
     )
-    return (wait_ms + STATEMENTS_PER_CALL * settings.db_query_timeout_ms) / 1000 + 1
+    return (wait_ms + statements * settings.db_query_timeout_ms) / 1000 + 1
 
 
 class ToolServicesPort(Protocol):
     """What the MCP tools and resources need (fakes implement it in tests)."""
+
+    @property
+    def prediction_available(self) -> bool: ...
 
     async def get_customer_metrics(
         self, args: GetCustomerMetricsArgs
@@ -79,6 +99,8 @@ class ToolServicesPort(Protocol):
     async def search_activity_logs(
         self, args: SearchActivityLogsArgs
     ) -> ActivityLogsOutput: ...
+
+    async def predict_churn(self, args: PredictChurnArgs) -> PredictChurnOutput: ...
 
     async def retrieve_domain_context(
         self, args: RetrieveDomainContextArgs
@@ -102,6 +124,16 @@ class ToolServices:
     domain_context: DomainContextIndex
     metadata: MetadataReader
     budget_s: float
+    prediction: PredictionService | None = None
+    prediction_budget_s: float = 0.0
+
+    @property
+    def prediction_available(self) -> bool:
+        return self.prediction is not None
+
+    @property
+    def model_version(self) -> str | None:
+        return self.prediction.model_version if self.prediction else None
 
     async def read_postgres_schema(self) -> str:
         """Schema text with the live as-of date and dataset version (P4-05)."""
@@ -109,14 +141,16 @@ class ToolServices:
             info = await self._run(self.metadata.get_dataset_info)
         except (RepositoryError, RepositoryValidationError) as exc:
             raise from_repository(exc) from None
-        return render_postgres_schema(info)
+        return render_postgres_schema(info, self.model_version)
 
     async def read_mongo_schema(self) -> str:
         return render_mongo_schema()
 
     async def read_model_metadata(self) -> str:
-        """``{"status":"not_trained"}`` until P5-07 produces a model (OD-4)."""
-        return MODEL_METADATA_NOT_TRAINED
+        """``{"status":"not_trained"}`` without a model, else its public metadata."""
+        if self.prediction is None:
+            return render_model_metadata(None)
+        return render_model_metadata(public_metadata(self.prediction.model.metadata))
 
     async def retrieve_domain_context(
         self, args: RetrieveDomainContextArgs
@@ -124,9 +158,9 @@ class ToolServices:
         """Pure in-memory matching: no I/O, no worker thread."""
         return self.domain_context.search(args)
 
-    async def _run(self, func: Callable[[], T]) -> T:
+    async def _run(self, func: Callable[[], T], budget_s: float | None = None) -> T:
         try:
-            return await run_blocking(func, self.budget_s)
+            return await run_blocking(func, budget_s or self.budget_s)
         except TimeoutError:
             raise ServiceError("timeout") from None
 
@@ -171,20 +205,67 @@ class ToolServices:
 
         return await self._run(call)
 
+    async def predict_churn(self, args: PredictChurnArgs) -> PredictChurnOutput:
+        prediction = self.prediction
+        if prediction is None:  # never registered without a model; defensive
+            raise ServiceError("not_configured")
+        ids = list(args.customer_ids)
+        return await self._run(
+            lambda: prediction.predict(ids), self.prediction_budget_s
+        )
+
+
+def load_active_model(settings: Settings) -> LoadedModel | None:
+    """The verified model named by ``CHURN_MODEL_VERSION``, or None (logged)."""
+    version = settings.churn_model_version
+    if version is None:
+        return None
+    try:
+        model = load_model(
+            version, settings.churn_model_dir, settings.churn_artifact_dir
+        )
+    except ModelLoadError as exc:
+        logger.warning("Churn model not loaded: %s", exc.reason)
+        return None
+    logger.info("Churn model loaded: %s", model.model_version)
+    return model
+
 
 def build_tool_services(
-    connections: DatabaseConnections, settings: Settings
+    connections: DatabaseConnections,
+    settings: Settings,
+    model: LoadedModel | None = None,
 ) -> ToolServices:
     metadata = MetadataRepository(connections)
+    model = model if model is not None else load_active_model(settings)
+    prediction = (
+        PredictionService(
+            metadata,
+            FeatureFactsRepository(
+                connections, query_timeout_ms=settings.db_query_timeout_ms
+            ),
+            model,
+        )
+        if model is not None
+        else None
+    )
     return ToolServices(
         metadata=metadata,
-        customers=CustomerService(metadata, CustomerRepository(connections)),
+        customers=CustomerService(
+            metadata,
+            CustomerRepository(connections),
+            active_model_version=model.model_version if model else None,
+        ),
         activity=ActivityService(
             metadata,
             ActivityRepository(
                 connections, query_timeout_ms=settings.db_query_timeout_ms
             ),
         ),
-        domain_context=DomainContextIndex.load(),
+        domain_context=DomainContextIndex.load(
+            model=model_context_values(model.metadata) if model else None
+        ),
         budget_s=call_budget_s(settings),
+        prediction=prediction,
+        prediction_budget_s=call_budget_s(settings, PREDICTION_STATEMENTS),
     )

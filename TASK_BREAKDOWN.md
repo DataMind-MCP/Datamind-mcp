@@ -105,7 +105,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | P5-06 | Feature importance analysis | 3 | ML | P5-03 | Completed (local, W-08: permutation importance on the 5 CV validation folds, docs/ml/feature_importance.md; days_to_renewal dominates because the generator cancels only at renewal points) |
 | P5-07 | Versioned model artifact and metadata JSON | 3 | ML | P5-05, P5-06 | Completed (local, W-08: churn-rf-ds-6f4f387c9517-v1; full Pipeline artifact in server/.artifacts (ignored), SHA-256 5321837c...5b783a; committed metadata JSON; verified loader with no fallback; reruns byte-identical) |
 | P5-08 | Serving feature extraction at the as-of date from approved data | 3 | ML | P3-09, P3-10, P5-02 | Completed (local, W-08: runtime FeatureFactsRepository uses the training reader and builder at A; destructive tests: serving equals training rows at T and A, rows at A equal customer_metrics, post-T changes and deletions leave rows at T unchanged) |
-| P5-09 | Prediction service, `predict_churn` (ids only) and batch scoring into `churn_predictions` | 5 | ML | P4-01, P5-07, P5-08 | Not Started |
+| P5-09 | Prediction service, `predict_churn` (ids only) and batch scoring into `churn_predictions` | 5 | ML | P4-01, P5-07, P5-08 | Completed (local, W-08: predict_churn registered only with a verified model; ids only; unknown and churned ids in not_found; bands from metadata; metadata, schema and churn domain context describe the model; batch scorer via the scoring role: test 165 rows, dev smoke 50 rows, reruns unchanged) |
 | P5-10 | ML and prediction tests | 3 | ML | P5-09 | Not Started |
 
 ### Phase 6: Remaining Host APIs and all eight Stitch screens (18 tasks, 68 points)
@@ -168,13 +168,13 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | 2 Contract, branch, transport and auth | 9 | 27 | 27 | 100.0% |
 | 3 Business data | 12 | 42 | 42 | 100.0% |
 | 4 MCP tools and integration | 9 | 35 | 30 | 85.7% |
-| 5 Churn ML | 10 | 36 | 28 | 77.8% |
+| 5 Churn ML | 10 | 36 | 33 | 91.7% |
 | 6 Host APIs and eight screens | 18 | 68 | 0 | 0.0% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **170** | **55.6%** |
+| **Complete project** | **88** | **306** | **175** | **57.2%** |
 
-Status counts: 48 Completed, 0 In Progress, 1 Blocked, 39 Not Started.
+Status counts: 49 Completed, 0 In Progress, 1 Blocked, 38 Not Started.
 
 ---
 ## 5. Acceptance checks

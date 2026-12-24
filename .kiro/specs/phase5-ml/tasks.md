@@ -52,10 +52,10 @@ Working rules:
 - [x] 6. Checkpoint B: parity and leakage audit
   - Parity and mutation tests passed (task 5.2). Excluded sources by name: only docstrings in `app/ml/`, the Facts_Reader and the model code; `ml/eda.py` (evidence) and `ml/dataset.py` (labels) are the only readers of `status`, `customer_metrics` and `churned_at`.
 
-- [ ] 7. P5-09 Prediction service, `predict_churn` and batch scoring
-  - [ ] 7.1 Settings, Model_Loader wiring in `build_tool_services`, `PredictionService`, `app/tools/predict_churn.py`, conditional registration.
-  - [ ] 7.2 Metadata resource, schema resource and domain-context model variants.
-  - [ ] 7.3 `scripts/score_batch.py`; run on `datamind_business_test`, then the limited development smoke batch; record counts and version.
+- [x] 7. P5-09 Prediction service, `predict_churn` and batch scoring
+  - [x] 7.1 Settings, Model_Loader wiring in `build_tool_services`, `PredictionService`, `app/tools/predict_churn.py`, conditional registration.
+  - [x] 7.2 Metadata resource, schema resource and domain-context model variants (`churn_model.json`, entries 01, 02, 04, 05).
+  - [x] 7.3 `scripts/score_batch.py`; `datamind_business_test`: 165 inserted, rerun 165 unchanged; development smoke batch `--limit 50`: 50 inserted, rerun 50 unchanged (high 7, medium 11, low 32).
   - _Requirements: 11, 12, 13_
 
 - [ ] 8. P5-10 ML and prediction tests
