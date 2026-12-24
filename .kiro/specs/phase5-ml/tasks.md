@@ -58,8 +58,9 @@ Working rules:
   - [x] 7.3 `scripts/score_batch.py`; `datamind_business_test`: 165 inserted, rerun 165 unchanged; development smoke batch `--limit 50`: 50 inserted, rerun 50 unchanged (high 7, medium 11, low 32).
   - _Requirements: 11, 12, 13_
 
-- [ ] 8. P5-10 ML and prediction tests
+- [x] 8. P5-10 ML and prediction tests
   - Both modes for tools list, schemas, RBAC matrix and boundary; service, determinism, unknown and churned ids; batch idempotency (destructive).
+  - `tests/test_ml_mcp.py`, `tests/test_prediction_service.py`, `tests/integration/test_it_score_batch.py` (`5 passed`), mode-aware `tests/test_dev_smoke.py` (model mode 8 passed; no-model mode 7 passed, 1 skipped).
   - _Requirements: 14.3, 14.4_
 
 - [ ] 9. Checkpoint C

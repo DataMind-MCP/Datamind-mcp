@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 175 | 306 | **57.2%** |
+| Complete project | 178 | 306 | **58.2%** |
 
-There are 88 tasks: 49 Completed, 0 In Progress, 1 Blocked, 38 Not Started. The completed points are:
+There are 88 tasks: 50 Completed, 0 In Progress, 1 Blocked, 37 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -43,6 +43,7 @@ There are 88 tasks: 49 Completed, 0 In Progress, 1 Blocked, 38 Not Started. The 
 - 9 for P5-05, P5-06 and P5-07 (evaluation report, feature importance, versioned artifact and metadata; local, W-08).
 - 3 for P5-08 (serving feature extraction at the as-of date; local, W-08).
 - 5 for P5-09 (prediction service, `predict_churn` and batch scoring; local, W-08).
+- 3 for P5-10 (ML and prediction tests, both modes; local, W-08).
 
 ### Current blockers
 
@@ -122,6 +123,18 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: P5-10 ML and prediction tests (spec task 8)
+
+- Branch/ref: `feat/phase5-ml`, local only (W-08).
+- Task and status: P5-10 Completed (3 points).
+- Both modes are tested (OD-P5-12). No-model mode: the Phase 4 tests stay as they were (`predict_churn` absent, `UNKNOWN_TOOL` for ADMIN and DATA_ANALYST, `FORBIDDEN_ROLE` for VIEWER, metadata `{"status":"not_trained"}`). Model mode:
+  - `tests/test_ml_mcp.py` (19 test cases): four tools advertised; `predict_churn` description, input and output schemas equal the contract; RBAC (ADMIN, DATA_ANALYST ok; VIEWER refused before any read); ids only and 1 to 50 at the boundary (feature payloads, extra keys, 0 or 51 ids, bad ids refused); service failure is `TOOL_FAILED` with a fixed message; metadata resource is the public metadata for every role, without paths; the schema resource names the model; the churn domain context separates Rule_V1 from the model, names version, threshold and holdout PR-AUC, says "synthetic" and "not a production system", deterministically; the real app advertises `predict_churn` only with a verified model and logs `Churn model not loaded: metadata_missing` (no path) otherwise.
+  - `tests/test_prediction_service.py` (14 test cases): unknown and churned ids in `not_found`, short history scored, order and duplicates, probabilities and bands from the metadata, repeated calls identical, store and model failures mapped, wiring with and without a model, every load failure leaves the no-model state with one log line, worker-thread call and schema text.
+  - `tests/integration/test_it_score_batch.py` (destructive, 5 test cases): target and model refusals write nothing; dry run writes nothing; every scorable customer scored once, rerun and `--limit 5` unchanged; stored values equal the shared scoring path; `CustomerRepository` returns model bands (source `model`) for scored customers and Rule_V1 for churned ones only with the active version. `5 passed in 53.92s`.
+  - `tests/test_dev_smoke.py` is mode-aware and has a model-mode `predict_churn` test. Development stores: with `CHURN_MODEL_VERSION=churn-rf-ds-6f4f387c9517-v1` `8 passed in 9.03s`; without, `7 passed, 1 skipped in 8.10s`. The variables were set in a child process only.
+- Earlier P5 tests (artifact loading and refusals, output schema, probability range, determinism, unknown ids, features, leakage) are listed in the P5-01 to P5-08 entries.
+- Quality_Gate: pytest `1028 passed, 298 skipped`; black, flake8, mypy clean (180 files).
 
 ### 2026-12-24: P5-09 prediction service, `predict_churn` and batch scoring (spec task 7)
 
