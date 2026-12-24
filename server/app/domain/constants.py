@@ -88,6 +88,24 @@ DEFAULT_CUSTOMER_COUNT: Final = 2000
 MAX_CUSTOMER_COUNT: Final = 100_000
 MAX_SEED: Final = 4_294_967_295
 
+# --- contract patterns (copied verbatim; tests/test_domain_constants.py compares) ---
+
+DATE_PATTERN: Final = (
+    r"^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)"
+    r"-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)"
+    r"-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$"
+)
+TIMESTAMP_PATTERN: Final = (
+    r"^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)"
+    r"-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)"
+    r"-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d"
+    r":[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d))|(?:[01]\d|2[0-3]):[0-5]\d"
+    r"(?::[0-5]\d(?:\.\d+)?)?)$"
+)
+MASKED_EMAIL_PATTERN: Final = r"^[^\s@]\*\*\*@[^\s@]+\.[^\s@]+$"
+METADATA_KEY_MAX: Final = 64
+METADATA_STRING_MAX: Final = 200
+
 # --- numeric policy (data dictionary section 15) -----------------------------------
 
 MONEY_ROUNDING: Final = ROUND_HALF_EVEN

@@ -455,18 +455,18 @@ Working rules that apply to every task:
   - Review the realised figures in `docs/data/dataset.md` with the Project Owner. Ask the Project Owner if questions arise before the repository and service tasks start.
   - _Requirements: 19.7, 20.3, 20.6_
 
-- [ ] 12. P3-09 Metadata and customer repositories plus the Customer_Service (D5, D7, D10)
-  - [ ] 12.1 Objective, scope, files and dependencies
+- [x] 12. P3-09 Metadata and customer repositories plus the Customer_Service (D5, D7, D10)
+  - [x] 12.1 Objective, scope, files and dependencies
     - Objective: read-only, parameterised repositories that return internal Raw_Records, and one service that shapes them into contract-safe DTOs and owns masking. Function interfaces only: no MCP tool registration, no `/internal/v1` endpoint, no camelCase DTO, no RBAC, no ML, no frontend.
     - Depends on: P3-03, P3-04 and P3-08 (all Completed). Set P3-09 to In Progress when work starts.
     - Files expected to change: `server/app/repositories/errors.py`, `records.py`, `metadata.py`, `customers.py`; `server/app/services/__init__.py`, `errors.py`, `minimisation.py`, `dto.py`, `customers.py`; `server/app/domain/sql_fragments.py` (customer select fragment and numeric-id order, extended); tests listed below; `TASK_BREAKDOWN.md`, `PROGRESS_LOG.md`. `server/app/repositories/connections.py` (P3-08) is not changed.
     - Acceptance: Requirements 14, 22 and 24 pass.
     - _Requirements: 14.1, 22.1, 24.1, 3.7_
-  - [ ] 12.2 Errors, Raw_Records and the Metadata_Repository
+  - [x] 12.2 Errors, Raw_Records and the Metadata_Repository
     - `errors.py`: `RepositoryError` (category timeout or other, never SQL text, URL, password or credential) and `RepositoryValidationError` (names the offending key or bound). `records.py`: frozen Raw_Record dataclasses with a redacted `repr` (no email, name or other personal value), never serialised or logged.
     - `metadata.py`: reads `dataset_metadata` only through the P3-08 pool as the Analytics_Role and returns the As_Of_Date and dataset identifiers as a Raw_Record. No row raises a repository error "no dataset is loaded", with no wall-clock fallback.
     - _Requirements: 14.1, 14.2, 14.14, 14.16_
-  - [ ] 12.3 Customer_Repository
+  - [x] 12.3 Customer_Repository
     - Connects only through the P3-08 pool as the Analytics_Role. Accepts the caller's `as_of_date` and never reads `dataset_metadata` or the wall clock. Every filter value, date bound and limit is a bound parameter, and no SQL text is built from a caller value (constants from `sql_fragments.py` only, joined by fixed fragments).
     - `filter_params`: zero to five keys from `industry`, `plan_tier`, `region`, `status`, `churn_risk`, each one string that matches case-sensitively a value in the contract's `CUSTOMER_FILTER_VALUES`. Any other key, non-string value or unlisted value raises a validation error naming the key, before SQL is sent. `churn_risk` filters the effective churn risk.
     - `date_range`: valid `YYYY-MM-DD` dates, `start <= end`, `end - start <= 365 days`, inclusive on both bounds, otherwise a validation error naming the bound. `limit` 1 to 50, default 20.
@@ -474,32 +474,32 @@ Working rules that apply to every task:
     - Raw_Record holds the 17 contract customer values within the contract ranges (`tenure_months` 0 to 600, `monthly_spend` 0 to 1,000,000, `support_tickets_90d` 0 to 1,000, `last_login_days` 0 to 3,650, `contract_months` 1 to 36, `usage_score` 0 to 100), time-relative values derived against the supplied As_Of_Date through `ACTIVE_ON_DATE_SQL` and the Data_Dictionary windows, the unmasked stored email and name, and the pair `churn_risk` and `churn_risk_source`. With `active_model_version=None` every customer is `rule`. With a string and a `churn_predictions` row for that version the source is `model`. No model artifact, registry or Phase 5 concept is introduced.
     - Connection errors, query errors and the Analytics_Role `statement_timeout` become a `RepositoryError` with no partial result and no SQL text, URL or credential.
     - _Requirements: 14.3, 14.4, 14.5, 14.6, 14.7, 14.8, 14.9, 14.10, 14.11, 14.12, 14.13, 14.14, 14.15, 14.16, 4.15, 4.25_
-  - [ ] 12.4 Services: minimisation, DTOs, Customer_Service
+  - [x] 12.4 Services: minimisation, DTOs, Customer_Service
     - `minimisation.py`: `mask_email` (first character of the local part, `***@`, domain; matches `^[^\s@]\*\*\*@[^\s@]+\.[^\s@]+$`) and `shorten_contact_name` (trim and collapse whitespace, last token is the surname, `Given S.`; a single token returns the given name only; at most 200 characters).
     - `dto.py`: strict pydantic models (extra keys forbidden) whose fields equal exactly the 17 contract customer fields; result models for `filters`, `date_range`, `limit`, `summary`. `churn_risk_source` is returned beside the DTO and never inside it.
     - `customers.py` (Customer_Service): reads the As_Of_Date through the Metadata_Repository, passes it and `active_model_version=None` to the repository, builds the DTOs, converts a `Decimal` money value to a JSON number (`float` in the DTO) only at this output boundary from the already rounded two-decimal value. Echoes parsed filters (empty mapping when none), parsed `date_range` (null when none), applied limit and summary. No dataset loaded raises that repository error, never the wall clock. A repository error becomes a `ServiceError` carrying only category and field name (no SQL, URL, credential, email or name). Never serialises or logs a Raw_Record.
     - _Requirements: 22.1, 22.2, 22.3, 22.4, 22.5, 22.6, 22.7, 22.8, 22.10_
-  - [ ] 12.5 Unit tests (no database, fake repositories)
+  - [x] 12.5 Unit tests (no database, fake repositories)
     - `test_metadata_repository_unit.py`, `test_customer_repository_unit.py`: validation tables (every filter key and value, non-string, `$`-prefixed, unknown key), `date_range` rules (365 days accepted, 366 days refused, start after end, invalid calendar dates), limit 1, 50 accepted and 0, 51, non-integer, boolean refused, filter dict shape, SQL constants contain only placeholders, no `round`/`avg` in SQL, summary arithmetic with half-way values, empty-result summary, error mapping (timeout vs other, no SQL text in message), redacted `repr` has no email or name.
     - `test_sql_construction.py`: AST walk over `app/repositories` and `scripts` that finds no f-string, `.format` or `%` formatting of SQL except the whitelisted module-level constants.
     - `test_minimisation.py` (masking pattern over many emails with `for_seeds`, single-word name, extra whitespace, three tokens, long name), `test_customer_service.py` (As_Of_Date passed, `active_model_version=None`, `churn_risk_source` beside the DTO, no-dataset error, error mapping, no `float` in any Raw_Record or repository or script path), `test_contract_dto_keys.py` (DTO field set equals the 17 fields of the `get_customer_metrics` customer object in `docs/contracts/mcp-tool-contract.json`, read only, extra keys forbidden, no `churn_risk_source` in any DTO).
     - _Requirements: 14.4, 14.6, 14.7, 14.8, 14.9, 14.10, 14.12, 14.14, 14.15, 14.16, 22.2, 22.3, 22.4, 22.5, 22.7, 22.9, 22.10, 20.1_
-  - [ ] 12.6 Import-boundary test (Requirement 24)
+  - [x] 12.6 Import-boundary test (Requirement 24)
     - `tests/test_import_boundary.py`: parses every `*.py` under `server/app/` and `server/scripts/` with `ast`, resolves relative imports, treats `from app.repositories import customers` as `app.repositories.customers`. Rules: only `app/services/` imports the three query repositories; `app/main.py` and the health module may import `connections` only; `app/tools/`, `app/resources/`, `app/mcp/` and non-health `app/api/` import no `app.repositories.*`; `app` never imports `scripts`; `scripts` never import the services or the three repositories; `app/domain/` imports only the standard library and `app.domain`; repositories do not import services; any `importlib.import_module` or `__import__` call fails. A missing directory passes and is scanned once it exists. A failure names the file, line and import. No database is needed.
     - _Requirements: 24.1, 24.2, 24.3, 24.4, 24.5_
-  - [ ] 12.7 Integration smoke check (read-only, development stores)
+  - [x] 12.7 Integration smoke check (read-only, development stores)
     - With the development stores loaded in task 10, call the Customer_Service through a short script or test that uses only the runtime Analytics_Role and `activity_reader` (read-only): `get customers with no filter` returns 20 customers, summary count equals the total, no email appears in the DTO. Record the result. The full integration suite is task 14.
     - _Requirements: 14.1, 14.3, 22.1_
-  - [ ] 12.8 Security checks
+  - [x] 12.8 Security checks
     - No connection with the Owner_Role, Loader_Role or Scoring_Role credentials from any repository (AST and unit test). Injection strings never reach SQL as text. No secret, SQL text, email or name in any error. Raw_Records never serialised or logged (search for `logger` use on records). No new third-party dependency.
     - _Requirements: 14.3, 14.4, 14.14, 14.16, 18.1, 22.7, 22.8_
-  - [ ] 12.9 Quality_Gate and acceptance
+  - [x] 12.9 Quality_Gate and acceptance
     - Four commands from `server/`. Record exit statuses and real counts. Acceptance check of `TASK_BREAKDOWN.md` section 5 for P3-09.
     - _Requirements: 20.1, 20.2, 20.3, 20.4_
-  - [ ] 12.10 Documentation and progress updates
+  - [x] 12.10 Documentation and progress updates
     - `TASK_BREAKDOWN.md`: P3-09 Completed with evidence; counts and progress recalculated. `PROGRESS_LOG.md`: commands, results, SHA. Add a note for Phase 4 that the MCP adapter emits the service output as is.
     - _Requirements: 3.8, 3.11, 20.5, 20.6, 20.8_
-  - [ ] 12.11 Commit locally on feat/phase3-data (no push, W-08)
+  - [x] 12.11 Commit locally on feat/phase3-data (no push, W-08)
     - Stage by name. Message `P3-09: ...`. Follow-up commit with the SHA. No push.
     - _Requirements: 19.1, 19.2, 19.4_
 

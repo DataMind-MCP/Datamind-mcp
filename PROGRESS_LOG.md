@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 98 | 306 | **32.0%** |
+| Complete project | 103 | 306 | **33.7%** |
 
-There are 88 tasks: 28 Completed, 0 In Progress, 0 Blocked, 60 Not Started. The completed points are:
+There are 88 tasks: 29 Completed, 0 In Progress, 0 Blocked, 59 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -29,6 +29,7 @@ There are 88 tasks: 28 Completed, 0 In Progress, 0 Blocked, 60 Not Started. The 
 - 5 for P3-05 (deterministic synthetic generator and PostgreSQL loader).
 - 5 for P3-06 (MongoDB validator, indexes, users and event loader).
 - 3 for P3-07 (materialised metrics, reset command and consistency check).
+- 5 for P3-09 (parameterised customer and metrics repository).
 - 3 for P3-02 (data dictionary and dataset specification).
 - 3 for P2-02 (Project Owner approval of D1 to D10 and contract freeze recorded on 2026-12-23).
 
@@ -110,6 +111,19 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: P3-09 Customer_Repository, Metadata_Repository and Customer_Service (spec task 12)
+
+- Branch/ref: `feat/phase3-data`, local only (W-08). Checkpoint C commit: `b85926d`.
+- Files added: `server/app/repositories/errors.py`, `records.py`, `metadata.py`, `customers.py`; `server/app/services/errors.py`, `minimisation.py`, `dto.py` (customer and activity DTOs; the activity models are used by P3-10), `customers.py`; tests `test_customer_repository_unit.py`, `test_contract_dto_keys.py`, `test_import_boundary.py`, `test_sql_construction.py`. Changed: `app/domain/constants.py` (contract `DATE_PATTERN`, `TIMESTAMP_PATTERN` copied verbatim, `MASKED_EMAIL_PATTERN`). `app/repositories/connections.py` (P3-08) is unchanged.
+- Design notes and deviations:
+  - `tenure_months` and `last_login_days` are computed in Python by `status_rules.tenure_months` and `status_rules.last_login_days` from the raw columns the query returns, because the data dictionary names Status_Rules as their single implementation. `monthly_spend` (through `ACTIVE_ON_DATE_SQL`) and the effective `churn_risk` stay in the SQL CTE, because the filter and the summary need them before the limit. Design 11.3 put all derived fields in SQL; no SQL form of `whole_months` exists.
+  - Page and summary run in one `REPEATABLE READ` transaction of the pool's read-only Analytics_Role; SQL computes only exact `count` and `sum`; averages are `div_round_half_even` over hundredths in Python.
+  - `churn_risk_source` is a Raw_Record attribute and is returned beside the DTO in `CustomerMetricsResult.churn_risk_sources`; no DTO has the field (FC-01 not approved).
+  - Phase 4 note: the MCP adapter emits `CustomerMetricsResult.output` (and P3-10's `ActivityLogsOutput`) as is; money and scores are already JSON numbers from rounded `Decimal` values.
+- Evidence: unit tests without a database cover 22 validation cases that each name the field and send no SQL (filter keys and values including `$`-prefixed and nested values, the five filter keys with every contract value, 365-day ranges accepted, 366-day and start-after-end ranges and invalid calendar dates refused, limits 1/50 accepted and 0/51/`True`/`5.0`/`"5"` refused, model version), bound parameters and the snapshot statement, SQL constants holding only named placeholders and no `round`/`avg`/`trunc`, the half-even summary (0.125 average to 0.12, 0.175 to 0.18; empty result gives 0 and null averages with the three status keys), out-of-range values as `database_error`, error mapping without driver text (timeout, pool timeout, unavailable, database error, not configured), the redacted `repr`, and the Metadata_Repository (`no_dataset` with no wall-clock fallback, two rows as `database_error`). `test_contract_dto_keys.py` compares the six DTOs with `docs/contracts/mcp-tool-contract.json` (field sets, `extra=forbid`, strict, required fields, the 17 customer fields, enums, the date and timestamp patterns, the `CHURN_FEATURE_RANGES` bounds) and finds no `churn_risk_source`. `test_import_boundary.py` applies the eight rules of design 13 to every module under `app/` and `scripts/` with no violation. `test_sql_construction.py` finds no runtime SQL formatting in `app/repositories` or `scripts`. Integration evidence is in the P3-11 entry. Quality_Gate on the combined P3-09 to P3-12 code: `black` exit 0 (120 files), `flake8` exit 0, `mypy` exit 0 (120 source files), `pytest` exit 0 (`635 passed, 272 skipped`).
+- Task 12.7 (smoke check on the development stores): not possible, because the development stores are not loaded (task 10.7 deferred). The same Customer_Service call ran on the test target in `test_it_customer_repository.py::test_customer_service_end_to_end` (P3-11).
+- Progress after entry: complete project 33.7% (103/306 points).
 
 ### 2026-12-24: Checkpoint C (spec task 11) passed: data stores built and verified on the test targets
 
