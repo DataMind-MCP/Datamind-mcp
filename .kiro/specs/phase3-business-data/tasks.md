@@ -450,7 +450,7 @@ Working rules that apply to every task:
     - Stage by name (no dataset file, no env file). Message `P3-07: ...`. Follow-up commit with the SHA. No push.
     - _Requirements: 19.1, 19.2, 19.4, 18.7_
 
-- [ ] 11. Checkpoint C: data stores built and verified
+- [x] 11. Checkpoint C: data stores built and verified
   - Run the Quality_Gate, the destructive tests, `check_consistency` and `verify_dataset` on the development stores, `status.ps1 -Verify` and `/health/ready`. Compare remote-tracking SHAs with the snapshot and confirm `main` is unchanged.
   - Review the realised figures in `docs/data/dataset.md` with the Project Owner. Ask the Project Owner if questions arise before the repository and service tasks start.
   - _Requirements: 19.7, 20.3, 20.6_

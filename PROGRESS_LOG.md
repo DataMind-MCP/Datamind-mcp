@@ -111,6 +111,19 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 
 ## 6. Entries
 
+### 2026-12-24: Checkpoint C (spec task 11) passed: data stores built and verified on the test targets
+
+- Commits of this cycle so far: `a436f99` (P3-04), `32d911d` (Checkpoint B), `54fb888` (P3-05), `b3f35c7` (P3-06), `702c985` (P3-07).
+- Checks on the code of `702c985`:
+  - Quality_Gate exit 0 for each tool (`552 passed, 221 skipped`); destructive tests `216 passed`.
+  - Reset on both Test_Targets (seed 20261223, as-of 2026-12-23, 200 customers): exit 0, `dataset_checksum b88f2c5d...c248f9`; `check_consistency --profile test` exit 0 with all seven counts 0; `verify_dataset --profile test` exit 0 with five `PASS` lines.
+  - Development stores: `check_consistency --profile dev` exits 2 with `no dataset is loaded`, as expected, because the development load (task 10.7) is deferred until the Project Owner authorises it.
+  - `status.ps1 -Verify`: `verify: 31 passed, 0 failed`. `GET /health/ready`: 200, postgres up, mongodb up.
+  - Host: `datamind_host` fingerprint `7b0bf736...91441`, unchanged since before P3-03. Contract JSON unchanged since `main` (`git diff --quiet 1922ef6 HEAD -- docs/contracts/mcp-tool-contract.json` exit 0).
+  - Git: `main` `1922ef6`, `origin/develop` `595d642`, `origin/main` `1922ef6`, `origin/feat/phase3-data` `d981059` (last reflog entry 2026-12-23 10:40:34, no later move); 20 local commits ahead, nothing pushed. No `.env`, `.env.scripts`, CSV, JSONL or `server/data/` file is tracked; `git check-ignore -v` reports `server/.env.scripts`, `server/data/`, `server/.env` and `host/.env` as ignored.
+- Realised figures in `docs/data/dataset.md` are the generator's (P3-05); there is no development-store figure yet.
+- Result: Checkpoint C passed for everything except the deferred development load. Progress unchanged at 98/306 (32.0%).
+
 ### 2026-12-24: P3-07 materialised metrics, Reset_Command, Consistency_Checker and verify_dataset (spec task 10)
 
 - Branch/ref: `feat/phase3-data`, local only (W-08). P3-06 work commit: `b3f35c7`.
