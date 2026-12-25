@@ -1,0 +1,969 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DataMind deterministic REST contract (Host /api/v1 and Python /internal/v1)",
+  "version": "1.0.0-draft",
+  "status": "draft for Project Owner review (P6-03); not implemented",
+  "basedOn": "CONTRACT_DECISIONS.md D10 (approved 2026-12-23), refined by the Phase 6 Stage 1 decisions; see docs/api/rest-contract.md",
+  "conventions": {
+    "hostPrefix": "/api/v1",
+    "internalPrefix": "/internal/v1",
+    "envelope": "Every Host response is { success, data, meta, error } (docs/api/README.md section 1); the schemas below describe data. Internal responses are the bare data object; internal errors are { code, message }.",
+    "naming": "camelCase for every field of every data object.",
+    "strictness": "Every object refuses unknown keys, in requests and responses.",
+    "queryParsing": "Query strings are parsed by the Host into the types shown; a list query value is comma-separated.",
+    "dataMode": "Every business-data response carries dataMode: live from the Python service, demo when the Host runs with DEMO_FALLBACK_MODE=true (fixture content: open item OD-P6-13).",
+    "timeouts": "Host to Python: MCP_TIMEOUT_MS (default 5 s) with one retry on a network error or a 5xx response.",
+    "privacy": "Customer emails are masked (x***@domain). No password, password hash, refresh token, secret, URL, connection string, file path, artifact checksum, library version, stack trace, driver message or raw health error is ever returned."
+  },
+  "rateLimitTiers": {
+    "global": { "key": "process or Redis, all API requests except health", "default": "1000 per 60 s", "settings": ["RATE_LIMIT_GLOBAL_MAX", "RATE_LIMIT_GLOBAL_WINDOW_MS"], "status": "existing" },
+    "login": { "key": "client IP", "default": "5 per 15 min", "settings": ["RATE_LIMIT_AUTH_MAX", "RATE_LIMIT_AUTH_WINDOW_MS"], "status": "existing; applies to POST /auth/login only once the refresh bucket exists" },
+    "refresh": { "key": "client IP", "default": "30 per 15 min (proposed value, for review)", "settings": ["RATE_LIMIT_REFRESH_MAX", "RATE_LIMIT_REFRESH_WINDOW_MS"], "status": "new (approved: refresh gets its own bucket)" },
+    "user": { "key": "user id", "default": "per minute: ADMIN 30, DATA_ANALYST 10, VIEWER 5", "settings": ["RATE_LIMIT_USER_WINDOW_MS", "RATE_LIMIT_USER_ADMIN_MAX", "RATE_LIMIT_USER_ANALYST_MAX", "RATE_LIMIT_USER_VIEWER_MAX"], "status": "existing; POST /analytics/query only" },
+    "concurrent": { "key": "user id", "default": "2 running questions", "settings": ["MAX_CONCURRENT_QUERIES_PER_USER"], "status": "existing; POST /analytics/query only" }
+  },
+  "errors": {
+    "SYNTACTIC_VALIDATION_FAILED": { "status": 400, "when": "query, path or body does not match the schema; details.issues[] has path, code, message" },
+    "MALFORMED_REQUEST": { "status": 400, "when": "body is not valid JSON" },
+    "PROMPT_INJECTION_DETECTED": { "status": 400, "when": "analytics.query only; details.rules lists rule ids" },
+    "INJECTION_DETECTED": { "status": 400, "when": "SQL or NoSQL syntax in a field" },
+    "UNAUTHORIZED": { "status": 401, "when": "missing, expired or invalid access token, inactive account, or a refresh without a valid cookie" },
+    "TOKEN_REUSE_DETECTED": { "status": 401, "when": "an old refresh token was replayed; the session family is revoked" },
+    "FORBIDDEN_ROLE": { "status": 403, "when": "the role may not call the endpoint or use the requested option (for example VIEWER sort=churnProbability)" },
+    "RESOURCE_NOT_FOUND": { "status": 404, "when": "unknown route, unknown entity id, or a session owned by another user" },
+    "RESOURCE_ALREADY_EXISTS": { "status": 409, "when": "admin.users.create with an email that already exists" },
+    "PAYLOAD_TOO_LARGE": { "status": 413, "when": "body over 15 kB" },
+    "SEMANTIC_VALIDATION_ERROR": { "status": 422, "when": "business rule refused (date windows, limits, own-account and last-admin rules); details.issues[]" },
+    "AGENT_MAX_STEPS_EXCEEDED": { "status": 422, "when": "analytics.query only" },
+    "RATE_LIMIT_EXCEEDED": { "status": 429, "when": "a rate-limit tier is exhausted; Retry-After header; details.scope names the tier" },
+    "CONCURRENT_QUERY_LIMIT": { "status": 429, "when": "analytics.query only" },
+    "INTERNAL_SERVER_ERROR": { "status": 500, "when": "unexpected failure; generic message" },
+    "LLM_UPSTREAM_ERROR": { "status": 502, "when": "analytics.query only" },
+    "INVALID_UPSTREAM_RESPONSE": { "status": 502, "when": "new (D10): the Python internal response failed strict validation" },
+    "MCP_UNAVAILABLE": { "status": 503, "when": "the Python service is down, refused the service token, or failed internally; Retry-After: 5" },
+    "MODEL_UNAVAILABLE": { "status": 503, "when": "new (D10): a model-dependent call while no verified model is active" },
+    "DATABASE_UNAVAILABLE": { "status": 503, "when": "the Host database is down" },
+    "AUDIT_UNAVAILABLE": { "status": 503, "when": "analytics.query only" },
+    "SERVICE_UNAVAILABLE": { "status": 503, "when": "instance shutting down or request timed out" },
+    "MCP_UPSTREAM_TIMEOUT": { "status": 504, "when": "the Python service did not answer within MCP_TIMEOUT_MS after one retry" },
+    "AGENT_DEADLINE_EXCEEDED": { "status": 504, "when": "analytics.query only" },
+    "LLM_UPSTREAM_TIMEOUT": { "status": 504, "when": "analytics.query only" }
+  },
+  "internalErrors": {
+    "UNAUTHORIZED": { "status": 401, "hostCode": "MCP_UNAVAILABLE" },
+    "FORBIDDEN_ROLE": { "status": 403, "hostCode": "FORBIDDEN_ROLE" },
+    "NOT_FOUND": { "status": 404, "hostCode": "RESOURCE_NOT_FOUND" },
+    "INVALID_ARGUMENTS": { "status": 400, "hostCode": "INTERNAL_SERVER_ERROR" },
+    "MODEL_UNAVAILABLE": { "status": 503, "hostCode": "MODEL_UNAVAILABLE" },
+    "UNAVAILABLE": { "status": 503, "hostCode": "MCP_UNAVAILABLE" },
+    "TIMEOUT": { "status": 504, "hostCode": "MCP_UPSTREAM_TIMEOUT" },
+    "INTERNAL_ERROR": { "status": 500, "hostCode": "MCP_UNAVAILABLE" }
+  },
+  "$defs": {
+    "DataMode": { "type": "string", "enum": ["live", "demo"] },
+    "PlanTier": { "type": "string", "enum": ["starter", "growth", "enterprise"] },
+    "Industry": { "type": "string", "enum": ["fintech", "healthcare", "retail", "manufacturing", "logistics", "education", "saas"] },
+    "Region": { "type": "string", "enum": ["north_america", "europe", "apac", "middle_east"] },
+    "CustomerStatus": { "type": "string", "enum": ["active", "at_risk", "churned"] },
+    "ChurnRisk": { "type": "string", "enum": ["low", "medium", "high"] },
+    "ChurnRiskSource": { "type": "string", "enum": ["model", "rule"] },
+    "SubscriptionType": { "type": "string", "enum": ["monthly", "annual", "multi_year"] },
+    "ActivityEventType": { "type": "string", "enum": ["login", "logout", "page_view", "report_export", "dashboard_view", "api_call", "support_ticket", "billing_update", "feature_usage"] },
+    "Role": { "type": "string", "enum": ["ADMIN", "DATA_ANALYST", "VIEWER"] },
+    "LlmProvider": { "type": "string", "enum": ["openai", "groq", "openrouter", "ollama", "gemini", "local-rule"] },
+    "McpTool": { "type": "string", "enum": ["get_customer_metrics", "search_activity_logs", "predict_churn", "retrieve_domain_context"] },
+    "SessionStatus": { "type": "string", "enum": ["running", "completed", "failed", "aborted"] },
+    "TraceStatus": { "type": "string", "enum": ["success", "error", "timeout", "denied", "invalid"] },
+    "IsoDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "IsoMonth": { "type": "string", "pattern": "^\\d{4}-\\d{2}$" },
+    "IsoTimestamp": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$" },
+    "Uuid": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "CustomerId": { "type": "string", "pattern": "^CUST-[0-9]{4,}$" },
+    "EntityId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+    "MaskedEmail": { "type": "string", "maxLength": 254, "pattern": "^[^\\s@]\\*\\*\\*@[^\\s@]+\\.[^\\s@]+$" },
+    "AccountEmail": { "type": "string", "maxLength": 254, "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$" },
+    "Probability": { "type": "number", "minimum": 0, "maximum": 1 },
+    "Count": { "type": "integer", "minimum": 0 },
+    "Money": { "type": "number", "minimum": 0 },
+    "ModelVersion": { "type": "string", "pattern": "^[A-Za-z0-9_.-]{1,64}$" },
+    "RiskDistribution": {
+      "type": "object", "additionalProperties": false, "required": ["low", "medium", "high"],
+      "properties": { "low": { "$ref": "#/$defs/Count" }, "medium": { "$ref": "#/$defs/Count" }, "high": { "$ref": "#/$defs/Count" } }
+    },
+    "EventCounts": {
+      "type": "object", "additionalProperties": { "$ref": "#/$defs/Count" },
+      "propertyNames": { "$ref": "#/$defs/ActivityEventType" }
+    },
+    "PublicUser": {
+      "type": "object", "additionalProperties": false, "required": ["id", "email", "role"],
+      "properties": { "id": { "$ref": "#/$defs/Uuid" }, "email": { "$ref": "#/$defs/AccountEmail" }, "role": { "$ref": "#/$defs/Role" } }
+    },
+    "AuthSessionData": {
+      "type": "object", "additionalProperties": false, "required": ["user", "accessToken", "tokenType", "accessTokenExpiresAt"],
+      "properties": {
+        "user": { "$ref": "#/$defs/PublicUser" },
+        "accessToken": { "type": "string", "minLength": 20 },
+        "tokenType": { "const": "Bearer" },
+        "accessTokenExpiresAt": { "$ref": "#/$defs/IsoTimestamp" }
+      }
+    },
+    "CapabilitiesData": {
+      "type": "object", "additionalProperties": false,
+      "required": ["role", "allowedTools", "mode", "demoFallbackMode", "llmProvider", "contractVersion", "limits"],
+      "properties": {
+        "role": { "$ref": "#/$defs/Role" },
+        "allowedTools": { "type": "array", "items": { "$ref": "#/$defs/McpTool" }, "uniqueItems": true },
+        "mode": { "$ref": "#/$defs/DataMode" },
+        "demoFallbackMode": { "type": "boolean" },
+        "llmProvider": { "$ref": "#/$defs/LlmProvider" },
+        "contractVersion": { "type": "string" },
+        "limits": {
+          "type": "object", "additionalProperties": false,
+          "required": ["maxQuestionChars", "maxQuestionTokens", "maxAgentSteps", "streamTimeoutMs", "maxRows", "maxDateRangeDays"],
+          "properties": {
+            "maxQuestionChars": { "$ref": "#/$defs/Count" }, "maxQuestionTokens": { "$ref": "#/$defs/Count" },
+            "maxAgentSteps": { "$ref": "#/$defs/Count" }, "streamTimeoutMs": { "$ref": "#/$defs/Count" },
+            "maxRows": { "$ref": "#/$defs/Count" }, "maxDateRangeDays": { "$ref": "#/$defs/Count" }
+          }
+        }
+      }
+    },
+    "OverviewData": {
+      "type": "object", "additionalProperties": false,
+      "required": ["dataMode", "asOfDate", "customers", "revenue", "segments", "activity", "churn"],
+      "properties": {
+        "dataMode": { "$ref": "#/$defs/DataMode" },
+        "asOfDate": { "$ref": "#/$defs/IsoDate" },
+        "customers": {
+          "type": "object", "additionalProperties": false, "required": ["total", "active", "atRisk", "churned", "inactive"],
+          "properties": {
+            "total": { "$ref": "#/$defs/Count" }, "active": { "$ref": "#/$defs/Count" }, "atRisk": { "$ref": "#/$defs/Count" },
+            "churned": { "$ref": "#/$defs/Count" }, "inactive": { "$ref": "#/$defs/Count" }
+          }
+        },
+        "revenue": {
+          "type": "object", "additionalProperties": false, "required": ["currency", "currentMrr", "monthly"],
+          "properties": {
+            "currency": { "const": "USD" },
+            "currentMrr": { "$ref": "#/$defs/Money" },
+            "monthly": {
+              "type": "array", "maxItems": 24,
+              "items": {
+                "type": "object", "additionalProperties": false, "required": ["month", "revenue"],
+                "properties": { "month": { "$ref": "#/$defs/IsoMonth" }, "revenue": { "$ref": "#/$defs/Money" } }
+              }
+            }
+          }
+        },
+        "segments": {
+          "type": "array", "maxItems": 3,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["planTier", "customers", "mrr"],
+            "properties": { "planTier": { "$ref": "#/$defs/PlanTier" }, "customers": { "$ref": "#/$defs/Count" }, "mrr": { "$ref": "#/$defs/Money" } }
+          }
+        },
+        "activity": {
+          "type": "object", "additionalProperties": false, "required": ["days", "daily"],
+          "properties": {
+            "days": { "type": "integer", "minimum": 7, "maximum": 90 },
+            "daily": {
+              "type": "array", "maxItems": 90,
+              "items": {
+                "type": "object", "additionalProperties": false, "required": ["date", "counts"],
+                "properties": { "date": { "$ref": "#/$defs/IsoDate" }, "counts": { "$ref": "#/$defs/EventCounts" } }
+              }
+            }
+          }
+        },
+        "churn": {
+          "type": "object", "additionalProperties": false,
+          "required": ["source", "modelVersion", "scoredAt", "distribution", "predictedChurnRate"],
+          "properties": {
+            "source": { "$ref": "#/$defs/ChurnRiskSource" },
+            "modelVersion": { "oneOf": [{ "$ref": "#/$defs/ModelVersion" }, { "type": "null" }] },
+            "scoredAt": { "oneOf": [{ "$ref": "#/$defs/IsoTimestamp" }, { "type": "null" }] },
+            "distribution": { "$ref": "#/$defs/RiskDistribution" },
+            "predictedChurnRate": { "oneOf": [{ "$ref": "#/$defs/Probability" }, { "type": "null" }] }
+          }
+        }
+      }
+    },
+    "CustomerSummary": {
+      "type": "object", "additionalProperties": false,
+      "required": ["customerId", "companyName", "contactName", "contactEmail", "industry", "planTier", "region", "status", "subscriptionType", "signupDate", "seats", "monthlySpend", "totalSpending", "lastActivityAt", "lastLoginDays", "loginFrequency", "supportTickets90d", "usageScore", "churnRisk", "churnProbability"],
+      "properties": {
+        "customerId": { "$ref": "#/$defs/CustomerId" },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "contactName": { "type": "string", "maxLength": 200 },
+        "contactEmail": { "$ref": "#/$defs/MaskedEmail" },
+        "industry": { "$ref": "#/$defs/Industry" },
+        "planTier": { "$ref": "#/$defs/PlanTier" },
+        "region": { "$ref": "#/$defs/Region" },
+        "status": { "$ref": "#/$defs/CustomerStatus" },
+        "subscriptionType": { "oneOf": [{ "$ref": "#/$defs/SubscriptionType" }, { "type": "null" }] },
+        "signupDate": { "$ref": "#/$defs/IsoDate" },
+        "seats": { "$ref": "#/$defs/Count" },
+        "monthlySpend": { "$ref": "#/$defs/Money" },
+        "totalSpending": { "$ref": "#/$defs/Money" },
+        "lastActivityAt": { "oneOf": [{ "$ref": "#/$defs/IsoTimestamp" }, { "type": "null" }] },
+        "lastLoginDays": { "type": "integer", "minimum": 0, "maximum": 3650 },
+        "loginFrequency": { "type": "number", "minimum": 0 },
+        "supportTickets90d": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "usageScore": { "type": "number", "minimum": 0, "maximum": 100 },
+        "churnRisk": { "$ref": "#/$defs/ChurnRisk" },
+        "churnProbability": { "oneOf": [{ "$ref": "#/$defs/Probability" }, { "type": "null" }] }
+      }
+    },
+    "CustomerListData": {
+      "type": "object", "additionalProperties": false,
+      "required": ["dataMode", "asOfDate", "churnRiskSource", "items", "page", "pageSize", "total"],
+      "properties": {
+        "dataMode": { "$ref": "#/$defs/DataMode" },
+        "asOfDate": { "$ref": "#/$defs/IsoDate" },
+        "churnRiskSource": { "$ref": "#/$defs/ChurnRiskSource" },
+        "items": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/CustomerSummary" } },
+        "page": { "type": "integer", "minimum": 1 },
+        "pageSize": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "total": { "$ref": "#/$defs/Count" }
+      }
+    },
+    "CustomerDetailData": {
+      "type": "object", "additionalProperties": false, "required": ["dataMode", "asOfDate", "customer", "churn"],
+      "properties": {
+        "dataMode": { "$ref": "#/$defs/DataMode" },
+        "asOfDate": { "$ref": "#/$defs/IsoDate" },
+        "customer": {
+          "type": "object", "additionalProperties": false,
+          "required": ["customerId", "companyName", "contactName", "contactEmail", "industry", "planTier", "region", "status", "subscriptionType", "signupDate", "seats", "monthlySpend", "totalSpending", "lastActivityAt", "lastLoginDays", "loginFrequency", "supportTickets90d", "usageScore", "churnRisk", "churnProbability", "tenureMonths", "contractMonths", "purchaseCount", "subscription"],
+          "properties": {
+            "customerId": { "$ref": "#/$defs/CustomerId" },
+            "companyName": { "type": "string", "minLength": 1, "maxLength": 200 },
+            "contactName": { "type": "string", "maxLength": 200 },
+            "contactEmail": { "$ref": "#/$defs/MaskedEmail" },
+            "industry": { "$ref": "#/$defs/Industry" },
+            "planTier": { "$ref": "#/$defs/PlanTier" },
+            "region": { "$ref": "#/$defs/Region" },
+            "status": { "$ref": "#/$defs/CustomerStatus" },
+            "subscriptionType": { "oneOf": [{ "$ref": "#/$defs/SubscriptionType" }, { "type": "null" }] },
+            "signupDate": { "$ref": "#/$defs/IsoDate" },
+            "seats": { "$ref": "#/$defs/Count" },
+            "monthlySpend": { "$ref": "#/$defs/Money" },
+            "totalSpending": { "$ref": "#/$defs/Money" },
+            "lastActivityAt": { "oneOf": [{ "$ref": "#/$defs/IsoTimestamp" }, { "type": "null" }] },
+            "lastLoginDays": { "type": "integer", "minimum": 0, "maximum": 3650 },
+            "loginFrequency": { "type": "number", "minimum": 0 },
+            "supportTickets90d": { "type": "integer", "minimum": 0, "maximum": 1000 },
+            "usageScore": { "type": "number", "minimum": 0, "maximum": 100 },
+            "churnRisk": { "$ref": "#/$defs/ChurnRisk" },
+            "churnProbability": { "oneOf": [{ "$ref": "#/$defs/Probability" }, { "type": "null" }] },
+            "tenureMonths": { "type": "integer", "minimum": 0, "maximum": 600 },
+            "contractMonths": { "type": "integer", "enum": [1, 12, 24, 36] },
+            "purchaseCount": { "$ref": "#/$defs/Count" },
+            "subscription": {
+              "oneOf": [
+                { "type": "null" },
+                {
+                  "type": "object", "additionalProperties": false,
+                  "required": ["subscriptionType", "termMonths", "monthlyPrice", "startDate", "endDate", "status"],
+                  "properties": {
+                    "subscriptionType": { "$ref": "#/$defs/SubscriptionType" },
+                    "termMonths": { "type": "integer", "enum": [1, 12, 24, 36] },
+                    "monthlyPrice": { "$ref": "#/$defs/Money" },
+                    "startDate": { "$ref": "#/$defs/IsoDate" },
+                    "endDate": { "oneOf": [{ "$ref": "#/$defs/IsoDate" }, { "type": "null" }] },
+                    "status": { "type": "string", "enum": ["active", "cancelled", "expired"] }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "churn": {
+          "type": "object", "additionalProperties": false,
+          "required": ["source", "risk", "probability", "willChurn", "modelVersion", "scoredAt"],
+          "properties": {
+            "source": { "$ref": "#/$defs/ChurnRiskSource" },
+            "risk": { "$ref": "#/$defs/ChurnRisk" },
+            "probability": { "oneOf": [{ "$ref": "#/$defs/Probability" }, { "type": "null" }] },
+            "willChurn": { "type": ["boolean", "null"] },
+            "modelVersion": { "oneOf": [{ "$ref": "#/$defs/ModelVersion" }, { "type": "null" }] },
+            "scoredAt": { "oneOf": [{ "$ref": "#/$defs/IsoTimestamp" }, { "type": "null" }] }
+          }
+        }
+      }
+    },
+    "MetadataValue": { "type": ["string", "number", "boolean", "null"], "maxLength": 200 },
+    "CustomerActivityData": {
+      "type": "object", "additionalProperties": false, "required": ["dataMode", "customerId", "eventCounts", "items", "nextCursor"],
+      "properties": {
+        "dataMode": { "$ref": "#/$defs/DataMode" },
+        "customerId": { "$ref": "#/$defs/CustomerId" },
+        "eventCounts": { "$ref": "#/$defs/EventCounts" },
+        "items": {
+          "type": "array", "maxItems": 100,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["eventType", "timestamp", "metadata"],
+            "properties": {
+              "eventType": { "$ref": "#/$defs/ActivityEventType" },
+              "timestamp": { "$ref": "#/$defs/IsoTimestamp" },
+              "metadata": { "type": "object", "maxProperties": 10, "propertyNames": { "maxLength": 64 }, "additionalProperties": { "$ref": "#/$defs/MetadataValue" } }
+            }
+          }
+        },
+        "nextCursor": { "type": ["string", "null"], "maxLength": 200 }
+      }
+    },
+    "ChurnPredictData": {
+      "type": "object", "additionalProperties": false, "required": ["dataMode", "modelVersion", "predictions", "notFound"],
+      "properties": {
+        "dataMode": { "$ref": "#/$defs/DataMode" },
+        "modelVersion": { "$ref": "#/$defs/ModelVersion" },
+        "predictions": {
+          "type": "array", "maxItems": 50,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["customerId", "churnProbability", "churnRisk", "willChurn"],
+            "properties": {
+              "customerId": { "$ref": "#/$defs/CustomerId" },
+              "churnProbability": { "$ref": "#/$defs/Probability" },
+              "churnRisk": { "$ref": "#/$defs/ChurnRisk" },
+              "willChurn": { "type": "boolean" }
+            }
+          }
+        },
+        "notFound": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/EntityId" } }
+      }
+    },
+    "ChurnOverviewData": {
+      "type": "object", "additionalProperties": false,
+      "required": ["dataMode", "asOfDate", "source", "modelVersion", "scoredAt", "distribution", "byPlanTier", "probabilityHistogram", "predictedChurnRate", "topAtRisk"],
+      "properties": {
+        "dataMode": { "$ref": "#/$defs/DataMode" },
+        "asOfDate": { "$ref": "#/$defs/IsoDate" },
+        "source": { "$ref": "#/$defs/ChurnRiskSource" },
+        "modelVersion": { "oneOf": [{ "$ref": "#/$defs/ModelVersion" }, { "type": "null" }] },
+        "scoredAt": { "oneOf": [{ "$ref": "#/$defs/IsoTimestamp" }, { "type": "null" }] },
+        "distribution": { "$ref": "#/$defs/RiskDistribution" },
+        "byPlanTier": {
+          "type": "array", "maxItems": 3,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["planTier", "low", "medium", "high"],
+            "properties": { "planTier": { "$ref": "#/$defs/PlanTier" }, "low": { "$ref": "#/$defs/Count" }, "medium": { "$ref": "#/$defs/Count" }, "high": { "$ref": "#/$defs/Count" } }
+          }
+        },
+        "probabilityHistogram": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "array", "maxItems": 20,
+              "items": {
+                "type": "object", "additionalProperties": false, "required": ["from", "to", "customers"],
+                "properties": { "from": { "$ref": "#/$defs/Probability" }, "to": { "$ref": "#/$defs/Probability" }, "customers": { "$ref": "#/$defs/Count" } }
+              }
+            }
+          ]
+        },
+        "predictedChurnRate": { "oneOf": [{ "$ref": "#/$defs/Probability" }, { "type": "null" }] },
+        "topAtRisk": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "array", "maxItems": 50,
+              "items": {
+                "type": "object", "additionalProperties": false, "required": ["customerId", "companyName", "planTier", "churnRisk", "churnProbability"],
+                "properties": {
+                  "customerId": { "$ref": "#/$defs/CustomerId" },
+                  "companyName": { "type": "string", "minLength": 1, "maxLength": 200 },
+                  "planTier": { "$ref": "#/$defs/PlanTier" },
+                  "churnRisk": { "$ref": "#/$defs/ChurnRisk" },
+                  "churnProbability": { "$ref": "#/$defs/Probability" }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "CrossValidationMetrics": {
+      "type": "object", "additionalProperties": false,
+      "required": ["prAucMean", "prAucStd", "rocAucMean", "rocAucStd", "threshold", "accuracy", "precision", "recall", "f1"],
+      "properties": {
+        "prAucMean": { "$ref": "#/$defs/Probability" }, "prAucStd": { "type": "number", "minimum": 0 },
+        "rocAucMean": { "$ref": "#/$defs/Probability" }, "rocAucStd": { "type": "number", "minimum": 0 },
+        "threshold": { "$ref": "#/$defs/Probability" },
+        "accuracy": { "$ref": "#/$defs/Probability" }, "precision": { "$ref": "#/$defs/Probability" },
+        "recall": { "$ref": "#/$defs/Probability" }, "f1": { "$ref": "#/$defs/Probability" }
+      }
+    },
+    "ModelMetricsData": {
+      "type": "object", "additionalProperties": false,
+      "required": ["status", "modelVersion", "trainedAt", "algorithm", "datasetVersion", "syntheticData", "labelDefinition", "split", "thresholds", "testMetrics", "confusionMatrix", "candidates", "featureImportance"],
+      "properties": {
+        "status": { "type": "string", "enum": ["trained", "not_trained"] },
+        "modelVersion": { "oneOf": [{ "$ref": "#/$defs/ModelVersion" }, { "type": "null" }] },
+        "trainedAt": { "oneOf": [{ "$ref": "#/$defs/IsoTimestamp" }, { "type": "null" }] },
+        "algorithm": { "type": ["string", "null"], "maxLength": 100 },
+        "datasetVersion": { "type": ["string", "null"], "maxLength": 64 },
+        "syntheticData": { "type": ["boolean", "null"] },
+        "labelDefinition": { "type": ["string", "null"], "maxLength": 300 },
+        "split": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object", "additionalProperties": false, "required": ["train", "test", "cvFolds"],
+              "properties": { "train": { "$ref": "#/$defs/Count" }, "test": { "$ref": "#/$defs/Count" }, "cvFolds": { "type": "integer", "minimum": 2 } }
+            }
+          ]
+        },
+        "thresholds": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object", "additionalProperties": false, "required": ["decision", "mediumFrom", "highFrom"],
+              "properties": { "decision": { "$ref": "#/$defs/Probability" }, "mediumFrom": { "$ref": "#/$defs/Probability" }, "highFrom": { "$ref": "#/$defs/Probability" } }
+            }
+          ]
+        },
+        "testMetrics": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object", "additionalProperties": false, "required": ["accuracy", "precision", "recall", "f1", "rocAuc", "prAuc"],
+              "properties": {
+                "accuracy": { "$ref": "#/$defs/Probability" }, "precision": { "$ref": "#/$defs/Probability" },
+                "recall": { "$ref": "#/$defs/Probability" }, "f1": { "$ref": "#/$defs/Probability" },
+                "rocAuc": { "$ref": "#/$defs/Probability" }, "prAuc": { "$ref": "#/$defs/Probability" }
+              }
+            }
+          ]
+        },
+        "confusionMatrix": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object", "additionalProperties": false, "required": ["tp", "fp", "tn", "fn"],
+              "properties": { "tp": { "$ref": "#/$defs/Count" }, "fp": { "$ref": "#/$defs/Count" }, "tn": { "$ref": "#/$defs/Count" }, "fn": { "$ref": "#/$defs/Count" } }
+            }
+          ]
+        },
+        "candidates": {
+          "type": "array", "maxItems": 10,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["name", "crossValidation"],
+            "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 64 }, "crossValidation": { "$ref": "#/$defs/CrossValidationMetrics" } }
+          }
+        },
+        "featureImportance": {
+          "type": "array", "maxItems": 30,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["feature", "rank", "method"],
+            "properties": {
+              "feature": { "type": "string", "minLength": 1, "maxLength": 64 },
+              "rank": { "type": "integer", "minimum": 1 },
+              "method": { "type": "string", "minLength": 1, "maxLength": 200 }
+            }
+          }
+        }
+      }
+    },
+    "SessionSummary": {
+      "type": "object", "additionalProperties": false, "required": ["id", "question", "status", "errorCode", "createdAt", "finishedAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Uuid" },
+        "question": { "type": "string", "maxLength": 255 },
+        "status": { "$ref": "#/$defs/SessionStatus" },
+        "errorCode": { "type": ["string", "null"], "maxLength": 64 },
+        "createdAt": { "$ref": "#/$defs/IsoTimestamp" },
+        "finishedAt": { "oneOf": [{ "$ref": "#/$defs/IsoTimestamp" }, { "type": "null" }] }
+      }
+    },
+    "SessionListData": {
+      "type": "object", "additionalProperties": false, "required": ["items", "nextCursor"],
+      "properties": {
+        "items": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/SessionSummary" } },
+        "nextCursor": { "oneOf": [{ "$ref": "#/$defs/Uuid" }, { "type": "null" }] }
+      }
+    },
+    "SessionDetailData": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "question", "status", "errorCode", "createdAt", "finishedAt", "durationMs", "toolCalls"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Uuid" },
+        "question": { "type": "string", "maxLength": 255 },
+        "status": { "$ref": "#/$defs/SessionStatus" },
+        "errorCode": { "type": ["string", "null"], "maxLength": 64 },
+        "createdAt": { "$ref": "#/$defs/IsoTimestamp" },
+        "finishedAt": { "oneOf": [{ "$ref": "#/$defs/IsoTimestamp" }, { "type": "null" }] },
+        "durationMs": { "type": ["integer", "null"], "minimum": 0 },
+        "toolCalls": {
+          "type": "array", "maxItems": 50,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["tool", "status", "durationMs", "at"],
+            "properties": {
+              "tool": { "type": "string", "minLength": 1, "maxLength": 100 },
+              "status": { "$ref": "#/$defs/TraceStatus" },
+              "durationMs": { "type": "integer", "minimum": 0 },
+              "at": { "$ref": "#/$defs/IsoTimestamp" }
+            }
+          }
+        }
+      }
+    },
+    "SessionTraceData": {
+      "type": "object", "additionalProperties": false, "required": ["sessionId", "status", "available", "truncated", "events"],
+      "properties": {
+        "sessionId": { "$ref": "#/$defs/Uuid" },
+        "status": { "$ref": "#/$defs/SessionStatus" },
+        "available": { "type": "boolean" },
+        "truncated": { "type": "boolean" },
+        "events": {
+          "type": "array", "maxItems": 100,
+          "items": {
+            "oneOf": [
+              {
+                "type": "object", "additionalProperties": false, "required": ["seq", "at", "type", "stage"],
+                "properties": {
+                  "seq": { "type": "integer", "minimum": 1 }, "at": { "$ref": "#/$defs/IsoTimestamp" }, "type": { "const": "progress" },
+                  "stage": { "type": "string", "enum": ["started", "tools_discovered", "thinking", "answering"] },
+                  "step": { "type": "integer", "minimum": 1 },
+                  "tools": { "type": "array", "maxItems": 10, "items": { "type": "string", "maxLength": 100 } }
+                }
+              },
+              {
+                "type": "object", "additionalProperties": false, "required": ["seq", "at", "type", "step", "tool", "status", "durationMs", "summary"],
+                "properties": {
+                  "seq": { "type": "integer", "minimum": 1 }, "at": { "$ref": "#/$defs/IsoTimestamp" }, "type": { "const": "tool" },
+                  "step": { "type": "integer", "minimum": 1 }, "tool": { "type": "string", "minLength": 1, "maxLength": 100 },
+                  "status": { "$ref": "#/$defs/TraceStatus" }, "durationMs": { "type": "integer", "minimum": 0 },
+                  "summary": { "type": "string", "maxLength": 200 }
+                }
+              },
+              {
+                "type": "object", "additionalProperties": false, "required": ["seq", "at", "type"],
+                "properties": { "seq": { "type": "integer", "minimum": 1 }, "at": { "$ref": "#/$defs/IsoTimestamp" }, "type": { "const": "completed" } }
+              },
+              {
+                "type": "object", "additionalProperties": false, "required": ["seq", "at", "type", "status", "code"],
+                "properties": {
+                  "seq": { "type": "integer", "minimum": 1 }, "at": { "$ref": "#/$defs/IsoTimestamp" }, "type": { "const": "error" },
+                  "status": { "type": "integer", "minimum": 400, "maximum": 599 }, "code": { "type": "string", "maxLength": 64 }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "ComponentState": {
+      "type": "object", "additionalProperties": false, "required": ["status", "latencyMs"],
+      "properties": { "status": { "type": "string", "enum": ["up", "down", "unknown"] }, "latencyMs": { "type": ["integer", "null"], "minimum": 0 } }
+    },
+    "DatasetState": {
+      "type": "object", "additionalProperties": false, "required": ["asOfDate", "datasetVersion"],
+      "properties": { "asOfDate": { "oneOf": [{ "$ref": "#/$defs/IsoDate" }, { "type": "null" }] }, "datasetVersion": { "type": ["string", "null"], "maxLength": 64 } }
+    },
+    "ModelState": {
+      "type": "object", "additionalProperties": false, "required": ["status", "modelVersion"],
+      "properties": {
+        "status": { "type": "string", "enum": ["trained", "not_trained", "unknown"] },
+        "modelVersion": { "oneOf": [{ "$ref": "#/$defs/ModelVersion" }, { "type": "null" }] }
+      }
+    },
+    "SystemStatusData": {
+      "type": "object", "additionalProperties": false, "required": ["mode", "contractVersion", "llm", "components", "dataset", "model"],
+      "properties": {
+        "mode": { "$ref": "#/$defs/DataMode" },
+        "contractVersion": { "type": "string", "maxLength": 20 },
+        "llm": {
+          "type": "object", "additionalProperties": false, "required": ["provider", "model", "configured"],
+          "properties": { "provider": { "$ref": "#/$defs/LlmProvider" }, "model": { "type": ["string", "null"], "maxLength": 100 }, "configured": { "type": "boolean" } }
+        },
+        "components": {
+          "type": "object", "additionalProperties": false, "required": ["hostDatabase", "redis", "mcpServer", "businessPostgres", "mongodb"],
+          "properties": {
+            "hostDatabase": { "$ref": "#/$defs/ComponentState" }, "redis": { "$ref": "#/$defs/ComponentState" },
+            "mcpServer": { "$ref": "#/$defs/ComponentState" }, "businessPostgres": { "$ref": "#/$defs/ComponentState" },
+            "mongodb": { "$ref": "#/$defs/ComponentState" }
+          }
+        },
+        "dataset": { "$ref": "#/$defs/DatasetState" },
+        "model": { "$ref": "#/$defs/ModelState" }
+      }
+    },
+    "InternalStatusData": {
+      "type": "object", "additionalProperties": false, "required": ["components", "dataset", "model"],
+      "properties": {
+        "components": {
+          "type": "object", "additionalProperties": false, "required": ["businessPostgres", "mongodb"],
+          "properties": { "businessPostgres": { "$ref": "#/$defs/ComponentState" }, "mongodb": { "$ref": "#/$defs/ComponentState" } }
+        },
+        "dataset": { "$ref": "#/$defs/DatasetState" },
+        "model": { "$ref": "#/$defs/ModelState" }
+      }
+    },
+    "AdminUser": {
+      "type": "object", "additionalProperties": false, "required": ["id", "email", "role", "isActive", "createdAt", "updatedAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Uuid" },
+        "email": { "$ref": "#/$defs/AccountEmail" },
+        "role": { "$ref": "#/$defs/Role" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "$ref": "#/$defs/IsoTimestamp" },
+        "updatedAt": { "$ref": "#/$defs/IsoTimestamp" }
+      }
+    },
+    "AdminUserData": {
+      "type": "object", "additionalProperties": false, "required": ["user"],
+      "properties": { "user": { "$ref": "#/$defs/AdminUser" } }
+    },
+    "AdminUserListData": {
+      "type": "object", "additionalProperties": false, "required": ["items", "nextCursor"],
+      "properties": {
+        "items": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/AdminUser" } },
+        "nextCursor": { "oneOf": [{ "$ref": "#/$defs/Uuid" }, { "type": "null" }] }
+      }
+    },
+    "LoggedOutData": {
+      "type": "object", "additionalProperties": false, "required": ["loggedOut"],
+      "properties": { "loggedOut": { "const": true } }
+    },
+    "MeData": {
+      "type": "object", "additionalProperties": false, "required": ["user"],
+      "properties": { "user": { "$ref": "#/$defs/PublicUser" } }
+    },
+    "EmptyBody": { "type": "object", "additionalProperties": false, "properties": {} }
+  },
+  "endpoints": {
+    "auth.login": {
+      "status": "existing", "method": "POST", "path": "/auth/login", "auth": "none", "roles": [], "rateLimit": "login",
+      "body": {
+        "type": "object", "additionalProperties": false, "required": ["email", "password"],
+        "properties": { "email": { "$ref": "#/$defs/AccountEmail" }, "password": { "type": "string", "minLength": 8, "maxLength": 128 } }
+      },
+      "response": { "status": 200, "data": { "$ref": "#/$defs/AuthSessionData" } },
+      "sideEffects": "sets the httpOnly refresh cookie dm_rt (path /api/v1/auth)",
+      "errors": ["SYNTACTIC_VALIDATION_FAILED", "UNAUTHORIZED", "RATE_LIMIT_EXCEEDED"],
+      "examples": [
+        { "name": "login", "role": "VIEWER", "body": { "email": "viewer@datamind.com", "password": "example-password" },
+          "data": { "user": { "id": "00000000-0000-4000-8000-000000000003", "email": "viewer@datamind.com", "role": "VIEWER" }, "accessToken": "<access-token-redacted>", "tokenType": "Bearer", "accessTokenExpiresAt": "2026-12-25T12:15:00.000Z" } }
+      ]
+    },
+    "auth.refresh": {
+      "status": "existing (rate-limit tier changes to refresh)", "method": "POST", "path": "/auth/refresh", "auth": "refreshCookie", "roles": [], "rateLimit": "refresh",
+      "body": { "$ref": "#/$defs/EmptyBody" },
+      "response": { "status": 200, "data": { "$ref": "#/$defs/AuthSessionData" } },
+      "sideEffects": "rotates dm_rt; inside the 5 s grace window a new access token is returned without Set-Cookie",
+      "errors": ["UNAUTHORIZED", "TOKEN_REUSE_DETECTED", "RATE_LIMIT_EXCEEDED"],
+      "examples": [
+        { "name": "refresh", "role": "DATA_ANALYST", "body": {},
+          "data": { "user": { "id": "00000000-0000-4000-8000-000000000002", "email": "analyst@datamind.com", "role": "DATA_ANALYST" }, "accessToken": "<access-token-redacted>", "tokenType": "Bearer", "accessTokenExpiresAt": "2026-12-25T12:30:00.000Z" } }
+      ]
+    },
+    "auth.logout": {
+      "status": "existing", "method": "POST", "path": "/auth/logout", "auth": "refreshCookie", "roles": [], "rateLimit": "global",
+      "body": { "$ref": "#/$defs/EmptyBody" },
+      "response": { "status": 200, "data": { "$ref": "#/$defs/LoggedOutData" } },
+      "errors": [],
+      "examples": [{ "name": "logout", "role": "VIEWER", "body": {}, "data": { "loggedOut": true } }]
+    },
+    "auth.me": {
+      "status": "existing", "method": "GET", "path": "/auth/me", "auth": "bearer", "roles": ["ADMIN", "DATA_ANALYST", "VIEWER"], "rateLimit": "global",
+      "response": { "status": 200, "data": { "$ref": "#/$defs/MeData" } },
+      "errors": ["UNAUTHORIZED"],
+      "examples": [{ "name": "me", "role": "ADMIN", "data": { "user": { "id": "00000000-0000-4000-8000-000000000001", "email": "admin@datamind.com", "role": "ADMIN" } } }]
+    },
+    "analytics.capabilities": {
+      "status": "existing", "method": "GET", "path": "/analytics/capabilities", "auth": "bearer", "roles": ["ADMIN", "DATA_ANALYST", "VIEWER"], "rateLimit": "global",
+      "response": { "status": 200, "data": { "$ref": "#/$defs/CapabilitiesData" } },
+      "errors": ["UNAUTHORIZED"],
+      "examples": [{ "name": "viewer", "role": "VIEWER", "data": { "role": "VIEWER", "allowedTools": ["get_customer_metrics", "retrieve_domain_context"], "mode": "live", "demoFallbackMode": false, "llmProvider": "local-rule", "contractVersion": "1.1.0", "limits": { "maxQuestionChars": 8000, "maxQuestionTokens": 1000, "maxAgentSteps": 4, "streamTimeoutMs": 90000, "maxRows": 50, "maxDateRangeDays": 365 } } }]
+    },
+    "analytics.query": {
+      "status": "existing", "method": "POST", "path": "/analytics/query", "auth": "bearer", "roles": ["ADMIN", "DATA_ANALYST", "VIEWER"], "rateLimit": "user",
+      "body": {
+        "type": "object", "additionalProperties": false, "required": ["prompt"],
+        "properties": {
+          "prompt": { "type": "string", "minLength": 1, "maxLength": 8000 },
+          "dateRange": { "type": "object", "additionalProperties": false, "required": ["startDate", "endDate"], "properties": { "startDate": { "$ref": "#/$defs/IsoDate" }, "endDate": { "$ref": "#/$defs/IsoDate" } } },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 50 },
+          "tools": { "type": "array", "uniqueItems": true, "minItems": 1, "items": { "$ref": "#/$defs/McpTool" } }
+        }
+      },
+      "response": { "status": 200, "dataRef": "docs/contracts/mcp-tool-contract.json#/finalResponse (JSON mode; the SSE result event carries the same object; frames in docs/api/sse-protocol.md and #/sseEvents)" },
+      "errors": ["SYNTACTIC_VALIDATION_FAILED", "SEMANTIC_VALIDATION_ERROR", "PROMPT_INJECTION_DETECTED", "INJECTION_DETECTED", "UNAUTHORIZED", "FORBIDDEN_ROLE", "PAYLOAD_TOO_LARGE", "RATE_LIMIT_EXCEEDED", "CONCURRENT_QUERY_LIMIT", "AGENT_MAX_STEPS_EXCEEDED", "LLM_UPSTREAM_ERROR", "MCP_UNAVAILABLE", "AUDIT_UNAVAILABLE", "SERVICE_UNAVAILABLE", "AGENT_DEADLINE_EXCEEDED", "LLM_UPSTREAM_TIMEOUT", "MCP_UPSTREAM_TIMEOUT", "INTERNAL_SERVER_ERROR"],
+      "examples": []
+    },
+    "analytics.sessions.list": {
+      "status": "existing", "method": "GET", "path": "/analytics/sessions", "auth": "bearer", "roles": ["ADMIN", "DATA_ANALYST", "VIEWER"], "ownership": "own sessions only", "rateLimit": "global",
+      "query": {
+        "type": "object", "additionalProperties": false,
+        "properties": { "limit": { "type": "integer", "minimum": 1, "maximum": 50, "default": 20 }, "cursor": { "$ref": "#/$defs/Uuid" } }
+      },
+      "response": { "status": 200, "data": { "$ref": "#/$defs/SessionListData" } },
+      "errors": ["SYNTACTIC_VALIDATION_FAILED", "UNAUTHORIZED"],
+      "examples": [{ "name": "first page", "role": "DATA_ANALYST", "query": { "limit": 1 },
+        "data": { "items": [{ "id": "6f0f8a0e-0000-4000-8000-000000000101", "question": "Predict churn for our starter customers", "status": "completed", "errorCode": null, "createdAt": "2026-12-25T05:40:01.120Z", "finishedAt": "2026-12-25T05:40:01.420Z" }], "nextCursor": "6f0f8a0e-0000-4000-8000-000000000101" } }]
+    },
+    "analytics.overview": {
+      "status": "new", "method": "GET", "path": "/analytics/overview", "auth": "bearer", "roles": ["ADMIN", "DATA_ANALYST", "VIEWER"], "rateLimit": "global", "internal": "internal.overview",
+      "query": {
+        "type": "object", "additionalProperties": false,
+        "properties": { "months": { "type": "integer", "minimum": 1, "maximum": 24, "default": 12 }, "activityDays": { "type": "integer", "minimum": 7, "maximum": 90, "default": 30 } }
+      },
+      "response": { "status": 200, "data": { "$ref": "#/$defs/OverviewData" } },
+      "errors": ["SYNTACTIC_VALIDATION_FAILED", "UNAUTHORIZED", "RATE_LIMIT_EXCEEDED", "MCP_UNAVAILABLE", "MCP_UPSTREAM_TIMEOUT", "INVALID_UPSTREAM_RESPONSE"],
+      "fieldRules": [],
+      "examples": [{ "name": "shape", "role": "VIEWER", "query": { "months": 2, "activityDays": 7 },
+        "data": { "dataMode": "live", "asOfDate": "2026-12-23",
+          "customers": { "total": 2000, "active": 1500, "atRisk": 171, "churned": 329, "inactive": 120 },
+          "revenue": { "currency": "USD", "currentMrr": 150000.0, "monthly": [{ "month": "2026-11", "revenue": 148000.0 }, { "month": "2026-12", "revenue": 150000.0 }] },
+          "segments": [{ "planTier": "starter", "customers": 1100, "mrr": 40000.0 }, { "planTier": "growth", "customers": 650, "mrr": 60000.0 }, { "planTier": "enterprise", "customers": 250, "mrr": 50000.0 }],
+          "activity": { "days": 7, "daily": [{ "date": "2026-12-23", "counts": { "login": 410, "page_view": 900 } }] },
+          "churn": { "source": "model", "modelVersion": "churn-rf-ds-6f4f387c9517-v1", "scoredAt": "2026-12-24T19:30:00Z", "distribution": { "low": 1700, "medium": 200, "high": 100 }, "predictedChurnRate": 0.14 } } }]
+    },
+    "customers.list": {
+      "status": "new", "method": "GET", "path": "/customers", "auth": "bearer", "roles": ["ADMIN", "DATA_ANALYST", "VIEWER"], "rateLimit": "global", "internal": "internal.customers.list",
+      "query": {
+        "type": "object", "additionalProperties": false,
+        "properties": {
+          "search": { "type": "string", "minLength": 1, "maxLength": 100, "description": "customer id prefix or company name, case-insensitive" },
+          "planTier": { "$ref": "#/$defs/PlanTier" }, "industry": { "$ref": "#/$defs/Industry" }, "region": { "$ref": "#/$defs/Region" },
+          "status": { "$ref": "#/$defs/CustomerStatus" }, "churnRisk": { "$ref": "#/$defs/ChurnRisk" },
+          "sort": { "type": "string", "enum": ["customerId", "companyName", "monthlySpend", "totalSpending", "lastLoginDays", "churnProbability", "signupDate"], "default": "customerId" },
+          "order": { "type": "string", "enum": ["asc", "desc"], "default": "asc" },
+          "page": { "type": "integer", "minimum": 1, "default": 1 },
+          "pageSize": { "type": "integer", "minimum": 1, "maximum": 100, "default": 25 }
+        }
+      },
+      "response": { "status": 200, "data": { "$ref": "#/$defs/CustomerListData" } },
+      "errors": ["SYNTACTIC_VALIDATION_FAILED", "UNAUTHORIZED", "FORBIDDEN_ROLE", "RATE_LIMIT_EXCEEDED", "MCP_UNAVAILABLE", "MCP_UPSTREAM_TIMEOUT", "INVALID_UPSTREAM_RESPONSE"],
+      "fieldRules": [
+        { "role": "VIEWER", "field": "items[].churnProbability", "rule": "null" },
+        { "role": "VIEWER", "field": "query.sort=churnProbability", "rule": "forbidden" }
+      ],
+      "semantics": "churnRiskSource is model when a verified model is active, otherwise rule. With a model active, a customer without a stored prediction for that version (for example an already churned customer) carries its Rule_V1 band and churnProbability null. Open item OD-P6-11 proposes a per-item source instead.",
+      "examples": [
+        { "name": "viewer page", "role": "VIEWER", "query": { "planTier": "starter", "pageSize": 1 },
+          "data": { "dataMode": "live", "asOfDate": "2026-12-23", "churnRiskSource": "model", "page": 1, "pageSize": 1, "total": 1100,
+            "items": [{ "customerId": "CUST-0001", "companyName": "Example Analytics", "contactName": "Alex M.", "contactEmail": "a***@example.com", "industry": "retail", "planTier": "starter", "region": "europe", "status": "active", "subscriptionType": "monthly", "signupDate": "2025-03-14", "seats": 5, "monthlySpend": 49.0, "totalSpending": 882.0, "lastActivityAt": "2026-12-22T14:03:00Z", "lastLoginDays": 1, "loginFrequency": 1.4, "supportTickets90d": 2, "usageScore": 31.5, "churnRisk": "medium", "churnProbability": null }] } },
+        { "name": "analyst page", "role": "DATA_ANALYST", "query": { "sort": "churnProbability", "order": "desc", "pageSize": 1 },
+          "data": { "dataMode": "live", "asOfDate": "2026-12-23", "churnRiskSource": "model", "page": 1, "pageSize": 1, "total": 2000,
+            "items": [{ "customerId": "CUST-0003", "companyName": "Example Logistics", "contactName": "Sam K.", "contactEmail": "s***@example.org", "industry": "logistics", "planTier": "starter", "region": "apac", "status": "active", "subscriptionType": "monthly", "signupDate": "2025-07-01", "seats": 3, "monthlySpend": 39.2, "totalSpending": 548.8, "lastActivityAt": "2026-12-20T09:00:00Z", "lastLoginDays": 3, "loginFrequency": 0.7, "supportTickets90d": 5, "usageScore": 12.0, "churnRisk": "high", "churnProbability": 0.2991 }] } }
+      ]
+    },
+    "customers.detail": {
+      "status": "new", "method": "GET", "path": "/customers/{customerId}", "auth": "bearer", "roles": ["ADMIN", "DATA_ANALYST", "VIEWER"], "rateLimit": "global", "internal": "internal.customers.detail",
+      "pathParams": { "type": "object", "additionalProperties": false, "required": ["customerId"], "properties": { "customerId": { "$ref": "#/$defs/CustomerId" } } },
+      "response": { "status": 200, "data": { "$ref": "#/$defs/CustomerDetailData" } },
+      "errors": ["SYNTACTIC_VALIDATION_FAILED", "UNAUTHORIZED", "RESOURCE_NOT_FOUND", "RATE_LIMIT_EXCEEDED", "MCP_UNAVAILABLE", "MCP_UPSTREAM_TIMEOUT", "INVALID_UPSTREAM_RESPONSE"],
+      "fieldRules": [
+        { "role": "VIEWER", "field": "customer.churnProbability", "rule": "null" },
+        { "role": "VIEWER", "field": "churn.probability", "rule": "null" },
+        { "role": "VIEWER", "field": "churn.willChurn", "rule": "null" }
+      ],
+      "examples": [{ "name": "viewer", "role": "VIEWER", "pathParams": { "customerId": "CUST-0001" },
+        "data": { "dataMode": "live", "asOfDate": "2026-12-23",
+          "customer": { "customerId": "CUST-0001", "companyName": "Example Analytics", "contactName": "Alex M.", "contactEmail": "a***@example.com", "industry": "retail", "planTier": "starter", "region": "europe", "status": "active", "subscriptionType": "monthly", "signupDate": "2025-03-14", "seats": 5, "monthlySpend": 49.0, "totalSpending": 882.0, "lastActivityAt": "2026-12-22T14:03:00Z", "lastLoginDays": 1, "loginFrequency": 1.4, "supportTickets90d": 2, "usageScore": 31.5, "churnRisk": "medium", "churnProbability": null, "tenureMonths": 21, "contractMonths": 1, "purchaseCount": 18,
+            "subscription": { "subscriptionType": "monthly", "termMonths": 1, "monthlyPrice": 49.0, "startDate": "2026-12-14", "endDate": null, "status": "active" } },
+          "churn": { "source": "model", "risk": "medium", "probability": null, "willChurn": null, "modelVersion": "churn-rf-ds-6f4f387c9517-v1", "scoredAt": "2026-12-24T19:30:00Z" } } }]
+    },
+    "customers.activity": {
+      "status": "new", "method": "GET", "path": "/customers/{customerId}/activity", "auth": "bearer", "roles": ["ADMIN", "DATA_ANALYST"], "rateLimit": "global", "internal": "internal.customers.activity",
+      "pathParams": { "type": "object", "additionalProperties": false, "required": ["customerId"], "properties": { "customerId": { "$ref": "#/$defs/CustomerId" } } },
+      "query": {
+        "type": "object", "additionalProperties": false,
+        "properties": {
+          "eventTypes": { "type": "array", "minItems": 1, "maxItems": 9, "uniqueItems": true, "items": { "$ref": "#/$defs/ActivityEventType" } },
+          "from": { "$ref": "#/$defs/IsoTimestamp" }, "to": { "$ref": "#/$defs/IsoTimestamp" },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 100, "default": 50 },
+          "cursor": { "type": "string", "minLength": 1, "maxLength": 200 }
+        }
+      },
+      "response": { "status": 200, "data": { "$ref": "#/$defs/CustomerActivityData" } },
+      "errors": ["SYNTACTIC_VALIDATION_FAILED", "SEMANTIC_VALIDATION_ERROR", "UNAUTHORIZED", "FORBIDDEN_ROLE", "RESOURCE_NOT_FOUND", "RATE_LIMIT_EXCEEDED", "MCP_UNAVAILABLE", "MCP_UPSTREAM_TIMEOUT", "INVALID_UPSTREAM_RESPONSE"],
+      "fieldRules": [{ "role": "VIEWER", "field": "endpoint", "rule": "forbidden" }],
+      "examples": [{ "name": "analyst", "role": "DATA_ANALYST", "pathParams": { "customerId": "CUST-0001" }, "query": { "eventTypes": ["login", "support_ticket"], "limit": 2 },
+        "data": { "dataMode": "live", "customerId": "CUST-0001", "eventCounts": { "login": 212, "support_ticket": 9 },
+          "items": [{ "eventType": "login", "timestamp": "2026-12-22T14:03:00.000Z", "metadata": { "channel": "web" } }, { "eventType": "support_ticket", "timestamp": "2026-12-20T10:11:00.000Z", "metadata": { "ticket_category": "billing", "priority": "medium" } }],
+          "nextCursor": "opaque-cursor" } }]
+    },
+    "churn.predict": {
+      "status": "new", "method": "POST", "path": "/churn/predict", "auth": "bearer", "roles": ["ADMIN", "DATA_ANALYST"], "rateLimit": "global", "internal": "internal.churn.predict",
+      "body": {
+        "type": "object", "additionalProperties": false, "required": ["customerIds"],
+        "properties": { "customerIds": { "type": "array", "minItems": 1, "maxItems": 50, "uniqueItems": true, "items": { "$ref": "#/$defs/EntityId" } } }
+      },
+      "response": { "status": 200, "data": { "$ref": "#/$defs/ChurnPredictData" } },
+      "errors": ["SYNTACTIC_VALIDATION_FAILED", "UNAUTHORIZED", "FORBIDDEN_ROLE", "RATE_LIMIT_EXCEEDED", "MODEL_UNAVAILABLE", "MCP_UNAVAILABLE", "MCP_UPSTREAM_TIMEOUT", "INVALID_UPSTREAM_RESPONSE"],
+      "fieldRules": [{ "role": "VIEWER", "field": "endpoint", "rule": "forbidden" }],
+      "semantics": "Scores at the as-of date with the active model; unknown and already-churned ids are in notFound (D3). Nothing is stored.",
+      "examples": [{ "name": "analyst", "role": "DATA_ANALYST", "body": { "customerIds": ["CUST-0003", "CUST-DOES-NOT-EXIST"] },
+        "data": { "dataMode": "live", "modelVersion": "churn-rf-ds-6f4f387c9517-v1", "predictions": [{ "customerId": "CUST-0003", "churnProbability": 0.2991, "churnRisk": "high", "willChurn": true }], "notFound": ["CUST-DOES-NOT-EXIST"] } }]
+    },
+    "churn.overview": {
+      "status": "new", "method": "GET", "path": "/churn/overview", "auth": "bearer", "roles": ["ADMIN", "DATA_ANALYST", "VIEWER"], "rateLimit": "global", "internal": "internal.churn.overview",
+      "query": { "type": "object", "additionalProperties": false, "properties": { "top": { "type": "integer", "minimum": 1, "maximum": 50, "default": 10 } } },
+      "response": { "status": 200, "data": { "$ref": "#/$defs/ChurnOverviewData" } },
+      "errors": ["SYNTACTIC_VALIDATION_FAILED", "UNAUTHORIZED", "RATE_LIMIT_EXCEEDED", "MCP_UNAVAILABLE", "MCP_UPSTREAM_TIMEOUT", "INVALID_UPSTREAM_RESPONSE"],
+      "fieldRules": [{ "role": "VIEWER", "field": "topAtRisk", "rule": "null" }],
+      "semantics": "Counts cover every non-churned customer at the as-of date. With a model active, customers with a stored prediction for that version are counted by model band, the rest by Rule_V1 band (D7); probabilityHistogram and topAtRisk cover stored predictions only (50 on the development store, Stage 1 decision). source and the per-band origin are open item OD-P6-11.",
+      "examples": [{ "name": "viewer", "role": "VIEWER", "query": { "top": 5 },
+        "data": { "dataMode": "live", "asOfDate": "2026-12-23", "source": "model", "modelVersion": "churn-rf-ds-6f4f387c9517-v1", "scoredAt": "2026-12-24T19:30:00Z",
+          "distribution": { "low": 1200, "medium": 350, "high": 121 },
+          "byPlanTier": [{ "planTier": "starter", "low": 600, "medium": 250, "high": 90 }, { "planTier": "growth", "low": 400, "medium": 80, "high": 25 }, { "planTier": "enterprise", "low": 200, "medium": 20, "high": 6 }],
+          "probabilityHistogram": [{ "from": 0.0, "to": 0.1, "customers": 32 }, { "from": 0.1, "to": 0.2, "customers": 11 }, { "from": 0.2, "to": 0.3, "customers": 7 }],
+          "predictedChurnRate": 0.14, "topAtRisk": null } }]
+    },
+    "churn.modelMetrics": {
+      "status": "new", "method": "GET", "path": "/churn/model-metrics", "auth": "bearer", "roles": ["ADMIN", "DATA_ANALYST", "VIEWER"], "rateLimit": "global", "internal": "internal.models.churnMetrics",
+      "response": { "status": 200, "data": { "$ref": "#/$defs/ModelMetricsData" } },
+      "errors": ["UNAUTHORIZED", "RATE_LIMIT_EXCEEDED", "MCP_UNAVAILABLE", "MCP_UPSTREAM_TIMEOUT", "INVALID_UPSTREAM_RESPONSE"],
+      "fieldRules": [],
+      "semantics": "Every value is copied from the committed model metadata; nothing is typed by hand. No model: status not_trained and every other field null or empty (200, not an error). Refinements approved in Stage 1: split = {train, test, cvFolds} (no invented validation split); candidates carry their cross-validation metrics; featureImportance lists the ranked feature names and the method only (no values; a machine-readable source of the values is open item OD-P6-10).",
+      "examples": [
+        { "name": "active model (values rounded from server/models/churn/churn-rf-ds-6f4f387c9517-v1.json)", "role": "VIEWER",
+          "data": { "status": "trained", "modelVersion": "churn-rf-ds-6f4f387c9517-v1", "trainedAt": "2026-12-24T19:23:53+00:00", "algorithm": "RandomForestClassifier", "datasetVersion": "ds-6f4f387c9517", "syntheticData": true,
+            "labelDefinition": "churned within 90 days after the snapshot date T = as-of date - 90 days (D8)",
+            "split": { "train": 958, "test": 240, "cvFolds": 5 },
+            "thresholds": { "decision": 0.1808, "mediumFrom": 0.0904, "highFrom": 0.1808 },
+            "testMetrics": { "accuracy": 0.875, "precision": 0.3659, "recall": 0.7895, "f1": 0.5, "rocAuc": 0.9057, "prAuc": 0.379 },
+            "confusionMatrix": { "tp": 15, "fp": 26, "tn": 195, "fn": 4 },
+            "candidates": [
+              { "name": "prior", "crossValidation": { "prAucMean": 0.0783, "prAucStd": 0.0002, "rocAucMean": 0.5, "rocAucStd": 0.0, "threshold": 0.0782, "accuracy": 0.0783, "precision": 0.0783, "recall": 1.0, "f1": 0.1452 } },
+              { "name": "rule_v1", "crossValidation": { "prAucMean": 0.0883, "prAucStd": 0.016, "rocAucMean": 0.5172, "rocAucStd": 0.0354, "threshold": 0.5, "accuracy": 0.1597, "precision": 0.0775, "recall": 0.8933, "f1": 0.1427 } },
+              { "name": "lr", "crossValidation": { "prAucMean": 0.402, "prAucStd": 0.1151, "rocAucMean": 0.8587, "rocAucStd": 0.0219, "threshold": 0.3459, "accuracy": 0.9269, "precision": 0.561, "recall": 0.3067, "f1": 0.3966 } },
+              { "name": "lr_balanced", "crossValidation": { "prAucMean": 0.4039, "prAucStd": 0.1374, "rocAucMean": 0.8598, "rocAucStd": 0.025, "threshold": 0.8584, "accuracy": 0.929, "precision": 0.5854, "recall": 0.32, "f1": 0.4138 } },
+              { "name": "rf", "crossValidation": { "prAucMean": 0.4152, "prAucStd": 0.1551, "rocAucMean": 0.8583, "rocAucStd": 0.0382, "threshold": 0.1808, "accuracy": 0.881, "precision": 0.3488, "recall": 0.6, "f1": 0.4412 } },
+              { "name": "rf_balanced", "crossValidation": { "prAucMean": 0.4041, "prAucStd": 0.0795, "rocAucMean": 0.8698, "rocAucStd": 0.0193, "threshold": 0.3757, "accuracy": 0.8716, "precision": 0.3378, "recall": 0.6667, "f1": 0.4484 } }
+            ],
+            "featureImportance": [
+              { "feature": "days_to_renewal", "rank": 1, "method": "permutation importance (average_precision), CV validation folds, 10 repeats" },
+              { "feature": "history_days", "rank": 2, "method": "permutation importance (average_precision), CV validation folds, 10 repeats" },
+              { "feature": "purchase_count", "rank": 3, "method": "permutation importance (average_precision), CV validation folds, 10 repeats" },
+              { "feature": "last_login_days", "rank": 4, "method": "permutation importance (average_precision), CV validation folds, 10 repeats" },
+              { "feature": "seats", "rank": 5, "method": "permutation importance (average_precision), CV validation folds, 10 repeats" }
+            ] } },
+        { "name": "no model", "role": "ADMIN",
+          "data": { "status": "not_trained", "modelVersion": null, "trainedAt": null, "algorithm": null, "datasetVersion": null, "syntheticData": null, "labelDefinition": null, "split": null, "thresholds": null, "testMetrics": null, "confusionMatrix": null, "candidates": [], "featureImportance": [] } }
+      ]
+    },
+    "analytics.sessions.detail": {
+      "status": "new", "method": "GET", "path": "/analytics/sessions/{sessionId}", "auth": "bearer", "roles": ["ADMIN", "DATA_ANALYST", "VIEWER"], "ownership": "owner only; another user's or an unknown id is 404", "rateLimit": "global",
+      "pathParams": { "type": "object", "additionalProperties": false, "required": ["sessionId"], "properties": { "sessionId": { "$ref": "#/$defs/Uuid" } } },
+      "response": { "status": 200, "data": { "$ref": "#/$defs/SessionDetailData" } },
+      "errors": ["SYNTACTIC_VALIDATION_FAILED", "UNAUTHORIZED", "RESOURCE_NOT_FOUND", "DATABASE_UNAVAILABLE"],
+      "semantics": "durationMs = finishedAt - createdAt (null while running). toolCalls come from mcp_tool_audit_logs rows of the session, oldest first; parameters are never returned.",
+      "examples": [{ "name": "own session", "role": "DATA_ANALYST", "pathParams": { "sessionId": "6f0f8a0e-0000-4000-8000-000000000101" },
+        "data": { "id": "6f0f8a0e-0000-4000-8000-000000000101", "question": "Predict churn for our starter customers", "status": "completed", "errorCode": null, "createdAt": "2026-12-25T05:40:01.120Z", "finishedAt": "2026-12-25T05:40:01.420Z", "durationMs": 300,
+          "toolCalls": [{ "tool": "get_customer_metrics", "status": "success", "durationMs": 63, "at": "2026-12-25T05:40:01.200Z" }, { "tool": "predict_churn", "status": "success", "durationMs": 130, "at": "2026-12-25T05:40:01.330Z" }] } }]
+    },
+    "analytics.sessions.trace": {
+      "status": "new", "method": "GET", "path": "/analytics/sessions/{sessionId}/trace", "auth": "bearer", "roles": ["ADMIN", "DATA_ANALYST", "VIEWER"], "ownership": "owner only; another user's or an unknown id is 404", "rateLimit": "global",
+      "pathParams": { "type": "object", "additionalProperties": false, "required": ["sessionId"], "properties": { "sessionId": { "$ref": "#/$defs/Uuid" } } },
+      "response": { "status": 200, "data": { "$ref": "#/$defs/SessionTraceData" } },
+      "errors": ["SYNTACTIC_VALIDATION_FAILED", "UNAUTHORIZED", "RESOURCE_NOT_FOUND", "DATABASE_UNAVAILABLE"],
+      "semantics": "Events from query_session_events (P6-06): the observable progress and tool payloads already sent over SSE, then one completed or error marker; at most 100 per session (truncated true after that). Sessions recorded before the migration: available false, events empty. Never the result, model text, raw arguments or the unmasked question.",
+      "examples": [
+        { "name": "stored trace", "role": "DATA_ANALYST", "pathParams": { "sessionId": "6f0f8a0e-0000-4000-8000-000000000101" },
+          "data": { "sessionId": "6f0f8a0e-0000-4000-8000-000000000101", "status": "completed", "available": true, "truncated": false,
+            "events": [
+              { "seq": 1, "at": "2026-12-25T05:40:01.121Z", "type": "progress", "stage": "started" },
+              { "seq": 2, "at": "2026-12-25T05:40:01.150Z", "type": "progress", "stage": "tools_discovered", "tools": ["get_customer_metrics", "search_activity_logs", "predict_churn", "retrieve_domain_context"] },
+              { "seq": 3, "at": "2026-12-25T05:40:01.160Z", "type": "progress", "stage": "thinking", "step": 1 },
+              { "seq": 4, "at": "2026-12-25T05:40:01.230Z", "type": "tool", "step": 1, "tool": "get_customer_metrics", "status": "success", "durationMs": 63, "summary": "10 customers returned" },
+              { "seq": 5, "at": "2026-12-25T05:40:01.240Z", "type": "progress", "stage": "thinking", "step": 2 },
+              { "seq": 6, "at": "2026-12-25T05:40:01.380Z", "type": "tool", "step": 2, "tool": "predict_churn", "status": "success", "durationMs": 130, "summary": "8 customers scored, 2 not found" },
+              { "seq": 7, "at": "2026-12-25T05:40:01.390Z", "type": "progress", "stage": "answering" },
+              { "seq": 8, "at": "2026-12-25T05:40:01.420Z", "type": "completed" }
+            ] } },
+        { "name": "older session", "role": "VIEWER", "pathParams": { "sessionId": "6f0f8a0e-0000-4000-8000-000000000001" },
+          "data": { "sessionId": "6f0f8a0e-0000-4000-8000-000000000001", "status": "failed", "available": false, "truncated": false, "events": [] } }
+      ]
+    },
+    "system.status": {
+      "status": "new", "method": "GET", "path": "/system/status", "auth": "bearer", "roles": ["ADMIN"], "rateLimit": "global", "internal": "internal.status",
+      "response": { "status": 200, "data": { "$ref": "#/$defs/SystemStatusData" } },
+      "errors": ["UNAUTHORIZED", "FORBIDDEN_ROLE", "RATE_LIMIT_EXCEEDED"],
+      "semantics": "Host components from the existing health checks, business stores, dataset and model from internal.status. When Python is unreachable the business components and model report unknown and the call still returns 200. Never error strings, URLs, keys, paths, instance ids or library versions.",
+      "examples": [{ "name": "admin", "role": "ADMIN",
+        "data": { "mode": "live", "contractVersion": "1.1.0", "llm": { "provider": "local-rule", "model": null, "configured": true },
+          "components": { "hostDatabase": { "status": "up", "latencyMs": 35 }, "redis": { "status": "down", "latencyMs": null }, "mcpServer": { "status": "up", "latencyMs": 94 }, "businessPostgres": { "status": "up", "latencyMs": 22 }, "mongodb": { "status": "up", "latencyMs": 15 } },
+          "dataset": { "asOfDate": "2026-12-23", "datasetVersion": "ds-6f4f387c9517" },
+          "model": { "status": "trained", "modelVersion": "churn-rf-ds-6f4f387c9517-v1" } } }]
+    },
+    "admin.users.list": {
+      "status": "new", "method": "GET", "path": "/admin/users", "auth": "bearer", "roles": ["ADMIN"], "rateLimit": "global",
+      "query": {
+        "type": "object", "additionalProperties": false,
+        "properties": {
+          "status": { "type": "string", "enum": ["active", "inactive", "all"], "default": "all" },
+          "role": { "$ref": "#/$defs/Role" },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 100, "default": 50 },
+          "cursor": { "$ref": "#/$defs/Uuid" }
+        }
+      },
+      "response": { "status": 200, "data": { "$ref": "#/$defs/AdminUserListData" } },
+      "errors": ["SYNTACTIC_VALIDATION_FAILED", "UNAUTHORIZED", "FORBIDDEN_ROLE", "DATABASE_UNAVAILABLE"],
+      "examples": [{ "name": "admin", "role": "ADMIN", "query": { "limit": 2 },
+        "data": { "items": [{ "id": "00000000-0000-4000-8000-000000000001", "email": "admin@datamind.com", "role": "ADMIN", "isActive": true, "createdAt": "2026-12-24T10:00:00.000Z", "updatedAt": "2026-12-24T10:00:00.000Z" }, { "id": "00000000-0000-4000-8000-000000000002", "email": "analyst@datamind.com", "role": "DATA_ANALYST", "isActive": true, "createdAt": "2026-12-24T10:00:00.000Z", "updatedAt": "2026-12-24T10:00:00.000Z" }], "nextCursor": "00000000-0000-4000-8000-000000000002" } }]
+    },
+    "admin.users.create": {
+      "status": "new", "method": "POST", "path": "/admin/users", "auth": "bearer", "roles": ["ADMIN"], "rateLimit": "global",
+      "body": {
+        "type": "object", "additionalProperties": false, "required": ["email", "password", "role"],
+        "properties": { "email": { "$ref": "#/$defs/AccountEmail" }, "password": { "type": "string", "minLength": 8, "maxLength": 128 }, "role": { "$ref": "#/$defs/Role" } }
+      },
+      "response": { "status": 201, "data": { "$ref": "#/$defs/AdminUserData" } },
+      "errors": ["SYNTACTIC_VALIDATION_FAILED", "UNAUTHORIZED", "FORBIDDEN_ROLE", "RESOURCE_ALREADY_EXISTS", "DATABASE_UNAVAILABLE"],
+      "semantics": "The email is normalised (trimmed, lowercased); the password is hashed with the Host's existing password hasher and never returned or logged. Review point: admin-set initial password (OD-P6-8 detail).",
+      "examples": [{ "name": "create analyst", "role": "ADMIN", "body": { "email": "new.analyst@datamind.com", "password": "example-password", "role": "DATA_ANALYST" },
+        "data": { "user": { "id": "00000000-0000-4000-8000-000000000004", "email": "new.analyst@datamind.com", "role": "DATA_ANALYST", "isActive": true, "createdAt": "2026-12-25T12:00:00.000Z", "updatedAt": "2026-12-25T12:00:00.000Z" } } }]
+    },
+    "admin.users.setRole": {
+      "status": "new", "method": "POST", "path": "/admin/users/{userId}/role", "auth": "bearer", "roles": ["ADMIN"], "rateLimit": "global",
+      "pathParams": { "type": "object", "additionalProperties": false, "required": ["userId"], "properties": { "userId": { "$ref": "#/$defs/Uuid" } } },
+      "body": { "type": "object", "additionalProperties": false, "required": ["role"], "properties": { "role": { "$ref": "#/$defs/Role" } } },
+      "response": { "status": 200, "data": { "$ref": "#/$defs/AdminUserData" } },
+      "errors": ["SYNTACTIC_VALIDATION_FAILED", "SEMANTIC_VALIDATION_ERROR", "UNAUTHORIZED", "FORBIDDEN_ROLE", "RESOURCE_NOT_FOUND", "DATABASE_UNAVAILABLE"],
+      "semantics": "Refused with 422: changing one's own role; demoting the last active ADMIN. The new role applies from the user's next token (at most JWT_ACCESS_EXPIRES_IN, default 15 min; every refresh re-reads the role).",
+      "examples": [{ "name": "promote", "role": "ADMIN", "pathParams": { "userId": "00000000-0000-4000-8000-000000000003" }, "body": { "role": "DATA_ANALYST" },
+        "data": { "user": { "id": "00000000-0000-4000-8000-000000000003", "email": "viewer@datamind.com", "role": "DATA_ANALYST", "isActive": true, "createdAt": "2026-12-24T10:00:00.000Z", "updatedAt": "2026-12-25T12:05:00.000Z" } } }]
+    },
+    "admin.users.deactivate": {
+      "status": "new", "method": "POST", "path": "/admin/users/{userId}/deactivate", "auth": "bearer", "roles": ["ADMIN"], "rateLimit": "global",
+      "pathParams": { "type": "object", "additionalProperties": false, "required": ["userId"], "properties": { "userId": { "$ref": "#/$defs/Uuid" } } },
+      "body": { "$ref": "#/$defs/EmptyBody" },
+      "response": { "status": 200, "data": { "$ref": "#/$defs/AdminUserData" } },
+      "errors": ["SYNTACTIC_VALIDATION_FAILED", "SEMANTIC_VALIDATION_ERROR", "UNAUTHORIZED", "FORBIDDEN_ROLE", "RESOURCE_NOT_FOUND", "DATABASE_UNAVAILABLE"],
+      "semantics": "Deactivation replaces deletion (approved). Sets isActive false and revokes every refresh token of the user; /auth/me and refresh fail at once, other routes when the current access token expires (at most 15 min by default). Refused with 422: deactivating oneself; deactivating the last active ADMIN. Idempotent.",
+      "examples": [{ "name": "deactivate", "role": "ADMIN", "pathParams": { "userId": "00000000-0000-4000-8000-000000000004" }, "body": {},
+        "data": { "user": { "id": "00000000-0000-4000-8000-000000000004", "email": "new.analyst@datamind.com", "role": "DATA_ANALYST", "isActive": false, "createdAt": "2026-12-25T12:00:00.000Z", "updatedAt": "2026-12-25T12:10:00.000Z" } } }]
+    },
+    "admin.users.reactivate": {
+      "status": "new", "method": "POST", "path": "/admin/users/{userId}/reactivate", "auth": "bearer", "roles": ["ADMIN"], "rateLimit": "global",
+      "pathParams": { "type": "object", "additionalProperties": false, "required": ["userId"], "properties": { "userId": { "$ref": "#/$defs/Uuid" } } },
+      "body": { "$ref": "#/$defs/EmptyBody" },
+      "response": { "status": 200, "data": { "$ref": "#/$defs/AdminUserData" } },
+      "errors": ["SYNTACTIC_VALIDATION_FAILED", "UNAUTHORIZED", "FORBIDDEN_ROLE", "RESOURCE_NOT_FOUND", "DATABASE_UNAVAILABLE"],
+      "semantics": "Sets isActive true; the user logs in again with their password. Idempotent.",
+      "examples": [{ "name": "reactivate", "role": "ADMIN", "pathParams": { "userId": "00000000-0000-4000-8000-000000000004" }, "body": {},
+        "data": { "user": { "id": "00000000-0000-4000-8000-000000000004", "email": "new.analyst@datamind.com", "role": "DATA_ANALYST", "isActive": true, "createdAt": "2026-12-25T12:00:00.000Z", "updatedAt": "2026-12-25T12:15:00.000Z" } } }]
+    }
+  },
+  "internal": {
+    "internal.overview": { "method": "GET", "path": "/internal/v1/overview", "auth": "serviceToken", "roles": ["ADMIN", "DATA_ANALYST", "VIEWER"], "query": "same as analytics.overview", "data": { "$ref": "#/$defs/OverviewData" }, "host": "analytics.overview" },
+    "internal.customers.list": { "method": "GET", "path": "/internal/v1/customers", "auth": "serviceToken", "roles": ["ADMIN", "DATA_ANALYST", "VIEWER"], "query": "same as customers.list", "data": { "$ref": "#/$defs/CustomerListData" }, "host": "customers.list" },
+    "internal.customers.detail": { "method": "GET", "path": "/internal/v1/customers/{customerId}", "auth": "serviceToken", "roles": ["ADMIN", "DATA_ANALYST", "VIEWER"], "query": "none", "data": { "$ref": "#/$defs/CustomerDetailData" }, "host": "customers.detail" },
+    "internal.customers.activity": { "method": "GET", "path": "/internal/v1/customers/{customerId}/activity", "auth": "serviceToken", "roles": ["ADMIN", "DATA_ANALYST"], "query": "same as customers.activity", "data": { "$ref": "#/$defs/CustomerActivityData" }, "host": "customers.activity" },
+    "internal.churn.predict": { "method": "POST", "path": "/internal/v1/churn/predict", "auth": "serviceToken", "roles": ["ADMIN", "DATA_ANALYST"], "query": "body as churn.predict", "data": { "$ref": "#/$defs/ChurnPredictData" }, "host": "churn.predict" },
+    "internal.churn.overview": { "method": "GET", "path": "/internal/v1/churn/overview", "auth": "serviceToken", "roles": ["ADMIN", "DATA_ANALYST", "VIEWER"], "query": "same as churn.overview", "data": { "$ref": "#/$defs/ChurnOverviewData" }, "host": "churn.overview" },
+    "internal.models.churnMetrics": { "method": "GET", "path": "/internal/v1/models/churn/metrics", "auth": "serviceToken", "roles": ["ADMIN", "DATA_ANALYST", "VIEWER"], "query": "none", "data": { "$ref": "#/$defs/ModelMetricsData" }, "host": "churn.modelMetrics" },
+    "internal.status": { "method": "GET", "path": "/internal/v1/status", "auth": "serviceToken", "roles": ["ADMIN"], "query": "none", "data": { "$ref": "#/$defs/InternalStatusData" }, "host": "system.status" }
+  },
+  "openItems": [
+    { "id": "OD-P6-10 (remainder)", "topic": "feature-importance values", "contractEffect": "featureImportance has ranked names and the method only. A machine-readable source of the measured values (produced by the existing training command) would add an importance number per item." },
+    { "id": "OD-P6-11", "topic": "REST contract refinements", "contractEffect": "Proposed, not adopted: per-item churnRiskSource on customers and topAtRisk; client-side history filters (no list change); churn.modelMetrics as the dashboard model status for every role, connectivity for ADMIN only; entity-level 404 documented (done here, already D10 behaviour)." },
+    { "id": "OD-P6-12", "topic": "Stitch elements without an API", "contractEffect": "None on the REST contract; CSV export, if approved, is client-side over displayed (masked) rows." },
+    { "id": "OD-P6-13", "topic": "demo fixtures for business screens", "contractEffect": "dataMode is already required in every business response; the fixture content for demo mode is not defined yet." },
+    { "id": "OD-P6-8 (details)", "topic": "user administration", "contractEffect": "Review points: admin-set initial password; the last-active-ADMIN rule; whether data GETs and admin routes get a per-user rate-limit tier (currently global)." }
+  ]
+}

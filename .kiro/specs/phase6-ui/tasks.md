@@ -13,7 +13,7 @@ Working rules: every code task runs its gates (Python: black, flake8, mypy, pyte
   - [x] 1.2 Commit the readiness report (`30aec31`).
   - [x] 1.3 Read the Phase 6 tasks, PRD, architecture and the eight Stitch `code.html` files; record the screen-to-task mapping (design section 2).
   - [x] 1.4 Write this spec (requirements, design, tasks) and the stage dependency map (design section 6).
-  - [ ] 1.5 P6-03: `docs/contracts/rest-api-contract.json`, `docs/api/rest-contract.md`, `server/tests/test_rest_contract.py`; gates; commit.
+  - [x] 1.5 P6-03: `docs/contracts/rest-api-contract.json` (22 Host endpoints: 7 existing, 15 new; 8 internal endpoints), `docs/api/rest-contract.md`, `server/tests/test_rest_contract.py` (14 tests, `14 passed`); Python gate black 181 files unchanged, flake8 0, mypy 0 (181 files), pytest `1042 passed, 298 skipped`; Host unchanged; MCP contract checksum unchanged.
   - [ ] 1.6 Stage 1 report; P6-03 stays In Progress until the Project Owner reviews the contract. **Stop.**
   - _Requirements: 1, 2_
 

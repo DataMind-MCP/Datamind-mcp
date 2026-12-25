@@ -12,7 +12,7 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 |---|---:|---:|---:|
 | Complete project | 183 | 306 | **59.8%** |
 
-There are 88 tasks: 51 Completed, 0 In Progress, 0 Blocked, 37 Not Started. The completed points are:
+There are 88 tasks: 51 Completed, 1 In Progress, 0 Blocked, 36 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -122,6 +122,22 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-25: Phase 6 Stage 1: baseline, spec `phase6-ui` and the P6-03 REST contract (awaiting review)
+
+- Branch/ref: `feat/phase6-ui`, created locally from `0dfc80c` (W-08). Commits: `30aec31` (readiness report), `944b9a1` (spec), and the P6-03 commit with this entry.
+- Authorisation: Phase 6 Stage 1 prompt (five stages on one branch, review between stages). Approved direction recorded in `.kiro/specs/phase6-ui/requirements.md`. P6-01 deferred until a hosted provider and key are separately authorised.
+- Baseline (before any change): Python black 180 files unchanged, flake8 0, mypy 0 (180 files), pytest `1028 passed, 298 skipped`; Host `npm run typecheck` exit 0, `npm test` 28 suites, `554 passed, 1 skipped`; MCP contract SHA-256 `df6b40b03e8e38a5a1219d6620bf8b7ea0c310bd96fc209a77935f6c1fe4fdf0`, diff against `d981059` exit 0.
+- Screens: the eight Stitch `code.html` files were read (visible text, controls, tables and charts extracted with a read-only parser). Mapping: Login P6-10; AI Analytics Workspace P6-12; Query History and Execution Traces P6-13; Overview P6-14; Customer Analytics P6-15; Churn Prediction P6-16; Settings P6-17 (the Stitch Settings file has no user-administration section; P6-07 adds one). Illustrative values per screen are listed in the spec design section 2.
+- P6-03 deliverables:
+  - `docs/contracts/rest-api-contract.json` (version `1.0.0-draft`): 22 Host endpoints (7 existing, including the D10 session list; 10 new from D10; 5 new user-administration routes) and 8 internal endpoints; JSON Schema 2020-12 for every query, body and `data`; field rules; error table with the new `MODEL_UNAVAILABLE` (503) and `INVALID_UPSTREAM_RESPONSE` (502); internal error mapping; rate-limit tiers including the new `refresh` bucket (`RATE_LIMIT_REFRESH_MAX`, `RATE_LIMIT_REFRESH_WINDOW_MS`, proposed default 30 per 15 min); open items.
+  - `docs/api/rest-contract.md`: the prose version for review.
+  - Approved refinements of D10 applied: model-metrics `split` = `{train, test, cvFolds}`; candidates carry cross-validation metrics; feature importance as ranked names and method without values; user administration ADMIN-only with deactivation instead of deletion; POST-only actions (no CORS change).
+  - Kept as D10 and listed as open, not adopted: OD-P6-10 remainder, OD-P6-11, OD-P6-12, OD-P6-13, OD-P6-8 details.
+- Tests: `server/tests/test_rest_contract.py`, `14 passed`: schema validity, every example (47 checked parts), strict objects, refused bad requests, camelCase, no forbidden response field, defined error codes, endpoint set equal to D10 plus user administration plus the existing routes, Host and internal schemas shared, VIEWER field rules in the examples, model-metrics example equal to the committed metadata (rounded to 4 decimals), open items not adopted, MCP contract checksum.
+- Quality_Gate: black 181 files unchanged; flake8 0; mypy 0 (181 files); pytest `1042 passed, 298 skipped`. No Host, client, database or configuration change.
+- Status: P6-03 In Progress; its acceptance requires the Project Owner's review of the contract. P6-01 Not Started (deferred). Progress unchanged: 183/306 (59.8%).
+- Next: Project Owner review of the contract and the open decisions; then Stage 2.
 
 ### 2026-12-25: Phase 5 final gate and completion (spec `phase5-ml` tasks 11 to 13)
 

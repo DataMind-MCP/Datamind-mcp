@@ -112,9 +112,9 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 
 | ID | Task | Pts | Area | Depends on | Status |
 |---|---|---:|---|---|---|
-| P6-01 | Hosted LLM smoke run and prompt/tool-description tuning with the real Python server | 3 | Integration | P4-09 | Not Started |
+| P6-01 | Hosted LLM smoke run and prompt/tool-description tuning with the real Python server | 3 | Integration | P4-09 | Not Started (deferred by the Project Owner until a hosted provider and key are separately authorised; local-rule stays configured) |
 | P6-02 | Real-Python and resource conformance in CI | 3 | Integration | P4-08 | Not Started |
-| P6-03 | Finalise the deterministic REST contract from D10 in `docs/api/` and `docs/contracts/` | 3 | Integration | P2-02 | Not Started |
+| P6-03 | Finalise the deterministic REST contract from D10 in `docs/api/` and `docs/contracts/` | 3 | Integration | P2-02 | In Progress (local, W-08: draft REST contract docs/contracts/rest-api-contract.json and docs/api/rest-contract.md, 22 Host and 8 internal endpoints, 14 contract tests pass; awaiting Project Owner review, which the acceptance requires) |
 | P6-04 | Python internal read-only REST endpoints (`/internal/v1/*`, D10) | 5 | Python | P6-03, P3-09, P3-10 (churn routes also P5-09) | Not Started |
 | P6-05 | Host overview, customer, churn and system-status APIs | 5 | Host | P6-03, P6-04 | Not Started |
 | P6-06 | Session detail and persisted observable trace (Host migration) | 3 | Host | P6-03 | Not Started |
@@ -174,7 +174,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
 | **Complete project** | **88** | **306** | **183** | **59.8%** |
 
-Status counts: 51 Completed, 0 In Progress, 0 Blocked, 37 Not Started.
+Status counts: 51 Completed, 1 In Progress, 0 Blocked, 36 Not Started.
 
 ---
 ## 5. Acceptance checks
