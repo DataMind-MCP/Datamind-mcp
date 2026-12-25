@@ -114,8 +114,8 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 |---|---|---:|---|---|---|
 | P6-01 | Hosted LLM smoke run and prompt/tool-description tuning with the real Python server | 3 | Integration | P4-09 | Not Started (deferred by the Project Owner until a hosted provider and key are separately authorised; local-rule stays configured) |
 | P6-02 | Real-Python and resource conformance in CI | 3 | Integration | P4-08 | Not Started |
-| P6-03 | Finalise the deterministic REST contract from D10 in `docs/api/` and `docs/contracts/` | 3 | Integration | P2-02 | In Progress (local, W-08: draft REST contract docs/contracts/rest-api-contract.json and docs/api/rest-contract.md, 22 Host and 8 internal endpoints, 14 contract tests pass; awaiting Project Owner review, which the acceptance requires) |
-| P6-04 | Python internal read-only REST endpoints (`/internal/v1/*`, D10) | 5 | Python | P6-03, P3-09, P3-10 (churn routes also P5-09) | Not Started |
+| P6-03 | Finalise the deterministic REST contract from D10 in `docs/api/` and `docs/contracts/` | 3 | Integration | P2-02 | Completed (local, W-08: REST contract 1.0.0 approved by the Project Owner in the Stage 2 prompt; OD-P6-11 adopted per customer; 14 contract tests pass) |
+| P6-04 | Python internal read-only REST endpoints (`/internal/v1/*`, D10) | 5 | Python | P6-03, P3-09, P3-10 (churn routes also P5-09) | Completed (local, W-08: 8 /internal/v1 endpoints with service-token auth, role and VIEWER field rules, strict parsing and fixed errors; 134 unit and 8 destructive tests pass; live check on the development stores) |
 | P6-05 | Host overview, customer, churn and system-status APIs | 5 | Host | P6-03, P6-04 | Not Started |
 | P6-06 | Session detail and persisted observable trace (Host migration) | 3 | Host | P6-03 | Not Started |
 | P6-07 | Admin user management (API and Settings section) | 3 | Host | P6-03 | Not Started |
@@ -169,12 +169,12 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | 3 Business data | 12 | 42 | 42 | 100.0% |
 | 4 MCP tools and integration | 9 | 35 | 35 | 100.0% |
 | 5 Churn ML | 10 | 36 | 36 | 100.0% |
-| 6 Host APIs and eight screens | 18 | 68 | 0 | 0.0% |
+| 6 Host APIs and eight screens | 18 | 68 | 8 | 11.8% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **183** | **59.8%** |
+| **Complete project** | **88** | **306** | **191** | **62.4%** |
 
-Status counts: 51 Completed, 1 In Progress, 0 Blocked, 36 Not Started.
+Status counts: 53 Completed, 0 In Progress, 0 Blocked, 35 Not Started.
 
 ---
 ## 5. Acceptance checks

@@ -22,6 +22,7 @@ QUERY_REPOSITORIES = {
     "app.repositories.metadata",
     "app.repositories.customers",
     "app.repositories.activity",
+    "app.repositories.dashboard",
 }
 ADAPTER_DIRS = (APP / "tools", APP / "resources", APP / "mcp", APP / "api")
 

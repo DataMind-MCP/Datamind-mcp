@@ -1,6 +1,6 @@
 # DataMind REST contract (P6-03): Host `/api/v1` and Python `/internal/v1`
 
-**Status: draft 1.0.0 for Project Owner review. Not implemented.** The machine-readable version is [`docs/contracts/rest-api-contract.json`](../contracts/rest-api-contract.json) (JSON Schema 2020-12). Where this page and the JSON differ, the JSON wins. `server/tests/test_rest_contract.py` checks the JSON. `docs/api/README.md` describes only what is implemented today; the routes below move there when Stage 2 implements them (D10 12.4).
+**Status: 1.0.0, approved by the Project Owner in the Phase 6 Stage 2 prompt (with OD-P6-11 adopted as a per-customer churn source). Implementation in progress: the Python `/internal/v1` endpoints are implemented (P6-04); the Host routes follow in P6-05 to P6-07.** The machine-readable version is [`docs/contracts/rest-api-contract.json`](../contracts/rest-api-contract.json) (JSON Schema 2020-12). Where this page and the JSON differ, the JSON wins. `server/tests/test_rest_contract.py` checks the JSON. `docs/api/README.md` describes only what is implemented today; the routes below move there when Stage 2 implements them (D10 12.4).
 
 Basis: `CONTRACT_DECISIONS.md` D10 (approved 2026-12-23), refined only where the Project Owner decided in the Phase 6 Stage 1 prompt. The MCP contract v1.1.0 is unchanged and the LLM never sees these routes.
 
@@ -10,7 +10,7 @@ Basis: `CONTRACT_DECISIONS.md` D10 (approved 2026-12-23), refined only where the
 - **Envelope.** Host responses use `{ success, data, meta: { traceId, instanceId?, timestamp }, error }`. The schemas describe `data`. Internal responses are the bare `data` object; internal errors are `{ code, message }`.
 - **Strict and camelCase.** Every object refuses unknown keys, in requests and responses. Every `data` field is camelCase.
 - **Queries.** The Host parses query strings into the types shown. A list value (for example `eventTypes`) is comma-separated.
-- **`dataMode`.** Every business response carries `dataMode: 'live' | 'demo'`. `demo` appears only when the Host runs with `DEMO_FALLBACK_MODE=true`; the UI must label it. The demo fixture content is open (OD-P6-13).
+- **`dataMode`.** Every business response carries `dataMode: 'live' | 'demo'`. `demo` appears only when the Host runs with `DEMO_FALLBACK_MODE=true`; the UI must label it. Demo responses come from deterministic, labelled Host fixtures; they are never mixed with live data and never written to a store (OD-P6-13, approved).
 - **Timeouts.** Host to Python uses `MCP_TIMEOUT_MS` (default 5 s) with one retry on a network error or a 5xx. An internal response that fails strict validation becomes `INVALID_UPSTREAM_RESPONSE` (502).
 - **Privacy.** Customer emails are masked (`a***@example.com`). No response contains a password or hash, refresh token, secret, URL, connection string, file path, artifact checksum, library version, stack trace, driver message, raw health error, instance id or raw tool argument. Staff account emails appear only in the ADMIN user-administration routes and the caller's own `/auth/me`.
 
@@ -68,7 +68,9 @@ VIEWER still sees the per-customer `churnRisk` band, as through `get_customer_me
 
 ### 2.3 Behaviour notes
 
-- **Churn source with partial scoring.** The development store keeps its 50 stored predictions (Stage 1 decision). With a verified model active, `churnRiskSource` (list) and `source` (overview) are `model`; a customer without a stored prediction for that version, for example an already churned one, carries its Rule_V1 band and `churnProbability: null`. `probabilityHistogram` and `topAtRisk` cover stored predictions only. A per-item source is proposed under OD-P6-11 and not adopted.
+- **Churn source per customer (OD-P6-11, approved).** The development store keeps its 50 stored predictions (Stage 1 decision); no full scoring batch is run. Every customer row (`customers.list` items and `customers.detail` `customer`) carries `churnRiskSource`: `model` when the customer has a stored prediction for the active model version, otherwise `rule`. A `rule` customer carries its Rule_V1 band and `churnProbability: null`; no probability is invented. The list-level `churnRiskSource` of the draft is removed. `source` on `churn.overview` and on `analytics.overview` `churn` stays `model` when a verified model is active (else `rule`); the new `sourceCounts { model, rule }` says how many of the counted customers carry each origin, and sums to the `distribution` total. `predictedChurnRate` is the share of `willChurn` among the customers with a stored prediction (`null` without a model or without stored predictions). `probabilityHistogram` (ten 0.1 bins) and `topAtRisk` cover stored predictions only, so every `topAtRisk` entry is `model`.
+- **Overview counts.** `customers` counts every customer by status at the as-of date; `inactive` counts non-churned customers whose last login (or signup, without a login) is more than 30 days before it. `segments` and `currentMrr` cover non-churned customers (active subscription price at the as-of date). `revenue.monthly` sums completed transactions per UTC month, zero-filled. `activity.daily` counts events per UTC day and type over the last `activityDays` days up to the as-of date.
+- **History and export (OD-P6-12, approved).** History filters are client-side over the pages already loaded and must be labelled so; the list API does not change. CSV export, where offered, contains only the currently displayed (masked) rows.
 - **Model metrics.** Every value is copied from the committed model metadata (`server/models/churn/<version>.json`); nothing is typed by hand. Without a model, `status` is `not_trained` and the other fields are `null` or empty (200, not an error). Approved refinements of D10: `split` is `{ train, test, cvFolds }` (no invented validation split); each candidate carries its cross-validation metrics (`prAucMean`, `prAucStd`, `rocAucMean`, `rocAucStd`, `threshold`, `accuracy`, `precision`, `recall`, `f1`); `featureImportance` lists the ranked feature names and the method only. No importance value is returned, because the metadata holds the ranked names only; adding measured values needs a machine-readable source (OD-P6-10 remainder).
 - **Sessions.** Detail and trace are owner only; another user's or an unknown id is 404. `durationMs` is `finishedAt - createdAt`. `toolCalls` come from the session's audit rows, never with parameters. The trace holds the observable `progress` and `tool` payloads already sent over SSE plus one `completed` or `error` marker, at most 100 events (`truncated`), and `available: false` for sessions recorded before the migration. Final answers are never stored, so history cannot reopen a result.
 - **System status (ADMIN).** Component states and latencies for `hostDatabase`, `redis`, `mcpServer`, `businessPostgres`, `mongodb`; dataset `asOfDate` and `datasetVersion`; model status and version; LLM provider (`local-rule` today), model name and whether it is configured. No error strings, URLs, keys, paths, instance ids or library versions. When Python is unreachable, the business components and model are `unknown` and the call still returns 200.
@@ -116,7 +118,15 @@ Internal errors and their Host mapping:
 | `internal.models.churnMetrics` | `GET /internal/v1/models/churn/metrics` | all | `churn.modelMetrics` |
 | `internal.status` | `GET /internal/v1/status` | ADMIN | part of `system.status` (`InternalStatusData`) |
 
-Python applies the field rules itself from the token role, so a Host bug cannot widen access. It reuses the service layer of the MCP tools (one implementation per query) and the read-only runtime logins.
+Python applies the endpoint roles and the field rules itself from the token role, so a Host bug cannot widen access. It reads through the Phase 3 repositories, a Dashboard_Repository for search, sort, paging and aggregates (`server/app/repositories/dashboard.py`, allowlisted parameterised SQL), the Phase 5 Prediction_Service and the read-only runtime logins (implementation notes: `docs/api/README.md`).
+
+Implemented behaviour (P6-04):
+
+- **Token.** `Authorization: Bearer` with the Host service token, verified by the same verifier and replay guard as `/mcp`. Missing, invalid, expired or replayed: 401 `UNAUTHORIZED` (`WWW-Authenticate: Bearer`). Wrong role: 403 `FORBIDDEN_ROLE` before any read.
+- **Strict input.** Unknown or repeated query keys, malformed or out-of-range integers, unknown enum values, a timestamp without an offset, `from` after `to`, a bad cursor, a non-JSON or oversized body (8 KiB) or extra body keys: 400 `INVALID_ARGUMENTS` with the text `invalid <field>`.
+- **Activity paging.** Newest first (timestamp descending, then event id); `nextCursor` is an opaque keyset cursor of the last returned event, `null` on the last page; `eventCounts` cover the whole filter. Without `to`, events up to the end of the as-of date. An unknown customer is 404 `NOT_FOUND`.
+- **Errors.** `{ code, message }` with fixed texts only (`store unavailable`, `query timed out`, `internal error`, ...); no SQL, driver message, URL, secret, path, value or stack trace. Every response has `Cache-Control: no-store` and echoes `X-Correlation-ID`; logs carry the route template, the code and the correlation id, never a customer id.
+- **Status.** Never fails for a store outage: components report `up`, `down` (with latency) or `unknown` (not configured); the dataset is `null` when it cannot be read.
 
 ## 6. Client rules that follow from this contract
 
@@ -126,12 +136,12 @@ Python applies the field rules itself from the token role, so a Host bug cannot 
 - Show error messages mapped from `error.code`, plus `meta.traceId` as a reference id; never show `error.details` raw.
 - Hide what the role cannot use, and still handle every 403.
 
-## 7. Open items (not adopted; Project Owner decisions)
+## 7. Decided and open items
 
-| Id | Effect on this contract if approved |
-|---|---|
-| OD-P6-10 (remainder) | `featureImportance[].importance` values from a machine-readable output of the existing training command |
-| OD-P6-11 | Per-item `churnRiskSource` (customers, `topAtRisk`); client-side history filters (no list change); `churn.modelMetrics` as the dashboard model status for every role, connectivity for ADMIN only. (The entity-level 404 is already documented here, as D10 behaviour.) |
-| OD-P6-12 | None on the contract; CSV export, if approved, is client-side over displayed (masked) rows |
-| OD-P6-13 | The demo fixture content behind `dataMode: 'demo'` |
-| OD-P6-8 details | Admin-set initial password; the last-active-ADMIN rule; a per-user rate tier for the new GETs and admin routes (currently global) |
+| Id | Status | Effect on this contract |
+|---|---|---|
+| OD-P6-11 | approved (Stage 2) | Per-customer `churnRiskSource`; `sourceCounts`; list-level source removed; client-side history filters (no list change); `churn.modelMetrics` as the dashboard model status for every role, connectivity (`system.status`) ADMIN only; entity-level 404 |
+| OD-P6-12 | approved (Stage 2) | None on the contract; CSV export is client-side over the displayed (masked) rows only |
+| OD-P6-13 | approved (Stage 2) | Deterministic labelled Host fixtures behind `dataMode: 'demo'`, only with `DEMO_FALLBACK_MODE=true` |
+| OD-P6-10 (remainder) | open | `featureImportance[].importance` values from a machine-readable output of the existing training command |
+| OD-P6-8 details | open review points | Admin-set initial password; the last-active-ADMIN rule; a per-user rate tier for the new GETs and admin routes (currently global) |

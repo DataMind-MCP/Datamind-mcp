@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 183 | 306 | **59.8%** |
+| Complete project | 191 | 306 | **62.4%** |
 
-There are 88 tasks: 51 Completed, 1 In Progress, 0 Blocked, 36 Not Started. The completed points are:
+There are 88 tasks: 53 Completed, 0 In Progress, 0 Blocked, 35 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -45,6 +45,8 @@ There are 88 tasks: 51 Completed, 1 In Progress, 0 Blocked, 36 Not Started. The 
 - 5 for P5-09 (prediction service, `predict_churn` and batch scoring; local, W-08).
 - 3 for P5-10 (ML and prediction tests, both modes; local, W-08).
 - 5 for P4-08 (full `contract:verify` against Python, all four tools, 26 passed; local, W-08).
+- 3 for P6-03 (REST contract 1.0.0 approved by the Project Owner; local, W-08).
+- 5 for P6-04 (Python internal REST `/internal/v1/*`; local, W-08).
 
 ### Current blockers
 
@@ -122,6 +124,22 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-25: Phase 6 Stage 2: P6-03 approved; P6-04 Python internal REST (`/internal/v1/*`)
+- Branch/ref: `feat/phase6-ui`, local only (W-08), on `ee578fa`; this entry is part of the P6-04 commit.
+- Authorisation: Phase 6 Stage 2 prompt. The Project Owner approved the Stage 1 spec and the P6-03 contract, with OD-P6-11 adopted as a per-customer churn source, history filters client-side over loaded pages, CSV export over displayed masked rows only (OD-P6-12) and deterministic labelled demo fixtures behind `DEMO_FALLBACK_MODE=true` (OD-P6-13).
+- P6-03 (Completed): contract version `1.0.0`, status approved. Changes for OD-P6-11: `churnRiskSource` required on every customer row (`CustomerSummary`, `CustomerDetailData.customer`); the list-level `churnRiskSource` removed; `sourceCounts { model, rule }` added to `churn.overview` and `analytics.overview` `churn`; `predictedChurnRate` defined as the `willChurn` share among customers with a stored prediction; examples updated (a model and a rule customer). `test_open_items_are_listed_not_adopted` replaced by `test_approved_open_items_are_adopted`; 14 contract tests pass.
+- P6-04 (Completed):
+  - `server/app/api/internal.py`: 8 routes under `/internal/v1`, registered before the `/` MCP mount. Authentication by the same `ServiceTokenVerifier` and `ReplayGuard` as `/mcp` (401 `UNAUTHORIZED`); endpoint roles from the token (403 `FORBIDDEN_ROLE` before any read); strict query parsing (unknown or repeated keys, malformed integers, timestamps without an offset, bad bodies: 400 `INVALID_ARGUMENTS`); `{code, message}` errors with fixed texts; `Cache-Control: no-store`; `X-Correlation-ID` echoed and logged with the route template only.
+  - `server/app/services/internal_api.py`: Internal_Data_Service; As_Of_Date from `dataset_metadata`; email masking and contact-name shortening; per-customer source; no probability for rule customers; VIEWER rules (no probability, no `willChurn`, no `topAtRisk`, `sort=churnProbability` 403); model metrics copied from the loaded metadata (split 958/240, five folds, ranked feature names and method only); status with component state and latency only. Every store failure maps to `UNAVAILABLE` 503, `TIMEOUT` 504 or `INTERNAL_ERROR` 500; predict without a model is `MODEL_UNAVAILABLE` 503.
+  - `server/app/repositories/dashboard.py` (Dashboard_Repository, read-only, allowlisted parameterised SQL composed from `sql_fragments`) and Activity_Repository `page` (keyset cursor, counts over the whole filter), `last_activity` and `daily_counts`. `app.repositories.dashboard` added to the import-boundary query repositories.
+- Tests:
+  - `tests/test_internal_api.py`: 134 passed, 5 skipped by design (VIEWER-allowed cases of the forbidden-role check). All 8 endpoints by 3 roles validated against the contract schemas; bad tokens (8 cases) and replay; 28 invalid queries and 9 invalid bodies; 404; store failures (5 kinds by 7 endpoints); call-budget timeout; value errors; no PII, secret or driver text in bodies and logs; model metrics equal to the contract example.
+  - `tests/integration/test_it_internal_api.py` on the `_test` stores: 8 passed (per-customer source and sorting, paging, search with literal `%` and `_`, parity of filtered counts with the Phase 3 Customer_Repository, aggregates, keyset walk of a full history equal to `search`, last activity and daily counts against direct MongoDB queries, service end to end against the schemas). `test_it_activity_repository.py` still 9 passed.
+  - Live check on the development stores (Python server on port 8010, model `churn-rf-ds-6f4f387c9517-v1`): 24 role and endpoint pairs, every 200 valid against the schema, every forbidden pair 403, correlation id echoed; 2000 customers, `sourceCounts` model 50 and rule 1621, no rule customer with a probability, `predictedChurnRate` 0.14; no token 401. No write to any store; the 50 stored predictions are unchanged.
+- Quality_Gate: black 186 files unchanged; flake8 0; mypy 0 (186 files); pytest `1176 passed, 311 skipped`. MCP contract checksum unchanged. No Host, client or database schema change.
+- Status: P6-03 Completed, P6-04 Completed. Progress 191/306 (62.4%).
+- Next: P6-06 (session trace migration), P6-07 (user administration and refresh bucket), P6-05 (Host data APIs), Checkpoint C.
 
 ### 2026-12-25: Phase 6 Stage 1: baseline, spec `phase6-ui` and the P6-03 REST contract (awaiting review)
 

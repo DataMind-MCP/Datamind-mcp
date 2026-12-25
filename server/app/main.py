@@ -10,15 +10,21 @@ from fastmcp import FastMCP
 
 from app import __version__
 from app.api.health import router as health_router
+from app.api.internal import install as install_internal_api
 from app.config.log_config import configure_logging
 from app.config.settings import Settings, load_settings
 from app.mcp.server import MCP_PATH, build_contract_server, build_mcp_http_app
 from app.repositories.connections import DatabaseConnections
 from app.security.guard import ServiceTokenGuard
 from app.security.service_token import ReplayGuard, ServiceTokenVerifier
-from app.services.runtime import build_tool_services
+from app.services.internal_api import build_internal_service
+from app.services.runtime import build_tool_services, call_budget_s
 
 logger = logging.getLogger(__name__)
+
+# The longest internal REST call (analytics overview): dataset_metadata, four
+# business statements and one activity aggregation.
+INTERNAL_STATEMENTS = 6
 
 # Headers the MCP Streamable HTTP transport needs if a browser ever calls it.
 MCP_REQUEST_HEADERS = ["Mcp-Session-Id", "Mcp-Protocol-Version", "Last-Event-ID"]
@@ -92,6 +98,20 @@ def create_app(
     # Explicit routes first. The MCP app is mounted last; every request to
     # MCP_PATH must carry a valid Host service token (P2-06).
     application.include_router(health_router)
+    # Internal REST for the Host dashboard (P6-04): same service token and
+    # replay guard as /mcp, checked per request by the router.
+    install_internal_api(
+        application,
+        build_internal_service(
+            connections,
+            metadata=tool_services.metadata,
+            prediction=tool_services.prediction,
+            budget_s=call_budget_s(settings, INTERNAL_STATEMENTS),
+            prediction_budget_s=tool_services.prediction_budget_s,
+            query_timeout_ms=settings.db_query_timeout_ms,
+        ),
+        verifier,
+    )
     application.mount("/", ServiceTokenGuard(mcp_app, verifier, MCP_PATH))
 
     logger.info(

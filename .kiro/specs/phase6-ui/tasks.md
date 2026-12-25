@@ -14,11 +14,11 @@ Working rules: every code task runs its gates (Python: black, flake8, mypy, pyte
   - [x] 1.3 Read the Phase 6 tasks, PRD, architecture and the eight Stitch `code.html` files; record the screen-to-task mapping (design section 2).
   - [x] 1.4 Write this spec (requirements, design, tasks) and the stage dependency map (design section 6).
   - [x] 1.5 P6-03: `docs/contracts/rest-api-contract.json` (22 Host endpoints: 7 existing, 15 new; 8 internal endpoints), `docs/api/rest-contract.md`, `server/tests/test_rest_contract.py` (14 tests, `14 passed`); Python gate black 181 files unchanged, flake8 0, mypy 0 (181 files), pytest `1042 passed, 298 skipped`; Host unchanged; MCP contract checksum unchanged.
-  - [ ] 1.6 Stage 1 report; P6-03 stays In Progress until the Project Owner reviews the contract. **Stop.**
+  - [x] 1.6 Stage 1 report; P6-03 reviewed. The Project Owner approved the contract in the Stage 2 prompt with OD-P6-11 (per-customer churn source), OD-P6-12 and OD-P6-13; contract 1.0.0 updated in P6-04 (per-item `churnRiskSource`, `sourceCounts`, list-level source removed).
   - _Requirements: 1, 2_
 
 - [ ] 2. Stage 2: backend APIs (after Stage 1 approval)
-  - [ ] 2.1 P6-04 Python `/internal/v1/*`: token dependency, field rules, shared services, tests (unit and destructive).
+  - [x] 2.1 P6-04 Python `/internal/v1/*`: 8 endpoints (`app/api/internal.py`, `app/services/internal_api.py`, `app/repositories/dashboard.py`, Activity_Repository `page`/`last_activity`/`daily_counts`); same service token and replay guard as `/mcp`; endpoint roles and VIEWER field rules in Python; strict query parsing; fixed `{code, message}` errors; correlation id echoed. Tests: `tests/test_internal_api.py` (134 passed, 5 skipped by design), `tests/integration/test_it_internal_api.py` (8 passed on the `_test` stores), live check of 24 role and endpoint pairs on the development stores (schemas valid, 50 model and 1621 rule customers counted, no rule customer with a probability). Python gate black 186 unchanged, flake8 0, mypy 0 (186), pytest `1176 passed, 311 skipped`.
   - [ ] 2.2 Refresh rate-limit bucket in the Host, with tests.
   - [ ] 2.3 P6-06 `query_session_events` migration, trace writer, session detail and trace routes, tests.
   - [ ] 2.4 P6-07 user administration routes and repository additions, tests.

@@ -150,8 +150,8 @@ def schemas_of(entry: dict[str, Any]) -> Iterator[tuple[str, dict[str, Any]]]:
 
 
 def test_document_identity_and_status() -> None:
-    assert DOC["version"] == "1.0.0-draft"
-    assert "Project Owner review" in DOC["status"]
+    assert DOC["version"] == "1.0.0"
+    assert DOC["status"].startswith("approved by the Project Owner")
     assert set(DOC["rateLimitTiers"]) == {
         "global",
         "login",
@@ -397,12 +397,34 @@ def test_model_metrics_example_is_copied_from_the_metadata() -> None:
     }
 
 
-def test_open_items_are_listed_not_adopted() -> None:
-    ids = {item["id"] for item in DOC["openItems"]}
-    assert {"OD-P6-11", "OD-P6-12", "OD-P6-13"} <= ids
-    customer = DEFS["CustomerSummary"]["properties"]
-    assert "churnRiskSource" not in customer  # per-item source not adopted (OD-P6-11)
-    assert "churnRiskSource" in DEFS["CustomerListData"]["properties"]
+def test_approved_open_items_are_adopted() -> None:
+    items = {item["id"]: item for item in DOC["openItems"]}
+    for key in ("OD-P6-11", "OD-P6-12", "OD-P6-13"):
+        assert items[key]["status"].startswith("approved"), key
+    # OD-P6-11 approved per customer: the source is on every customer row.
+    for schema in (
+        DEFS["CustomerSummary"],
+        DEFS["CustomerDetailData"]["properties"]["customer"],
+    ):
+        assert "churnRiskSource" in schema["required"]
+    assert "churnRiskSource" not in DEFS["CustomerListData"]["properties"]
+    for churn in (
+        DEFS["ChurnOverviewData"],
+        DEFS["OverviewData"]["properties"]["churn"],
+    ):
+        assert "sourceCounts" in churn["required"]
+    # The examples are consistent: model rows may carry a probability, rule
+    # rows never do, and the source counts add up to the distribution.
+    for name in ("customers.list",):
+        for example in ENDPOINTS[name]["examples"]:
+            for item in example["data"]["items"]:
+                if item["churnRiskSource"] == "rule":
+                    assert item["churnProbability"] is None
+    for data in (
+        ENDPOINTS["churn.overview"]["examples"][0]["data"],
+        ENDPOINTS["analytics.overview"]["examples"][0]["data"]["churn"],
+    ):
+        assert sum(data["sourceCounts"].values()) == sum(data["distribution"].values())
 
 
 @pytest.mark.parametrize("path", [MCP_CONTRACT])

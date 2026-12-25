@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "DataMind deterministic REST contract (Host /api/v1 and Python /internal/v1)",
-  "version": "1.0.0-draft",
-  "status": "draft for Project Owner review (P6-03); not implemented",
+  "version": "1.0.0",
+  "status": "approved by the Project Owner (Phase 6 Stage 2, with OD-P6-11 per-customer churn source); implementation in progress (P6-04..P6-07)",
   "basedOn": "CONTRACT_DECISIONS.md D10 (approved 2026-12-23), refined by the Phase 6 Stage 1 decisions; see docs/api/rest-contract.md",
   "conventions": {
     "hostPrefix": "/api/v1",
@@ -11,7 +11,7 @@
     "naming": "camelCase for every field of every data object.",
     "strictness": "Every object refuses unknown keys, in requests and responses.",
     "queryParsing": "Query strings are parsed by the Host into the types shown; a list query value is comma-separated.",
-    "dataMode": "Every business-data response carries dataMode: live from the Python service, demo when the Host runs with DEMO_FALLBACK_MODE=true (fixture content: open item OD-P6-13).",
+    "dataMode": "Every business-data response carries dataMode: live from the Python service, demo when the Host runs with DEMO_FALLBACK_MODE=true (deterministic labelled fixtures, OD-P6-13); the two are never mixed in one response.",
     "timeouts": "Host to Python: MCP_TIMEOUT_MS (default 5 s) with one retry on a network error or a 5xx response.",
     "privacy": "Customer emails are masked (x***@domain). No password, password hash, refresh token, secret, URL, connection string, file path, artifact checksum, library version, stack trace, driver message or raw health error is ever returned."
   },
@@ -89,6 +89,11 @@
     "RiskDistribution": {
       "type": "object", "additionalProperties": false, "required": ["low", "medium", "high"],
       "properties": { "low": { "$ref": "#/$defs/Count" }, "medium": { "$ref": "#/$defs/Count" }, "high": { "$ref": "#/$defs/Count" } }
+    },
+    "SourceCounts": {
+      "description": "How many of the counted customers carry a band from a stored model prediction (model) and how many the Rule_V1 band (rule); the two sum to the distribution total (OD-P6-11, approved per customer).",
+      "type": "object", "additionalProperties": false, "required": ["model", "rule"],
+      "properties": { "model": { "$ref": "#/$defs/Count" }, "rule": { "$ref": "#/$defs/Count" } }
     },
     "EventCounts": {
       "type": "object", "additionalProperties": { "$ref": "#/$defs/Count" },
@@ -177,12 +182,13 @@
         },
         "churn": {
           "type": "object", "additionalProperties": false,
-          "required": ["source", "modelVersion", "scoredAt", "distribution", "predictedChurnRate"],
+          "required": ["source", "modelVersion", "scoredAt", "distribution", "sourceCounts", "predictedChurnRate"],
           "properties": {
             "source": { "$ref": "#/$defs/ChurnRiskSource" },
             "modelVersion": { "oneOf": [{ "$ref": "#/$defs/ModelVersion" }, { "type": "null" }] },
             "scoredAt": { "oneOf": [{ "$ref": "#/$defs/IsoTimestamp" }, { "type": "null" }] },
             "distribution": { "$ref": "#/$defs/RiskDistribution" },
+            "sourceCounts": { "$ref": "#/$defs/SourceCounts" },
             "predictedChurnRate": { "oneOf": [{ "$ref": "#/$defs/Probability" }, { "type": "null" }] }
           }
         }
@@ -190,7 +196,7 @@
     },
     "CustomerSummary": {
       "type": "object", "additionalProperties": false,
-      "required": ["customerId", "companyName", "contactName", "contactEmail", "industry", "planTier", "region", "status", "subscriptionType", "signupDate", "seats", "monthlySpend", "totalSpending", "lastActivityAt", "lastLoginDays", "loginFrequency", "supportTickets90d", "usageScore", "churnRisk", "churnProbability"],
+      "required": ["customerId", "companyName", "contactName", "contactEmail", "industry", "planTier", "region", "status", "subscriptionType", "signupDate", "seats", "monthlySpend", "totalSpending", "lastActivityAt", "lastLoginDays", "loginFrequency", "supportTickets90d", "usageScore", "churnRisk", "churnRiskSource", "churnProbability"],
       "properties": {
         "customerId": { "$ref": "#/$defs/CustomerId" },
         "companyName": { "type": "string", "minLength": 1, "maxLength": 200 },
@@ -211,16 +217,16 @@
         "supportTickets90d": { "type": "integer", "minimum": 0, "maximum": 1000 },
         "usageScore": { "type": "number", "minimum": 0, "maximum": 100 },
         "churnRisk": { "$ref": "#/$defs/ChurnRisk" },
+        "churnRiskSource": { "$ref": "#/$defs/ChurnRiskSource" },
         "churnProbability": { "oneOf": [{ "$ref": "#/$defs/Probability" }, { "type": "null" }] }
       }
     },
     "CustomerListData": {
       "type": "object", "additionalProperties": false,
-      "required": ["dataMode", "asOfDate", "churnRiskSource", "items", "page", "pageSize", "total"],
+      "required": ["dataMode", "asOfDate", "items", "page", "pageSize", "total"],
       "properties": {
         "dataMode": { "$ref": "#/$defs/DataMode" },
         "asOfDate": { "$ref": "#/$defs/IsoDate" },
-        "churnRiskSource": { "$ref": "#/$defs/ChurnRiskSource" },
         "items": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/CustomerSummary" } },
         "page": { "type": "integer", "minimum": 1 },
         "pageSize": { "type": "integer", "minimum": 1, "maximum": 100 },
@@ -234,7 +240,7 @@
         "asOfDate": { "$ref": "#/$defs/IsoDate" },
         "customer": {
           "type": "object", "additionalProperties": false,
-          "required": ["customerId", "companyName", "contactName", "contactEmail", "industry", "planTier", "region", "status", "subscriptionType", "signupDate", "seats", "monthlySpend", "totalSpending", "lastActivityAt", "lastLoginDays", "loginFrequency", "supportTickets90d", "usageScore", "churnRisk", "churnProbability", "tenureMonths", "contractMonths", "purchaseCount", "subscription"],
+          "required": ["customerId", "companyName", "contactName", "contactEmail", "industry", "planTier", "region", "status", "subscriptionType", "signupDate", "seats", "monthlySpend", "totalSpending", "lastActivityAt", "lastLoginDays", "loginFrequency", "supportTickets90d", "usageScore", "churnRisk", "churnRiskSource", "churnProbability", "tenureMonths", "contractMonths", "purchaseCount", "subscription"],
           "properties": {
             "customerId": { "$ref": "#/$defs/CustomerId" },
             "companyName": { "type": "string", "minLength": 1, "maxLength": 200 },
@@ -255,6 +261,7 @@
             "supportTickets90d": { "type": "integer", "minimum": 0, "maximum": 1000 },
             "usageScore": { "type": "number", "minimum": 0, "maximum": 100 },
             "churnRisk": { "$ref": "#/$defs/ChurnRisk" },
+            "churnRiskSource": { "$ref": "#/$defs/ChurnRiskSource" },
             "churnProbability": { "oneOf": [{ "$ref": "#/$defs/Probability" }, { "type": "null" }] },
             "tenureMonths": { "type": "integer", "minimum": 0, "maximum": 600 },
             "contractMonths": { "type": "integer", "enum": [1, 12, 24, 36] },
@@ -335,7 +342,7 @@
     },
     "ChurnOverviewData": {
       "type": "object", "additionalProperties": false,
-      "required": ["dataMode", "asOfDate", "source", "modelVersion", "scoredAt", "distribution", "byPlanTier", "probabilityHistogram", "predictedChurnRate", "topAtRisk"],
+      "required": ["dataMode", "asOfDate", "source", "modelVersion", "scoredAt", "distribution", "sourceCounts", "byPlanTier", "probabilityHistogram", "predictedChurnRate", "topAtRisk"],
       "properties": {
         "dataMode": { "$ref": "#/$defs/DataMode" },
         "asOfDate": { "$ref": "#/$defs/IsoDate" },
@@ -343,6 +350,7 @@
         "modelVersion": { "oneOf": [{ "$ref": "#/$defs/ModelVersion" }, { "type": "null" }] },
         "scoredAt": { "oneOf": [{ "$ref": "#/$defs/IsoTimestamp" }, { "type": "null" }] },
         "distribution": { "$ref": "#/$defs/RiskDistribution" },
+        "sourceCounts": { "$ref": "#/$defs/SourceCounts" },
         "byPlanTier": {
           "type": "array", "maxItems": 3,
           "items": {
@@ -718,7 +726,7 @@
           "revenue": { "currency": "USD", "currentMrr": 150000.0, "monthly": [{ "month": "2026-11", "revenue": 148000.0 }, { "month": "2026-12", "revenue": 150000.0 }] },
           "segments": [{ "planTier": "starter", "customers": 1100, "mrr": 40000.0 }, { "planTier": "growth", "customers": 650, "mrr": 60000.0 }, { "planTier": "enterprise", "customers": 250, "mrr": 50000.0 }],
           "activity": { "days": 7, "daily": [{ "date": "2026-12-23", "counts": { "login": 410, "page_view": 900 } }] },
-          "churn": { "source": "model", "modelVersion": "churn-rf-ds-6f4f387c9517-v1", "scoredAt": "2026-12-24T19:30:00Z", "distribution": { "low": 1700, "medium": 200, "high": 100 }, "predictedChurnRate": 0.14 } } }]
+          "churn": { "source": "model", "modelVersion": "churn-rf-ds-6f4f387c9517-v1", "scoredAt": "2026-12-24T19:30:00Z", "distribution": { "low": 1200, "medium": 350, "high": 121 }, "sourceCounts": { "model": 50, "rule": 1621 }, "predictedChurnRate": 0.14 } } }]
     },
     "customers.list": {
       "status": "new", "method": "GET", "path": "/customers", "auth": "bearer", "roles": ["ADMIN", "DATA_ANALYST", "VIEWER"], "rateLimit": "global", "internal": "internal.customers.list",
@@ -740,14 +748,15 @@
         { "role": "VIEWER", "field": "items[].churnProbability", "rule": "null" },
         { "role": "VIEWER", "field": "query.sort=churnProbability", "rule": "forbidden" }
       ],
-      "semantics": "churnRiskSource is model when a verified model is active, otherwise rule. With a model active, a customer without a stored prediction for that version (for example an already churned customer) carries its Rule_V1 band and churnProbability null. Open item OD-P6-11 proposes a per-item source instead.",
+      "semantics": "churnRiskSource is per customer (OD-P6-11, approved in Stage 2): model when the customer has a stored prediction for the active model version, otherwise rule. A rule customer carries its Rule_V1 band and churnProbability null; no probability is ever invented. With no verified model active every customer is rule.",
       "examples": [
         { "name": "viewer page", "role": "VIEWER", "query": { "planTier": "starter", "pageSize": 1 },
-          "data": { "dataMode": "live", "asOfDate": "2026-12-23", "churnRiskSource": "model", "page": 1, "pageSize": 1, "total": 1100,
-            "items": [{ "customerId": "CUST-0001", "companyName": "Example Analytics", "contactName": "Alex M.", "contactEmail": "a***@example.com", "industry": "retail", "planTier": "starter", "region": "europe", "status": "active", "subscriptionType": "monthly", "signupDate": "2025-03-14", "seats": 5, "monthlySpend": 49.0, "totalSpending": 882.0, "lastActivityAt": "2026-12-22T14:03:00Z", "lastLoginDays": 1, "loginFrequency": 1.4, "supportTickets90d": 2, "usageScore": 31.5, "churnRisk": "medium", "churnProbability": null }] } },
-        { "name": "analyst page", "role": "DATA_ANALYST", "query": { "sort": "churnProbability", "order": "desc", "pageSize": 1 },
-          "data": { "dataMode": "live", "asOfDate": "2026-12-23", "churnRiskSource": "model", "page": 1, "pageSize": 1, "total": 2000,
-            "items": [{ "customerId": "CUST-0003", "companyName": "Example Logistics", "contactName": "Sam K.", "contactEmail": "s***@example.org", "industry": "logistics", "planTier": "starter", "region": "apac", "status": "active", "subscriptionType": "monthly", "signupDate": "2025-07-01", "seats": 3, "monthlySpend": 39.2, "totalSpending": 548.8, "lastActivityAt": "2026-12-20T09:00:00Z", "lastLoginDays": 3, "loginFrequency": 0.7, "supportTickets90d": 5, "usageScore": 12.0, "churnRisk": "high", "churnProbability": 0.2991 }] } }
+          "data": { "dataMode": "live", "asOfDate": "2026-12-23", "page": 1, "pageSize": 1, "total": 1100,
+            "items": [{ "customerId": "CUST-0001", "companyName": "Example Analytics", "contactName": "Alex M.", "contactEmail": "a***@example.com", "industry": "retail", "planTier": "starter", "region": "europe", "status": "active", "subscriptionType": "monthly", "signupDate": "2025-03-14", "seats": 5, "monthlySpend": 49.0, "totalSpending": 882.0, "lastActivityAt": "2026-12-22T14:03:00Z", "lastLoginDays": 1, "loginFrequency": 1.4, "supportTickets90d": 2, "usageScore": 31.5, "churnRisk": "medium", "churnRiskSource": "model", "churnProbability": null }] } },
+        { "name": "analyst page (a model-scored and a rule customer)", "role": "DATA_ANALYST", "query": { "search": "example", "pageSize": 2 },
+          "data": { "dataMode": "live", "asOfDate": "2026-12-23", "page": 1, "pageSize": 2, "total": 2000,
+            "items": [{ "customerId": "CUST-0003", "companyName": "Example Logistics", "contactName": "Sam K.", "contactEmail": "s***@example.org", "industry": "logistics", "planTier": "starter", "region": "apac", "status": "active", "subscriptionType": "monthly", "signupDate": "2025-07-01", "seats": 3, "monthlySpend": 39.2, "totalSpending": 548.8, "lastActivityAt": "2026-12-20T09:00:00Z", "lastLoginDays": 3, "loginFrequency": 0.7, "supportTickets90d": 5, "usageScore": 12.0, "churnRisk": "high", "churnRiskSource": "model", "churnProbability": 0.2991 },
+              { "customerId": "CUST-0009", "companyName": "Example Foods", "contactName": "Kim L.", "contactEmail": "k***@example.net", "industry": "retail", "planTier": "growth", "region": "north_america", "status": "at_risk", "subscriptionType": "annual", "signupDate": "2024-02-10", "seats": 12, "monthlySpend": 180.0, "totalSpending": 3960.0, "lastActivityAt": "2026-10-02T08:15:00Z", "lastLoginDays": 82, "loginFrequency": 0.1, "supportTickets90d": 4, "usageScore": 8.5, "churnRisk": "high", "churnRiskSource": "rule", "churnProbability": null }] } }
       ]
     },
     "customers.detail": {
@@ -762,7 +771,7 @@
       ],
       "examples": [{ "name": "viewer", "role": "VIEWER", "pathParams": { "customerId": "CUST-0001" },
         "data": { "dataMode": "live", "asOfDate": "2026-12-23",
-          "customer": { "customerId": "CUST-0001", "companyName": "Example Analytics", "contactName": "Alex M.", "contactEmail": "a***@example.com", "industry": "retail", "planTier": "starter", "region": "europe", "status": "active", "subscriptionType": "monthly", "signupDate": "2025-03-14", "seats": 5, "monthlySpend": 49.0, "totalSpending": 882.0, "lastActivityAt": "2026-12-22T14:03:00Z", "lastLoginDays": 1, "loginFrequency": 1.4, "supportTickets90d": 2, "usageScore": 31.5, "churnRisk": "medium", "churnProbability": null, "tenureMonths": 21, "contractMonths": 1, "purchaseCount": 18,
+          "customer": { "customerId": "CUST-0001", "companyName": "Example Analytics", "contactName": "Alex M.", "contactEmail": "a***@example.com", "industry": "retail", "planTier": "starter", "region": "europe", "status": "active", "subscriptionType": "monthly", "signupDate": "2025-03-14", "seats": 5, "monthlySpend": 49.0, "totalSpending": 882.0, "lastActivityAt": "2026-12-22T14:03:00Z", "lastLoginDays": 1, "loginFrequency": 1.4, "supportTickets90d": 2, "usageScore": 31.5, "churnRisk": "medium", "churnRiskSource": "model", "churnProbability": null, "tenureMonths": 21, "contractMonths": 1, "purchaseCount": 18,
             "subscription": { "subscriptionType": "monthly", "termMonths": 1, "monthlyPrice": 49.0, "startDate": "2026-12-14", "endDate": null, "status": "active" } },
           "churn": { "source": "model", "risk": "medium", "probability": null, "willChurn": null, "modelVersion": "churn-rf-ds-6f4f387c9517-v1", "scoredAt": "2026-12-24T19:30:00Z" } } }]
     },
@@ -805,10 +814,11 @@
       "response": { "status": 200, "data": { "$ref": "#/$defs/ChurnOverviewData" } },
       "errors": ["SYNTACTIC_VALIDATION_FAILED", "UNAUTHORIZED", "RATE_LIMIT_EXCEEDED", "MCP_UNAVAILABLE", "MCP_UPSTREAM_TIMEOUT", "INVALID_UPSTREAM_RESPONSE"],
       "fieldRules": [{ "role": "VIEWER", "field": "topAtRisk", "rule": "null" }],
-      "semantics": "Counts cover every non-churned customer at the as-of date. With a model active, customers with a stored prediction for that version are counted by model band, the rest by Rule_V1 band (D7); probabilityHistogram and topAtRisk cover stored predictions only (50 on the development store, Stage 1 decision). source and the per-band origin are open item OD-P6-11.",
+      "semantics": "Counts cover every non-churned customer at the as-of date. With a model active, customers with a stored prediction for that version are counted by model band, the rest by Rule_V1 band (D7); probabilityHistogram and topAtRisk cover stored predictions only (50 on the development store, Stage 1 decision). source is model when a verified model is active, otherwise rule; sourceCounts gives the per-customer origin of the counted bands (OD-P6-11, approved per customer). predictedChurnRate is the share of willChurn among the customers with a stored prediction (null without a model or without stored predictions). Every topAtRisk entry has a stored prediction, so its source is model.",
       "examples": [{ "name": "viewer", "role": "VIEWER", "query": { "top": 5 },
         "data": { "dataMode": "live", "asOfDate": "2026-12-23", "source": "model", "modelVersion": "churn-rf-ds-6f4f387c9517-v1", "scoredAt": "2026-12-24T19:30:00Z",
           "distribution": { "low": 1200, "medium": 350, "high": 121 },
+          "sourceCounts": { "model": 50, "rule": 1621 },
           "byPlanTier": [{ "planTier": "starter", "low": 600, "medium": 250, "high": 90 }, { "planTier": "growth", "low": 400, "medium": 80, "high": 25 }, { "planTier": "enterprise", "low": 200, "medium": 20, "high": 6 }],
           "probabilityHistogram": [{ "from": 0.0, "to": 0.1, "customers": 32 }, { "from": 0.1, "to": 0.2, "customers": 11 }, { "from": 0.2, "to": 0.3, "customers": 7 }],
           "predictedChurnRate": 0.14, "topAtRisk": null } }]
@@ -961,9 +971,9 @@
   },
   "openItems": [
     { "id": "OD-P6-10 (remainder)", "topic": "feature-importance values", "contractEffect": "featureImportance has ranked names and the method only. A machine-readable source of the measured values (produced by the existing training command) would add an importance number per item." },
-    { "id": "OD-P6-11", "topic": "REST contract refinements", "contractEffect": "Proposed, not adopted: per-item churnRiskSource on customers and topAtRisk; client-side history filters (no list change); churn.modelMetrics as the dashboard model status for every role, connectivity for ADMIN only; entity-level 404 documented (done here, already D10 behaviour)." },
-    { "id": "OD-P6-12", "topic": "Stitch elements without an API", "contractEffect": "None on the REST contract; CSV export, if approved, is client-side over displayed (masked) rows." },
-    { "id": "OD-P6-13", "topic": "demo fixtures for business screens", "contractEffect": "dataMode is already required in every business response; the fixture content for demo mode is not defined yet." },
+    { "id": "OD-P6-11", "topic": "REST contract refinements", "status": "approved (Stage 2)", "contractEffect": "Adopted: churnRiskSource per customer on CustomerSummary and CustomerDetailData.customer (the list-level field is removed); sourceCounts on churn.overview and analytics.overview churn; topAtRisk entries are stored predictions, so model; history filters are client-side over loaded pages only (no list change); churn.modelMetrics is the dashboard model status for every role, connectivity (system.status) is ADMIN only; entity-level 404 documented." },
+    { "id": "OD-P6-12", "topic": "Stitch elements without an API", "status": "approved (Stage 2)", "contractEffect": "None on the REST contract; CSV export is client-side over the currently displayed (masked) rows only." },
+    { "id": "OD-P6-13", "topic": "demo fixtures for business screens", "status": "approved (Stage 2)", "contractEffect": "Deterministic, visibly labelled fixtures served by the Host only with DEMO_FALLBACK_MODE=true (dataMode demo); never mixed with live data and never written to a store." },
     { "id": "OD-P6-8 (details)", "topic": "user administration", "contractEffect": "Review points: admin-set initial password; the last-active-ADMIN rule; whether data GETs and admin routes get a per-user rate-limit tier (currently global)." }
   ]
 }
