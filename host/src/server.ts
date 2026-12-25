@@ -45,6 +45,10 @@ import { PrismaMcpAuditRepository } from './repository/mcpAudit.repository.js';
 import { PrismaQuerySessionTraceRepository } from './repository/querySessionTrace.repository.js';
 import { SessionTraceRecorder } from './application/services/sessionTrace.js';
 import { AdminUsersService } from './application/services/adminUsers.service.js';
+import { DashboardService } from './application/services/dashboard.service.js';
+import { MCP_CONTRACT_VERSION } from './domain/analytics/analytics.schemas.js';
+import { DemoDashboardData } from './infrastructure/internal/demoDashboardData.js';
+import { InternalRestClient, internalBaseUrl } from './infrastructure/internal/internalRestClient.js';
 import { PrismaQuerySessionRepository } from './repository/querySession.repository.js';
 
 const SERVICE = 'datamind-host';
@@ -208,6 +212,23 @@ function main(): void {
       { audit, traces },
     ),
     adminUsersService: new AdminUsersService({ users, tokens, hasher, logger }),
+    // P6-05: one data source, chosen by DEMO_FALLBACK_MODE; demo fixtures are never mixed with live data.
+    dashboardService: new DashboardService({
+      source: config.mcp.demoFallbackMode
+        ? new DemoDashboardData()
+        : new InternalRestClient({
+            baseUrl: internalBaseUrl(config.mcp.serverUrl),
+            issueToken: (subject, role) => internalTokens.generateInternalMcpToken(subject, role),
+            timeoutMs: config.mcp.timeoutMs,
+            logger,
+          }),
+      readiness: () => healthService.readiness(),
+      settings: {
+        contractVersion: MCP_CONTRACT_VERSION,
+        llm: { provider: llm.provider, model: llm.model ?? null, configured: true },
+      },
+      logger,
+    }),
     auth: {
       login: new LoginUseCase({ users, tokens, hasher, tokenService: jwtService, hashToken, logger }),
       refresh: new RefreshTokenUseCase({ users, tokens, tokenService: jwtService, hashToken, timingSafeCompare, logger }),

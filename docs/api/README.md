@@ -169,6 +169,27 @@ The caller's own session: the summary fields above plus `durationMs` (`finishedA
 
 The stored observable trace: `{ sessionId, status, available, truncated, events }`. `events` are the `progress` and `tool` payloads the SSE stream sent (each with `seq` and `at`), then one `completed` or `error` marker (`status` and `code` only). At most 100 events; `truncated: true` when later ones were dropped. Sessions recorded before the trace existed return `available: false` and no events. Never stored: the question, the answer, model text, tool arguments or error messages. Same owner-only rule as the detail. Schemas: `SessionDetailData` and `SessionTraceData` in [rest-api-contract.json](../contracts/rest-api-contract.json).
 
+### Dashboard data (P6-05)
+
+| Route | Roles | `data` |
+|---|---|---|
+| `GET /analytics/overview?months&activityDays` | all | `OverviewData` |
+| `GET /customers?search&planTier&industry&region&status&churnRisk&sort&order&page&pageSize` | all (VIEWER: no probability, no `sort=churnProbability`) | `CustomerListData` |
+| `GET /customers/{customerId}` | all (VIEWER: no probability, no `willChurn`) | `CustomerDetailData` |
+| `GET /customers/{customerId}/activity?eventTypes&from&to&limit&cursor` | ADMIN, DATA_ANALYST | `CustomerActivityData` |
+| `POST /churn/predict` `{ customerIds }` | ADMIN, DATA_ANALYST | `ChurnPredictData` |
+| `GET /churn/overview?top` | all (VIEWER: `topAtRisk` null) | `ChurnOverviewData` |
+| `GET /churn/model-metrics` | all | `ModelMetricsData` |
+| `GET /system/status` | ADMIN | `SystemStatusData` |
+
+Shapes and limits: [rest-contract.md](rest-contract.md) and [rest-api-contract.json](../contracts/rest-api-contract.json).
+
+- **Sources.** Live mode (`DEMO_FALLBACK_MODE=false`): the Host calls Python `/internal/v1` at the origin of `FAST_MCP_SERVER_URL`, with a fresh service token per attempt carrying the user's role; `MCP_TIMEOUT_MS` per attempt, one retry on a network error or a transient 5xx; every answer is checked strictly against the contract (otherwise `502 INVALID_UPSTREAM_RESPONSE`). Demo mode (`DEMO_FALLBACK_MODE=true`): deterministic fixtures from the 12 demo customers (as-of 2026-11-30), `dataMode: 'demo'`; Python is not called and nothing is stored. The two are never mixed.
+- **Demo churn.** Demo bands and probabilities come from the fixed demo formula `demo-logistic-v1`, which is not a trained model, so demo `model-metrics` reports `not_trained` and demo `system/status` shows the business stores as `unknown`.
+- **Churn source.** Each customer row carries `churnRiskSource`: `model` (stored prediction of the active model) or `rule` (Rule_V1 band, `churnProbability: null`).
+- **Errors.** `MODEL_UNAVAILABLE` (503) when predicting without an active model; `RESOURCE_NOT_FOUND` for an unknown customer; `MCP_UNAVAILABLE` (503) or `MCP_UPSTREAM_TIMEOUT` (504) when the data service is down or slow; `SEMANTIC_VALIDATION_ERROR` (422) for activity `from` after `to`; a cursor not issued by the server is `400`. A repeated query key keeps its last value (existing `hpp` protection). No upstream text is ever forwarded.
+- **System status (ADMIN).** Component state and latency for `hostDatabase`, `redis`, `mcpServer` (Host health checks) and `businessPostgres`, `mongodb` (Python); dataset and model; LLM provider and model. When Python is unreachable the business components and model are `unknown` and the call still returns 200. `/health/ready` is unchanged and stays the orchestration probe; the UI uses `/system/status`.
+
 ### User administration, ADMIN only (P6-07)
 
 | Route | Body | Result |

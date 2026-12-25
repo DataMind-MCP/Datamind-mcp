@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 197 | 306 | **64.4%** |
+| Complete project | 202 | 306 | **66.0%** |
 
-There are 88 tasks: 55 Completed, 0 In Progress, 0 Blocked, 33 Not Started. The completed points are:
+There are 88 tasks: 56 Completed, 0 In Progress, 0 Blocked, 32 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -49,6 +49,7 @@ There are 88 tasks: 55 Completed, 0 In Progress, 0 Blocked, 33 Not Started. The 
 - 5 for P6-04 (Python internal REST `/internal/v1/*`; local, W-08).
 - 3 for P6-06 (session detail and stored observable trace; local, W-08).
 - 3 for P6-07 (user administration API and refresh bucket; local, W-08).
+- 5 for P6-05 (Host data and status APIs with demo fixtures; local, W-08).
 
 ### Current blockers
 
@@ -126,6 +127,20 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-25: Phase 6 Stage 2: P6-05 Host data and status APIs with demo fixtures
+- Branch/ref: `feat/phase6-ui`, local only (W-08), on `fcf867a`; this entry is part of the P6-05 commit.
+- Routes (REST contract 1.0.0): `GET /analytics/overview`, `GET /customers`, `GET /customers/{customerId}`, `GET /customers/{customerId}/activity` (ADMIN, DATA_ANALYST), `POST /churn/predict` (ADMIN, DATA_ANALYST), `GET /churn/overview`, `GET /churn/model-metrics`, `GET /system/status` (ADMIN). Strict Zod query, params and body; `eventTypes` comma-separated; activity `from` after `to` is 422.
+- Layers: `DashboardService` reads only through a `DashboardDataSource` (no database access in the handlers). Roles and VIEWER field rules are enforced by the route, re-applied by the service to every answer, and enforced by Python.
+- Live source `InternalRestClient`: `/internal/v1` at the origin of `FAST_MCP_SERVER_URL`; a fresh service token per attempt (the Python replay guard rejects reuse); `MCP_TIMEOUT_MS` per attempt; one retry on a network error or transient 5xx, never on 4xx or `MODEL_UNAVAILABLE`; strict Zod parsing of every 200 (`502 INVALID_UPSTREAM_RESPONSE` otherwise); the contract's internal error mapping; Python messages never forwarded; trace id as `X-Correlation-ID`. New Host error codes `MODEL_UNAVAILABLE` (503) and `INVALID_UPSTREAM_RESPONSE` (502).
+- Demo source `DemoDashboardData` (`DEMO_FALLBACK_MODE=true`): deterministic fixtures from the 12 demo customers and their seeded events (as-of 2026-11-30), `dataMode: 'demo'`, no network, no writes. Demo churn comes from the fixed formula `demo-logistic-v1` (not a trained model), so demo model metrics are `not_trained` and the demo status shows the business stores as `unknown`. Live and demo are wired exclusively; there is no fallback between them.
+- System status: Host health components (`hostDatabase`, `redis`, `mcpServer`) plus `/internal/v1/status` (`businessPostgres`, `mongodb`, dataset, model); state and latency only; Python unreachable gives `unknown` and 200. `/health/ready` unchanged.
+- Zod mirrors of every business `data` schema in `host/src/domain/rest/restContract.schemas.ts`; `tests/restContract.schemas.test.ts` parses all contract examples (40 tests).
+- Tests: `tests/dashboard.test.ts` (demo: 8 endpoints by 3 roles against the mirrors, determinism, VIEWER rules, filters, sorting, paging, activity cursor walk, 15 invalid queries and 4 invalid bodies, 404, 422, 401, model metrics and status without invented values; live with a fake Python: every contract example passed through, query encoding, one fresh token per request, user role in the token, VIEWER rules re-applied, retry on network and 503, ten failure mappings with no upstream text leaked, `MODEL_UNAVAILABLE` without retry, bad cursor 400, timeout 504 with status still 200 and `unknown`, roles refused before any upstream call, no secret in logs; isolation of demo and live). Host typecheck exit 0; `npm test` 32 suites, `672 passed, 1 skipped`.
+- Live check (dev stores, Python on port 8010 with the model, Host live on 4010; access tokens signed locally, so no login rows): 24 role and endpoint pairs, every 200 valid against the contract JSON schema, forbidden pairs 403 (VIEWER with `sort=churnProbability` refused by design; a VIEWER list without it is 200 with no probability); 2000 customers, model 50 and rule 1621 counted, no rule customer with a probability, `predictedChurnRate` 0.14, model metrics split 958/240/5, system status `hostDatabase` up, `redis` down, `mcpServer` up, business stores up. Demo check (Host on 4011 with Python stopped): the same 24 pairs, every business answer `dataMode: demo`, 12 customers, model metrics `not_trained`. Logs: 0 secret hits. Host DB fingerprint unchanged (`2a6939aa...c652e3`).
+- Docs: `docs/api/README.md` (dashboard routes), `ARCHITECTURE.md` (implemented internal REST, trace, data sources, user administration).
+- Status: P6-05 Completed. Progress 202/306 (66.0%).
+- Next: Checkpoint C, then the Stage 2 report.
 
 ### 2026-12-25: Phase 6 Stage 2: P6-07 user administration and the refresh rate-limit bucket
 - Branch/ref: `feat/phase6-ui`, local only (W-08), on `472a2f5`; this entry is part of the P6-07 commit.

@@ -31,6 +31,14 @@ const DATA_SCHEMAS: Record<string, ZodType> = {
   'admin.users.setRole': rest.adminUserDataSchema,
   'admin.users.deactivate': rest.adminUserDataSchema,
   'admin.users.reactivate': rest.adminUserDataSchema,
+  'analytics.overview': rest.overviewDataSchema,
+  'customers.list': rest.customerListDataSchema,
+  'customers.detail': rest.customerDetailDataSchema,
+  'customers.activity': rest.customerActivityDataSchema,
+  'churn.predict': rest.churnPredictDataSchema,
+  'churn.overview': rest.churnOverviewDataSchema,
+  'churn.modelMetrics': rest.modelMetricsDataSchema,
+  'system.status': rest.systemStatusDataSchema,
 };
 
 describe('REST contract mirrors', () => {

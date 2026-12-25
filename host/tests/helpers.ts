@@ -29,6 +29,9 @@ import {
 } from './fakes/inMemoryAgentStores.js';
 import { SessionTraceRecorder } from '../src/application/services/sessionTrace.js';
 import { AdminUsersService } from '../src/application/services/adminUsers.service.js';
+import { DashboardService } from '../src/application/services/dashboard.service.js';
+import type { DashboardDataSource } from '../src/application/ports/dashboardData.port.js';
+import { DemoDashboardData } from '../src/infrastructure/internal/demoDashboardData.js';
 import { AnalyticsAgentOrchestrator } from '../src/application/orchestrator/AnalyticsAgentOrchestrator.js';
 import { LocalRuleLLMAdapter } from '../src/infrastructure/llm/LocalRuleLLMAdapter.js';
 import { MockMcpClient } from '../src/infrastructure/mcp/MockMcpClient.js';
@@ -99,6 +102,8 @@ export interface TestAppOptions {
   readonly agent?: AnalyticsAgent;
   readonly sessions?: InMemoryQuerySessionRepository;
   readonly traces?: InMemoryTraceRepository;
+  /** P6-05 data source; default the demo fixtures (offline). */
+  readonly dataSource?: DashboardDataSource;
   readonly hasher?: Argon2PasswordHasher;
   readonly clock?: AuthClock;
   readonly logger?: Logger;
@@ -153,6 +158,12 @@ export function buildTestApp(options: TestAppOptions = {}) {
       { audit, traces },
     ),
     adminUsersService: new AdminUsersService({ users, tokens, hasher, logger }),
+    dashboardService: new DashboardService({
+      source: options.dataSource ?? new DemoDashboardData(),
+      readiness: () => healthService.readiness(),
+      settings: { contractVersion: '1.1.0', llm: { provider: 'local-rule', model: null, configured: true } },
+      logger,
+    }),
     auth: {
       login: new LoginUseCase({ users, tokens, hasher, tokenService, hashToken, logger }),
       refresh: new RefreshTokenUseCase({

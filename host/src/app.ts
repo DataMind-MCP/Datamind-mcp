@@ -45,6 +45,9 @@ import { healthRoutes } from './presentation/routes/health.routes.js';
 import type { AdminUsersService } from './application/services/adminUsers.service.js';
 import { createAdminUsersController } from './presentation/controllers/adminUsers.controller.js';
 import { adminUsersRoutes } from './presentation/routes/v1/adminUsers.routes.js';
+import type { DashboardService } from './application/services/dashboard.service.js';
+import { createDashboardController } from './presentation/controllers/dashboard.controller.js';
+import { dashboardRoutes } from './presentation/routes/v1/dashboard.routes.js';
 
 export const JSON_BODY_LIMIT = '15kb';
 /** Backstop on the agent route, after its own AGENT_STREAM_TIMEOUT_MS deadline. */
@@ -60,6 +63,8 @@ export interface AppDependencies {
   readonly analyticsInfoService: AnalyticsInfoService;
   /** P6-07 user administration (ADMIN only). */
   readonly adminUsersService: AdminUsersService;
+  /** P6-05 overview, customers, churn and system status (live or demo, never both). */
+  readonly dashboardService: DashboardService;
   readonly auth: {
     readonly login: LoginUseCase;
     readonly refresh: RefreshTokenUseCase;
@@ -163,6 +168,8 @@ export function createApp(deps: AppDependencies): Express {
       streams: deps.streams,
     }),
   );
+
+  api.use(dashboardRoutes({ authenticate: requireAuth, controller: createDashboardController(deps.dashboardService) }));
 
   api.use(
     '/admin',

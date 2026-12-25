@@ -45,6 +45,9 @@ export type ErrorCode =
   | 'AGENT_DEADLINE_EXCEEDED'
   | 'AUDIT_UNAVAILABLE'
   | 'CONCURRENT_QUERY_LIMIT'
+  // ---- dashboard data (REST contract 1.0.0, P6-05) ----
+  | 'MODEL_UNAVAILABLE'
+  | 'INVALID_UPSTREAM_RESPONSE'
   // ---- generic ----
   | 'NOT_IMPLEMENTED'
   | 'SERVICE_UNAVAILABLE'
@@ -467,6 +470,28 @@ export class ConcurrentQueryLimitError extends AppError {
       code: 'CONCURRENT_QUERY_LIMIT',
       details: { limit },
       retryAfterSeconds: 2,
+    });
+  }
+}
+
+// ===========================================================================
+// Dashboard data (REST contract 1.0.0, P6-05)
+// ===========================================================================
+
+/** 503: a model-dependent call (churn prediction) with no verified model active. */
+export class ModelUnavailableError extends AppError {
+  constructor() {
+    super('No churn model is active; predictions are unavailable', { statusCode: 503, code: 'MODEL_UNAVAILABLE' });
+  }
+}
+
+/** 502: the internal data service answered outside the REST contract. Details stay in `meta`. */
+export class InvalidUpstreamResponseError extends AppError {
+  constructor(operation: string, meta?: Record<string, unknown>) {
+    super('The data service returned an unexpected response', {
+      statusCode: 502,
+      code: 'INVALID_UPSTREAM_RESPONSE',
+      meta: { operation, ...(meta ?? {}) },
     });
   }
 }
