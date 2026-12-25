@@ -69,8 +69,15 @@ Working rules:
 - [x] 10. P4-08 `contract:verify` exit 0 with the model active (26 passed, 0 failed, CONFORMS); records updated.
   - _Requirements: 15_
 
-- [ ] 11. Final gate (Requirement 16.1).
+- [x] 11. Final gate (Requirement 16.1).
+  - Quality_Gate: black 180 files unchanged; flake8 0; mypy 0 (180 files); pytest `1028 passed, 298 skipped`.
+  - Destructive suite with `DATAMIND_FINAL_GATE=1`: `290 passed in 489.46s`, 0 masked secret hits.
+  - Development smoke: model mode 8 passed; no-model mode 7 passed, 1 skipped.
+  - `verify_dataset --profile dev` exit 0 (5 PASS); `check_consistency --profile dev` exit 0 (all seven 0); `status.ps1 -Verify` 31 passed, 0 failed.
+  - Python `/health` ok, `/health/ready` ready (postgres up, mongodb up), model active.
+  - Contract SHA-256 `df6b40b0...4fdf0`, diff against `d981059` exit 0; no Host file changed since `9486ccb`; Host database structure unchanged (rows only, see Checkpoint C).
 
-- [ ] 12. Final documentation (Requirement 16.2) and commit.
+- [x] 12. Final documentation (Requirement 16.2) and commit.
+  - This file, `TASK_BREAKDOWN.md`, `IMPLEMENTATION_PLAN.md`, `PROGRESS_LOG.md`, `ARCHITECTURE.md` (component table, MCP surface, ML pipeline as built), `docs/data/dataset.md` (OD-P5-7 clarification only), `docs/ml/README.md` (model card and runbook), `server/README.md`, `server/.env.example`, readiness report section 10.
 
-- [ ] 13. Final report, then stop.
+- [x] 13. Final report, then stop. No Phase 6 work.

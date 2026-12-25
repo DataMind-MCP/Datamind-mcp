@@ -388,3 +388,29 @@ After authorisation, the Phase 5 spec (Checkpoint A), then **P5-01**:
 - No application code, test, configuration, dependency, dataset, PostgreSQL or MongoDB data, contract, decision or task status was changed. `predict_churn` is not registered.
 - No commit and no GitHub operation.
 - The inspection used only the runtime read-only logins. Its script lives in `%TEMP%` and is not part of the repository.
+
+## 10. Final outcome (added 2026-12-25 after the Phase 5 cycle)
+
+The Project Owner approved OD-P5-1 to OD-P5-16 in the Phase 5 master implementation prompt. Academic supervisor confirmation (R-12) is still pending. The cycle ran on the local branch `feat/phase5-ml` from `9486ccb` (W-08: no GitHub operation).
+
+| Item | Outcome |
+|---|---|
+| P5-01 to P5-10 | Completed, 36/36 points. Evidence per task in `PROGRESS_LOG.md` |
+| P4-08 | Completed: unchanged `contract:verify` against Python with the model active, 26 passed, 0 failed, exit 0 |
+| Project | 183/306 points (59.8%); no task Blocked |
+| Dependencies (OD-P5-1) | numpy 2.4.6, scipy 1.17.1, scikit-learn 1.9.1, joblib 1.6.0 (runtime); pandas 3.1.2, matplotlib 3.11.2 (training only); a clean runtime venv without the training libraries serves `predict_churn` |
+| Layout (OD-P5-2) | Runtime `server/app/ml/`; training entry points `server/ml/` |
+| Features (OD-P5-3) | `fs-1`, 22 features from rows dated on or before the cut-off; allowlist `docs/ml/features.md`, tested against the code |
+| Models (OD-P5-4, OD-P5-5) | Prior, Rule_V1 at `T`, Logistic Regression and Random Forest with and without class weights; XGBoost deferred. Selected `rf` by mean CV PR-AUC 0.415 |
+| Threshold and bands (OD-P5-6) | `t` = 0.1808; medium from 0.0904; stored in the metadata |
+| Holdout (synthetic data) | PR-AUC 0.379 (0.227 to 0.577), ROC-AUC 0.906 (0.860 to 0.946), F1 0.500; prior PR-AUC 0.079, Rule_V1 0.076 |
+| Artifact (OD-P5-8) | `churn-rf-ds-6f4f387c9517-v1`, SHA-256 `5321837c...5b783a`, git-ignored; metadata committed; reruns byte-identical |
+| Batch scoring (OD-P5-9) | Test store 165 rows; development smoke batch 50 rows; reruns unchanged; nothing deleted |
+| Loading (OD-P5-10) | Exact version, verified before opening; every failure leaves the no-model state with one log line |
+| Short history (OD-P5-13) | Scored; documented limitation |
+| Domain context (OD-P5-15) | Model-state variants distinguish Rule_V1 from the model, name the version and the holdout evidence, and state the synthetic data; no new URI |
+| Leakage (D8 controls 1 to 3) | Facts_Reader filters every source at the cut-off; destructive post-`T` mutation test passes; serving equals training features |
+
+Deviations recorded in the spec and the progress log: P5-05, P5-06 and P5-07 share one commit (the report renderers read the metadata model); the report renderers are `ml/evaluate.py` and `ml/importance.py` instead of one `ml/report.py`; the readiness figure of 3,409 post-`T` transactions counted day `T` itself, the reader excludes 3,374 after the end of `T`.
+
+Not done in this cycle (out of scope): Phase 6; any GitHub operation; Python 3.11 local verification (R-13).

@@ -12,10 +12,10 @@ Status: the Host architecture exists on `develop`. The Python, data, ML and fron
 | `StreamableHttpMcpClient` | **Implemented** | Host | MCP session, per-request service token, discovery, call/read/ping, result validation, bounded retry | Fall back silently to mock data in live mode |
 | Host PostgreSQL | **Implemented** | Host | `users`, `refresh_tokens`, `query_sessions`, `mcp_tool_audit_logs`; planned `query_session_events` (D10) | Hold business data |
 | React client (`client/`) | `develop` has a placeholder; a foundation exists on the unmerged `feat/fe-foundation` and is reused selectively (P6-08) | Frontend | The eight Stitch screens, auth state, POST SSE consumer | Call MCP, the LLM or databases; show unlabelled sample data |
-| Python service (`server/`) | **Implemented locally (W-08) through Phase 4** on `feat/phase4-mcp-tools`: transport, service-token guard, RBAC (Phase 2); repositories and services (Phase 3); three MCP tools and three resources (Phase 4). `predict_churn` waits for P5-09 | Python | FastAPI + FastMCP at `/mcp`; internal REST at `/internal/v1/*` (D10, Phase 6) | Accept a request without a valid service token (except `/health`) |
+| Python service (`server/`) | **Implemented locally (W-08) through Phase 5** on `feat/phase5-ml`: transport, service-token guard, RBAC (Phase 2); repositories and services (Phase 3); MCP tools and three resources (Phase 4); `predict_churn` when a verified model is active (Phase 5) | Python | FastAPI + FastMCP at `/mcp`; internal REST at `/internal/v1/*` (D10, Phase 6) | Accept a request without a valid service token (except `/health`) |
 | Business PostgreSQL `datamind_business` | **Implemented locally** (Phase 3, loaded `ds-6f4f387c9517`) | Data | Accounts, subscriptions, transactions, materialised metrics, predictions, dataset metadata | Be written by the runtime server (read-only role) |
 | MongoDB `datamind_activity` | **Implemented locally** (Phase 3) | Data | Validated `activity_events` | Accept writes from the runtime server |
-| ML pipeline (`ml/`, `server/app/ml/`) | Planned | ML | Training, evaluation, artifact, serving features, `predict_churn`, batch scoring | Accept caller-supplied features (D3) |
+| ML pipeline (`server/ml/` training, `server/app/ml/` runtime) | **Implemented locally (W-08), Phase 5**: model `churn-rf-ds-6f4f387c9517-v1` | ML | Training, evaluation, artifact, serving features, `predict_churn`, batch scoring (`scripts/score_batch.py`) | Accept caller-supplied features (D3); import pandas or matplotlib at runtime |
 
 ## 2. Runtime view
 
@@ -172,8 +172,11 @@ Identity is per request, never per MCP session.
 Phase 4 implementation (2026-12-24, local):
 - **Tools.** `server/app/tools/` holds one module per tool. Each validates its arguments with the strict models of `server/app/models/contract.py` (also the source of the advertised `outputSchema`). It then calls `ToolServices` (`server/app/services/runtime.py`), which runs the synchronous Phase 3 services in a worker thread with a time budget.
 - **Errors and access.** `ContractMiddleware` re-checks the role on every call and turns every refusal or failure into `{code, message}`. It also allows resource reads for the three roles.
-- **Not yet present.** `predict_churn` is not registered, and `contract:verify` reports `predict_churn.advertised` as its only failure until P5-09.
-- **Domain context.** The `churn` topic describes `churn_risk` as the Rule_V1 operational business rule and states that no trained churn model is available.
+- **Domain context.** Without a model, the `churn` topic describes `churn_risk` as the Rule_V1 operational business rule and states that no trained churn model is available.
+
+Phase 5 implementation (2026-12-25, local):
+- **Model gating.** `CHURN_MODEL_VERSION` names the one model to load; the Model_Loader (`server/app/ml/artifact.py`) verifies the committed metadata, the artifact SHA-256, the feature schema and the library versions before opening it. Only then is `predict_churn` registered, the metadata resource returns the public model metadata, the schema resource and the `churn` domain context (`churn_model.json` variants) describe the model, and `get_customer_metrics` reads model bands from `churn_predictions` for that version. Any failure leaves the no-model state; there is no fallback.
+- **Verification.** `contract:verify` exits 0 with the model active (26 passed, P4-08).
 
 ## 7. Data architecture (D7 to D9)
 
@@ -270,7 +273,7 @@ flowchart LR
     DB --> F[Feature builder: data at or before T]
     F --> SP[Customer-level stratified split]
     SP --> PP[Preprocessing fitted on train only]
-    PP --> CM[Baseline, Logistic Regression, Random Forest, optional XGBoost]
+    PP --> CM[Prior and Rule_V1 baselines, Logistic Regression, Random Forest]
     CM --> TH[Imbalance handling, threshold on validation]
     TH --> EV[One test evaluation, script output]
     EV --> AR[Versioned artifact + metadata JSON]
@@ -284,6 +287,7 @@ flowchart LR
 - Excluded from features: `status`, `churned_at`, `rule_churn_risk`, existing predictions, cancellation events, and anything after T.
 - Artifacts (`*.joblib`) are git-ignored and rebuilt by a documented command. Metadata and reports are committed.
 - All reports state that the data is synthetic.
+- Phase 5 as built: one Facts_Reader (`server/app/repositories/features.py`) and one Feature_Builder (`server/app/ml/features.py`, schema `fs-1`, 22 features) serve training at `T`, batch scoring and `predict_churn` at `A`. The preprocessing is inside the persisted scikit-learn `Pipeline`. XGBoost is deferred (OD-P5-4). Runbook and model card: `docs/ml/README.md`.
 
 ## 9. Frontend architecture
 

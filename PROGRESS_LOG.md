@@ -123,6 +123,32 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 
 ## 6. Entries
 
+### 2026-12-25: Phase 5 final gate and completion (spec `phase5-ml` tasks 11 to 13)
+
+- Branch/ref: `feat/phase5-ml`, local only (W-08), on `9486ccb`. Commits: `8e20f1f` (readiness report), `bf107e4` (spec, pins, Checkpoint A), `6e75396` (P5-01), `feaf75b` (P5-02), `568688d` (P5-03), `2f59aef` (P5-04), `3d0cdfc` (P5-05, P5-06, P5-07), `920b821` (P5-08), `9cfe44f` (Checkpoint B), `660d901` (P5-09), `9a919a3` (P5-10), `2e2e2ba` (Checkpoint C), `57312e0` (P4-08), and this documentation commit.
+- Task matrix: P5-01 to P5-10 Completed (36/36); P4-08 Completed (Phase 4 35/35). Project 183/306 (59.8%): 51 Completed, 0 In Progress, 0 Blocked, 37 Not Started.
+- Final gate:
+  - Quality_Gate: black 180 files unchanged; flake8 0; mypy 0 (180 files); pytest `1028 passed, 298 skipped` (skips: opt-in destructive, health, cross-interpreter and development smoke tests).
+  - Destructive suite with `DATAMIND_FINAL_GATE=1`: `290 passed in 489.46s`, 0 masked secret hits.
+  - Development smoke over `/mcp`: model mode 8 passed; no-model mode 7 passed, 1 skipped.
+  - `verify_dataset --profile dev` exit 0 (5 PASS: the business and activity data are unchanged); `check_consistency --profile dev` exit 0 (all seven 0); `status.ps1 -Verify` 31 passed, 0 failed.
+  - Python `/health` ok; `/health/ready` ready (postgres up, mongodb up) with the model active.
+  - Contract SHA-256 `df6b40b03e8e38a5a1219d6620bf8b7ea0c310bd96fc209a77935f6c1fe4fdf0`; diff against `d981059` exit 0. `CONTRACT_DECISIONS.md` and `docs/contracts/` unchanged; FC-01 to FC-05 not implemented. No Host file changed.
+- Model: `churn-rf-ds-6f4f387c9517-v1`, artifact SHA-256 `5321837c8e435c47391bdde89419bb68370f662ab2587d9dd806eedc9d5b783a` (git-ignored); holdout on synthetic data PR-AUC 0.379 (0.227 to 0.577), ROC-AUC 0.906, F1 0.500 at `t` = 0.1808.
+- Data writes: `churn_predictions` only, through the Scoring_Role: test store 165 rows (plus rows of the synthetic test model written by the destructive tests), development store 50 rows (smoke batch). No schema, migration, role, privilege or password change; no dataset regeneration; no deletion.
+- Host database: rows created by the running Host during Checkpoint C only (2 sessions, 3 audit rows, 2 refresh tokens); structure unchanged.
+- Documentation: spec `tasks.md`; `TASK_BREAKDOWN.md`; `IMPLEMENTATION_PLAN.md`; `ARCHITECTURE.md`; `docs/data/dataset.md` (OD-P5-7 clarification); `docs/ml/README.md` (model card and runbook) and the ML reports; `server/README.md`; `server/.env.example`; readiness report section 10.
+- Known limitations:
+  1. Synthetic data, one snapshot, 94 positives: wide intervals; renewal timing dominates (a generator property).
+  2. Short-history customers are scored outside the training range (OD-P5-13).
+  3. The artifact loads only with the recorded library versions; Python 3.11 (CI) is not verified locally (R-13) and would need its own artifact.
+  4. Only 50 development customers have stored predictions; `get_customer_metrics` shows Rule_V1 bands for the others.
+  5. scikit-learn 1.9.1 imports pandas by itself when it is installed; the runtime does not need it (clean venv check).
+  6. Academic supervisor confirmation (R-12) is pending.
+  7. Redis is not installed (Host degraded, not unready).
+- The Coding Agent ran no fetch, pull, push, sync, pull request, merge or GitHub Actions run. Phase 6 has not been started.
+- Progress after entry: complete project 59.8% (183/306 points).
+
 ### 2026-12-25: P4-08 full `contract:verify` against Python, all four tools (spec `phase5-ml` task 10, OD-P5-12)
 
 - Branch/ref: `feat/phase5-ml`, local only (W-08). Phase 4 branch history not rewritten; `feat/phase4-mcp-tools` stays `9486ccb`.
