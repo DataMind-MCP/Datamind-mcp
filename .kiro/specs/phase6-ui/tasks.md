@@ -1,0 +1,51 @@
+# Implementation Plan
+
+## Overview
+
+Phase 6 runs in five stages on the local branch `feat/phase6-ui` (from `0dfc80c`). Each stage ends with local commits, a report and a stop for Project Owner review. W-08 applies throughout: no fetch, pull, push, sync, publish, pull request or merge; `main` and the Phase 3, 4 and 5 branches are never modified. P6-01 is deferred until a hosted provider and key are separately authorised.
+
+Working rules: every code task runs its gates (Python: black, flake8, mypy, pytest; Host: typecheck, tests, DB tests where touched; client: format, lint, typecheck, tests, build). Figures in documents come from commands run in this cycle. One commit per task, staged by name, after the secret scan and the MCP contract checksum check.
+
+## Tasks
+
+- [ ] 1. Stage 1: baseline, spec and REST contract
+  - [x] 1.1 Branch `feat/phase6-ui` from `0dfc80c`; clean tree. Baseline: Python black 180 files unchanged, flake8 0, mypy 0 (180 files), pytest `1028 passed, 298 skipped`; Host typecheck exit 0, Jest `28 suites, 554 passed, 1 skipped`; MCP contract SHA-256 `df6b40b0...4fdf0`, diff against `d981059` exit 0.
+  - [x] 1.2 Commit the readiness report (`30aec31`).
+  - [x] 1.3 Read the Phase 6 tasks, PRD, architecture and the eight Stitch `code.html` files; record the screen-to-task mapping (design section 2).
+  - [x] 1.4 Write this spec (requirements, design, tasks) and the stage dependency map (design section 6).
+  - [ ] 1.5 P6-03: `docs/contracts/rest-api-contract.json`, `docs/api/rest-contract.md`, `server/tests/test_rest_contract.py`; gates; commit.
+  - [ ] 1.6 Stage 1 report; P6-03 stays In Progress until the Project Owner reviews the contract. **Stop.**
+  - _Requirements: 1, 2_
+
+- [ ] 2. Stage 2: backend APIs (after Stage 1 approval)
+  - [ ] 2.1 P6-04 Python `/internal/v1/*`: token dependency, field rules, shared services, tests (unit and destructive).
+  - [ ] 2.2 Refresh rate-limit bucket in the Host, with tests.
+  - [ ] 2.3 P6-06 `query_session_events` migration, trace writer, session detail and trace routes, tests.
+  - [ ] 2.4 P6-07 user administration routes and repository additions, tests.
+  - [ ] 2.5 P6-05 internal REST client and the data and status routes, demo responses per OD-P6-13, tests; `contract:verify` unchanged.
+  - [ ] 2.6 Stage 2 report. **Stop.**
+  - _Requirements: 3, 4, 5, 6_
+
+- [ ] 3. Stage 3: frontend foundation
+  - [ ] 3.1 P6-08 copy and re-verify the foundation; reconcile the client CI job.
+  - [ ] 3.2 P6-09 dark-only tokens, self-hosted fonts, shell and routes for the eight screens.
+  - [ ] 3.3 P6-10 API client, auth store, refresh coordinator, guards, Login screen.
+  - [ ] 3.4 P6-11 components and Recharts wrappers with table alternatives.
+  - [ ] 3.5 Stage 3 report. **Stop.**
+  - _Requirements: 7_
+
+- [ ] 4. Stage 4: screens
+  - [ ] 4.1 P6-12 SSE reader and AI Analytics Workspace.
+  - [ ] 4.2 P6-13 Query History and Execution Traces.
+  - [ ] 4.3 P6-14 Overview Dashboard.
+  - [ ] 4.4 P6-15 Customer Analytics.
+  - [ ] 4.5 P6-16 Churn Prediction.
+  - [ ] 4.6 P6-17 Settings (with the P6-07 admin section).
+  - [ ] 4.7 Stage 4 report. **Stop.**
+  - _Requirements: 8_
+
+- [ ] 5. Stage 5: accessibility, conformance, final gate
+  - [ ] 5.1 P6-18 accessibility, responsive pass, component and route tests.
+  - [ ] 5.2 P6-02 per OD-P6-6.
+  - [ ] 5.3 Final gate, records, documentation, Phase 6 report. **Stop** before any GitHub operation.
+  - _Requirements: 9, 10_
