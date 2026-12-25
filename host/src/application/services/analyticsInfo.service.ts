@@ -1,16 +1,22 @@
 /**
  * Read-only analytics endpoints the dashboard needs before and after a query:
  * - capabilities: what this user may do and how this instance runs (demo/live);
- * - sessions: the caller's own question history (masked text only).
+ * - sessions: the caller's own question history (masked text only);
+ * - session detail and stored trace (P6-06): owner only, whatever the role;
+ *   another user's or an unknown session is 404, so existence never leaks.
  */
 import { MCP_CONTRACT_VERSION } from '../../domain/analytics/analytics.schemas.js';
 import type { LlmProviderName } from '../../domain/analytics/llmProviders.js';
 import type { Principal } from '../../domain/entities/principal.js';
+import { NotFoundError } from '../../domain/errors/AppError.js';
+import type { IMcpAuditReader } from '../../domain/interfaces/IMcpAuditRepository.js';
 import type {
   IQuerySessionRepository,
   QuerySessionPage,
   QuerySessionRecord,
 } from '../../domain/interfaces/IQuerySessionRepository.js';
+import type { IQuerySessionTraceRepository, StoredTraceEvent } from '../../domain/interfaces/IQuerySessionTraceRepository.js';
+import type { TraceStatus } from '../../domain/analytics/analytics.schemas.js';
 import { allowedToolsFor, type McpToolName, type Role } from '../../domain/policies/rbac.policy.js';
 import { MAX_PAGE_LIMIT, MAX_QUERY_WINDOW_DAYS } from '../validators/semantic.validator.js';
 
@@ -60,6 +66,49 @@ export interface SessionList {
 
 export const DEFAULT_SESSION_PAGE_SIZE = 20;
 
+export interface SessionDetail extends SessionSummary {
+  /** finishedAt - createdAt; null while the session is running. */
+  readonly durationMs: number | null;
+  readonly toolCalls: readonly {
+    readonly tool: string;
+    readonly status: TraceStatus;
+    readonly durationMs: number;
+    readonly at: string;
+  }[];
+}
+
+export type SessionTraceEvent =
+  | { readonly seq: number; readonly at: string; readonly type: 'progress'; readonly stage: string; readonly step?: number; readonly tools?: readonly string[] }
+  | {
+      readonly seq: number;
+      readonly at: string;
+      readonly type: 'tool';
+      readonly step: number;
+      readonly tool: string;
+      readonly status: TraceStatus;
+      readonly durationMs: number;
+      readonly summary: string;
+    }
+  | { readonly seq: number; readonly at: string; readonly type: 'completed' }
+  | { readonly seq: number; readonly at: string; readonly type: 'error'; readonly status: number; readonly code: string };
+
+export interface SessionTrace {
+  readonly sessionId: string;
+  readonly status: QuerySessionRecord['status'];
+  /** false for sessions recorded before the trace existed (no stored events). */
+  readonly available: boolean;
+  readonly truncated: boolean;
+  readonly events: readonly SessionTraceEvent[];
+}
+
+/** Read side for the session detail and trace; absent in tests that do not need it. */
+export interface SessionHistoryReaders {
+  readonly audit: IMcpAuditReader;
+  readonly traces: IQuerySessionTraceRepository;
+}
+
+const toTraceEvent = (event: StoredTraceEvent): SessionTraceEvent => ({ ...event, at: event.at.toISOString() });
+
 const toSummary = (session: QuerySessionRecord): SessionSummary => ({
   id: session.id,
   question: session.title,
@@ -73,6 +122,7 @@ export class AnalyticsInfoService {
   constructor(
     private readonly settings: AnalyticsInfoSettings,
     private readonly sessions: IQuerySessionRepository,
+    private readonly history?: SessionHistoryReaders,
   ) {}
 
   capabilities(principal: Principal): AnalyticsCapabilities {
@@ -102,5 +152,35 @@ export class AnalyticsInfoService {
       ...(page.cursor ? { cursor: page.cursor } : {}),
     });
     return { items: result.items.map(toSummary), nextCursor: result.nextCursor ?? null };
+  }
+
+  /** The caller's own session with its audited tool calls (never their parameters). */
+  async getSession(principal: Principal, sessionId: string): Promise<SessionDetail> {
+    const session = await this.ownSession(principal, sessionId);
+    const calls = this.history ? await this.history.audit.listForSession(session.id) : [];
+    return {
+      ...toSummary(session),
+      durationMs: session.finishedAt ? Math.max(0, session.finishedAt.getTime() - session.createdAt.getTime()) : null,
+      toolCalls: calls.map((call) => ({ ...call, durationMs: Math.round(call.durationMs), at: call.at.toISOString() })),
+    };
+  }
+
+  /** The caller's own stored trace; `available: false` for sessions recorded before P6-06. */
+  async getTrace(principal: Principal, sessionId: string): Promise<SessionTrace> {
+    const session = await this.ownSession(principal, sessionId);
+    const stored = this.history ? await this.history.traces.listForSession(session.id) : { events: [], truncated: false };
+    return {
+      sessionId: session.id,
+      status: session.status,
+      available: stored.events.length > 0,
+      truncated: stored.truncated,
+      events: stored.events.map(toTraceEvent),
+    };
+  }
+
+  private async ownSession(principal: Principal, sessionId: string): Promise<QuerySessionRecord> {
+    const session = await this.sessions.findForUser(sessionId, principal.userId);
+    if (!session) throw new NotFoundError('Session not found');
+    return session;
   }
 }

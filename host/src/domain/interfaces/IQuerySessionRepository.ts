@@ -38,4 +38,6 @@ export interface IQuerySessionRepository {
   start(input: { readonly userId: string; readonly title: string }): Promise<QuerySessionRecord>;
   /** Moves a running session to its terminal status. A session that already finished is left unchanged. */
   finish(id: string, outcome: QuerySessionOutcome): Promise<void>;
+  /** The session when it exists and belongs to `userId`; otherwise null (no cross-user probing). */
+  findForUser(id: string, userId: string): Promise<QuerySessionRecord | null>;
 }

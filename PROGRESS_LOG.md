@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 191 | 306 | **62.4%** |
+| Complete project | 194 | 306 | **63.4%** |
 
-There are 88 tasks: 53 Completed, 0 In Progress, 0 Blocked, 35 Not Started. The completed points are:
+There are 88 tasks: 54 Completed, 0 In Progress, 0 Blocked, 34 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -47,6 +47,7 @@ There are 88 tasks: 53 Completed, 0 In Progress, 0 Blocked, 35 Not Started. The 
 - 5 for P4-08 (full `contract:verify` against Python, all four tools, 26 passed; local, W-08).
 - 3 for P6-03 (REST contract 1.0.0 approved by the Project Owner; local, W-08).
 - 5 for P6-04 (Python internal REST `/internal/v1/*`; local, W-08).
+- 3 for P6-06 (session detail and stored observable trace; local, W-08).
 
 ### Current blockers
 
@@ -124,6 +125,16 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-25: Phase 6 Stage 2: P6-06 session detail and stored observable trace
+- Branch/ref: `feat/phase6-ui`, local only (W-08), on `a5f3ce4`; this entry is part of the P6-06 commit.
+- Migration: `host/prisma/migrations/20261225120000_p6_query_session_events/migration.sql`, additive only (one new table `query_session_events`, primary key (session_id, seq), FK to `query_sessions` ON DELETE CASCADE, hand-written CHECKs: seq 1-100, type, trace status, step/duration/http status ranges). SQL generated with `prisma migrate diff` from the previous schema (no database), CHECKs added by hand.
+  - Development `datamind_host`: `pg_dump` backup first (`E:\MCP-FYP\.devtools\backups\datamind_host_before_p6-06.dump`, outside the repository), then `prisma migrate deploy` (never `migrate dev`, no reset). Rows before and after: users 3, refresh_tokens 7, query_sessions 7, mcp_tool_audit_logs 12; Prisma migrations 2 -> 3; new table 0 rows. Fingerprint before `e1abfa32...51f69ede`, after `2a6939aa...8cc652e3` (schema change only).
+  - New local `datamind_host_test` (owner `datamind_host`), all three migrations applied with `migrate deploy`, used by `npm run test:db`.
+- Code: `SessionTraceRecorder` (`application/services/sessionTrace.ts`) observes every agent event in `AnalyticsQueryService.run`, so JSON and SSE runs are both recorded; writes are queued per session (seq order), the terminal marker is `completed` or `error` with HTTP status and code only, at most 100 events with `truncated` on the marker; a store failure is logged with the trace id and never fails the question. `PrismaQuerySessionTraceRepository` masks the tool summary again and bounds every text. `IQuerySessionRepository.findForUser` and the new `IMcpAuditReader.listForSession` (no parameters, no error text). Routes `GET /api/v1/analytics/sessions/:sessionId` (detail with `durationMs` and audited `toolCalls`) and `/:sessionId/trace`, owner only for every role (404 otherwise, with `meta.traceId` as the reference id). Sessions recorded before the migration: `available: false`, `events: []`. Zod mirrors of the session contract schemas in `domain/rest/restContract.schemas.ts`.
+- Tests: `tests/sessions.trace.test.ts` (JSON and SSE runs equal the streamed frames, failure marker, cap and truncation, no question/arguments/result in the store, store outage, owner-only 404 for ADMIN/DATA_ANALYST/VIEWER, 400/401, pre-migration and running sessions, recorder units) and `tests/restContract.schemas.test.ts` (contract examples parse; extra keys refused): 23 passed. Host typecheck exit 0; `npm test` 30 suites, `577 passed, 1 skipped`; `npm run test:db` on `datamind_host_test` 7 passed (constraints, seq order, masking, out-of-range refusal, owner-only find, calls without parameters, cascade delete).
+- Status: P6-06 Completed. Progress 194/306 (63.4%).
+- Next: P6-07 (user administration, refresh bucket), P6-05, Checkpoint C.
 
 ### 2026-12-25: Phase 6 Stage 2: P6-03 approved; P6-04 Python internal REST (`/internal/v1/*`)
 - Branch/ref: `feat/phase6-ui`, local only (W-08), on `ee578fa`; this entry is part of the P6-04 commit.

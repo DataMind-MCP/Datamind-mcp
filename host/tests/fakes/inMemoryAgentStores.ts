@@ -1,6 +1,18 @@
 /** In-memory session and audit stores with the same contracts as the Prisma repositories. */
 import { randomUUID } from 'node:crypto';
-import type { IMcpAuditRepository, McpToolExecutionLog } from '../../src/domain/interfaces/IMcpAuditRepository.js';
+import {
+  MAX_SESSION_TOOL_CALLS,
+  type IMcpAuditReader,
+  type IMcpAuditRepository,
+  type McpToolExecutionLog,
+  type SessionToolCall,
+} from '../../src/domain/interfaces/IMcpAuditRepository.js';
+import {
+  MAX_TRACE_EVENTS,
+  type IQuerySessionTraceRepository,
+  type StoredTrace,
+  type StoredTraceEvent,
+} from '../../src/domain/interfaces/IQuerySessionTraceRepository.js';
 import type {
   IQuerySessionRepository,
   QuerySessionOutcome,
@@ -41,6 +53,11 @@ export class InMemoryQuerySessionRepository implements IQuerySessionRepository {
     return rest.length > page.limit && last ? { items, nextCursor: last.id } : { items };
   }
 
+  async findForUser(id: string, userId: string): Promise<QuerySessionRecord | null> {
+    const record = this.sessions.get(id);
+    return record && record.userId === userId ? record : null;
+  }
+
   async finish(id: string, outcome: QuerySessionOutcome): Promise<void> {
     const record = this.sessions.get(id);
     if (!record || record.status !== 'running') return;
@@ -63,10 +80,57 @@ export class InMemoryQuerySessionRepository implements IQuerySessionRepository {
   }
 }
 
-export class InMemoryAuditRepository implements IMcpAuditRepository {
+export class InMemoryAuditRepository implements IMcpAuditRepository, IMcpAuditReader {
   readonly rows: McpToolExecutionLog[] = [];
+  private readonly times: Date[] = [];
 
   async logExecution(data: McpToolExecutionLog): Promise<void> {
     this.rows.push(data);
+    this.times.push(new Date());
+  }
+
+  async listForSession(sessionId: string): Promise<readonly SessionToolCall[]> {
+    return this.rows
+      .map((row, index) => ({ row, at: this.times[index] ?? new Date(0) }))
+      .filter(({ row }) => row.sessionId === sessionId)
+      .slice(0, MAX_SESSION_TOOL_CALLS)
+      .map(({ row, at }) => ({
+        tool: row.toolName,
+        status: row.status ?? (row.isSuccess ? 'success' : 'error'),
+        durationMs: Math.max(0, Math.round(row.executionDurationMs)),
+        at,
+      }));
+  }
+}
+
+/** Same contract as PrismaQuerySessionTraceRepository: (session, seq) unique, seq 1..100. */
+export class InMemoryTraceRepository implements IQuerySessionTraceRepository {
+  readonly rows = new Map<string, { event: StoredTraceEvent; truncated: boolean }[]>();
+  /** When set, every append fails with this error (store outage). */
+  failWith: Error | undefined;
+
+  async append(sessionId: string, event: StoredTraceEvent, options: { readonly truncated?: boolean } = {}): Promise<void> {
+    if (this.failWith) throw this.failWith;
+    if (event.seq < 1 || event.seq > MAX_TRACE_EVENTS) return;
+    const list = this.rows.get(sessionId) ?? [];
+    if (list.some((row) => row.event.seq === event.seq)) throw new Error('duplicate seq');
+    list.push({ event, truncated: options.truncated === true });
+    this.rows.set(sessionId, list);
+  }
+
+  async listForSession(sessionId: string): Promise<StoredTrace> {
+    const list = [...(this.rows.get(sessionId) ?? [])].sort((a, b) => a.event.seq - b.event.seq);
+    return { events: list.map((row) => row.event), truncated: list.some((row) => row.truncated) };
+  }
+
+  /** Resolves once the session's trace has a terminal marker. */
+  async waitForEnd(sessionId: string, timeoutMs = 2_000): Promise<StoredTrace> {
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      const trace = await this.listForSession(sessionId);
+      if (trace.events.some((event) => event.type === 'completed' || event.type === 'error')) return trace;
+      if (Date.now() > deadline) throw new Error('trace did not end');
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
   }
 }

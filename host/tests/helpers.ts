@@ -22,7 +22,12 @@ import { Argon2PasswordHasher } from '../src/infrastructure/security/password-ha
 import { timingSafeCompare } from '../src/infrastructure/security/security.utils.js';
 import { hashToken } from '../src/infrastructure/security/token-hash.util.js';
 import { InMemoryTokenRepository, InMemoryUserRepository } from './fakes/inMemoryRepositories.js';
-import { InMemoryAuditRepository, InMemoryQuerySessionRepository } from './fakes/inMemoryAgentStores.js';
+import {
+  InMemoryAuditRepository,
+  InMemoryQuerySessionRepository,
+  InMemoryTraceRepository,
+} from './fakes/inMemoryAgentStores.js';
+import { SessionTraceRecorder } from '../src/application/services/sessionTrace.js';
 import { AnalyticsAgentOrchestrator } from '../src/application/orchestrator/AnalyticsAgentOrchestrator.js';
 import { LocalRuleLLMAdapter } from '../src/infrastructure/llm/LocalRuleLLMAdapter.js';
 import { MockMcpClient } from '../src/infrastructure/mcp/MockMcpClient.js';
@@ -92,6 +97,7 @@ export interface TestAppOptions {
   readonly store?: RateLimitStore;
   readonly agent?: AnalyticsAgent;
   readonly sessions?: InMemoryQuerySessionRepository;
+  readonly traces?: InMemoryTraceRepository;
   readonly hasher?: Argon2PasswordHasher;
   readonly clock?: AuthClock;
   readonly logger?: Logger;
@@ -113,6 +119,7 @@ export function buildTestApp(options: TestAppOptions = {}) {
   const sessions = options.sessions ?? new InMemoryQuerySessionRepository();
   const streams = new SseStreamRegistry();
   const audit = new InMemoryAuditRepository();
+  const traces = options.traces ?? new InMemoryTraceRepository();
   const analyticsQueryService = new AnalyticsQueryService({
     limits: {
       maxPromptTokens: config.llm.maxPromptTokens,
@@ -122,6 +129,7 @@ export function buildTestApp(options: TestAppOptions = {}) {
     // Default: the real agent in demo mode (offline rule engine + mock MCP data), as server.ts wires it.
     agent: options.agent ?? demoAgent(audit),
     sessions,
+    traces: new SessionTraceRecorder(traces, logger),
     logger,
   });
   const app = createApp({
@@ -141,6 +149,7 @@ export function buildTestApp(options: TestAppOptions = {}) {
         streamTimeoutMs: config.server.agentStreamTimeoutMs,
       },
       sessions,
+      { audit, traces },
     ),
     auth: {
       login: new LoginUseCase({ users, tokens, hasher, tokenService, hashToken, logger }),
@@ -166,7 +175,7 @@ export function buildTestApp(options: TestAppOptions = {}) {
     return isActive ? user : ((await users.updateStatus(user.id, false)) ?? user);
   };
 
-  return { app, config, healthService, store, inflight, users, tokens, tokenService, addUser, sessions, streams, audit, analyticsQueryService };
+  return { app, config, healthService, store, inflight, users, tokens, tokenService, addUser, sessions, streams, audit, traces, analyticsQueryService };
 }
 
 /** The orchestrator with the offline rule engine and mock MCP data (no network, deterministic). */

@@ -8,3 +8,9 @@ export const sessionListSchemas = {
     cursor: z.uuid().optional(),
   }),
 };
+
+/** GET /analytics/sessions/:sessionId and /:sessionId/trace (no query, no body). */
+export const sessionDetailSchemas = {
+  params: z.strictObject({ sessionId: z.uuid() }),
+  query: z.strictObject({}),
+};

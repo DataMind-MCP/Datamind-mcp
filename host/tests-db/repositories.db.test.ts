@@ -8,6 +8,8 @@ import pg from 'pg';
 import { PrismaClient } from '../src/repository/generated/prisma/client.js';
 import { PrismaMcpAuditRepository } from '../src/repository/mcpAudit.repository.js';
 import { PrismaQuerySessionRepository } from '../src/repository/querySession.repository.js';
+import { PrismaQuerySessionTraceRepository } from '../src/repository/querySessionTrace.repository.js';
+import { SessionTraceRecorder } from '../src/application/services/sessionTrace.js';
 import { PrismaUserRepository } from '../src/repository/user.repository.js';
 
 const url = process.env['DATABASE_URL'];
@@ -20,9 +22,10 @@ const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
 const users = new PrismaUserRepository(prisma);
 const sessions = new PrismaQuerySessionRepository(prisma);
 const audit = new PrismaMcpAuditRepository(prisma);
+const traces = new PrismaQuerySessionTraceRepository(prisma);
 
 beforeAll(async () => {
-  await prisma.$executeRawUnsafe('TRUNCATE mcp_tool_audit_logs, query_sessions, refresh_tokens, users CASCADE');
+  await prisma.$executeRawUnsafe('TRUNCATE query_session_events, mcp_tool_audit_logs, query_sessions, refresh_tokens, users CASCADE');
 });
 
 afterAll(async () => {
@@ -106,5 +109,84 @@ describe('PrismaMcpAuditRepository (real database)', () => {
     await prisma.querySession.delete({ where: { id: session.id } });
     const after = await prisma.mcpToolAuditLog.findUniqueOrThrow({ where: { id: row.id } });
     expect(after.sessionId).toBeNull();
+  });
+});
+
+describe('P6-06 query_session_events (real database)', () => {
+  it('the additive migration created the table, keys and checks', async () => {
+    const constraints = await prisma.$queryRawUnsafe<{ conname: string }[]>(
+      `SELECT conname FROM pg_constraint WHERE conrelid = 'query_session_events'::regclass ORDER BY conname`,
+    );
+    expect(constraints.map((c) => c.conname)).toEqual([
+      'query_session_events_numbers_ck',
+      'query_session_events_pkey',
+      'query_session_events_seq_ck',
+      'query_session_events_session_id_fkey',
+      'query_session_events_status_ck',
+      'query_session_events_type_ck',
+    ]);
+  });
+
+  it('records a run in seq order, reads it back, masks summaries and refuses out-of-range rows', async () => {
+    const user = await newUser('trace');
+    const session = await sessions.start({ userId: user.id, title: 'trace me' });
+    const trace = new SessionTraceRecorder(traces).open(session.id, 'trace-db');
+    trace.record({ type: 'progress', data: { stage: 'started' } });
+    trace.record({ type: 'progress', data: { stage: 'tools_discovered', tools: ['get_customer_metrics', 'predict_churn'] } });
+    trace.record({
+      type: 'tool',
+      data: { step: 1, tool: 'get_customer_metrics', status: 'success', durationMs: 63.4, summary: 'sent to jane@acme.com' },
+    });
+    await trace.end({ type: 'error', status: 504, code: 'MCP_UPSTREAM_TIMEOUT' });
+
+    const stored = await traces.listForSession(session.id);
+    expect(stored.truncated).toBe(false);
+    expect(stored.events.map((e) => [e.seq, e.type])).toEqual([
+      [1, 'progress'],
+      [2, 'progress'],
+      [3, 'tool'],
+      [4, 'error'],
+    ]);
+    expect(stored.events[1]).toMatchObject({ stage: 'tools_discovered', tools: ['get_customer_metrics', 'predict_churn'] });
+    expect(stored.events[2]).toMatchObject({ durationMs: 63, summary: 'sent to j***@acme.com' });
+    expect(stored.events[3]).toMatchObject({ status: 504, code: 'MCP_UPSTREAM_TIMEOUT' });
+
+    await expect(
+      prisma.querySessionEvent.create({ data: { sessionId: session.id, seq: 101, at: new Date(), type: 'completed' } }),
+    ).rejects.toThrow();
+    await expect(
+      prisma.querySessionEvent.create({ data: { sessionId: session.id, seq: 50, at: new Date(), type: 'result' } }),
+    ).rejects.toThrow();
+    await expect(traces.append(session.id, { seq: 4, at: new Date(), type: 'completed' })).rejects.toThrow();
+  });
+
+  it('findForUser is owner only; listForSession returns calls without parameters; deleting the session deletes its events', async () => {
+    const owner = await newUser('detail');
+    const other = await newUser('stranger');
+    const session = await sessions.start({ userId: owner.id, title: 'detail me' });
+    expect(await sessions.findForUser(session.id, owner.id)).toMatchObject({ id: session.id, title: 'detail me' });
+    expect(await sessions.findForUser(session.id, other.id)).toBeNull();
+    for (const [toolName, status] of [['get_customer_metrics', 'success'], ['predict_churn', 'denied']] as const) {
+      await audit.logExecution({
+        userId: owner.id,
+        toolName,
+        parameters: { secret: 'never returned' },
+        executionDurationMs: 12,
+        isSuccess: status === 'success',
+        status,
+        traceId: 'trace-detail',
+        sessionId: session.id,
+      });
+    }
+    const calls = await audit.listForSession(session.id);
+    expect(calls.map((c) => [c.tool, c.status, c.durationMs])).toEqual([
+      ['get_customer_metrics', 'success', 12],
+      ['predict_churn', 'denied', 12],
+    ]);
+    expect(JSON.stringify(calls)).not.toContain('never returned');
+
+    await traces.append(session.id, { seq: 1, at: new Date(), type: 'completed' });
+    await prisma.querySession.delete({ where: { id: session.id } });
+    expect(await prisma.querySessionEvent.count({ where: { sessionId: session.id } })).toBe(0);
   });
 });

@@ -42,6 +42,8 @@ import { validateToolArguments } from './infrastructure/security/injection-guard
 import { hostPrivacyFilter } from './infrastructure/security/security.utils.js';
 import { SseStreamRegistry } from './presentation/http/sseStream.js';
 import { PrismaMcpAuditRepository } from './repository/mcpAudit.repository.js';
+import { PrismaQuerySessionTraceRepository } from './repository/querySessionTrace.repository.js';
+import { SessionTraceRecorder } from './application/services/sessionTrace.js';
 import { PrismaQuerySessionRepository } from './repository/querySession.repository.js';
 
 const SERVICE = 'datamind-host';
@@ -155,6 +157,8 @@ function main(): void {
   const llm = LLMProviderFactory.create(config.llm);
   const sessions = new PrismaQuerySessionRepository(prisma.client);
   const audit = new PrismaMcpAuditRepository(prisma.client);
+  // P6-06: the observable trace of every session (additive table query_session_events).
+  const traces = new PrismaQuerySessionTraceRepository(prisma.client);
   const agent = new AnalyticsAgentOrchestrator({
     llm,
     mcp,
@@ -187,6 +191,7 @@ function main(): void {
       },
       agent,
       sessions,
+      traces: new SessionTraceRecorder(traces, logger),
       logger,
     }),
     analyticsInfoService: new AnalyticsInfoService(
@@ -199,6 +204,7 @@ function main(): void {
         streamTimeoutMs: config.server.agentStreamTimeoutMs,
       },
       sessions,
+      { audit, traces },
     ),
     auth: {
       login: new LoginUseCase({ users, tokens, hasher, tokenService: jwtService, hashToken, logger }),
