@@ -124,6 +124,18 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 
 ## 6. Entries
 
+### 2026-12-25: Phase 5 Checkpoint C: clean runtime, Host SDK and live Host churn question (spec task 9)
+
+- Branch/ref: `feat/phase5-ml`, local only (W-08).
+- Clean runtime (OD-P5-11): a new venv in `%TEMP%` from `server/requirements.txt` only (CPython 3.12.10) has numpy 2.4.6, scipy 1.17.1, scikit-learn 1.9.1, joblib 1.6.0 (plus scikit-learn's own dependency narwhals 2.31.0) and no pandas or matplotlib. In it, the application loaded `churn-rf-ds-6f4f387c9517-v1`, advertised four tools and answered `predict_churn` for 10 development customers plus one unknown id: 9 predictions, 2 `not_found` (one churned, one unknown); `pandas` and `matplotlib` not imported.
+- Python server started with `CHURN_MODEL_VERSION=churn-rf-ds-6f4f387c9517-v1` in its own process (not in `server/.env`): log `Churn model loaded: churn-rf-ds-6f4f387c9517-v1`; `GET /health/ready` ready (postgres up, mongodb up).
+- Host SDK check (Host's installed `@modelcontextprotocol/sdk` `Client.callTool`, which validates `structuredContent` against the advertised `outputSchema`): four tools with output schemas; all calls including `predict_churn` accepted; the three resources read (metadata resource 7,108 characters, `application/json`).
+- Live Host question (local-rule LLM, `demoFallbackMode` false) "Predict churn for our starter customers":
+  - DATA_ANALYST: `get_customer_metrics` success (10 customers), then `predict_churn` success (8 scored, 2 not found); summary names the three highest probabilities with their bands; table 8 rows, bar chart; no email, no `event_id` or `churn_risk_source`.
+  - VIEWER: `get_customer_metrics` only; the answer says predict churn is not available for the role.
+- Host database: structure unchanged (5 tables, 43 columns, 9 constraints, 20 indexes, 2 migrations). Rows created by the running Host during this check: `query_sessions` 5 -> 7, `mcp_tool_audit_logs` 9 -> 12, `refresh_tokens` 5 -> 7 (two logins), `users` 3. Fingerprint `b7336738...5d47d41` -> `e1abfa32...51f69ede` (row counts only). No script wrote to the Host database.
+- Console capture (Phase 4 limitation 2 closed for this run): the Host and Python consoles were redirected to files from start to stop; those files and every command output of this cycle's checks were scanned against 39 known secret values plus URL-with-password and JWT patterns: 0 hits in 13 files.
+
 ### 2026-12-24: P5-10 ML and prediction tests (spec task 8)
 
 - Branch/ref: `feat/phase5-ml`, local only (W-08).

@@ -63,10 +63,10 @@ Working rules:
   - `tests/test_ml_mcp.py`, `tests/test_prediction_service.py`, `tests/integration/test_it_score_batch.py` (`5 passed`), mode-aware `tests/test_dev_smoke.py` (model mode 8 passed; no-model mode 7 passed, 1 skipped).
   - _Requirements: 14.3, 14.4_
 
-- [ ] 9. Checkpoint C
-  - Clean runtime venv from `requirements.txt` only; Host SDK output-schema check; live Host churn question with consoles captured to files and scanned.
+- [x] 9. Checkpoint C
+  - Clean runtime venv from `requirements.txt` only (no pandas, no matplotlib): model loaded, 4 tools, `predict_churn` 9 predictions and 2 `not_found` for 11 ids. Host SDK accepted every output including `predict_churn`. Live Host question "Predict churn for our starter customers": analyst `get_customer_metrics` then `predict_churn` (8 scored, 2 not found); viewer refused the prediction. Consoles captured to files; 0 secret hits in 13 files.
 
-- [ ] 10. P4-08 `contract:verify` exit 0 with the model active; records updated.
+- [x] 10. P4-08 `contract:verify` exit 0 with the model active (26 passed, 0 failed, CONFORMS); records updated.
   - _Requirements: 15_
 
 - [ ] 11. Final gate (Requirement 16.1).
