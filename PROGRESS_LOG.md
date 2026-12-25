@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 213 | 306 | **69.6%** |
+| Complete project | 218 | 306 | **71.2%** |
 
-There are 88 tasks: 59 Completed, 0 In Progress, 0 Blocked, 29 Not Started. The completed points are:
+There are 88 tasks: 60 Completed, 0 In Progress, 0 Blocked, 28 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -53,6 +53,7 @@ There are 88 tasks: 59 Completed, 0 In Progress, 0 Blocked, 29 Not Started. The 
 - 3 for P6-08 (frontend foundation adopted and re-verified; local, W-08).
 - 3 for P6-09 (fonts, shell and routes for the eight screens, shared visual components; local, W-08).
 - 5 for P6-10 (API client, session and refresh, guards, Login, stream reader; local, W-08).
+- 5 for P6-11 (data table and chart wrappers with table alternatives; local, W-08).
 
 ### Current blockers
 
@@ -130,6 +131,18 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-25: Phase 6 Stage 3: P6-11 data table and chart wrappers with table alternatives
+- Branch/ref: `feat/phase6-ui`, local only (W-08), on `c063c65`; this entry is part of the P6-11 commit. No new dependency.
+- `DataTable`: real `<table>` with caption; sortable headers as buttons inside `<th aria-sort>` (server sort through `onSortChange`, or stable client sort with missing values last); server pagination ("Showing a–b of n", Previous/Next) or client pagination; skeleton rows with one status message and `aria-busy`; empty state; safe error state through `ApiErrorState` (403 forbidden, `MODEL_UNAVAILABLE` model unavailable, else the mapped message, reference id and a retry for transient errors); horizontal scroll and column hiding below 768/1024 px.
+- Masking and formatting: `lib/mask.ts` (`maskEmail` keeps a server-masked value, re-masks a full address, hides anything else; `displayCustomerId`); all numbers, money, dates through `lib/format.ts`; missing values as an em dash.
+- Charts (`components/charts/charts.tsx`): `TimeSeriesChart` (line or area over months or days; a single point is drawn as a dot), `BarSeriesChart` (grouped, stacked, histogram), `DonutChart` (total in the middle, shares), `chartState` (query to loading, safe error, empty, ready). Each inside `ChartFrame` with summary, HTML legend and a data table with the plotted values; tooltips with formatted values; no animations; no default data. `apiSeries.ts` adapts validated overview data (revenue, activity by event type, segments, churn source) and churn overview data (risk distribution, risk by plan, probability histogram, which is empty when the Host sends `null`).
+- Findings fixed in the real browser: Recharts 3 made the `aria-hidden` SVG (and the Pie layer) focusable (axe `aria-hidden-focus`); now `accessibilityLayer={false}` and Pie `rootTabIndex={-1}`, with a jsdom regression check. The harness also confirmed that Zod's jitless import must come first in any entry (a missing import produced a Trusted Types violation).
+- Real-browser evidence: test-only harness (`harness/charts.html`, `vite.harness.config.ts`, `dist-harness/`, port 4174, production headers, never in `dist/`; `dist` checked: no harness text) renders the wrappers on REST contract examples parsed with the app schemas. `e2e/charts.spec.ts` `6 passed`: five charts drawn under the production CSP and Trusted Types with no console output, width from ResizeObserver, tooltip on hover, table toggle with the same values, keyboard sort with `aria-sort`, masked emails only, 375/768/1280 px without horizontal overflow and axe WCAG 2.2 AA 0 violations.
+- Tests (MSW contract examples through the real hooks and API client): `dataTable.test.tsx` 18, `charts.test.tsx` 8; `vitest` 20 files `341 passed`; format, lint 0, typecheck, build exit 0. Playwright `15 passed, 3 skipped` (the skipped tests are the opt-in real-Host `auth.spec.ts`, which passed in P6-10 and runs again at the checkpoint).
+- Docs: `docs/frontend/ARCHITECTURE.md` (tables and charts section, layout, testing), `DECISIONS.md` (D25, D26).
+- Status: P6-11 Completed. Progress 218/306 (71.2%).
+- Next: Stage 3 checkpoint.
 
 ### 2026-12-25: Phase 6 Stage 3: P6-10 API client, session and refresh, guards, Login, stream reader
 - Branch/ref: `feat/phase6-ui`, local only (W-08), on `ed89915`; this entry is part of the P6-10 commit.

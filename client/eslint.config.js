@@ -14,7 +14,14 @@ const NETWORK_MESSAGE =
   'All network calls go through src/api (same-origin /api/v1, validated responses). Use apiClient instead.';
 
 export default defineConfig(
-  globalIgnores(['dist', 'coverage', 'playwright-report', 'test-results', 'blob-report']),
+  globalIgnores([
+    'dist',
+    'dist-harness',
+    'coverage',
+    'playwright-report',
+    'test-results',
+    'blob-report',
+  ]),
 
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,
@@ -80,7 +87,7 @@ export default defineConfig(
 
   // Browser code.
   {
-    files: ['src/**/*.{ts,tsx}'],
+    files: ['src/**/*.{ts,tsx}', 'harness/**/*.{ts,tsx}'],
     extends: [reactHooks.configs.flat.recommended, jsxA11y.configs.strict],
     languageOptions: { globals: globals.browser },
   },

@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import type { RequestHandler } from 'msw';
 import type { ReactNode } from 'react';
 import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router';
 import type { Role } from '../api/schemas/common';
@@ -49,4 +50,22 @@ export function Providers({
 export async function findMainAlert(): Promise<HTMLElement> {
   const main = await screen.findByRole('main');
   return within(main).findByRole('alert');
+}
+
+/**
+ * Renders `ui` with the providers, signed in as `role` through the fake Host's
+ * login. `overrides` take precedence over the fake Host's handlers.
+ */
+export async function renderSignedIn(
+  ui: ReactNode,
+  role: Role = 'DATA_ANALYST',
+  { host = new FakeHost(), overrides = [] }: { host?: FakeHost; overrides?: RequestHandler[] } = {},
+) {
+  server.use(...host.handlers());
+  if (overrides.length > 0) server.use(...overrides);
+  const services = createServices({ baseUrl: '/api/v1' });
+  const account = accountFor(role);
+  await services.session.login(account.email, account.password);
+  const view = render(<Providers services={services}>{ui}</Providers>);
+  return { host, services, ...view };
 }

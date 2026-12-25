@@ -24,6 +24,8 @@ interface ChartFrameProps {
   /** Data table with the same values (Requirement 9.2); toggled by a button under the chart. */
   readonly table?: ReactNode;
   readonly actions?: ReactNode;
+  /** Shown under the chart when ready (outside the hidden SVG, so it is read too). */
+  readonly legend?: ReactNode;
   readonly height?: number;
   readonly emptyTitle?: string;
 }
@@ -42,6 +44,7 @@ export function ChartFrame({
   children,
   table,
   actions,
+  legend,
   height = CHART_HEIGHT,
   emptyTitle = 'No data for this period',
 }: ChartFrameProps) {
@@ -69,6 +72,7 @@ export function ChartFrame({
         <div aria-hidden="true" style={{ height }} className="w-full">
           {children}
         </div>
+        {legend}
       </>
     );
   }

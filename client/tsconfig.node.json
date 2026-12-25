@@ -20,5 +20,12 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["vite.config.ts", "vitest.config.ts", "playwright.config.ts", "config", "e2e"]
+  "include": [
+    "vite.config.ts",
+    "vite.harness.config.ts",
+    "vitest.config.ts",
+    "playwright.config.ts",
+    "config",
+    "e2e"
+  ]
 }

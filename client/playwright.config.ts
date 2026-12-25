@@ -18,10 +18,20 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  webServer: {
-    command: 'npm run build && npm run preview',
-    url: 'http://localhost:4173',
-    reuseExistingServer: !inCi,
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      command: 'npm run build && npm run preview',
+      url: 'http://localhost:4173',
+      reuseExistingServer: !inCi,
+      timeout: 120_000,
+    },
+    {
+      // Test-only chart harness (vite.harness.config.ts), production headers, port 4174.
+      command:
+        'npx vite build --config vite.harness.config.ts && npx vite preview --config vite.harness.config.ts',
+      url: 'http://localhost:4174/harness/charts.html',
+      reuseExistingServer: !inCi,
+      timeout: 120_000,
+    },
+  ],
 });
