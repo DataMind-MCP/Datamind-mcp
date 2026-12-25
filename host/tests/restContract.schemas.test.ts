@@ -26,6 +26,11 @@ const DATA_SCHEMAS: Record<string, ZodType> = {
   'analytics.sessions.list': rest.sessionListDataSchema,
   'analytics.sessions.detail': rest.sessionDetailDataSchema,
   'analytics.sessions.trace': rest.sessionTraceDataSchema,
+  'admin.users.list': rest.adminUserListDataSchema,
+  'admin.users.create': rest.adminUserDataSchema,
+  'admin.users.setRole': rest.adminUserDataSchema,
+  'admin.users.deactivate': rest.adminUserDataSchema,
+  'admin.users.reactivate': rest.adminUserDataSchema,
 };
 
 describe('REST contract mirrors', () => {

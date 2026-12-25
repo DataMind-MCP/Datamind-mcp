@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 194 | 306 | **63.4%** |
+| Complete project | 197 | 306 | **64.4%** |
 
-There are 88 tasks: 54 Completed, 0 In Progress, 0 Blocked, 34 Not Started. The completed points are:
+There are 88 tasks: 55 Completed, 0 In Progress, 0 Blocked, 33 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -48,6 +48,7 @@ There are 88 tasks: 54 Completed, 0 In Progress, 0 Blocked, 34 Not Started. The 
 - 3 for P6-03 (REST contract 1.0.0 approved by the Project Owner; local, W-08).
 - 5 for P6-04 (Python internal REST `/internal/v1/*`; local, W-08).
 - 3 for P6-06 (session detail and stored observable trace; local, W-08).
+- 3 for P6-07 (user administration API and refresh bucket; local, W-08).
 
 ### Current blockers
 
@@ -125,6 +126,18 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-25: Phase 6 Stage 2: P6-07 user administration and the refresh rate-limit bucket
+- Branch/ref: `feat/phase6-ui`, local only (W-08), on `472a2f5`; this entry is part of the P6-07 commit.
+- Routes (ADMIN only; authenticate, `requireRole('ADMIN')`, strict validation, and the service checks the role again): `GET /admin/users` (status, role, limit, keyset cursor), `POST /admin/users` (201; email normalised; initial password set by the admin and hashed with the existing Argon2id hasher; 409 on a duplicate), `POST /admin/users/{userId}/role`, `/deactivate`, `/reactivate`. POST only, so CORS is unchanged. No permanent delete.
+- Protections: 422 `SEMANTIC_VALIDATION_ERROR` with issue codes `SELF_ROLE_CHANGE`, `SELF_DEACTIVATION`, `LAST_ACTIVE_ADMIN`. `PrismaUserRepository.updateRoleGuarded` and `updateStatusGuarded` lock every active ADMIN row and then the target row in one transaction, re-check and write, so two admins demoting each other at once cannot both succeed (DB test). Unknown user 404.
+- Sessions: deactivation revokes every refresh token of the user (always, idempotent); refresh, `/auth/me` and login fail at once; an access token already issued keeps working on other routes until it expires (`JWT_ACCESS_EXPIRES_IN`, 15 min by default). A role change applies from the next access token. The refresh use case re-checks the account after saving the rotated token, so a refresh racing a deactivation never leaves a usable token.
+- Audit: one structured log event per mutation (`admin_user_created`, `admin_user_role_changed`, `admin_user_deactivated`, `admin_user_reactivated`) with actor id, target id, change and trace id; no email, password or hash. No audit table (only the trace migration was authorised).
+- Refresh bucket: limiter `refresh` on `POST /auth/refresh` with `RATE_LIMIT_REFRESH_MAX` (default 30) and `RATE_LIMIT_REFRESH_WINDOW_MS` (default 900000), added to `env.schema.ts`, `config.service.ts` and `.env.example`; login keeps `RATE_LIMIT_AUTH_*`. Contract tier `refresh` marked implemented.
+- Docs: `docs/api/README.md` now documents the P6-06 session detail and trace routes, the admin routes and both auth buckets.
+- Tests: `tests/admin.users.test.ts` (every admin route for no token, DATA_ANALYST and VIEWER; list filters and pages; create, hash, duplicate, invalid bodies; role change applied on refresh; deactivation and reactivation; self and last-admin protections, including concurrent demotion; audit events and no PII or password in logs; separate refresh bucket and its defaults; six concurrent refreshes with one cookie give one rotation and no reuse alarm; refresh racing deactivation); contract mirrors for the five admin endpoints. Host typecheck exit 0; `npm test` 31 suites, `602 passed, 1 skipped`; `npm run test:db` on `datamind_host_test` 9 passed. Python contract tests 14 passed. No change to the development Host database in this task.
+- Status: P6-07 Completed (API; the Settings section is Stage 4). Progress 197/306 (64.4%).
+- Next: P6-05 (Host data and status APIs, demo fixtures), Checkpoint C.
 
 ### 2026-12-25: Phase 6 Stage 2: P6-06 session detail and stored observable trace
 - Branch/ref: `feat/phase6-ui`, local only (W-08), on `a5f3ce4`; this entry is part of the P6-06 commit.

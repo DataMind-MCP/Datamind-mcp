@@ -7,7 +7,14 @@ import { randomUUID } from 'node:crypto';
 import type { RefreshTokenRecord } from '../../src/domain/entities/refreshToken.js';
 import type { User } from '../../src/domain/entities/user.js';
 import type { ITokenRepository, SaveTokenInput } from '../../src/domain/interfaces/ITokenRepository.js';
-import type { CreateUserInput, IUserRepository } from '../../src/domain/interfaces/IUserRepository.js';
+import type {
+  CreateUserInput,
+  GuardedUserUpdate,
+  IUserRepository,
+  UserListQuery,
+  UserPage,
+} from '../../src/domain/interfaces/IUserRepository.js';
+import type { Role } from '../../src/domain/policies/rbac.policy.js';
 
 /** Yield to the event loop so concurrent use-case calls genuinely interleave. */
 const tick = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
@@ -54,6 +61,48 @@ export class InMemoryUserRepository implements IUserRepository {
   async updatePasswordHash(id: string, passwordHash: string): Promise<void> {
     const user = this.users.get(id);
     if (user) this.users.set(id, { ...user, passwordHash });
+  }
+
+  async list(query: UserListQuery): Promise<UserPage> {
+    await tick();
+    const all = [...this.users.values()]
+      .map((user, index) => ({ user, index }))
+      .filter(({ user }) => query.status === 'all' || user.isActive === (query.status === 'active'))
+      .filter(({ user }) => !query.role || user.role === query.role)
+      .sort((a, b) => a.user.createdAt.getTime() - b.user.createdAt.getTime() || a.index - b.index)
+      .map(({ user }) => user);
+    const anchor = query.cursor ? all.findIndex((user) => user.id === query.cursor) : -1;
+    const rest = anchor >= 0 ? all.slice(anchor + 1) : all;
+    const items = rest.slice(0, query.limit);
+    const last = items.at(-1);
+    return rest.length > query.limit && last ? { items, nextCursor: last.id } : { items };
+  }
+
+  async updateRoleGuarded(id: string, role: Role): Promise<GuardedUserUpdate> {
+    await tick();
+    return this.guarded(id, (user) => (user.role === role ? null : { role }), (user) => user.role === 'ADMIN' && role !== 'ADMIN');
+  }
+
+  async updateStatusGuarded(id: string, isActive: boolean): Promise<GuardedUserUpdate> {
+    await tick();
+    return this.guarded(id, (user) => (user.isActive === isActive ? null : { isActive }), (user) => user.role === 'ADMIN' && !isActive);
+  }
+
+  /** Check and write with no await in between: atomic, like the Prisma transaction. */
+  private guarded(
+    id: string,
+    change: (user: User) => Partial<Pick<User, 'role' | 'isActive'>> | null,
+    removesAdmin: (user: User) => boolean,
+  ): GuardedUserUpdate {
+    const user = this.users.get(id);
+    if (!user) return { outcome: 'not_found' };
+    const data = change(user);
+    if (!data) return { outcome: 'unchanged', user };
+    const activeAdmins = [...this.users.values()].filter((u) => u.role === 'ADMIN' && u.isActive).length;
+    if (user.isActive && removesAdmin(user) && activeAdmins <= 1) return { outcome: 'last_admin' };
+    const updated = { ...user, ...data, updatedAt: new Date() };
+    this.users.set(id, updated);
+    return { outcome: 'updated', user: updated };
   }
 }
 

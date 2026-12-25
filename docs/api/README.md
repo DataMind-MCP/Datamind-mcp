@@ -161,6 +161,26 @@ Response `200` (real):
 - `question` is stored masked (emails as `j***@acme.com`, cards as `[CARD ****1111]`, SSNs, phones and keys removed), cut to 255 characters.
 - `status`: `running`, `completed`, `failed` (with `errorCode`, e.g. `AGENT_DEADLINE_EXCEEDED`) or `aborted` (`CLIENT_DISCONNECTED`, `SERVICE_UNAVAILABLE` on shutdown).
 
+### `GET /analytics/sessions/{sessionId}` (P6-06)
+
+The caller's own session: the summary fields above plus `durationMs` (`finishedAt - createdAt`, `null` while running) and `toolCalls` (`tool`, `status`, `durationMs`, `at`, oldest first, at most 50, from the audit log; never the arguments). Owner only, for every role including ADMIN: another user's or an unknown id is `404 RESOURCE_NOT_FOUND`; a malformed id or any query key is `400`.
+
+### `GET /analytics/sessions/{sessionId}/trace` (P6-06)
+
+The stored observable trace: `{ sessionId, status, available, truncated, events }`. `events` are the `progress` and `tool` payloads the SSE stream sent (each with `seq` and `at`), then one `completed` or `error` marker (`status` and `code` only). At most 100 events; `truncated: true` when later ones were dropped. Sessions recorded before the trace existed return `available: false` and no events. Never stored: the question, the answer, model text, tool arguments or error messages. Same owner-only rule as the detail. Schemas: `SessionDetailData` and `SessionTraceData` in [rest-api-contract.json](../contracts/rest-api-contract.json).
+
+### User administration, ADMIN only (P6-07)
+
+| Route | Body | Result |
+|---|---|---|
+| `GET /admin/users` | query `status` (`active`, `inactive`, `all`; default all), `role`, `limit` 1-100 (default 50), `cursor` | `{ items: AdminUser[], nextCursor }`, oldest first |
+| `POST /admin/users` | `{ email, password (8-128), role }` | `201 { user }`; email trimmed and lowercased; password hashed with the Host hasher (Argon2id), never returned or logged; duplicate email `409 RESOURCE_ALREADY_EXISTS` |
+| `POST /admin/users/{userId}/role` | `{ role }` | `{ user }`; applies from the user's next access token (every refresh re-reads the role) |
+| `POST /admin/users/{userId}/deactivate` | `{}` or none | `{ user }`; revokes every refresh token: refresh and `/auth/me` fail at once, login is refused; an access token already issued works on other routes until it expires (`JWT_ACCESS_EXPIRES_IN`, 15 min by default). Idempotent |
+| `POST /admin/users/{userId}/reactivate` | `{}` or none | `{ user }`; the user logs in again with their password. Idempotent |
+
+`AdminUser` is `{ id, email, role, isActive, createdAt, updatedAt }`; never a password hash. There is no delete. `422 SEMANTIC_VALIDATION_ERROR` (`details.issues[0].code`): `SELF_ROLE_CHANGE`, `SELF_DEACTIVATION`, `LAST_ACTIVE_ADMIN` (the check and the write are one locked transaction, so two admins demoting each other cannot both succeed). Unknown user `404`; DATA_ANALYST and VIEWER `403`. Every change writes one structured audit log event (`event: admin_user_created | admin_user_role_changed | admin_user_deactivated | admin_user_reactivated`, with actor id, target id, change and trace id; no email or password).
+
 ## 5. Health
 
 | Endpoint | Auth | Meaning |
@@ -216,7 +236,8 @@ Redis is not critical: without it rate limits are per process. In live mode `mcp
 | Tier | Applies to | Default |
 |---|---|---|
 | global | every API request except health | 1000 per minute (shared through Redis; per process while Redis is down); headers only on 429 |
-| ip | `/auth/login`, `/auth/refresh` | 5 per 15 minutes per IP |
+| login (ip) | `POST /auth/login` | 5 per 15 minutes per IP (`RATE_LIMIT_AUTH_*`) |
+| refresh (ip) | `POST /auth/refresh` | 30 per 15 minutes per IP, a separate bucket (`RATE_LIMIT_REFRESH_*`, P6-07) |
 | user | `POST /analytics/query` | per minute: VIEWER 5, DATA_ANALYST 10, ADMIN 30 |
 | concurrent | `POST /analytics/query` | 2 running questions per user |
 

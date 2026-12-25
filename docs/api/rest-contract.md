@@ -82,7 +82,7 @@ VIEWER still sees the per-customer `churnRisk` band, as through `get_customer_me
 |---|---|---|---|---|
 | global | process or Redis | 1000 per 60 s | `RATE_LIMIT_GLOBAL_*` | every API request except health |
 | login | client IP | 5 per 15 min | `RATE_LIMIT_AUTH_MAX`, `RATE_LIMIT_AUTH_WINDOW_MS` | `POST /auth/login` |
-| **refresh (new)** | client IP | **30 per 15 min (proposed, for review)** | `RATE_LIMIT_REFRESH_MAX`, `RATE_LIMIT_REFRESH_WINDOW_MS` | `POST /auth/refresh` |
+| **refresh (new)** | client IP | **30 per 15 min (approved)** | `RATE_LIMIT_REFRESH_MAX`, `RATE_LIMIT_REFRESH_WINDOW_MS` | `POST /auth/refresh` |
 | user | user id | per minute: ADMIN 30, DATA_ANALYST 10, VIEWER 5 | `RATE_LIMIT_USER_*` | `POST /analytics/query` |
 | concurrent | user id | 2 running questions | `MAX_CONCURRENT_QUERIES_PER_USER` | `POST /analytics/query` |
 

@@ -190,3 +190,36 @@ describe('P6-06 query_session_events (real database)', () => {
     expect(await prisma.querySessionEvent.count({ where: { sessionId: session.id } })).toBe(0);
   });
 });
+
+describe('P6-07 PrismaUserRepository admin methods (real database)', () => {
+  it('two concurrent demotions of the only two admins: exactly one wins, one active ADMIN remains', async () => {
+    await prisma.user.updateMany({ where: { role: 'ADMIN' }, data: { role: 'VIEWER' } });
+    const a = await users.create({ email: `a-${Date.now()}@ci.test`, passwordHash: 'x', role: 'ADMIN' });
+    const b = await users.create({ email: `b-${Date.now()}@ci.test`, passwordHash: 'x', role: 'ADMIN' });
+    const results = await Promise.all([users.updateRoleGuarded(a.id, 'VIEWER'), users.updateRoleGuarded(b.id, 'VIEWER')]);
+    expect(results.map((r) => r.outcome).sort()).toEqual(['last_admin', 'updated']);
+    expect(await prisma.user.count({ where: { role: 'ADMIN', isActive: true } })).toBe(1);
+
+    const [last] = await prisma.user.findMany({ where: { role: 'ADMIN', isActive: true } });
+    expect((await users.updateStatusGuarded(last!.id, false)).outcome).toBe('last_admin');
+    expect((await users.updateStatusGuarded(last!.id, true)).outcome).toBe('unchanged');
+    expect((await users.updateRoleGuarded('6f0f8a0e-0000-4000-8000-000000000999', 'VIEWER')).outcome).toBe('not_found');
+  });
+
+  it('list filters by status and role and pages oldest first', async () => {
+    const viewer = await users.create({ email: `v-${Date.now()}@ci.test`, passwordHash: 'x', role: 'VIEWER' });
+    expect((await users.updateStatusGuarded(viewer.id, false)).outcome).toBe('updated');
+    const inactive = await users.list({ status: 'inactive', limit: 100 });
+    expect(inactive.items.every((u) => !u.isActive)).toBe(true);
+    expect(inactive.items.some((u) => u.id === viewer.id)).toBe(true);
+    const all = await users.list({ status: 'all', limit: 100 });
+    const paged: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await users.list({ status: 'all', limit: 2, ...(cursor ? { cursor } : {}) });
+      paged.push(...page.items.map((u) => u.id));
+      cursor = page.nextCursor;
+    } while (cursor);
+    expect(paged).toEqual(all.items.map((u) => u.id));
+  });
+});

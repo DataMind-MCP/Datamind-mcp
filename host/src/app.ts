@@ -42,6 +42,9 @@ import type { LogoutUseCase } from './application/use-cases/logout.use-case.js';
 import type { RefreshTokenUseCase } from './application/use-cases/refresh-token.use-case.js';
 import type { IUserRepository } from './domain/interfaces/IUserRepository.js';
 import { healthRoutes } from './presentation/routes/health.routes.js';
+import type { AdminUsersService } from './application/services/adminUsers.service.js';
+import { createAdminUsersController } from './presentation/controllers/adminUsers.controller.js';
+import { adminUsersRoutes } from './presentation/routes/v1/adminUsers.routes.js';
 
 export const JSON_BODY_LIMIT = '15kb';
 /** Backstop on the agent route, after its own AGENT_STREAM_TIMEOUT_MS deadline. */
@@ -55,6 +58,8 @@ export interface AppDependencies {
   readonly tokenVerifier: AccessTokenVerifier;
   readonly analyticsQueryService: AnalyticsQueryService;
   readonly analyticsInfoService: AnalyticsInfoService;
+  /** P6-07 user administration (ADMIN only). */
+  readonly adminUsersService: AdminUsersService;
   readonly auth: {
     readonly login: LoginUseCase;
     readonly refresh: RefreshTokenUseCase;
@@ -137,6 +142,7 @@ export function createApp(deps: AppDependencies): Express {
   api.use(injectionGuard());
 
   const ipLimiter: RequestHandler = ipRateLimiter({ store, logger, name: 'auth', ...rateLimit.auth });
+  const refreshLimiter: RequestHandler = ipRateLimiter({ store, logger, name: 'refresh', ...rateLimit.refresh });
   const userLimiter: RequestHandler = userRateLimiter({ store, logger, ...rateLimit.user });
 
   const requireAuth = authenticate(deps.tokenVerifier);
@@ -146,7 +152,7 @@ export function createApp(deps: AppDependencies): Express {
     cookiePath: `${server.apiPrefix}/auth`,
   });
 
-  api.use('/auth', authRoutes({ ipLimiter, authenticate: requireAuth, controller: authController }));
+  api.use('/auth', authRoutes({ ipLimiter, refreshLimiter, authenticate: requireAuth, controller: authController }));
   api.use(
     '/analytics',
     analyticsQueryRoutes({
@@ -156,6 +162,11 @@ export function createApp(deps: AppDependencies): Express {
       info: deps.analyticsInfoService,
       streams: deps.streams,
     }),
+  );
+
+  api.use(
+    '/admin',
+    adminUsersRoutes({ authenticate: requireAuth, controller: createAdminUsersController(deps.adminUsersService) }),
   );
 
   app.use(server.apiPrefix, api);

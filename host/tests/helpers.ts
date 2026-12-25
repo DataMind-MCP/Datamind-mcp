@@ -28,6 +28,7 @@ import {
   InMemoryTraceRepository,
 } from './fakes/inMemoryAgentStores.js';
 import { SessionTraceRecorder } from '../src/application/services/sessionTrace.js';
+import { AdminUsersService } from '../src/application/services/adminUsers.service.js';
 import { AnalyticsAgentOrchestrator } from '../src/application/orchestrator/AnalyticsAgentOrchestrator.js';
 import { LocalRuleLLMAdapter } from '../src/infrastructure/llm/LocalRuleLLMAdapter.js';
 import { MockMcpClient } from '../src/infrastructure/mcp/MockMcpClient.js';
@@ -151,6 +152,7 @@ export function buildTestApp(options: TestAppOptions = {}) {
       sessions,
       { audit, traces },
     ),
+    adminUsersService: new AdminUsersService({ users, tokens, hasher, logger }),
     auth: {
       login: new LoginUseCase({ users, tokens, hasher, tokenService, hashToken, logger }),
       refresh: new RefreshTokenUseCase({

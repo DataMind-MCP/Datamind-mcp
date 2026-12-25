@@ -44,6 +44,7 @@ import { SseStreamRegistry } from './presentation/http/sseStream.js';
 import { PrismaMcpAuditRepository } from './repository/mcpAudit.repository.js';
 import { PrismaQuerySessionTraceRepository } from './repository/querySessionTrace.repository.js';
 import { SessionTraceRecorder } from './application/services/sessionTrace.js';
+import { AdminUsersService } from './application/services/adminUsers.service.js';
 import { PrismaQuerySessionRepository } from './repository/querySession.repository.js';
 
 const SERVICE = 'datamind-host';
@@ -206,6 +207,7 @@ function main(): void {
       sessions,
       { audit, traces },
     ),
+    adminUsersService: new AdminUsersService({ users, tokens, hasher, logger }),
     auth: {
       login: new LoginUseCase({ users, tokens, hasher, tokenService: jwtService, hashToken, logger }),
       refresh: new RefreshTokenUseCase({ users, tokens, tokenService: jwtService, hashToken, timingSafeCompare, logger }),

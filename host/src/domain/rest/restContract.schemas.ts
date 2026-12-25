@@ -86,3 +86,21 @@ export const sessionTraceDataSchema = z.strictObject({
   truncated: z.boolean(),
   events: z.array(traceEventSchema).max(100),
 });
+
+// --- P6-07 user administration ------------------------------------------------
+
+export const adminUserSchema = z.strictObject({
+  id: uuid,
+  email: z.string().max(254).regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/),
+  role: z.enum(['ADMIN', 'DATA_ANALYST', 'VIEWER']),
+  isActive: z.boolean(),
+  createdAt: isoTimestamp,
+  updatedAt: isoTimestamp,
+});
+
+export const adminUserDataSchema = z.strictObject({ user: adminUserSchema });
+
+export const adminUserListDataSchema = z.strictObject({
+  items: z.array(adminUserSchema).max(100),
+  nextCursor: uuid.nullable(),
+});
