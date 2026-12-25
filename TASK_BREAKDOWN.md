@@ -119,7 +119,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | P6-05 | Host overview, customer, churn and system-status APIs | 5 | Host | P6-03, P6-04 | Completed (local, W-08: 8 Host data and status routes over the Python internal REST client or deterministic labelled demo fixtures, never mixed; role and VIEWER rules in three layers; 672 Host tests; live and demo checks) |
 | P6-06 | Session detail and persisted observable trace (Host migration) | 3 | Host | P6-03 | Completed (local, W-08: additive query_session_events migration applied with migrate deploy, Host rows preserved; trace recorder; owner-only session detail and trace routes; 23 unit and 7 DB tests pass) |
 | P6-07 | Admin user management (API and Settings section) | 3 | Host | P6-03 | Completed (local, W-08: ADMIN-only user administration API with self and last-admin protections, refresh revocation, audit events; separate refresh rate-limit bucket; 602 Host tests and 9 DB tests pass; Settings UI section in Stage 4) |
-| P6-08 | Selectively reuse the existing frontend foundation (`origin/feat/fe-foundation`) on a new branch from `develop`; re-verify before adopting | 3 | Frontend | P2-09, IMPLEMENTATION_PLAN section 1.5 | Not Started |
+| P6-08 | Selectively reuse the existing frontend foundation (`origin/feat/fe-foundation`) on a new branch from `develop`; re-verify before adopting | 3 | Frontend | P2-09, IMPLEMENTATION_PLAN section 1.5 | Completed (local, W-08: fe-foundation re-verified and 45 files copied byte-identical from the local ref; dark-only Stitch tokens, same-origin only, responsive shell, primitives, state views, toasts; CI job reconciled; 108 client tests, build, Playwright 3 passed) |
 | P6-09 | Align tokens with the Stitch `DESIGN.md`; app shell and routes for the eight screens | 3 | Frontend | P6-08, `design-preference/` in `develop` | Not Started |
 | P6-10 | API client, single-flight refresh, protected routes, Login screen | 5 | Frontend | P6-08, P1-03 | Not Started |
 | P6-11 | Reusable UI and chart components | 5 | Frontend | P6-09 | Not Started |
@@ -169,12 +169,12 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | 3 Business data | 12 | 42 | 42 | 100.0% |
 | 4 MCP tools and integration | 9 | 35 | 35 | 100.0% |
 | 5 Churn ML | 10 | 36 | 36 | 100.0% |
-| 6 Host APIs and eight screens | 18 | 68 | 19 | 27.9% |
+| 6 Host APIs and eight screens | 18 | 68 | 22 | 32.4% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **202** | **66.0%** |
+| **Complete project** | **88** | **306** | **205** | **67.0%** |
 
-Status counts: 56 Completed, 0 In Progress, 0 Blocked, 32 Not Started.
+Status counts: 57 Completed, 0 In Progress, 0 Blocked, 31 Not Started.
 
 ---
 ## 5. Acceptance checks

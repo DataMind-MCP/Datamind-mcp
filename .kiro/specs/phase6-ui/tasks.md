@@ -27,7 +27,7 @@ Working rules: every code task runs its gates (Python: black, flake8, mypy, pyte
   - _Requirements: 3, 4, 5, 6_
 
 - [ ] 3. Stage 3: frontend foundation
-  - [ ] 3.1 P6-08 copy and re-verify the foundation; reconcile the client CI job.
+  - [x] 3.1 P6-08 copy and re-verify the foundation; reconcile the client CI job. Foundation `ef879e7` re-verified untouched (npm ci 0 vulnerabilities, 91 tests, build); 45 files copied byte-identical; dark-only Stitch tokens (50 contrast checks), same-origin-only env, network calls restricted to `src/api` by lint; responsive shell, route tree, error boundaries, primitives, state views, toasts; `react-client-ci` keeps its name with the full gate. Client: lint 0, typecheck 0, `108 passed`, build exit 0, audit 0; Playwright `3 passed` (CSP, dark only, no third-party request, axe 0).
   - [ ] 3.2 P6-09 dark-only tokens, self-hosted fonts, shell and routes for the eight screens.
   - [ ] 3.3 P6-10 API client, auth store, refresh coordinator, guards, Login screen.
   - [ ] 3.4 P6-11 components and Recharts wrappers with table alternatives.

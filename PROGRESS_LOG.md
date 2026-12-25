@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 202 | 306 | **66.0%** |
+| Complete project | 205 | 306 | **67.0%** |
 
-There are 88 tasks: 56 Completed, 0 In Progress, 0 Blocked, 32 Not Started. The completed points are:
+There are 88 tasks: 57 Completed, 0 In Progress, 0 Blocked, 31 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -50,6 +50,7 @@ There are 88 tasks: 56 Completed, 0 In Progress, 0 Blocked, 32 Not Started. The 
 - 3 for P6-06 (session detail and stored observable trace; local, W-08).
 - 3 for P6-07 (user administration API and refresh bucket; local, W-08).
 - 5 for P6-05 (Host data and status APIs with demo fixtures; local, W-08).
+- 3 for P6-08 (frontend foundation adopted and re-verified; local, W-08).
 
 ### Current blockers
 
@@ -127,6 +128,19 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-25: Phase 6 Stage 3: P6-08 frontend foundation adopted and re-verified
+- Branch/ref: `feat/phase6-ui`, local only (W-08), on `c5192f6`; this entry is part of the P6-08 commit.
+- Authorisation: Phase 6 Stage 3 prompt (Stage 2 approved; P6-08 to P6-11 only; React 19, Vite, strict TypeScript, TanStack Query, Zod, Recharts, self-hosted Inter and JetBrains Mono, MSW in tests only; dark only on the approved Stitch palette; no CDN).
+- Re-verification of `origin/feat/fe-foundation` (`ef879e7`, local ref, read with `git archive`/`git show` only, never edited or merged) in a temporary export: `npm ci` (257 packages, 0 vulnerabilities), format check, lint, typecheck, `vitest` 7 files `91 passed`, `vite build` all exit 0.
+- Copied 45 files byte-identical (checked with `git hash-object` against the branch blobs): client configuration (Vite, Vitest, ESLint, Prettier, TypeScript, npm), lockfile, security headers and their test, app entry, router, shell, query client, error boundaries, env schema, logger, Zod jitless config, styles, tests, Playwright config and spec, and `docs/frontend/` (four files). Not copied: the light theme and theme selector (`theme.ts`, `ThemeSelect`, `public/theme-init.js`, the only `localStorage` use), the two placeholder pages, the old README.
+- Adapted for Phase 6: dark only with the DESIGN.md prose palette and type scale (`tokens.css`, `index.css`; `tokens.test.ts` checks 50 WCAG pairs: text 4.5:1, controls, focus and chart series 3:1; where a DESIGN.md colour fails its role a nearby shade is used for that role only); same-origin only (`VITE_API_BASE_URL` must be a path; absolute URLs fail the build; nothing added to `connect-src`); ESLint now also bans `fetch`, `XMLHttpRequest`, `EventSource` and `WebSocket` outside `src/api/http.ts` and `src/api/sse.ts`.
+- Built: responsive `AppShell` (skip link, persistent navy sidebar from 1024 px, modal drawer below with focus trap, Escape and focus return, focus to `<main>` after navigation), route tree with lazy pages and in-shell error boundary and not-found page, primitives (`Button`, `TextField`, `SelectField`, `Dialog` with focus trap and inert background, `Badge`, `Card`, `Skeleton`, `Tooltip` per WCAG 1.4.13, table primitives with keyboard-scrollable captioned region, inline SVG `Icon` set instead of the Material Symbols CDN font), state views (loading, empty, error with reference id, forbidden, model unavailable, demo notice) and a toast system (polite and assertive regions, errors persist until dismissed). The product screens are not built.
+- CI: the `react-client-ci` job keeps its id and name (branch protection, foundation issue O3) and now runs `npm ci`, format check, lint, typecheck, tests, build and `npm audit --omit=dev --audit-level=high`. Not run on GitHub (W-08).
+- Tests: client format check, lint (0 warnings), typecheck, `vitest` 8 files `108 passed`, `vite build` exit 0; `npm audit` and `npm audit --omit=dev` 0 vulnerabilities; Playwright (Chromium) against the production preview `3 passed`: production CSP and headers, dark background with no third-party request, axe-core WCAG 2.2 AA 0 violations.
+- Docs: `client/README.md`, `docs/frontend/ARCHITECTURE.md` (rewritten for the Phase 6 state), `DECISIONS.md` (D4, D6, D9, D17, O1, O3 updated), `SECURITY_HEADERS.md`.
+- Status: P6-08 Completed. Progress 205/306 (67.0%).
+- Next: P6-09 (fonts, shell and routes for the eight screens, shared visual components).
 
 ### 2026-12-25: Phase 6 Stage 2 Checkpoint C (backend complete; awaiting Project Owner review)
 - Branch/ref: `feat/phase6-ui` at `90d402c`, local only (W-08). Stage 2 commits: `a5f3ce4` (P6-03 approved, P6-04), `472a2f5` (P6-06), `fcf867a` (P6-07 and refresh bucket), `90d402c` (P6-05), and this record.

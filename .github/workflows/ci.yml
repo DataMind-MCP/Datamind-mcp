@@ -122,6 +122,9 @@ jobs:
       - name: Database-backed tests
         run: npm run test:db
 
+  # Job id and name kept from the placeholder job, so a branch-protection rule that
+  # requires "React Client CI" keeps matching (fe-foundation open issue O3); the steps
+  # are the foundation's client-ci gate (docs/frontend/DECISIONS.md D17).
   react-client-ci:
     name: React Client CI
     runs-on: ubuntu-latest
@@ -131,19 +134,24 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
-
       - name: Set up Node.js 24.x
         uses: actions/setup-node@v6
         with:
           node-version: "24.x"
           cache: npm
           cache-dependency-path: client/package-lock.json
-
       - name: Install dependencies
         run: npm ci
-
+      - name: Format check
+        run: npm run format:check
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
       - name: Test
         run: npm test
-
       - name: Build
         run: npm run build
+      # Only packages that ship to the browser; a dev-tool advisory does not block unrelated work.
+      - name: Audit runtime dependencies
+        run: npm audit --omit=dev --audit-level=high

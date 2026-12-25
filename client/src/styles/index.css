@@ -1,0 +1,140 @@
+@import 'tailwindcss';
+@import './tokens.css';
+
+/*
+ * Theme scales. Tailwind's default colour palette is removed so components can
+ * only use the design tokens. Type, radius and spacing follow
+ * design-preference/datamind_mcp/DESIGN.md.
+ */
+@theme {
+  --color-*: initial;
+
+  /* 4 px spacing grid: p-1 = 4px, p-2 = 8px, p-4 = 16px ... */
+  --spacing: 0.25rem;
+
+  /* DESIGN.md type scale: text-<name> sets size, line height, weight and tracking. */
+  --text-headline-lg: 2rem;
+  --text-headline-lg--line-height: 2.5rem;
+  --text-headline-lg--font-weight: 600;
+  --text-headline-lg--letter-spacing: -0.02em;
+  --text-headline-md: 1.5rem;
+  --text-headline-md--line-height: 2rem;
+  --text-headline-md--font-weight: 600;
+  --text-headline-md--letter-spacing: -0.015em;
+  --text-headline-sm: 1.125rem;
+  --text-headline-sm--line-height: 1.625rem;
+  --text-headline-sm--font-weight: 600;
+  --text-headline-sm--letter-spacing: -0.01em;
+  --text-title-md: 1rem;
+  --text-title-md--line-height: 1.5rem;
+  --text-title-md--font-weight: 500;
+  --text-body-lg: 0.9375rem;
+  --text-body-lg--line-height: 1.375rem;
+  --text-body-md: 0.875rem;
+  --text-body-md--line-height: 1.25rem;
+  --text-body-sm: 0.8125rem;
+  --text-body-sm--line-height: 1.125rem;
+  --text-label-md: 0.75rem;
+  --text-label-md--line-height: 1rem;
+  --text-label-md--font-weight: 500;
+  --text-label-md--letter-spacing: 0.01em;
+  --text-mono-metric: 1.5rem;
+  --text-mono-metric--line-height: 2rem;
+  --text-mono-metric--font-weight: 600;
+  --text-mono-metric--letter-spacing: -0.02em;
+  --text-mono-code: 0.8125rem;
+  --text-mono-code--line-height: 1.25rem;
+  --text-mono-label: 0.6875rem;
+  --text-mono-label--line-height: 1rem;
+  --text-mono-label--font-weight: 500;
+  --text-mono-label--letter-spacing: 0.03em;
+
+  /* Fonts are self-hosted (P6-09); the fallbacks keep the layout stable before they load. */
+  --font-sans:
+    'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --font-mono:
+    'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas,
+    'Liberation Mono', monospace;
+
+  /* DESIGN.md "Soft" roundedness. */
+  --radius-sm: 0.125rem;
+  --radius: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-full: 9999px;
+
+  /* 12 / 8 / 4 column grid breakpoints (DESIGN.md "Layout & Spacing"). */
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 80rem;
+  --container-content: 90rem;
+}
+
+/* Colour comes from tokens.css (dark only). */
+@theme inline {
+  --color-canvas: var(--dm-color-canvas);
+  --color-nav: var(--dm-color-nav);
+  --color-surface: var(--dm-color-surface);
+  --color-surface-raised: var(--dm-color-surface-raised);
+  --color-line: var(--dm-color-line);
+  --color-line-strong: var(--dm-color-line-strong);
+  --color-fg: var(--dm-color-fg);
+  --color-fg-muted: var(--dm-color-fg-muted);
+  --color-accent: var(--dm-color-accent);
+  --color-primary: var(--dm-color-primary);
+  --color-primary-solid: var(--dm-color-primary-solid);
+  --color-primary-solid-hover: var(--dm-color-primary-solid-hover);
+  --color-on-primary: var(--dm-color-on-primary);
+  --color-focus: var(--dm-color-focus);
+  --color-ai: var(--dm-color-ai);
+  --color-ai-text: var(--dm-color-ai-text);
+  --color-ai-surface: var(--dm-color-ai-surface);
+  --color-success: var(--dm-color-success);
+  --color-success-surface: var(--dm-color-success-surface);
+  --color-warning: var(--dm-color-warning);
+  --color-warning-surface: var(--dm-color-warning-surface);
+  --color-danger: var(--dm-color-danger);
+  --color-danger-surface: var(--dm-color-danger-surface);
+  --color-info: var(--dm-color-info);
+  --color-info-surface: var(--dm-color-info-surface);
+  --color-chart-1: var(--dm-color-chart-1);
+  --color-chart-2: var(--dm-color-chart-2);
+  --color-chart-3: var(--dm-color-chart-3);
+  --color-chart-4: var(--dm-color-chart-4);
+  --color-chart-5: var(--dm-color-chart-5);
+}
+
+@layer base {
+  html {
+    @apply bg-canvas font-sans text-body-md text-fg antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  body {
+    @apply min-h-screen;
+  }
+  /* One visible focus style for every focusable element (WCAG 2.4.7, 2.4.11). */
+  :focus-visible {
+    outline: 2px solid var(--dm-color-focus);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background-color: var(--dm-color-primary-solid);
+    color: var(--dm-color-on-primary);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
