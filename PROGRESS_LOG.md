@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 208 | 306 | **68.0%** |
+| Complete project | 213 | 306 | **69.6%** |
 
-There are 88 tasks: 58 Completed, 0 In Progress, 0 Blocked, 30 Not Started. The completed points are:
+There are 88 tasks: 59 Completed, 0 In Progress, 0 Blocked, 29 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -52,6 +52,7 @@ There are 88 tasks: 58 Completed, 0 In Progress, 0 Blocked, 30 Not Started. The 
 - 5 for P6-05 (Host data and status APIs with demo fixtures; local, W-08).
 - 3 for P6-08 (frontend foundation adopted and re-verified; local, W-08).
 - 3 for P6-09 (fonts, shell and routes for the eight screens, shared visual components; local, W-08).
+- 5 for P6-10 (API client, session and refresh, guards, Login, stream reader; local, W-08).
 
 ### Current blockers
 
@@ -129,6 +130,21 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-25: Phase 6 Stage 3: P6-10 API client, session and refresh, guards, Login, stream reader
+- Branch/ref: `feat/phase6-ui`, local only (W-08), on `ed89915`; this entry is part of the P6-10 commit.
+- Dependency (exact, `--before=2026-12-11T00:00:00Z`, dev only, 41 lockfile entries, `npm audit` and `npm audit --omit=dev` 0 vulnerabilities): `msw` 3.0.10 (published 2026-12-08), test-only.
+- API client (`src/api/http.ts`): same-origin URLs only (`<page origin>/api/v1<path>`, path checked per segment, origin re-checked), Bearer token from memory, `X-Correlation-ID`, timeout (15 s, auth 10 s) and caller cancellation, `redirect: 'error'`, `cache: 'no-store'`, `credentials: 'same-origin'` on the three auth routes only and `omit` elsewhere; strict envelope and `data` parsing (`invalid_response` on any mismatch); `ApiError` with kind, status, code, trace id and `Retry-After`, message chosen from the code (never the server text). A 401 `UNAUTHORIZED` on a Bearer request triggers one shared refresh and one retry; a second 401 ends the session.
+- Session (`src/api/session.ts`): access token in a private field only; refresh token is the Host's HttpOnly `dm_rt`; single-flight refresh per tab; generation counter so a refresh in flight during sign-out cannot sign the user back in; end reasons `signed_out`, `expired`, `reuse`, `rate_limited`, `unavailable`; every end clears the token, the user and the whole TanStack Query cache. Restore on page load costs one `/auth/refresh`.
+- Schemas (`src/api/schemas/`): strict Zod mirrors of REST contract 1.0.0 (auth, me, capabilities, overview, customers, activity, predict, churn overview, model metrics, sessions, trace, system status, admin users, error envelope) and of the MCP `finalResponse` and four `sseEvents`. Typed endpoint functions for all 21 non-stream endpoints (`endpoints.ts`, path parameters checked before any request) and TanStack Query hooks (`queries.ts`, signal passed through, at most one retry for transient failures).
+- Stream reader (`src/api/sse.ts`): fetch POST with `Accept: text/event-stream`; incremental parser with streaming UTF-8 decoding, LF/CRLF/CR, split and multiple frames per chunk, heartbeat comments, 1,000,000-character frame limit; every frame validated; unknown event, bad JSON or schema mismatch fail closed; stops at the one terminal frame; `interrupted` without one; abort and connection drop handled; JSON errors before the stream with one refresh and one retry on 401. Library only; the AI Workspace screen is P6-12.
+- UI: `ServicesProvider`, `RequireAuth` ("Checking your session" during restore, redirect to `/login?returnTo=` with an allow-listed path), `RequireRole` (forbidden state; the Host still enforces roles), `PublicOnly`; shell header shows the signed-in email, role badge and Sign out. Login per `design-preference/login` (logo copied byte-identical, title, tagline, card, "Work email", password with show/hide, "Sign in to Workspace"/"Authenticating…"); omitted per OD-P6-12: "Forgot password?", "Remember this device", the certification footer; radial gradient dropped, grid kept. Errors: 401 (wrong credentials and deactivated accounts get the same message), 429 with the `Retry-After` wait, network, validation; password cleared after a failure and never logged; session-end notices on Login.
+- Finding fixed: the new Login e2e console check found that Vite had inlined a small font subset as a `data:` URI since P6-09, which the production CSP (`font-src 'self'`) blocked; fonts are now never inlined (`build.assetsInlineLimit`), and `dist` has 13 woff2 files and no `data:font`.
+- Tests (MSW 3, test-only fake Host): `vitest` 18 files `315 passed` (http 22, session 18, sse 28, contract 46 (every REST contract example, 14 enums, MCP `finalResponse` and `sseEvents` keys), errors 19, auth UI 29, plus the earlier suites); format, lint 0 warnings, typecheck, build exit 0. Playwright without a Host `9 passed` (adds Login at 375/768/1280 px with axe 0 violations, protected path to Login with a safe return path and no console output, client-side validation without a request).
+- Real Host (no mocks; Python on 8010 with the model, Host live on 4010, `vite preview` proxy): `e2e/auth.spec.ts` `3 passed` with one sign-in per role: token not in storage, cookie or URL; `dm_rt` `httpOnly: true`, path `/api/v1/auth`, SameSite Lax, not sent to data routes; real responses of me, capabilities, overview, customers (masked emails), customer detail, churn overview, model metrics, sessions, session detail and trace, activity (ADMIN, DATA_ANALYST), system status and admin users (ADMIN) parsed with the client schemas; 403 `FORBIDDEN_ROLE` for the other roles; reload restores with exactly one refresh; three tabs restoring at once each send one refresh and stay signed in; sign-out revokes and clears the cookie; a replaced cookie lands on Login with the return path; replaying a rotated cookie after the grace window shows the reuse notice (Host logged `refresh_token_reuse_detected`). Host log: 0 secret hits.
+- Docs: `client/README.md`, `docs/frontend/ARCHITECTURE.md` (authentication and API section, folder layout, testing), `DECISIONS.md` (D10, D12, D14 updated; D20 to D24 added), `DEPENDENCIES.md`.
+- Status: P6-10 Completed. Progress 213/306 (69.6%).
+- Next: P6-11 (data table, chart wrappers with table alternatives).
 
 ### 2026-12-25: Phase 6 Stage 3: P6-09 fonts, shell and routes for the eight screens, shared visual components
 - Branch/ref: `feat/phase6-ui`, local only (W-08), on `cc83e26`; this entry is part of the P6-09 commit.

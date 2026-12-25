@@ -1,13 +1,13 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router';
+import type { RouteObject } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
+import { findMainAlert, renderApp } from '../test/renderApp';
 import { buildRoutes } from './router';
 
+/** Signed in (as VIEWER, through the cookie restore) at `path`. */
 function renderAt(path: string, routes: RouteObject[] = buildRoutes()) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<RouterProvider router={router} onError={() => undefined} />);
-  return router;
+  return renderApp(path, { role: 'VIEWER', routes }).router;
 }
 
 function desktopNav(): HTMLElement {
@@ -48,7 +48,7 @@ describe('app shell and routes', () => {
       throw new Error('secret internal detail');
     };
     renderAt('/boom', buildRoutes([{ path: 'boom', Component: Boom }]));
-    const alert = await screen.findByRole('alert');
+    const alert = await findMainAlert();
     expect(alert).toHaveTextContent('Something went wrong');
     expect(screen.getByRole('button', { name: 'Reload page' })).toBeInTheDocument();
     // The shell (navigation) survives a page error.
@@ -61,7 +61,7 @@ describe('app shell and routes', () => {
       { path: 'broken', lazy: () => Promise.reject(new TypeError('Failed to fetch module')) },
     ]);
     renderAt('/broken', routes);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong');
+    expect(await findMainAlert()).toHaveTextContent('Something went wrong');
   });
 
   it('moves focus to <main> after client-side navigation', async () => {

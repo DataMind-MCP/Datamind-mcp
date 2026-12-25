@@ -1,22 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 /**
  * Shell checks against the production build served by `vite preview` (production
  * CSP). Pages behind the login need a running Host; see e2e/auth.spec.ts.
  */
-
-/** Everything the page writes to the console, plus uncaught errors and CSP violations. */
-export function recordConsole(page: Page): string[] {
-  const messages: string[] = [];
-  page.on('console', (message) => {
-    messages.push(`${message.type()}: ${message.text()}`);
-  });
-  page.on('pageerror', (error) => {
-    messages.push(`pageerror: ${error.message}`);
-  });
-  return messages;
-}
 
 test('serves the production CSP and security headers', async ({ page }) => {
   const response = await page.goto('/');
@@ -51,7 +39,13 @@ test('self-hosts Inter and JetBrains Mono (same-origin woff2 files)', async ({ p
   });
   await page.goto('/');
   await page.waitForLoadState('networkidle');
-  await page.evaluate(() => document.fonts.ready);
+  // The first screen is now Login, which has no monospace text, so the browser
+  // would not fetch the mono face on its own: ask for both faces explicitly
+  // (still under the production CSP, which only allows font-src 'self').
+  await page.evaluate(async () => {
+    await document.fonts.load('14px "Inter Variable"');
+    await document.fonts.load('13px "JetBrains Mono Variable"');
+  });
   const loaded = await page.evaluate(() => ({
     inter: document.fonts.check('14px "Inter Variable"'),
     mono: document.fonts.check('13px "JetBrains Mono Variable"'),

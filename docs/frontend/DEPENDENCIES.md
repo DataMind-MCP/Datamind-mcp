@@ -54,8 +54,11 @@
 | `@testing-library/user-event` | 14.6.14 | 2026-12-02 | Realistic keyboard and pointer input in tests |
 | `@playwright/test` | 1.65.2 | 2026-12-01 | End-to-end tests in a real browser |
 | `@axe-core/playwright` | 4.14.1 | 2026-11-24 | Automated accessibility checks in end-to-end tests |
+| `msw` | 3.0.10 | 2026-12-08 | **(Phase 6, P6-10)** Test-only API mocking in Vitest (`msw/node`; unhandled requests fail the test). Never imported by `src/` outside tests; not in the bundle |
 
 ## Checks
+
+Phase 6, P6-10, 2026-12-25: `msw` 3.0.10 installed with `npm install --save-exact --save-dev --before=2026-12-11T00:00:00Z` (41 lockfile entries added; 3.0.13 was newer than the cutoff). `npm audit` and `npm audit --omit=dev`: `found 0 vulnerabilities`.
 
 Phase 6 (`feat/phase6-ui`), P6-09, 2026-12-25: installed with `npm install --save-exact --before=2026-12-11T00:00:00Z` (14 days before the install date), so the whole added tree resolves as of the cutoff (`added 40 packages`). `npm audit` and `npm audit --omit=dev`: `found 0 vulnerabilities`.
 

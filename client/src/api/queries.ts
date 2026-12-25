@@ -1,0 +1,147 @@
+/**
+ * TanStack Query hooks over the typed endpoints. Rules:
+ * - every key starts with `dm` and holds only filter values (no tokens, no
+ *   emails); the whole cache is cleared when the session ends (services.ts);
+ * - the query's AbortSignal is passed to fetch, so leaving a screen cancels
+ *   its requests;
+ * - retries follow `retryOnce` (queryClient.ts): one retry for transient
+ *   failures only.
+ * Screens (P6-12..P6-18) use these hooks; nothing here fabricates data.
+ */
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useApi } from '../app/ServicesProvider';
+import type {
+  AdminUserListQuery,
+  CursorQuery,
+  CustomerActivityQuery,
+  CustomerListQuery,
+  OverviewQuery,
+} from './endpoints';
+
+export const queryKeys = {
+  all: ['dm'] as const,
+  capabilities: () => ['dm', 'capabilities'] as const,
+  overview: (query: OverviewQuery) => ['dm', 'overview', query] as const,
+  customers: (query: CustomerListQuery) => ['dm', 'customers', 'list', query] as const,
+  customer: (customerId: string) => ['dm', 'customers', 'detail', customerId] as const,
+  customerActivity: (customerId: string, query: CustomerActivityQuery) =>
+    ['dm', 'customers', 'activity', customerId, query] as const,
+  churnOverview: (top: number | undefined) => ['dm', 'churn', 'overview', top ?? null] as const,
+  modelMetrics: () => ['dm', 'churn', 'model-metrics'] as const,
+  sessions: (query: CursorQuery) => ['dm', 'sessions', 'list', query] as const,
+  session: (sessionId: string) => ['dm', 'sessions', 'detail', sessionId] as const,
+  sessionTrace: (sessionId: string) => ['dm', 'sessions', 'trace', sessionId] as const,
+  systemStatus: () => ['dm', 'system', 'status'] as const,
+  adminUsers: (query: AdminUserListQuery) => ['dm', 'admin', 'users', query] as const,
+};
+
+interface Enabled {
+  /** False for roles that may not call the endpoint (the Host would answer 403). */
+  readonly enabled?: boolean;
+}
+
+export function useCapabilities() {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.capabilities(),
+    queryFn: ({ signal }) => api.capabilities(signal),
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useOverview(query: OverviewQuery = {}) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.overview(query),
+    queryFn: ({ signal }) => api.overview(query, signal),
+  });
+}
+
+export function useCustomers(query: CustomerListQuery = {}) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.customers(query),
+    queryFn: ({ signal }) => api.customers(query, signal),
+    // Keep the current page on screen while the next one loads.
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useCustomer(customerId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.customer(customerId),
+    queryFn: ({ signal }) => api.customer(customerId, signal),
+  });
+}
+
+export function useCustomerActivity(
+  customerId: string,
+  query: CustomerActivityQuery = {},
+  { enabled = true }: Enabled = {},
+) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.customerActivity(customerId, query),
+    queryFn: ({ signal }) => api.customerActivity(customerId, query, signal),
+    enabled,
+  });
+}
+
+export function useChurnOverview(top?: number) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.churnOverview(top),
+    queryFn: ({ signal }) => api.churnOverview(top === undefined ? {} : { top }, signal),
+  });
+}
+
+export function useModelMetrics() {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.modelMetrics(),
+    queryFn: ({ signal }) => api.modelMetrics(signal),
+  });
+}
+
+export function useSessions(query: CursorQuery = {}) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.sessions(query),
+    queryFn: ({ signal }) => api.sessions(query, signal),
+  });
+}
+
+export function useQuerySession(sessionId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.session(sessionId),
+    queryFn: ({ signal }) => api.session(sessionId, signal),
+  });
+}
+
+export function useSessionTrace(sessionId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.sessionTrace(sessionId),
+    queryFn: ({ signal }) => api.sessionTrace(sessionId, signal),
+  });
+}
+
+export function useSystemStatus({ enabled = true }: Enabled = {}) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.systemStatus(),
+    queryFn: ({ signal }) => api.systemStatus(signal),
+    enabled,
+  });
+}
+
+export function useAdminUsers(query: AdminUserListQuery = {}, { enabled = true }: Enabled = {}) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.adminUsers(query),
+    queryFn: ({ signal }) => api.adminUsers(query, signal),
+    enabled,
+  });
+}

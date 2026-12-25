@@ -2,7 +2,7 @@
 
 The React dashboard is a single-page app built by Vite into static files. It talks to one backend, the Node.js Host, on the **same origin** (`/api/v1`), with JSON envelope responses and one streamed (`text/event-stream`) answer per question. It never talks to the Python service (`/mcp`, `/internal/v1`), an LLM or a database. Choices and their reasons are in [DECISIONS.md](DECISIONS.md); packages in [DEPENDENCIES.md](DEPENDENCIES.md); headers in [SECURITY_HEADERS.md](SECURITY_HEADERS.md).
 
-Phase 6 Stage 3 status: P6-08 (foundation) and P6-09 (fonts, shell and routes for the eight screens, shared visual components) are implemented; P6-10 and P6-11 extend the sections below.
+Phase 6 Stage 3 status: P6-08 (foundation), P6-09 (fonts, shell and routes for the eight screens, shared visual components) and P6-10 (API client, session, guards, Login, stream reader) are implemented; P6-11 extends the sections below.
 
 ```
 Browser (one origin)
@@ -17,7 +17,8 @@ Browser (one origin)
 | Path | Contents |
 |---|---|
 | `src/main.tsx` | Entry point: Zod config, env check, React root with error hooks |
-| `src/app/` | `App` (providers), `router.tsx` (route tree), `AppShell` (responsive layout), `navigation.ts` (the seven sidebar entries and their roles), `screens.ts` (screen-to-task mapping), `queryClient.ts`, `ConfigErrorScreen` |
+| `src/api/` | **(P6-10)** `http.ts` (`ApiClient`: same-origin URLs, timeout, cancellation, strict envelope parsing, one shared refresh and one retry on 401), `session.ts` (`SessionManager`: in-memory access token, single-flight refresh, sign-in, sign-out, end reasons), `sse.ts` (incremental SSE parser and `streamAnalyticsQuery`), `errors.ts` (`ApiError`, safe messages by code), `endpoints.ts` (typed function per contract endpoint), `queries.ts` (TanStack Query hooks and keys), `schemas/` (strict Zod mirrors of REST contract 1.0.0 and the MCP `finalResponse`/`sseEvents`) |
+| `src/app/` | `App` (providers), `services.ts` (one `ApiClient`, `SessionManager`, API and `QueryClient` per page load), `ServicesProvider` (`useSession`, `useApi`, `useCurrentUser`), `guards.tsx` (`RequireAuth`, `RequireRole`, `PublicOnly`, `safeReturnTo`), `SignedInShell` (guard + shell + user menu), `router.tsx` (route tree), `AppShell` (responsive layout), `navigation.ts` (the seven sidebar entries and their roles), `screens.ts` (screen-to-task mapping), `queryClient.ts` (retry policy), `ConfigErrorScreen` |
 | `src/components/data/` | `MetricCard` (mono KPI, no invented delta), status badges (session, churn risk, churn source), `ToolCallPill` |
 | `src/components/charts/` | `chartTheme.ts` (token colours for SVG, axis and grid props), `ChartFrame` (states, summary, table toggle), `ChartTooltipContent`, `ChartLegend` |
 | `src/pages/` | One file per route; each is its own lazy-loaded chunk |
@@ -28,9 +29,10 @@ Browser (one origin)
 | `src/config/` | `env.ts` (pure schema, also used by `vite.config.ts`), `runtime.ts` (reads `import.meta.env`) |
 | `src/lib/` | Framework-free helpers: `cn.ts` (class join, lookup tables), `format.ts` (numbers, money, percent, probability, dates, UTC timestamps, durations), `logger.ts`, `zodConfig.ts` |
 | `src/styles/` | `tokens.css` (dark-only design tokens), `index.css` (Tailwind theme, type scale, base styles) |
-| `src/test/` | Vitest setup |
+| `src/test/` | Vitest setup with the MSW server (`msw.ts`), `fakeHost.ts` (test-only Host auth model and contract-example data routes), `contractFixtures.ts`, `renderApp.tsx` |
+| `src/assets/` | `datamind-logo.png` (the Stitch Login logo, byte-identical copy) |
 | `config/` | Node-side build config: `security-headers.ts` |
-| `e2e/` | Playwright tests against the production build |
+| `e2e/` | Playwright tests against the production build: `shell.spec.ts`, `login.spec.ts` (no Host), `auth.spec.ts` (real Host, opt-in) |
 | `public/` | Files served as-is: `favicon.svg` |
 
 ## 2. Startup
@@ -38,18 +40,28 @@ Browser (one origin)
 1. `lib/zodConfig.ts` switches Zod to jitless mode. Without it, Zod's `new Function` probe is reported as a CSP violation.
 2. `getEnv()` validates the public config. If it is invalid, `ConfigErrorScreen` lists the problems (key names only) and the app does not start. `vite build` runs the same check, so a bad config normally never ships.
 3. `createRoot` gets `onCaughtError`, `onUncaughtError` and `onRecoverableError`, which go to the development-only logger.
-4. `App` creates one `QueryClient`, one `ToastProvider` and one browser router, inside `AppErrorBoundary`.
+4. `App` creates the services (API client, session, query cache), one `ToastProvider` and one browser router, inside `AppErrorBoundary`.
+5. `ServicesProvider` calls `session.restore()` once: one `POST /auth/refresh` with the HttpOnly cookie. Until it answers, guarded routes show "Checking your session".
 
 ## 3. Routing and layout
 
-- Route tree in `src/app/router.tsx`: `/login` outside the shell; inside `AppShell` the seven screens `/` (Overview), `/workspace`, `/customers`, `/churn`, `/traces` (and `/traces/:sessionId`), `/history`, `/settings`, and a not-found page. Until Stage 4, each screen route shows which task builds it and which Host endpoints it will use; it shows no figures. A pathless route with `RouteErrorPage` wraps all pages, so a page error or a failed chunk load renders inside the shell; `AppErrorBoundary` covers everything above the router.
+- Route tree in `src/app/router.tsx`: `/login` outside the shell (behind `PublicOnly`, which sends a signed-in user to the requested page); inside `SignedInShell` (`RequireAuth` + `AppShell` with the user's role, email and Sign out) the seven screens `/` (Overview), `/workspace`, `/customers`, `/churn`, `/traces` (and `/traces/:sessionId`), `/history`, `/settings`, and a not-found page. Until Stage 4, each screen route shows which task builds it and which Host endpoints it will use; it shows no figures. A pathless route with `RouteErrorPage` wraps all pages, so a page error or a failed chunk load renders inside the shell; `AppErrorBoundary` covers everything above the router.
 - `AppShell` (DESIGN.md layout): skip link first; from 1024 px a persistent navy sidebar beside the content; below 1024 px the sidebar is a modal drawer opened from the header (focus moves in, Tab stays inside, Escape or a link closes it, focus returns to the menu button). After a client-side navigation, focus moves to `<main>`; each page sets its own `<title>`.
 
-## 4. Styling
+## 4. Authentication and API (P6-10)
+
+- **Tokens.** The access token is a private field of `SessionManager`; it is not in React state, web storage, a cookie, the URL or a log. The refresh token is the Host's HttpOnly cookie `dm_rt` (path `/api/v1/auth`, SameSite Lax in development, Strict in production); JavaScript never sees it.
+- **Requests.** `ApiClient.request(path, schema)` builds `<origin>/api/v1<path>`, sends `Authorization: Bearer` from memory and an `X-Correlation-ID`, applies a 15 s timeout (10 s for auth) and the caller's `AbortSignal`, and parses the strict envelope and `data` schema. Failures become `ApiError` with a kind (`http`, `network`, `timeout`, `aborted`, `invalid_response`, `interrupted`), the status, the code, the `traceId` (shown as a reference id) and `Retry-After`; the message is chosen from the code, never copied from the server.
+- **Refresh.** A 401 `UNAUTHORIZED` on a Bearer request triggers `session.refresh()`, which is single flight: every caller in the tab shares one `/auth/refresh`. The request is retried once with the new token; a second 401 ends the session. Refresh itself is never retried. Any failed refresh ends the session with a reason (`expired`, `reuse`, `rate_limited`, `unavailable`), clears the token, the user and the query cache, and `RequireAuth` redirects to `/login?returnTo=...`.
+- **Sign-out.** `POST /auth/logout` (the Host revokes the token and clears the cookie), then local state is cleared whatever the Host answered.
+- **Queries.** `queries.ts` hooks pass the query `AbortSignal` to fetch; keys start with `dm` and hold only filter values. Retries: at most one, only for network, timeout, interrupted streams and 502/503/504 (`retryOnce`).
+- **Streaming.** `streamAnalyticsQuery` POSTs with `Accept: text/event-stream` and reads `response.body` with `SseParser`: streaming UTF-8 decoding, LF/CRLF/CR line ends (a CR at a chunk end waits for the next chunk), frames split over chunks and several frames per chunk, comments ignored, a 1,000,000-character frame limit. Each frame is validated against its contract schema; the stream ends at the one `result` or `error` frame, and a stream that closes without one is `interrupted`. A JSON error before the stream (401 with one refresh and one retry, 429 with `Retry-After`) is read as a normal envelope. The AI Workspace screen that uses it is P6-12.
+
+## 5. Styling
 
 Dark only. Design tokens are CSS custom properties in `src/styles/tokens.css` (the DESIGN.md prose palette: canvas `#0B0D12`, navigation `#111520`, cards `#161B26`, hairlines `#232A3B`, text `#F3F4F6`/`#94A3B8`, accent `#3B82F6`, AI violet `#8B5CF6`, data palette blue, violet, emerald, amber, rose). `index.css` maps them into Tailwind with `@theme inline` and removes Tailwind's default palette, so only token colours exist. The DESIGN.md type scale (`text-headline-lg` ... `text-mono-label`), radii and breakpoints are set in `@theme`. Inter and JetBrains Mono are self-hosted through `@fontsource-variable/*` (woff2 files bundled into `/assets`, `font-src 'self'`); icons are inline SVG (`Icon`), not the Material Symbols font. Charts use the same colours through `chartTheme.ts` (SVG attributes cannot read CSS variables; a test keeps both equal). Numbers render with tabular figures; formatting is fixed to en-US and labelled UTC (`lib/format.ts`), and a missing value is an em dash, never 0. Where a DESIGN.md colour fails WCAG 2.2 AA in a role, a nearby shade is used for that role (solid buttons `#2563EB`, blue and violet text `#60A5FA`/`#A78BFA`, control borders `#64748B`); `tokens.test.ts` checks every text, control, focus and chart pair.
 
-## 5. Configuration
+## 6. Configuration
 
 | Variable | Where it is read | Default | Notes |
 |---|---|---|---|
@@ -58,7 +70,7 @@ Dark only. Design tokens are CSS custom properties in `src/styles/tokens.css` (t
 
 Any other `VITE_*` key, or one whose name looks like a secret, fails `vite build` and the startup check.
 
-## 6. Security model
+## 7. Security model
 
 | Requirement | Status | Where |
 |---|---|---|
@@ -67,15 +79,19 @@ Any other `VITE_*` key, or one whose name looks like a secret, fails `vite build
 | No console output in production | Done | `src/lib/logger.ts`, `src/main.tsx`, `src/app/App.tsx` |
 | Nothing stored in the browser | Guarded: lint bans `localStorage`, `sessionStorage`, `indexedDB`, `document.cookie` everywhere | `eslint.config.js` |
 | Network only through the API module | Guarded: lint bans `fetch`, `XMLHttpRequest`, `EventSource`, `WebSocket` outside `src/api/http.ts` and `src/api/sse.ts` | `eslint.config.js` |
-| Public config only in `VITE_*`, same origin only | Done | `src/config/env.ts` |
+| Public config only in `VITE_*`, same origin only | Done | `src/config/env.ts`, `src/api/http.ts` (URL check at request time) |
+| Access token in memory only, refresh token HttpOnly | Done (P6-10): unit tests and the live e2e check (`context.cookies()`: `httpOnly: true`, path `/api/v1/auth`) | `src/api/session.ts`, `e2e/auth.spec.ts` |
+| Validated responses | Done (P6-10): strict schemas, contract-example test, real Host responses in e2e | `src/api/schemas/`, `src/api/contract.test.ts` |
 
 Hiding a control in the UI is never the access check: the Host enforces roles, and the UI handles 401 and 403 wherever they can occur.
 
-## 7. Testing
+## 8. Testing
 
 | Layer | Tool | What it covers |
 |---|---|---|
 | Unit and component | Vitest, jsdom, Testing Library | env schema, token contrast, security headers (with a docs drift check), routing, focus, drawer, error boundaries, primitives, state views, toasts |
-| End to end | Playwright (Chromium) + axe-core | production build under the production CSP: headers, dark only, no third-party request, self-hosted fonts, WCAG 2.2 AA scan |
+| API, auth and stream (P6-10) | Vitest + MSW 3 (test-only fake Host) | `http.test.ts` (same origin, credentials, timeout, abort, network, invalid envelope, safe messages, one refresh and one retry, no loop), `session.test.ts` (sign-in, invalid credentials, rate limit, deactivated, Host down, restore, five concurrent 401s → one refresh, expiry, reuse, sign-out, refresh during sign-out), `sse.test.ts` (chunk boundaries byte by byte, UTF-8 splits, CR/CRLF, malformed and unknown frames, error frame, interruption, abort, connection drop, 401 retry), `contract.test.ts`, `errors.test.ts`, `auth.test.tsx` (guards, Login states, sign-out, session-end notices, three roles) |
+| End to end | Playwright (Chromium) + axe-core | production build under the production CSP: headers, dark only, no third-party request, self-hosted fonts, WCAG 2.2 AA scan, Login at 375/768/1280 px |
+| Live (opt-in) | Playwright against the real Host | `E2E_LIVE_HOST=1` + seed passwords in `E2E_*_PASSWORD`: three role sign-ins, token not stored, HttpOnly cookie, real responses parsed with the client schemas, 403 for other roles, restore, three concurrent tabs, sign-out, failed refresh, reuse detection |
 
 `react-client-ci` in `.github/workflows/ci.yml` runs format check, lint, typecheck, unit tests, build and a runtime-dependency audit on Node 24. End-to-end tests run locally (`npm run e2e:install` once, then `npm run e2e`).

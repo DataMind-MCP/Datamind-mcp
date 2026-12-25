@@ -1,19 +1,20 @@
-import { QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 import { RouterProvider } from 'react-router/dom';
 import { AppErrorBoundary } from '../components/AppErrorBoundary';
 import { ToastProvider } from '../components/toast/Toast';
+import { getEnv } from '../config/runtime';
 import { logger } from '../lib/logger';
-import { createQueryClient } from './queryClient';
 import { createAppRouter } from './router';
+import { createServices } from './services';
+import { ServicesProvider } from './ServicesProvider';
 
 /** Providers and router. Created once per page load. */
 export function App() {
-  const [queryClient] = useState(createQueryClient);
+  const [services] = useState(() => createServices({ baseUrl: getEnv().apiBaseUrl }));
   const [router] = useState(createAppRouter);
   return (
     <AppErrorBoundary>
-      <QueryClientProvider client={queryClient}>
+      <ServicesProvider services={services}>
         <ToastProvider>
           <RouterProvider
             router={router}
@@ -23,7 +24,7 @@ export function App() {
             }}
           />
         </ToastProvider>
-      </QueryClientProvider>
+      </ServicesProvider>
     </AppErrorBoundary>
   );
 }

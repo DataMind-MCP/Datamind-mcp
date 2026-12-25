@@ -52,6 +52,13 @@ export default defineConfig(({ mode }) => {
       proxy,
       headers: buildSecurityHeaders({ mode: 'production' }),
     },
-    build: { sourcemap: false },
+    build: {
+      sourcemap: false,
+      // Never inline fonts as data: URIs: the production CSP allows `font-src 'self'`
+      // only, so an inlined small font subset would be blocked. Other assets keep
+      // Vite's default 4 KiB limit (img-src allows data:).
+      assetsInlineLimit: (file: string) =>
+        file.endsWith('.woff2') || file.endsWith('.woff') ? false : undefined,
+    },
   };
 });

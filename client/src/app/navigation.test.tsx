@@ -1,8 +1,7 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { renderApp } from '../test/renderApp';
 import { NAV_ITEMS, ROLES, navItemsFor } from './navigation';
-import { buildRoutes } from './router';
 import { screenInfo } from './screens';
 
 describe('navigation', () => {
@@ -52,9 +51,7 @@ const PATHS: [path: string, title: string][] = [
 
 describe('routes for the eight screens', () => {
   it.each(PATHS)('%s renders the %s route inside the shell, with no data', async (path, title) => {
-    render(
-      <RouterProvider router={createMemoryRouter(buildRoutes(), { initialEntries: [path] })} />,
-    );
+    renderApp(path, { role: 'VIEWER' });
     expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
     expect(screen.getByText('Screen not built yet')).toBeInTheDocument();
     expect(screen.getAllByRole('navigation', { name: 'Main' })[0]).toBeInTheDocument();
@@ -68,9 +65,7 @@ describe('routes for the eight screens', () => {
   });
 
   it('marks the active sidebar entry', async () => {
-    render(
-      <RouterProvider router={createMemoryRouter(buildRoutes(), { initialEntries: ['/churn'] })} />,
-    );
+    renderApp('/churn', { role: 'DATA_ANALYST' });
     await screen.findByRole('heading', { level: 1, name: 'Churn Prediction' });
     const [nav] = screen.getAllByRole('navigation', { name: 'Main' });
     if (!nav) throw new Error('no main navigation');
@@ -82,10 +77,10 @@ describe('routes for the eight screens', () => {
   });
 
   it('/login is outside the shell (no sidebar)', async () => {
-    render(
-      <RouterProvider router={createMemoryRouter(buildRoutes(), { initialEntries: ['/login'] })} />,
-    );
-    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+    renderApp('/login');
+    expect(
+      await screen.findByRole('heading', { name: 'Sign in to your workspace' }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
   });
 });

@@ -1,13 +1,14 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
 import { PageLoading } from '../components/PageLoading';
 import { RouteErrorPage } from '../components/RouteErrorPage';
-import { AppShell } from './AppShell';
+import { PublicOnly } from './guards';
 import type { ScreenId } from './navigation';
+import { SignedInShell } from './SignedInShell';
 
 /**
  * Route tree (paths match the sidebar in navigation.ts):
- *   /login        public, outside the shell
- *   /             AppShell layout (signed-in area; the auth guard is added in P6-10)
+ *   /login        public, outside the shell (a signed-in user is sent on)
+ *   /             SignedInShell: RequireAuth + AppShell for the user's role
  *     index       Overview
  *     workspace   AI Analytics Workspace
  *     customers   Customer Analytics
@@ -51,7 +52,13 @@ export const createPublicRoutes = (): RouteObject[] => [
     path: '/login',
     ErrorBoundary: RouteErrorPage,
     HydrateFallback: PageLoading,
-    lazy: { Component: async () => (await import('../pages/LoginPlaceholder')).LoginPlaceholder },
+    Component: PublicOnly,
+    children: [
+      {
+        index: true,
+        lazy: { Component: async () => (await import('../pages/LoginPage')).LoginPage },
+      },
+    ],
   },
 ];
 
@@ -64,7 +71,7 @@ export function buildRoutes(
     ...publicRoutes,
     {
       path: '/',
-      Component: AppShell,
+      Component: SignedInShell,
       ErrorBoundary: RouteErrorPage,
       HydrateFallback: PageLoading,
       children: [{ ErrorBoundary: RouteErrorPage, children }],

@@ -23,9 +23,17 @@ Optional settings: copy `.env.example` to `.env.local`. Never put a secret in a 
 | `npm run lint`                    | ESLint, zero warnings allowed                                                                     |
 | `npm run format` / `format:check` | Prettier write / check                                                                            |
 | `npm run typecheck`               | TypeScript for the app and for the Node-side config                                               |
-| `npm test`                        | Vitest unit and component tests                                                                   |
+| `npm test`                        | Vitest unit, component, API, auth and stream tests (MSW, test-only)                               |
 | `npm run e2e:install`             | Downloads Playwright's Chromium (once)                                                            |
 | `npm run e2e`                     | Builds, starts `preview`, runs Playwright + axe-core                                              |
+
+## Signing in
+
+The Login screen calls the real Host (`POST /api/v1/auth/login`). The access token stays in memory; the refresh token is the Host's HttpOnly cookie, so a page reload restores the session with one `/auth/refresh`. Seed accounts are created by `host/prisma/seed.ts` (passwords from the Host's seed env, never committed).
+
+## Live end-to-end checks (real Host)
+
+`e2e/auth.spec.ts` is skipped unless `E2E_LIVE_HOST=1`. With the Host running (and its MCP server), set the seed passwords in `E2E_ADMIN_PASSWORD`, `E2E_ANALYST_PASSWORD`, `E2E_VIEWER_PASSWORD`, point the preview proxy at the Host with `HOST_PROXY_TARGET` (for example `http://localhost:4010`), then run `npx playwright test e2e/auth.spec.ts`. It signs in once per role (the Host allows 5 logins per 15 minutes per IP). Do not commit the passwords or put them in `.env` files read by Vite.
 
 ## Adding a dependency
 
