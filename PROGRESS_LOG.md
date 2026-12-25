@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 178 | 306 | **58.2%** |
+| Complete project | 183 | 306 | **59.8%** |
 
-There are 88 tasks: 50 Completed, 0 In Progress, 1 Blocked, 37 Not Started. The completed points are:
+There are 88 tasks: 51 Completed, 0 In Progress, 0 Blocked, 37 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -44,12 +44,11 @@ There are 88 tasks: 50 Completed, 0 In Progress, 1 Blocked, 37 Not Started. The 
 - 3 for P5-08 (serving feature extraction at the as-of date; local, W-08).
 - 5 for P5-09 (prediction service, `predict_churn` and batch scoring; local, W-08).
 - 3 for P5-10 (ML and prediction tests, both modes; local, W-08).
+- 5 for P4-08 (full `contract:verify` against Python, all four tools, 26 passed; local, W-08).
 
 ### Current blockers
 
-| Task | Owner / dependency | Evidence | Unblocks when |
-|---|---|---|---|
-| P4-08 Full `contract:verify` (all four tools) | P5-09 (trained churn model and `predict_churn`), Phase 5 | Checkpoint C (2026-12-24): 19 passed, 1 failed; the only failure is `predict_churn.advertised` (D3: not advertised before a trained model exists, OD-3) | P5-09 registers `predict_churn` with a loaded model artifact and the verifier exits 0 |
+None. P4-08 (blocked by P5-09 since Phase 4 Checkpoint C) was completed on 2026-12-25: `contract:verify` exit 0, 26 passed, 0 failed.
 
 ## 2. Verified branch state (after `git fetch origin --prune`, 2026-12-22)
 
@@ -123,6 +122,16 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-25: P4-08 full `contract:verify` against Python, all four tools (spec `phase5-ml` task 10, OD-P5-12)
+
+- Branch/ref: `feat/phase5-ml`, local only (W-08). Phase 4 branch history not rewritten; `feat/phase4-mcp-tools` stays `9486ccb`.
+- Task and status: P4-08 Completed (5 points); unblocked by P5-09.
+- Command (from `host/`, verifier unchanged): `npm run contract:verify -- --url http://localhost:8000/mcp`, Python server with `CHURN_MODEL_VERSION=churn-rf-ds-6f4f387c9517-v1`. Exit code 0. `Summary: 26 passed, 0 failed, 0 warnings -> CONFORMS`.
+  - Includes `predict_churn.input_schema`, `predict_churn.valid_call`, `predict_churn.not_found`, `predict_churn.reject.feature_payload_instead_of_ids`, `.empty_ids`, `.more_than_50_ids`, `predict_churn.rbac` (VIEWER refused) and `host_client` (4 tools discovered).
+  - Checkpoint C of Phase 4 had 19 passed, 1 failed (`predict_churn.advertised`).
+- Both server modes stay tested: without a model `predict_churn` is absent (Phase 4 tests); with a model it is advertised (`tests/test_ml_mcp.py`).
+- Contract SHA-256 unchanged: `df6b40b03e8e38a5a1219d6620bf8b7ea0c310bd96fc209a77935f6c1fe4fdf0`. No Host file changed.
 
 ### 2026-12-25: Phase 5 Checkpoint C: clean runtime, Host SDK and live Host churn question (spec task 9)
 
