@@ -20,6 +20,10 @@
 | `react-router` | 8.5.3 | 2026-11-24 | Routing with lazy-loaded route modules and route error boundaries |
 | `@tanstack/react-query` | 5.108.6 | 2026-12-06 | Server-state cache (capabilities, sessions); cleared on logout |
 | `zod` | 4.6.7 | 2026-10-12 | Runtime validation of env config, API responses and SSE frames |
+| `recharts` | 3.11.3 | 2026-11-29 | **(Phase 6, P6-09)** Chart primitives (approved stack); SVG only, no CDN |
+| `react-is` | 19.3.1 | 2026-10-14 | **(Phase 6, P6-09)** Peer dependency of Recharts, same version as React |
+| `@fontsource-variable/inter` | 5.3.1 | 2026-12-06 | **(Phase 6, P6-09)** Self-hosted Inter (woff2 bundled by Vite; replaces the Google Fonts link of the Stitch files) |
+| `@fontsource-variable/jetbrains-mono` | 5.3.1 | 2026-12-06 | **(Phase 6, P6-09)** Self-hosted JetBrains Mono for metrics, ids and code |
 
 ## Development only
 
@@ -52,6 +56,9 @@
 | `@axe-core/playwright` | 4.14.1 | 2026-11-24 | Automated accessibility checks in end-to-end tests |
 
 ## Checks
+
+Phase 6 (`feat/phase6-ui`), P6-09, 2026-12-25: installed with `npm install --save-exact --before=2026-12-11T00:00:00Z` (14 days before the install date), so the whole added tree resolves as of the cutoff (`added 40 packages`). `npm audit` and `npm audit --omit=dev`: `found 0 vulnerabilities`.
+
 
 Results from the F1 branch (`feat/fe-foundation`), 2026-12-20:
 

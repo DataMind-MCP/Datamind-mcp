@@ -17,11 +17,9 @@ function desktopNav(): HTMLElement {
 }
 
 describe('app shell and routes', () => {
-  it('renders the shell landmarks and the lazily loaded start page', async () => {
+  it('renders the shell landmarks and the lazily loaded Overview route', async () => {
     renderAt('/');
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'DataMind MCP' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Skip to main content' })).toHaveAttribute(
       'href',
       '#main',
@@ -29,12 +27,12 @@ describe('app shell and routes', () => {
     expect(desktopNav()).toBeInTheDocument();
     expect(screen.getByRole('main')).toHaveAttribute('id', 'main');
     expect(screen.getByRole('banner')).toBeInTheDocument();
-    expect(within(desktopNav()).getByRole('link', { name: 'Home' })).toHaveAttribute(
+    expect(within(desktopNav()).getByRole('link', { name: 'Overview' })).toHaveAttribute(
       'aria-current',
       'page',
     );
     await waitFor(() => {
-      expect(document.title).toBe('Home · DataMind MCP');
+      expect(document.title).toBe('Overview · DataMind MCP');
     });
   });
 
@@ -90,7 +88,7 @@ describe('responsive navigation drawer', () => {
   it('opens from the header, keeps focus inside, closes with Escape and returns focus', async () => {
     const user = userEvent.setup();
     renderAt('/');
-    await screen.findByRole('heading', { level: 1, name: 'DataMind MCP' });
+    await screen.findByRole('heading', { level: 1, name: 'Overview' });
     const open = screen.getByRole('button', { name: 'Open navigation' });
     expect(open).toHaveAttribute('aria-expanded', 'false');
 
@@ -117,16 +115,14 @@ describe('responsive navigation drawer', () => {
     await screen.findByRole('heading', { name: 'Page not found' });
     await user.click(screen.getByRole('button', { name: 'Open navigation' }));
     const drawer = screen.getByRole('dialog', { name: 'Navigation' });
-    await user.click(within(drawer).getByRole('link', { name: 'Home' }));
+    await user.click(within(drawer).getByRole('link', { name: 'Overview' }));
     expect(screen.queryByRole('dialog', { name: 'Navigation' })).not.toBeInTheDocument();
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'DataMind MCP' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
   });
 
   it('uses the responsive layout classes: persistent sidebar from 1024 px, drawer button below', async () => {
     renderAt('/');
-    await screen.findByRole('heading', { level: 1, name: 'DataMind MCP' });
+    await screen.findByRole('heading', { level: 1, name: 'Overview' });
     const sidebar = desktopNav().closest('aside');
     expect(sidebar).toHaveClass('hidden', 'lg:flex');
     expect(screen.getByRole('button', { name: 'Open navigation' })).toHaveClass('lg:hidden');

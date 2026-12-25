@@ -44,6 +44,26 @@ test('is dark only and loads no third-party resource', async ({ page }) => {
   expect(external).toEqual([]);
 });
 
+test('self-hosts Inter and JetBrains Mono (same-origin woff2 files)', async ({ page }) => {
+  const fonts: string[] = [];
+  page.on('response', (response) => {
+    if (response.url().endsWith('.woff2') && response.ok()) fonts.push(response.url());
+  });
+  await page.goto('/');
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => document.fonts.ready);
+  const loaded = await page.evaluate(() => ({
+    inter: document.fonts.check('14px "Inter Variable"'),
+    mono: document.fonts.check('13px "JetBrains Mono Variable"'),
+    family: getComputedStyle(document.body).fontFamily,
+  }));
+  expect(loaded.family.startsWith('"Inter Variable"')).toBe(true);
+  expect(loaded.inter).toBe(true);
+  expect(loaded.mono).toBe(true);
+  expect(fonts.length).toBeGreaterThan(0);
+  for (const url of fonts) expect(url.startsWith('http://localhost:4173/assets/')).toBe(true);
+});
+
 test('has no axe-core WCAG 2.2 AA violations on the first screen', async ({ page }) => {
   await page.goto('/');
   await page.waitForLoadState('networkidle');

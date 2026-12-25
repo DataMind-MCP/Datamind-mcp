@@ -2,32 +2,66 @@ import { createBrowserRouter, type RouteObject } from 'react-router';
 import { PageLoading } from '../components/PageLoading';
 import { RouteErrorPage } from '../components/RouteErrorPage';
 import { AppShell } from './AppShell';
+import type { ScreenId } from './navigation';
 
 /**
- * Route tree:
- *   /            AppShell layout  (signed-in area; the auth guard is added in P6-10)
- *     index      lazily loaded pages, each a separate chunk
- *     *          not found, inside the shell
+ * Route tree (paths match the sidebar in navigation.ts):
+ *   /login        public, outside the shell
+ *   /             AppShell layout (signed-in area; the auth guard is added in P6-10)
+ *     index       Overview
+ *     workspace   AI Analytics Workspace
+ *     customers   Customer Analytics
+ *     churn       Churn Prediction
+ *     traces      Execution Traces (optionally /traces/:sessionId)
+ *     history     Query History
+ *     settings    Settings
+ *     *           not found, inside the shell
  *
- * Pages are separate chunks, loaded on first visit (`lazy`). The shell and the
- * error pages are in the main chunk so a failed chunk load can still be
+ * Every page is a separate chunk loaded on first visit (`lazy`). The shell and
+ * the error pages are in the main chunk so a failed chunk load can still be
  * reported. A function, not a constant: React Router updates route objects when
  * a lazy route resolves, so every router gets its own copies.
  */
-export const createPageRoutes = (): RouteObject[] => [
-  {
-    index: true,
-    lazy: { Component: async () => (await import('../pages/HomePage')).HomePage },
+const screen = (id: ScreenId) => ({
+  Component: async () => {
+    const { ScreenPlaceholder } = await import('../pages/ScreenPlaceholder');
+    return function ScreenRoute() {
+      return <ScreenPlaceholder screen={id} />;
+    };
   },
+});
+
+export const createPageRoutes = (): RouteObject[] => [
+  { index: true, lazy: screen('overview') },
+  { path: 'workspace', lazy: screen('workspace') },
+  { path: 'customers', lazy: screen('customers') },
+  { path: 'churn', lazy: screen('churn') },
+  { path: 'traces', lazy: screen('traces') },
+  { path: 'traces/:sessionId', lazy: screen('traces') },
+  { path: 'history', lazy: screen('history') },
+  { path: 'settings', lazy: screen('settings') },
   {
     path: '*',
     lazy: { Component: async () => (await import('../pages/NotFoundPage')).NotFoundPage },
   },
 ];
 
-/** Root layout plus a pathless boundary so page errors render inside the shell. */
-export function buildRoutes(children: RouteObject[] = createPageRoutes()): RouteObject[] {
+export const createPublicRoutes = (): RouteObject[] => [
+  {
+    path: '/login',
+    ErrorBoundary: RouteErrorPage,
+    HydrateFallback: PageLoading,
+    lazy: { Component: async () => (await import('../pages/LoginPlaceholder')).LoginPlaceholder },
+  },
+];
+
+/** Public routes, then the shell with a pathless boundary so page errors render inside it. */
+export function buildRoutes(
+  children: RouteObject[] = createPageRoutes(),
+  publicRoutes: RouteObject[] = createPublicRoutes(),
+): RouteObject[] {
   return [
+    ...publicRoutes,
     {
       path: '/',
       Component: AppShell,

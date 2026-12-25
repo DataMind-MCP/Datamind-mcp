@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 205 | 306 | **67.0%** |
+| Complete project | 208 | 306 | **68.0%** |
 
-There are 88 tasks: 57 Completed, 0 In Progress, 0 Blocked, 31 Not Started. The completed points are:
+There are 88 tasks: 58 Completed, 0 In Progress, 0 Blocked, 30 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -51,6 +51,7 @@ There are 88 tasks: 57 Completed, 0 In Progress, 0 Blocked, 31 Not Started. The 
 - 3 for P6-07 (user administration API and refresh bucket; local, W-08).
 - 5 for P6-05 (Host data and status APIs with demo fixtures; local, W-08).
 - 3 for P6-08 (frontend foundation adopted and re-verified; local, W-08).
+- 3 for P6-09 (fonts, shell and routes for the eight screens, shared visual components; local, W-08).
 
 ### Current blockers
 
@@ -128,6 +129,17 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-25: Phase 6 Stage 3: P6-09 fonts, shell and routes for the eight screens, shared visual components
+- Branch/ref: `feat/phase6-ui`, local only (W-08), on `cc83e26`; this entry is part of the P6-09 commit.
+- Dependencies (exact, `--before=2026-12-11T00:00:00Z`, 40 packages added, `npm audit` 0 vulnerabilities): `recharts` 3.11.3, `react-is` 19.3.1 (Recharts peer), `@fontsource-variable/inter` 5.3.1, `@fontsource-variable/jetbrains-mono` 5.3.1.
+- Fonts: Inter and JetBrains Mono self-hosted (12 woff2 files bundled into `dist/assets`, `font-src 'self'`); no Google Fonts or Material Symbols CDN (icons are inline SVG).
+- Shell and routes: the seven Stitch sidebar entries in Stitch order (Overview, AI Analytics, Customer Analytics, Churn Prediction, Execution Traces, Query History, Settings) with per-entry roles and `navItemsFor(role)` (every role sees all seven; restricted parts are gated inside the screens, and UI hiding is never the check); routes `/`, `/workspace`, `/customers`, `/churn`, `/traces`, `/traces/:sessionId`, `/history`, `/settings` inside the shell and `/login` outside it. Each screen route is a labelled placeholder naming its Stage 4 task, Stitch folder and Host endpoints; it contains no figures (a test checks that no digits appear apart from the task id).
+- Shared visual components: `lib/format.ts` (en-US numbers, money, counts, percent, probability, calendar dates without time-zone shift, labelled UTC timestamps, durations; missing values as an em dash, never 0); `MetricCard` (mono KPI, no invented delta or sparkline); session, churn-risk and churn-source badges; `ToolCallPill` (DESIGN.md MCP Tool Call Pill, status in words); chart foundation `chartTheme.ts` (token colours repeated for SVG, checked against `tokens.css`), `ChartFrame` (loading skeleton, empty, safe error with reference id, accessible summary with the SVG hidden, "Show data table" toggle), `ChartTooltipContent`, `ChartLegend`. Tested with deterministic fixtures only; no business figures in production components.
+- Tests: client format check, lint 0, typecheck 0, `vitest` 12 files `153 passed`, build exit 0; Playwright `4 passed` (adds: Inter and JetBrains Mono loaded from same-origin `/assets/*.woff2`).
+- Docs: `docs/frontend/DEPENDENCIES.md`, `docs/frontend/ARCHITECTURE.md`.
+- Status: P6-09 Completed. Progress 208/306 (68.0%).
+- Next: P6-10 (API client, authentication, refresh, guards, Login, stream parser).
 
 ### 2026-12-25: Phase 6 Stage 3: P6-08 frontend foundation adopted and re-verified
 - Branch/ref: `feat/phase6-ui`, local only (W-08), on `c5192f6`; this entry is part of the P6-08 commit.

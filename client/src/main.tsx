@@ -1,4 +1,7 @@
 import './lib/zodConfig';
+// Self-hosted fonts (bundled into /assets by Vite; no Google Fonts, CSP font-src 'self').
+import '@fontsource-variable/inter';
+import '@fontsource-variable/jetbrains-mono';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
