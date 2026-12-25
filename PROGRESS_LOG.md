@@ -128,6 +128,21 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 
 ## 6. Entries
 
+### 2026-12-25: Phase 6 Stage 2 Checkpoint C (backend complete; awaiting Project Owner review)
+- Branch/ref: `feat/phase6-ui` at `90d402c`, local only (W-08). Stage 2 commits: `a5f3ce4` (P6-03 approved, P6-04), `472a2f5` (P6-06), `fcf867a` (P6-07 and refresh bucket), `90d402c` (P6-05), and this record.
+- Python gate: black 186 files unchanged, flake8 0, mypy 0 (186 files), pytest `1176 passed, 311 skipped`. Destructive suite on the `_test` stores with `DATAMIND_FINAL_GATE=1`: `298 passed` (290 before Stage 2 plus 8 new), 0 masked secret hits. Development smoke over `/mcp` with the model: 8 passed.
+- Host: `npm run typecheck` exit 0; `npm test` 32 suites, `672 passed, 1 skipped` (baseline 28 suites, 554 passed); `npm run test:db` on `datamind_host_test` 9 passed.
+- Contracts: REST contract tests 14 passed; Host mirrors parse every contract example (40 tests). `contract:verify` against Python (port 8010, model active): 26 passed, 0 failed, CONFORMS. MCP contract SHA-256 `df6b40b0...4fdf0` unchanged.
+- Endpoints: 8 internal (`/internal/v1`) and 15 new Host routes implemented (overview, customers list, detail and activity, churn predict, overview and model metrics, system status, session detail and trace, five admin routes); the 7 existing routes unchanged apart from the refresh bucket.
+- Roles: live and demo checks of 8 data routes by 3 roles (24 pairs each) match the contract; admin routes 401/403/403 for no token, DATA_ANALYST and VIEWER; session detail and trace owner only (404 for every other user, ADMIN included). Admin protections tested (self role change, self deactivation, last active ADMIN including concurrent demotion on PostgreSQL).
+- Demo and live checked separately: live on the development stores (2000 customers, sources model 50 and rule 1621, no rule customer with a probability, model metrics 958/240/5); demo with Python stopped (every business answer `dataMode: demo`, model metrics `not_trained`).
+- Databases: the only migration added is `host/prisma/migrations/20261225120000_p6_query_session_events`, applied with `prisma migrate deploy` after a `pg_dump` backup; `datamind_host` rows unchanged (users 3, refresh_tokens 7, query_sessions 7, mcp_tool_audit_logs 12); fingerprint `2a6939aa...c652e3` unchanged since the migration. Business data: `verify_dataset --profile dev` exit 0 (5 PASS), `check_consistency --profile dev` exit 0, 50 stored churn predictions unchanged; no scoring batch run; no business or activity schema change.
+- Readiness: Python `/health/ready` 200 ready (postgres up, mongodb up); Host `/api/v1/health/ready` 200 ready in live mode (postgres up, mcp_server up, redis down and non-critical as before). Both unchanged.
+- `client/` untouched since `ee578fa`. Other branches unchanged (`main` 1922ef6, `feat/phase3-data` 577cc8d, `feat/phase4-mcp-tools` 9486ccb, `feat/phase5-ml` 0dfc80c). No GitHub operation.
+- Logs of every server run: 0 secret hits.
+- Open: P6-02 cannot be verified before the GitHub boundary; P6-01 deferred; Supervisor approval pending. Progress 202/306 (66.0%).
+- Next: Project Owner review of Stage 2; Stage 3 (frontend foundation) only after approval.
+
 ### 2026-12-25: Phase 6 Stage 2: P6-05 Host data and status APIs with demo fixtures
 - Branch/ref: `feat/phase6-ui`, local only (W-08), on `fcf867a`; this entry is part of the P6-05 commit.
 - Routes (REST contract 1.0.0): `GET /analytics/overview`, `GET /customers`, `GET /customers/{customerId}`, `GET /customers/{customerId}/activity` (ADMIN, DATA_ANALYST), `POST /churn/predict` (ADMIN, DATA_ANALYST), `GET /churn/overview`, `GET /churn/model-metrics`, `GET /system/status` (ADMIN). Strict Zod query, params and body; `eventTypes` comma-separated; activity `from` after `to` is 422.
