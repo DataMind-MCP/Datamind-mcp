@@ -8,7 +8,8 @@
  *   failures only.
  * Screens (P6-12..P6-18) use these hooks; nothing here fabricates data.
  */
-import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { Role } from './schemas/common';
 import { useApi } from '../app/ServicesProvider';
 import type {
   AdminUserListQuery,
@@ -135,6 +136,39 @@ export function usePredictChurn() {
   return useMutation({
     mutationFn: (customerIds: readonly string[]) => api.predictChurn(customerIds),
   });
+}
+
+/**
+ * User administration mutations (ADMIN; the Host checks the role again).
+ * Each success refetches the user lists, so the table shows the Host's state.
+ */
+export function useAdminUserMutations() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['dm', 'admin', 'users'] });
+  return {
+    create: useMutation({
+      mutationFn: (body: {
+        readonly email: string;
+        readonly password: string;
+        readonly role: Role;
+      }) => api.createUser(body),
+      onSuccess: refresh,
+    }),
+    setRole: useMutation({
+      mutationFn: ({ userId, role }: { readonly userId: string; readonly role: Role }) =>
+        api.setUserRole(userId, role),
+      onSuccess: refresh,
+    }),
+    deactivate: useMutation({
+      mutationFn: (userId: string) => api.deactivateUser(userId),
+      onSuccess: refresh,
+    }),
+    reactivate: useMutation({
+      mutationFn: (userId: string) => api.reactivateUser(userId),
+      onSuccess: refresh,
+    }),
+  };
 }
 
 export function useSystemStatus({ enabled = true }: Enabled = {}) {

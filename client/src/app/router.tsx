@@ -2,7 +2,6 @@ import { createBrowserRouter, type RouteObject } from 'react-router';
 import { PageLoading } from '../components/PageLoading';
 import { RouteErrorPage } from '../components/RouteErrorPage';
 import { PublicOnly } from './guards';
-import type { ScreenId } from './navigation';
 import { SignedInShell } from './SignedInShell';
 
 /**
@@ -20,19 +19,10 @@ import { SignedInShell } from './SignedInShell';
  *
  * Every page is a separate chunk loaded on first visit (`lazy`). The shell and
  * the error pages are in the main chunk so a failed chunk load can still be
- * reported. A function, not a constant: React Router updates route objects when
- * a lazy route resolves, so every router gets its own copies.
+ * reported. Routes are built by a function, not held in a constant: React
+ * Router updates route objects when a lazy route resolves, so every router
+ * (and every route) gets its own lazy definition.
  */
-const screen = (id: ScreenId) => ({
-  Component: async () => {
-    const { ScreenPlaceholder } = await import('../pages/ScreenPlaceholder');
-    return function ScreenRoute() {
-      return <ScreenPlaceholder screen={id} />;
-    };
-  },
-});
-
-// A function: each route object needs its own lazy definition (see `screen`).
 const traces = () => ({
   Component: async () => (await import('../features/traces/TracesPage')).TracesPage,
 });
@@ -66,7 +56,12 @@ export const createPageRoutes = (): RouteObject[] => [
     path: 'history',
     lazy: { Component: async () => (await import('../features/history/HistoryPage')).HistoryPage },
   },
-  { path: 'settings', lazy: screen('settings') },
+  {
+    path: 'settings',
+    lazy: {
+      Component: async () => (await import('../features/settings/SettingsPage')).SettingsPage,
+    },
+  },
   {
     path: '*',
     lazy: { Component: async () => (await import('../pages/NotFoundPage')).NotFoundPage },

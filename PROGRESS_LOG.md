@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 234 | 306 | **76.5%** |
+| Complete project | 240 | 306 | **78.4%** |
 
-There are 88 tasks: 64 Completed, 0 In Progress, 0 Blocked, 24 Not Started. The completed points are:
+There are 88 tasks: 66 Completed, 0 In Progress, 0 Blocked, 22 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -59,6 +59,7 @@ There are 88 tasks: 64 Completed, 0 In Progress, 0 Blocked, 24 Not Started. The 
 - 3 for P6-14 (Overview Dashboard; local, W-08).
 - 3 for P6-15 (Customer Analytics; local, W-08).
 - 3 for P6-16 (Churn Prediction; local, W-08).
+- 3 for P6-17 (Settings and administration; local, W-08).
 
 ### Current blockers
 
@@ -136,6 +137,17 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-26: Phase 6 Stage 4: P6-17 Settings and administration
+- Branch/ref: `feat/phase6-ui`, local only (W-08), on `26a0704`; this entry is part of the P6-17 commit.
+- Screen (Stitch `settings`, with the P6-07 administration section in the same visual language): your account (email and role from the session, how the session is held); analytics configuration from `GET /analytics/capabilities` for every role (data mode, LLM provider, MCP contract version, tools for the role, question, step, time, row and date-range limits); service connectivity for ADMIN from `GET /system/status` (component state and latency, LLM provider and configuration, dataset, model); user administration for ADMIN (`/admin/users*`): status and role filters sent to the Host, cursor pages, table of email, role, status, created and updated; "Create user" dialog (email, initial password with show/hide, role; validated before the request; the password is sent once, cleared after the request and never shown or logged), "Change role" and "Deactivate"/"Reactivate" behind confirmation dialogs that state the effects (deactivation keeps the account and revokes its sessions; an issued access token expires within 15 minutes; a role change applies from the next token); the own row offers no actions; no deletion exists. Errors use the Host's issue codes (`SELF_ROLE_CHANGE`, `SELF_DEACTIVATION`, `LAST_ACTIVE_ADMIN`) and error codes (409, 404, 400), never server text; lists refetch after every successful change; toasts confirm.
+- Admin audit limitation (Stage 3 finding): the section says that changes are written to the Host's structured logs as audit events and that there is no audit table, so no change history is shown. No migration or table was added.
+- Not shown (no API, OD-P6-12): full name, "ENTERPRISE ADMIN", notification toggles, application preferences (time range, theme, auto-refresh, export format), Vault/TLS/SOC2 claims, "Enterprise LLM Gateway", "Claude 3.5 Sonnet / GPT-4o", "Save Changes". No control claims to persist a preference.
+- Stage 3 placeholder removed: `pages/ScreenPlaceholder.tsx` is deleted (all seven screens are built); the route test now also checks that no placeholder text is left.
+- Tests: `settings.test.tsx` 13 (error mapping, account and capabilities for every role, no admin section or admin/status requests for DATA_ANALYST and VIEWER, no inert controls or invented claims, connectivity, own row without actions and the audit note, create with validation and no password left on screen, duplicate email, role change with refresh, deactivate and reactivate with confirmation and no delete, last-active-admin refusal, Host-side filters); `vitest` 27 files `432 passed`; format, lint 0, typecheck, build exit 0.
+- Real Host (`e2e/screens.spec.ts`, live): DATA_ANALYST and VIEWER see no administration and make no admin or status request; ADMIN sees connectivity and the three seed users, no actions on their own row and the audit note; creating a user with an existing email gets 409 and the safe message (nothing written); the VIEWER seed account was changed to DATA_ANALYST and back, deactivated and reactivated (all 200; Host log has the matching `admin_user_*` audit events); afterwards the Host DB still has 3 users, all with their original role and active (checked read-only); a `pg_dump` backup of `datamind_host` was taken before the run. axe 0 and no overflow at 375/768/1280 px.
+- Status: P6-17 Completed. Progress 240/306 (78.4%).
+- Next: Stage 4 checkpoint.
 
 ### 2026-12-26: Phase 6 Stage 4: P6-16 Churn Prediction
 - Branch/ref: `feat/phase6-ui`, local only (W-08), on `516d318`; this entry is part of the P6-16 commit.

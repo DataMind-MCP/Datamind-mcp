@@ -1,7 +1,15 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { recordConsole } from './helpers';
-import { HOST_MODE, LIVE, openFromSidebar, recordForeignRequests, signIn, type Role } from './live';
+import {
+  account,
+  HOST_MODE,
+  LIVE,
+  openFromSidebar,
+  recordForeignRequests,
+  signIn,
+  type Role,
+} from './live';
 
 /**
  * Every Stage 4 screen against the REAL Host (no mocks), opt-in like
@@ -291,6 +299,77 @@ async function churn(page: Page, role: Role, bodies: Map<string, unknown>) {
   await checkLayouts(page, 'churn');
 }
 
+async function settings(page: Page, role: Role, bodies: Map<string, unknown>) {
+  await openFromSidebar(page, 'Settings', 'Settings');
+  await expect(
+    page.getByRole('region', { name: 'Your account' }).getByText(account(role).email),
+  ).toBeVisible();
+  const caps = page.getByRole('region', { name: 'Analytics configuration' });
+  await expect(caps.getByText('local-rule')).toBeVisible();
+  await expect(
+    page.getByText(/Save Changes|Notification Preferences|Claude 3\.5|SOC2/),
+  ).toHaveCount(0);
+  if (role !== 'ADMIN') {
+    await expect(page.getByRole('region', { name: 'User administration' })).toHaveCount(0);
+    expect([...bodies.keys()].some((k) => k.startsWith('/admin') || k === '/system/status')).toBe(
+      false,
+    );
+    await checkLayouts(page, 'settings');
+    return;
+  }
+  const status = page.getByRole('region', { name: 'Service connectivity' });
+  await expect(status.getByText('MCP server')).toBeVisible();
+  const card = page.getByRole('region', { name: 'User administration' });
+  const row = (email: string) => card.getByRole('row').filter({ hasText: email });
+  await expect(row(account('ADMIN').email).getByText('Your own account')).toBeVisible();
+  await expect(row(account('ADMIN').email).getByRole('button')).toHaveCount(0);
+  await expect(card.getByText(/no audit table in the database/)).toBeVisible();
+  await checkLayouts(page, 'settings');
+
+  // Create: an existing email is refused by the Host (409); nothing is written.
+  await card.getByRole('button', { name: 'Create user' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create user' });
+  await dialog.getByLabel('Email').fill(account('VIEWER').email);
+  await dialog.getByLabel('Initial password', { exact: true }).fill('not-used-pass-1');
+  const created = page.waitForResponse(
+    (r) => r.url().endsWith('/api/v1/admin/users') && r.request().method() === 'POST',
+  );
+  await dialog.getByRole('button', { name: 'Create user' }).click();
+  expect((await created).status()).toBe(409);
+  await expect(dialog.getByRole('alert')).toHaveText('A user with this email already exists.');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+  // Reversible changes on the VIEWER seed account: role there and back, deactivate and reactivate.
+  const viewer = account('VIEWER').email;
+  for (const target of ['DATA_ANALYST', 'VIEWER'] as const) {
+    await row(viewer)
+      .getByRole('button', { name: /Change role/ })
+      .click();
+    const roleDialog = page.getByRole('alertdialog');
+    await roleDialog.getByLabel('New role').selectOption(target);
+    const changed = page.waitForResponse((r) => r.url().endsWith('/role'));
+    await roleDialog.getByRole('button', { name: 'Change role' }).click();
+    expect((await changed).status()).toBe(200);
+    await expect(
+      row(viewer).getByText(target === 'VIEWER' ? 'Viewer' : 'Data analyst', { exact: true }),
+    ).toBeVisible();
+  }
+  await row(viewer)
+    .getByRole('button', { name: /Deactivate/ })
+    .click();
+  const off = page.waitForResponse((r) => r.url().endsWith('/deactivate'));
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Deactivate' }).click();
+  expect((await off).status()).toBe(200);
+  await expect(row(viewer).getByText('Deactivated')).toBeVisible();
+  await row(viewer)
+    .getByRole('button', { name: /Reactivate/ })
+    .click();
+  const on = page.waitForResponse((r) => r.url().endsWith('/reactivate'));
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Reactivate' }).click();
+  expect((await on).status()).toBe(200);
+  await expect(row(viewer).getByText('Active', { exact: true })).toBeVisible();
+}
+
 /** Session ids created by the earlier roles in this run (to prove owner-only access). */
 const othersSessions: string[] = [];
 
@@ -341,6 +420,7 @@ for (const role of ['DATA_ANALYST', 'VIEWER', 'ADMIN'] as const) {
     await historyAndTraces(page, question);
     await customers(page, role, bodies);
     await churn(page, role, bodies);
+    await settings(page, role, bodies);
     // Same origin only; no storage; no console output.
     expect(foreign).toEqual([]);
     const storage = await page.evaluate(() => localStorage.length + sessionStorage.length);

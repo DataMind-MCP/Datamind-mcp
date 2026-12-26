@@ -40,7 +40,7 @@ Working rules: every code task runs its gates (Python: black, flake8, mypy, pyte
   - [x] 4.3 P6-14 Overview Dashboard. KPIs, revenue, segmentation, activity and churn-risk charts (per-customer source) from `/analytics/overview`, model card from `/churn/model-metrics` (synthetic label), recent questions, system status for ADMIN only. `overview.test.tsx` 8; real Host e2e: displayed KPIs equal the captured API response, three roles.
   - [x] 4.4 P6-15 Customer Analytics. Server-side search, filters, sort (contract keys; no probability sort for VIEWER) and pages; per-customer model or Rule_V1 source (no invented probability); detail with subscription, churn and analyst-only activity; masked CSV export with formula-injection guard. `customers.test.tsx` 12, `csv.test.ts` 14; real Host e2e for three roles.
   - [x] 4.5 P6-16 Churn Prediction. Risk bands, stored-prediction histogram, risk by segment, real metrics of `churn-rf-ds-6f4f387c9517-v1` (synthetic, not calibrated), candidates, ranked features without values, analyst-only ranked list with CSV and on-demand scoring (nothing stored); demo formula never presented as the trained model. `churn.test.tsx` 12; real Host e2e for three roles; 50 stored predictions unchanged.
-  - [ ] 4.6 P6-17 Settings (with the P6-07 admin section).
+  - [x] 4.6 P6-17 Settings (with the P6-07 admin section). Account, capabilities for every role, ADMIN connectivity and user administration (list, create, role change, deactivate, reactivate; confirmations; issue-code messages; no deletion; audit limitation stated, no audit history shown). `settings.test.tsx` 13; real Host e2e incl. reversible admin changes (users unchanged afterwards).
   - [ ] 4.7 Stage 4 report. **Stop.**
   - _Requirements: 8_
 

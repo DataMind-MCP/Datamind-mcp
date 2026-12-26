@@ -57,6 +57,8 @@ describe('routes for the eight screens', () => {
       await screen.findByRole('heading', { level: 1, name: title }, { timeout: 5000 }),
     ).toBeInTheDocument();
     expect(screen.getAllByRole('navigation', { name: 'Main' })[0]).toBeInTheDocument();
+    // Every screen is built: no Stage 3 placeholder is left.
+    expect(screen.queryByText('Screen not built yet')).not.toBeInTheDocument();
     await waitFor(() => {
       expect(document.title).toBe(`${title} · DataMind MCP`);
     });
