@@ -359,7 +359,7 @@ After authorisation: Checkpoint A (branch, baseline, spec), then **P6-03**. It i
 ## 11. Final outcome (added at the Phase 6 final gate, 2026-12-26)
 
 - 16 of the 18 tasks are Completed locally under W-08 (62 of 68 points, 91.2%); the project stands at 245 of 306 points (80.1%).
-- P6-01 is Blocked Pending Provider Authorization (OD-P6-5); no hosted provider or key was authorised, so `local-rule` stays the default.
+- P6-01 is Blocked Pending Provider Configuration (OD-P6-5): xAI was selected, but no rotated `XAI_API_KEY` is in `host/.env`, so `local-rule` stays active.
 - P6-02 is Not Verified, Blocked Pending GitHub Authorization (OD-P6-6, OD-P6-14): the `python-conformance-ci` job is prepared and its steps pass locally on Python 3.12; it earns its points only after a GitHub Actions run passes.
 - The REST contract 1.0.0 was approved in Stage 2 (P6-03). Still open at the final gate: OD-P6-5 (provider), OD-P6-14 (GitHub boundary), OD-P6-15 (academic supervisor) and the admin audit persistence decision.
 - The MCP contract is unchanged (SHA-256 `df6b40b03e8e38a5a1219d6620bf8b7ea0c310bd96fc209a77935f6c1fe4fdf0`). No GitHub operation took place.

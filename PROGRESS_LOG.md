@@ -64,8 +64,8 @@ There are 88 tasks: 67 Completed, 0 In Progress, 1 Blocked, 20 Not Started. The 
 
 ### Current blockers
 
-- P6-01 Blocked Pending Provider Authorization (OD-P6-5): no hosted provider or key is authorised; `local-rule` stays the default. P7-04 and P7-05 depend on it.
-- P6-02 Not Verified, Blocked Pending GitHub Authorization (W-08): the `python-conformance-ci` job is prepared and its commands pass locally on Python 3.12; it earns its points only after a GitHub Actions run passes.
+- P6-01 Blocked Pending Provider Configuration (OD-P6-5): xAI is the selected provider, but no rotated `XAI_API_KEY` is in `host/.env`; the xAI adapter is not implemented yet. `local-rule` stays active. P7-04 and P7-05 depend on it.
+- P6-02 Not Verified, Blocked Pending GitHub Authorization (W-08): the `python-conformance-ci` job is prepared and its commands pass locally on Python 3.12; Python 3.11 is not installed locally; it earns its points only after a GitHub Actions run passes.
 - P4-08 (blocked by P5-09 since Phase 4 Checkpoint C) was completed on 2026-12-25: `contract:verify` exit 0, 26 passed, 0 failed.
 
 ## 2. Verified branch state (after `git fetch origin --prune`, 2026-12-22)
@@ -140,6 +140,18 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-26: Phase 6 finalization re-check and local showcase (P6-01 xAI check, P6-02 review)
+- Branch/ref: `feat/phase6-ui`, local only (W-08), on `1aa9501`. No fetch, pull, push, PR or GitHub Actions run. No application code changed.
+- P6-01 (xAI selected by the Project Owner): `host/.env` has no `XAI_API_KEY` (variable names checked only, no values read). The Host's hosted providers share one OpenAI-compatible Chat Completions adapter with per-provider presets (`host/src/infrastructure/llm/`); xAI is not among them, and adding it (preset, `LLM_PROVIDERS` entry, which also appears in the REST and stream schemas) was not started without a key to verify it. During the run `host/.env` was changed to `LLM_PROVIDER=groq` with a Groq key; two bounded test questions (live e2e) returned 502 `LLM_UPSTREAM_ERROR`, and no further Groq calls were made. The Hosts were restarted with a process-level `LLM_PROVIDER=local-rule` (dotenv does not override it); `host/.env` was not edited. Status: Blocked Pending Provider Configuration, 0 points.
+- P6-02: workflow job `python-conformance-ci` reviewed (Python 3.11, pinned requirements, provision.py bootstrap with masked generated passwords, `_test` targets, dataset build and checks, training compare with the SHA informational, `contract:verify` with a masked generated secret, destructive tests last; the four existing job ids unchanged). Python 3.11 is not installed locally (`py -0p`: 3.12, 3.14, 3.15), so 3.11 compatibility is not claimed. Status unchanged: Not Verified, Blocked Pending GitHub Authorization, 0 points.
+- Client: `npm ci` 0 vulnerabilities; `npm audit --omit=dev --audit-level=high` 0; format, lint, typecheck exit 0; vitest 28 files `437 passed`; build exit 0; Playwright without a Host `17 passed, 11 skipped`.
+- Host: typecheck exit 0; `npm test` 32 suites `672 passed, 1 skipped` (includes the RBAC, session and trace suites); `npm run test:db` 9 passed.
+- Python: black 188 unchanged; flake8 0; mypy 0 issues in 188 files; pytest `1185 passed, 311 skipped`; integration on the `_test` stores `297 passed, 1 skipped`; model `churn-rf-ds-6f4f387c9517-v1` loaded; `/health/ready` 200; `contract:verify` `26 passed, 0 failed -> CONFORMS`.
+- Live (verification Host 4010 on `local-rule`, Python 8010): `screens` 3 passed (first attempt on the Groq configuration failed at the workspace answer, see above), `auth` 3 passed, `acceptance` 3 passed and 2 skipped (opt-in fault cases).
+- Showcase (left running): Python MCP 8010, Host 4000 (`DEMO_FALLBACK_MODE=false`, `LLM_PROVIDER=local-rule`, MCP at 8010), Vite 5173. Through the Vite proxy: readiness 200 (postgres and MCP up, Redis down and non-critical); ADMIN, DATA_ANALYST and VIEWER sign in; overview, customers and churn return live data for all three; system status and admin users 200 for ADMIN, 403 for the others. One AI question as DATA_ANALYST streamed 10 frames with `get_customer_metrics`, `search_activity_logs` and `predict_churn` (all success), result `llmProvider: local-rule`, `demoFallbackMode: false`.
+- Preserved: MCP contract SHA-256 `df6b40b03e8e38a5a1219d6620bf8b7ea0c310bd96fc209a77935f6c1fe4fdf0`; refs unchanged; Host users 3 (roles and active flags unchanged); 50 stored predictions (high 7, medium 11, low 32); no dataset reset of the development stores, no scoring batch, no migration; verification logs 0 secret hits.
+- Progress after entry: complete project 80.1% (245/306 points).
 
 ### 2026-12-26: Phase 6 final gate and final report (spec `phase6-ui` task 5.3)
 - Branch/ref: `feat/phase6-ui`, local only (W-08), on `bd52a53`; this entry, the records and `docs/phase6/PHASE6_FINAL_REPORT.md` are in the next commit. No fetch, pull, push, PR or GitHub Actions run.

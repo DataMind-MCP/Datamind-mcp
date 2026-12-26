@@ -2,7 +2,7 @@
 
 ## Overview
 
-Phase 6 runs in five stages on the local branch `feat/phase6-ui` (from `0dfc80c`). Each stage ends with local commits, a report and a stop for Project Owner review. W-08 applies throughout: no fetch, pull, push, sync, publish, pull request or merge; `main` and the Phase 3, 4 and 5 branches are never modified. P6-01 is deferred until a hosted provider and key are separately authorised.
+Phase 6 runs in five stages on the local branch `feat/phase6-ui` (from `0dfc80c`). Each stage ends with local commits, a report and a stop for Project Owner review. W-08 applies throughout: no fetch, pull, push, sync, publish, pull request or merge; `main` and the Phase 3, 4 and 5 branches are never modified. P6-01 is deferred until a hosted provider and key are separately authorised. Final status (2026-12-26): P6-18 Completed; P6-01 Blocked Pending Provider Configuration (xAI selected, no `XAI_API_KEY` in `host/.env`; `local-rule` active); P6-02 (item 5.2) prepared and validated locally on Python 3.12 only, Not Verified until an authorised GitHub Actions run (Python 3.11 not installed locally).
 
 Working rules: every code task runs its gates (Python: black, flake8, mypy, pytest; Host: typecheck, tests, DB tests where touched; client: format, lint, typecheck, tests, build). Figures in documents come from commands run in this cycle. One commit per task, staged by name, after the secret scan and the MCP contract checksum check.
 
