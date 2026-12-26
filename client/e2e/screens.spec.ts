@@ -161,6 +161,78 @@ async function overview(page: Page, role: Role, bodies: Map<string, unknown>) {
   await checkLayouts(page, 'overview');
 }
 
+interface CustomerItem {
+  readonly customerId: string;
+  readonly companyName: string;
+  readonly contactEmail: string;
+  readonly churnRiskSource: 'model' | 'rule';
+  readonly churnProbability: number | null;
+}
+
+async function customers(page: Page, role: Role, bodies: Map<string, unknown>) {
+  bodies.delete('/customers');
+  await openFromSidebar(page, 'Customer Analytics', 'Customer Analytics');
+  await expect.poll(() => bodies.has('/customers')).toBe(true);
+  const list = (bodies.get('/customers') as Envelope<{ items: CustomerItem[]; total: number }>)
+    .data;
+  const table = page.getByRole('table', { name: 'Customers' });
+  const first = list.items[0];
+  if (!first) throw new Error('the Host returned no customers');
+  await expect(table.getByText(first.customerId, { exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Customers pages' })).toContainText(
+    `of ${fmt.format(list.total)}`,
+  );
+  // Emails are masked; each row shows its own churn source.
+  expect(await table.textContent()).not.toMatch(/[^\s@*][^\s@*]+@[^\s@]+\.[a-z]+/);
+  for (const item of list.items.slice(0, 10)) {
+    const row = table.getByRole('row').filter({ hasText: item.customerId });
+    if (item.churnRiskSource === 'rule') {
+      await expect(row.getByText('Rule_V1 band')).toBeVisible();
+      expect(item.churnProbability).toBeNull();
+    } else if (role === 'VIEWER') {
+      await expect(row.getByText('Hidden for your role')).toBeVisible();
+      expect(item.churnProbability).toBeNull();
+    } else if (item.churnProbability !== null) {
+      await expect(row.getByText(item.churnProbability.toFixed(3), { exact: true })).toBeVisible();
+    }
+  }
+  // Server-side search.
+  const needle = first.companyName.split(' ')[0] ?? first.companyName;
+  const searched = page.waitForResponse(
+    (r) => r.url().includes('/api/v1/customers?') && r.url().includes('search='),
+  );
+  await page.getByLabel('Search customers').fill(needle);
+  expect((await searched).status()).toBe(200);
+  await expect(table.getByRole('row').nth(1)).toContainText(needle);
+  await page.getByLabel('Search customers').fill('');
+
+  // Detail panel; activity for analysts only.
+  await table.getByRole('button').filter({ hasText: first.companyName }).first().click();
+  const panel = page.getByRole('complementary', { name: 'Customer detail' });
+  await expect(panel.getByRole('heading', { name: first.companyName })).toBeVisible();
+  if (role === 'VIEWER') {
+    await expect(panel.getByText('Not available for your role')).toBeVisible();
+    expect([...bodies.keys()].some((k) => k.endsWith('/activity'))).toBe(false);
+  } else {
+    await expect(panel.getByRole('heading', { name: 'Recent activity' })).toBeVisible();
+    await expect(
+      panel.getByRole('list', { name: 'Recent events' }).or(panel.getByText('No activity events')),
+    ).toBeVisible();
+  }
+
+  // Masked CSV of the displayed page.
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export CSV' }).click();
+  const file = await download;
+  const path = await file.path();
+  const csv = (await import('node:fs')).readFileSync(path, 'utf-8').replace('\uFEFF', '');
+  const lines = csv.trim().split('\r\n');
+  expect(lines[0]).toContain('Customer ID,Company,Contact,Email');
+  expect(lines.length - 1).toBe(list.items.length);
+  expect(csv).not.toMatch(/,[^,\s@*][^,\s@*]+@/);
+  await checkLayouts(page, 'customers');
+}
+
 /** Session ids created by the earlier roles in this run (to prove owner-only access). */
 const othersSessions: string[] = [];
 
@@ -209,6 +281,7 @@ for (const role of ['DATA_ANALYST', 'VIEWER', 'ADMIN'] as const) {
     await overview(page, role, bodies);
     const { question } = await workspace(page, role);
     await historyAndTraces(page, question);
+    await customers(page, role, bodies);
     // Same origin only; no storage; no console output.
     expect(foreign).toEqual([]);
     const storage = await page.evaluate(() => localStorage.length + sessionStorage.length);

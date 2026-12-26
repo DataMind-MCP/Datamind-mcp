@@ -180,9 +180,12 @@ export class FakeHost {
    * trained model).
    */
   payload(name: string, index = 0): unknown {
-    if (this.overrides.has(name)) return structuredClone(this.overrides.get(name));
-    if (this.mode === 'demo' && name === 'churn.modelMetrics') return exampleData(name, 1);
-    const data = exampleData(name, index);
+    if (this.mode === 'demo' && name === 'churn.modelMetrics' && !this.overrides.has(name)) {
+      return exampleData(name, 1);
+    }
+    const data = this.overrides.has(name)
+      ? structuredClone<unknown>(this.overrides.get(name))
+      : exampleData(name, index);
     if (this.mode !== 'demo' || typeof data !== 'object' || data === null) return data;
     if (name === 'analytics.capabilities') return { ...data, mode: 'demo', demoFallbackMode: true };
     return 'dataMode' in data ? { ...data, dataMode: 'demo' } : data;

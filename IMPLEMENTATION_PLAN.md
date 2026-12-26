@@ -405,7 +405,7 @@ By the Project Owner's direction (2026-12-23), GitHub integration is postponed u
 - Progress = completed points ÷ total points × 100, over the complete project only.
 - S = 1, M = 3, L = 5. Partial, unmerged or unreviewed work counts as 0.
 - The existing Host is counted once (P1-01 to P1-11). Documentation counts only as P2-01, now merged.
-- **Current: 231 of 306 points = 75.5%** (88 tasks: 63 Completed, 0 In Progress, 0 Blocked, 25 Not Started).
+- **Current: 234 of 306 points = 76.5%** (88 tasks: 64 Completed, 0 In Progress, 0 Blocked, 24 Not Started).
 - Changes in this update (logged in `PROGRESS_LOG.md`):
   - P2-01 Completed: PR #9 is merged (+3).
   - P2-03 Completed: `feat/python-mcp-server` exists on `origin` at `f911736` (+1).

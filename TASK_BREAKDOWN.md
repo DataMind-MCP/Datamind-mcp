@@ -126,7 +126,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | P6-12 | Fetch-based POST SSE client and AI Analytics Workspace screen | 5 | Frontend | P6-10, P1-05 | Completed (local, W-08: workspace on the real Host stream with live tool trace, cancel, retry, copy, answer chart and table, session link; 359 client tests; real-Host e2e for three roles at 375/768/1280 px) |
 | P6-13 | Query History and Execution Traces screens | 5 | Frontend | P6-06, P6-11 | Completed (local, W-08: Query History with cursor pages and labelled loaded-page filters; Execution Traces from the stored P6-06 trace and session detail, 404 as not found; real-Host e2e for three roles incl. cross-user 404) |
 | P6-14 | Overview Dashboard screen | 3 | Frontend | P6-05, P6-11 | Completed (local, W-08: KPIs, revenue, segmentation, activity and churn-risk charts from validated overview data, model card, recent questions, ADMIN-only system status; real-Host e2e values equal the API response) |
-| P6-15 | Customer Analytics screen | 3 | Frontend | P6-05, P6-11 | Not Started |
+| P6-15 | Customer Analytics screen | 3 | Frontend | P6-05, P6-11 | Completed (local, W-08: server-side search, filters, sort and pages; per-customer model or Rule_V1 source; detail with subscription, churn and analyst-only activity; masked CSV export; real-Host e2e for three roles) |
 | P6-16 | Churn Prediction screen | 3 | Frontend | P5-09, P6-05, P6-11 | Not Started |
 | P6-17 | Settings screen | 3 | Frontend | P6-05, P6-07, P6-11 | Not Started |
 | P6-18 | Responsive and accessibility pass; frontend tests | 5 | Frontend | P6-10 to P6-17 | Not Started |
@@ -169,12 +169,12 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | 3 Business data | 12 | 42 | 42 | 100.0% |
 | 4 MCP tools and integration | 9 | 35 | 35 | 100.0% |
 | 5 Churn ML | 10 | 36 | 36 | 100.0% |
-| 6 Host APIs and eight screens | 18 | 68 | 48 | 70.6% |
+| 6 Host APIs and eight screens | 18 | 68 | 51 | 75.0% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **231** | **75.5%** |
+| **Complete project** | **88** | **306** | **234** | **76.5%** |
 
-Status counts: 63 Completed, 0 In Progress, 0 Blocked, 25 Not Started.
+Status counts: 64 Completed, 0 In Progress, 0 Blocked, 24 Not Started.
 
 ---
 ## 5. Acceptance checks

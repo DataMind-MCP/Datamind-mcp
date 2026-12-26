@@ -93,4 +93,5 @@ export const sourceCountsSchema = z.strictObject({ model: count, rule: count });
 export const eventCountsSchema = z.partialRecord(activityEventTypeSchema, count);
 
 export type Role = z.infer<typeof roleSchema>;
+export type ChurnRiskSource = z.infer<typeof churnRiskSourceSchema>;
 export type DataMode = z.infer<typeof dataModeSchema>;

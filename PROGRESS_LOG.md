@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 231 | 306 | **75.5%** |
+| Complete project | 234 | 306 | **76.5%** |
 
-There are 88 tasks: 63 Completed, 0 In Progress, 0 Blocked, 25 Not Started. The completed points are:
+There are 88 tasks: 64 Completed, 0 In Progress, 0 Blocked, 24 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -57,6 +57,7 @@ There are 88 tasks: 63 Completed, 0 In Progress, 0 Blocked, 25 Not Started. The 
 - 5 for P6-12 (AI Analytics Workspace on the real Host stream; local, W-08).
 - 5 for P6-13 (Query History and Execution Traces; local, W-08).
 - 3 for P6-14 (Overview Dashboard; local, W-08).
+- 3 for P6-15 (Customer Analytics; local, W-08).
 
 ### Current blockers
 
@@ -134,6 +135,18 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-26: Phase 6 Stage 4: P6-15 Customer Analytics
+- Branch/ref: `feat/phase6-ui`, local only (W-08), on `5f1cfad`; this entry is part of the P6-15 commit.
+- Screen (Stitch `customer_analytics`): header with `dataMode`, total and as-of date; search (customer id prefix or company name, debounced) and filters for segment (plan tier), industry, region, status and risk level, plus a sort selector, all sent to `GET /customers` (Host-side, all customers); server-side header sorting on the contract sort keys only; pages of 25. Columns: customer id, company (button that opens the detail) with the server-abbreviated contact name, masked email, segment, subscription, total spending, last activity, churn probability, risk level with the per-customer source badge.
+- Churn source per customer (OD-P6-11): `model` rows show the stored prediction of `churn-rf-ds-6f4f387c9517-v1` (VIEWER: "Hidden for your role", the field rule nulls it); `rule` rows show "Rule_V1 band" and never a probability. VIEWER is not offered the probability sort (contract: forbidden).
+- Detail panel (`GET /customers/{id}`): spending, monthly spend, support tickets, last login, seats, tenure, purchases, usage score, masked contact, industry, region, status, signup, login frequency; subscription (type, term, price, status, start, end); churn block: model (probability, will churn, model version, scoring time, "synthetic data, 90-day horizon, scores are not calibrated likelihoods") or Rule_V1 (stated as a rule band, not a machine-learning prediction, no probability). Activity (`GET /customers/{id}/activity`, ADMIN and DATA_ANALYST): event counts and the latest 20 events with up to four metadata values (email-like values re-masked); VIEWER sees the permission state and no request is made.
+- CSV export (OD-P6-12): `lib/csv.ts`, client-side only, the rows of the current page and the table's columns, masked emails, Rule_V1 rows without a probability; formula injection neutralised (leading `= + - @` tab or CR gets an apostrophe), quoting per RFC 4180, CRLF, UTF-8 BOM, safe file name, temporary object URL (no request, nothing stored).
+- Not built (no API, OD-P6-12): "Run Churn Scan", "ML Churn Risk Breakdown" per-driver percentages, "Spending History", the subscription filter (the list query has no subscription parameter), "12,480 customer records synced", full emails.
+- Tests: `customers.test.tsx` 12 (per-source probability rule, masked rows, VIEWER rules, search/filters/sort/page sent to the Host, model and Rule_V1 details, activity forbidden for VIEWER with no request, CSV content, empty, permission and safe error states, demo label), `csv.test.ts` 14; `vitest` 25 files, all passing; format, lint 0, typecheck, build.
+- Real Host (`e2e/screens.spec.ts`, live, three roles): first row and total equal the captured `/customers` response; no unmasked email in the table; for the first ten rows the Rule_V1 rows show "Rule_V1 band" with a null probability in the response, model rows the response's probability (VIEWER: hidden, null in the response); Host search returns the searched company first; detail panel opens; DATA_ANALYST and ADMIN see activity, VIEWER sees the permission state and never requests it; the downloaded CSV has one line per displayed row and no unmasked email; axe 0 and no overflow at 375/768/1280 px.
+- Status: P6-15 Completed. Progress 234/306 (76.5%).
+- Next: P6-16 (Churn Prediction).
 
 ### 2026-12-26: Phase 6 Stage 4: P6-14 Overview Dashboard
 - Branch/ref: `feat/phase6-ui`, local only (W-08), on `e7b580e`; this entry is part of the P6-14 commit.
