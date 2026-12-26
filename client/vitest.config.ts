@@ -12,5 +12,9 @@ export default defineConfig({
     unstubGlobals: true,
     // tokens.test.ts reads tokens.css with ?raw; other CSS stays stubbed.
     css: { include: [/tokens\.css/] },
+    // Screens are lazy chunks that pull in Recharts; their first import in a
+    // test file takes several seconds under parallel load. Waiting longer does
+    // not loosen any assertion.
+    testTimeout: 30_000,
   },
 });

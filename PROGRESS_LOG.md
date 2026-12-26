@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 228 | 306 | **74.5%** |
+| Complete project | 231 | 306 | **75.5%** |
 
-There are 88 tasks: 62 Completed, 0 In Progress, 0 Blocked, 26 Not Started. The completed points are:
+There are 88 tasks: 63 Completed, 0 In Progress, 0 Blocked, 25 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -56,6 +56,7 @@ There are 88 tasks: 62 Completed, 0 In Progress, 0 Blocked, 26 Not Started. The 
 - 5 for P6-11 (data table and chart wrappers with table alternatives; local, W-08).
 - 5 for P6-12 (AI Analytics Workspace on the real Host stream; local, W-08).
 - 5 for P6-13 (Query History and Execution Traces; local, W-08).
+- 3 for P6-14 (Overview Dashboard; local, W-08).
 
 ### Current blockers
 
@@ -133,6 +134,17 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-26: Phase 6 Stage 4: P6-14 Overview Dashboard
+- Branch/ref: `feat/phase6-ui`, local only (W-08), on `e7b580e`; this entry is part of the P6-14 commit.
+- Screen (Stitch `overview_dashboard`): header with the response's `dataMode` badge and as-of date and a "New AI question" link; KPI cards from `GET /analytics/overview` (total with churned and inactive, active with share, at risk, predicted churn rate with its basis: the customers with a stored prediction, or "no stored model predictions"); revenue area chart with current MRR; customer segmentation donut by plan tier; daily activity lines per event type actually present; churn risk donut in band colours with the per-customer source split (model vs Rule_V1, labelled as a rule band, not a prediction), model version and scoring time; churn model card from `GET /churn/model-metrics` (version, algorithm, synthetic-data badge, holdout PR-AUC and ROC-AUC, holdout size, "not production performance"; not-trained state); recent AI questions linked to their traces; system status (component state and latency, dataset, LLM provider) for ADMIN only, never requested for other roles.
+- Not shown because no API provides them (OD-P6-11/12): personal greeting and title, "LAST SYNC", KPI deltas, ARR, MRR/ARR toggle, "MODEL: XGBOOST-CHURN-V4", "Predicted 30-day cohort risk" (the model horizon is 90 days), "LIVE STREAM" system activity, connectivity chips for non-admins.
+- Every chart has its table alternative and accessible summary; empty states for empty months, activity and bands; a failed overview shows the safe error with a reference id.
+- Test infrastructure: lazy screen chunks now import Recharts, so their first import in a test file can take seconds under parallel load; Testing Library's async timeout is 8 s and the Vitest test timeout 30 s. No assertion changed.
+- Tests: `overview.test.tsx` 8 (KPIs equal the contract example values, charts and tables, model card, recent questions, system status ADMIN-only with no request for other roles, demo labels and not-trained model in demo mode, empty states, safe error); `vitest` 23 files `381 passed`; format, lint 0, typecheck, build exit 0.
+- Real Host (`e2e/screens.spec.ts`, live, three roles): the KPI values on screen equal the Host's `/analytics/overview` response captured in the browser (total, active, at risk, Rule_V1 count); `dataMode` live and "Live data" shown, no demo note; revenue and risk charts drawn; model card shows `churn-rf-ds-6f4f387c9517-v1`, synthetic data and PR-AUC 0.379; system status visible to ADMIN only and not requested by DATA_ANALYST or VIEWER; axe 0 and no overflow at 375/768/1280 px.
+- Status: P6-14 Completed. Progress 231/306 (75.5%).
+- Next: P6-15 (Customer Analytics).
 
 ### 2026-12-26: Phase 6 Stage 4: P6-13 Query History and Execution Traces
 - Branch/ref: `feat/phase6-ui`, local only (W-08), on `5a59456`; this entry is part of the P6-13 commit.

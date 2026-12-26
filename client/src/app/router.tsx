@@ -38,7 +38,12 @@ const traces = () => ({
 });
 
 export const createPageRoutes = (): RouteObject[] => [
-  { index: true, lazy: screen('overview') },
+  {
+    index: true,
+    lazy: {
+      Component: async () => (await import('../features/overview/OverviewPage')).OverviewPage,
+    },
+  },
   {
     path: 'workspace',
     lazy: {

@@ -88,6 +88,79 @@ async function workspace(page: Page, role: Role) {
   return { card, question };
 }
 
+const fmt = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+
+/** Bodies of the Host JSON responses this page received, by path (to compare with what is shown). */
+function captureResponses(page: Page): Map<string, unknown> {
+  const bodies = new Map<string, unknown>();
+  page.on('response', (response) => {
+    const url = new URL(response.url());
+    if (!url.pathname.startsWith('/api/v1/') || response.status() !== 200) return;
+    if (!(response.headers()['content-type'] ?? '').includes('application/json')) return;
+    void response
+      .json()
+      .then((body: unknown) => {
+        bodies.set(url.pathname.replace('/api/v1', ''), body);
+      })
+      .catch(() => undefined);
+  });
+  return bodies;
+}
+
+interface Envelope<T> {
+  readonly data: T;
+}
+
+async function overview(page: Page, role: Role, bodies: Map<string, unknown>) {
+  await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
+  const kpis = page.getByRole('region', { name: 'Key figures' });
+  await expect(kpis.getByText('Total customers', { exact: true })).toBeVisible();
+  await expect.poll(() => bodies.has('/analytics/overview')).toBe(true);
+  const data = (
+    bodies.get('/analytics/overview') as Envelope<{
+      dataMode: string;
+      customers: { total: number; active: number; atRisk: number };
+      churn: { sourceCounts: { model: number; rule: number } };
+    }>
+  ).data;
+  // The figures on screen are the Host's numbers.
+  await expect(kpis.getByText(fmt.format(data.customers.total), { exact: true })).toBeVisible();
+  await expect(kpis.getByText(fmt.format(data.customers.active), { exact: true })).toBeVisible();
+  await expect(kpis.getByText(fmt.format(data.customers.atRisk), { exact: true })).toBeVisible();
+  await expect(
+    page.getByText(`${fmt.format(data.churn.sourceCounts.rule)} by Rule_V1`, { exact: false }),
+  ).toBeVisible();
+  expect(data.dataMode).toBe(HOST_MODE);
+  await expect(
+    page.getByText(HOST_MODE === 'demo' ? 'Demo data' : 'Live data', { exact: true }).first(),
+  ).toBeVisible();
+  // Charts are drawn (SVG) from the response.
+  await expect(
+    page.getByRole('region', { name: 'Revenue' }).locator('svg.recharts-surface'),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'Churn risk distribution' }).locator('svg.recharts-surface'),
+  ).toBeVisible();
+  const model = page.getByRole('region', { name: 'Churn model' });
+  if (HOST_MODE === 'demo') {
+    await expect(model.getByText('No churn model is active')).toBeVisible();
+  } else {
+    await expect(model.getByText('churn-rf-ds-6f4f387c9517-v1')).toBeVisible();
+    await expect(model.getByText('Synthetic data')).toBeVisible();
+    await expect(model.getByText('0.379')).toBeVisible();
+  }
+  if (role === 'ADMIN') {
+    await expect(
+      page.getByRole('region', { name: 'System status' }).getByText('MCP server'),
+    ).toBeVisible();
+  } else {
+    await expect(page.getByRole('region', { name: 'System status' })).toHaveCount(0);
+    expect(bodies.has('/system/status')).toBe(false);
+  }
+  await expectDemoLabel(page);
+  await checkLayouts(page, 'overview');
+}
+
 /** Session ids created by the earlier roles in this run (to prove owner-only access). */
 const othersSessions: string[] = [];
 
@@ -131,7 +204,9 @@ for (const role of ['DATA_ANALYST', 'VIEWER', 'ADMIN'] as const) {
     const logs = recordConsole(page);
     const foreign = recordForeignRequests(page);
     await page.setViewportSize({ width: 1280, height: 900 });
+    const bodies = captureResponses(page);
     await signIn(page, role);
+    await overview(page, role, bodies);
     const { question } = await workspace(page, role);
     await historyAndTraces(page, question);
     // Same origin only; no storage; no console output.
