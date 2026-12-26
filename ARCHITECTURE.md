@@ -295,13 +295,11 @@ flowchart LR
 
 ## 9. Frontend architecture
 
-The foundation (on `origin/feat/fe-foundation`, not yet in `develop`):
-- Built: React 19, strict TypeScript, Vite, React Router, TanStack Query, Zod, Tailwind 4 with CSS-variable tokens, a strict production CSP, an app shell with Ask and History placeholder routes, and a Playwright + axe-core skeleton.
-- Decided but not built yet: access token in memory, refresh cookie `dm_rt`, single-flight refresh, Zod validation of every response and SSE frame, fetch-based SSE reader.
-
-The final client implements all eight Stitch screens (Login, Overview Dashboard, AI Analytics Workspace, Customer Analytics, Churn Prediction, Execution Traces, Query History, Settings) on the D10 endpoints.
-
-Open design item for the Project Owner: the foundation branch's tokens use light and dark themes with system fonts, while the Stitch `DESIGN.md` is dark-first with Inter and JetBrains Mono. The Stitch HTML also loads Google Fonts and the Tailwind CDN, which the foundation's strict CSP forbids, so the final client self-hosts the fonts and builds Tailwind locally. The reuse decision is in `IMPLEMENTATION_PLAN.md` section 1.5.
+As built in Phase 6 (`client/` on `feat/phase6-ui`, local, W-08; details in `docs/frontend/ARCHITECTURE.md`):
+- Foundation: the reviewable parts of `origin/feat/fe-foundation` were copied and re-verified in P6-08 (the branch itself was never edited or merged). React 19, strict TypeScript, Vite, React Router, TanStack Query, Zod, Tailwind 4 with dark-only Stitch tokens, self-hosted Inter and JetBrains Mono, and a strict production CSP.
+- API access: same-origin `/api/v1` only; strict Zod envelopes for every response and SSE frame; access token in memory, refresh through the Host's HttpOnly `dm_rt` cookie with a single-flight refresh; a fetch-based reader for the POST SSE stream.
+- Screens: all eight Stitch screens (Login, Overview Dashboard, AI Analytics Workspace, Customer Analytics, Churn Prediction, Execution Traces, Query History, Settings) on the D10 endpoints, with role-aware UI and labelled demo mode. Mapping and omissions: `docs/frontend/SCREENS.md`.
+- Tests: Vitest with MSW (test-only), Playwright with axe-core against the real Host for three roles and against a demo Host. Final results: `docs/phase6/PHASE6_FINAL_REPORT.md`.
 
 Illustrative Stitch values must be replaced by API data. Examples: "14 tools", three separate MCP servers, other tool names, full email addresses, fixed provider names, invented runtime versions, and the "LIVE STREAM" panel (real-time streaming is outside the PRD MVP).
 

@@ -169,8 +169,12 @@ def _settings(**values: Any) -> Any:
 
 
 def test_build_tool_services_with_and_without_a_model(
-    trained_churn: TrainedModel, capfd: pytest.CaptureFixture[str]
+    trained_churn: TrainedModel,
+    capfd: pytest.CaptureFixture[str],
+    clean_env: pytest.MonkeyPatch,
 ) -> None:
+    # clean_env: a CHURN_MODEL_VERSION exported in the shell (for example for a
+    # server run) would otherwise load the local model for the "no model" case.
     none = build_tool_services(DatabaseConnections(_settings()), _settings())
     assert not none.prediction_available and none.model_version is None
     assert asyncio.run(none.read_model_metadata()) == '{"status":"not_trained"}'

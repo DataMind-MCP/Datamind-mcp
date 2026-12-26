@@ -1,4 +1,4 @@
-# Screens and their Stitch references (Phase 6, Stage 4)
+# Screens and their Stitch references (Phase 6)
 
 Each screen follows the layout of its `design-preference/<folder>/code.html` reference (dark tokens, Inter and JetBrains Mono, the seven-item sidebar) and shows only data from validated Host responses. Stitch content that no API backs is omitted, never shown as real (OD-P6-12). Screenshots of the built screens against the real Host (1280 px, ADMIN) are written by `e2e/screens.spec.ts` to `client/test-results/screens/` for side-by-side review with each folder's `screen.png`.
 
@@ -38,3 +38,7 @@ Recorded on 2026-12-26 against the real Host (4010) with the Python MCP server (
 - Fault runs (skipped unless enabled): `E2E_OUTAGE=1` checks 503 `MCP_UNAVAILABLE`, the safe message and "Try again". `E2E_TOOL_TIMEOUT=1` runs with the Host's `MCP_TIMEOUT_MS=100` and checks a real `get_customer_metrics` timeout on the card and in the stored trace. Precondition: run it against a warm Python server; on a cold start, tool discovery took about 1.2 s and the first try failed before any tool call.
 - Session linkage limitation: the SSE stream carries no session id. The workspace links an answer to its Host session by the exact or masked title; two identical questions within 5 minutes are told apart only by creation time and the set of sessions already linked. The masked-title path is covered by unit tests only.
 - Audit limitation: admin changes are structured Host log events only, not persisted; no audit history is shown.
+
+## Phase 6 final gate (2026-12-26)
+
+The suites were run again at the final gate on `bd52a53`: live (Host 4010, Python 8010) `screens` 3 passed, `auth` 3 passed, `login` 7 passed, `acceptance` 3 passed and 2 skipped (the opt-in fault cases); demo (Host 4011, Python stopped) `screens` 3 passed; offline Playwright 17 passed and 11 skipped; axe 0 violations as above. The full record is in `docs/phase6/PHASE6_FINAL_REPORT.md`.
