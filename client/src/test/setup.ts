@@ -4,6 +4,14 @@ import { cleanup } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import { server } from './msw';
 
+// jsdom has no layout: scrolling is a no-op there.
+// (config tests run in the node environment, which has no Element.)
+if (typeof Element !== 'undefined') {
+  Element.prototype.scrollIntoView = function scrollIntoView() {
+    return undefined;
+  };
+}
+
 beforeAll(() => {
   server.listen({ onUnhandledFrame: 'error' });
 });

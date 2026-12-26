@@ -15,7 +15,7 @@
  * - X-Correlation-ID on every request (the Host echoes it as meta.traceId).
  */
 import type { z } from 'zod';
-import { ApiError, parseRetryAfter } from './errors';
+import { ApiError, parseIssues, parseRetryAfter } from './errors';
 import { errorEnvelopeSchema, successEnvelope, type ResponseMeta } from './schemas/envelope';
 
 export const DEFAULT_TIMEOUT_MS = 15_000;
@@ -259,6 +259,7 @@ export function parseEnvelope<S extends z.ZodType>(
     code: parsed.data.error.code,
     traceId: parsed.data.meta.traceId,
     retryAfterSeconds: parseRetryAfter(response.headers.get('retry-after')),
+    issues: parseIssues(parsed.data.error.details),
   });
 }
 

@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 218 | 306 | **71.2%** |
+| Complete project | 223 | 306 | **72.9%** |
 
-There are 88 tasks: 60 Completed, 0 In Progress, 0 Blocked, 28 Not Started. The completed points are:
+There are 88 tasks: 61 Completed, 0 In Progress, 0 Blocked, 27 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -54,6 +54,7 @@ There are 88 tasks: 60 Completed, 0 In Progress, 0 Blocked, 28 Not Started. The 
 - 3 for P6-09 (fonts, shell and routes for the eight screens, shared visual components; local, W-08).
 - 5 for P6-10 (API client, session and refresh, guards, Login, stream reader; local, W-08).
 - 5 for P6-11 (data table and chart wrappers with table alternatives; local, W-08).
+- 5 for P6-12 (AI Analytics Workspace on the real Host stream; local, W-08).
 
 ### Current blockers
 
@@ -131,6 +132,18 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-26: Phase 6 Stage 4: P6-12 AI Analytics Workspace
+- Branch/ref: `feat/phase6-ui`, local only (W-08), on `ce74551`; this entry is part of the P6-12 commit. Stage 4 authorised by the Project Owner (Stage 3 approved).
+- Screen (Stitch `ai_analytics_workspace`): composer (textarea, Enter sends, Shift+Enter new line, character limit from `capabilities.limits.maxQuestionChars`), the five Stitch suggested questions (static copy), conversation of question and "AI Analyst Response" cards, status pill ("Running", "Completed in <measured time> • <n> MCP tool calls", "Failed after", "Cancelled after"), live progress text, "MCP tool execution" panel with one `ToolCallPill` per real tool call (step, status word and colour, duration, summary) and the step in progress, executive summary with the Host's `[unverified]` markers kept and highlighted, chart from `chartConfig` (bar, line, area, pie through the P6-11 wrappers; scatter shown as a table), answer table (`DataTable`, email-like columns re-masked), demo label when `meta.demoFallbackMode`, provider badge, Cancel (aborts the fetch; the Host records the session as aborted), Try again / Ask again, Copy response (Clipboard API only where available), "View execution trace" link, recent sessions panel and the tools allowed for the role (from `/analytics/capabilities`).
+- Data flow: `useConversation` drives the Stage 3 `streamAnalyticsQuery` (same-origin POST, Bearer, one refresh and one retry on 401, strict frame validation, malformed or unknown frames fail closed); state is in the page only. Illustrative Stitch content (fixed KPIs, invented accounts, data-source panel, "3 Data Sources Indexed") is not shown (OD-P6-12).
+- Contract gap recorded: the stream does not carry the Host session id, so a turn is linked to its session only when the refreshed session list has a session with exactly the same (masked, collapsed) title around the same time; otherwise the card links to Query History. Answers are not stored by the Host, so a past answer cannot be reopened.
+- Fix found while wiring: `AnalyticsQueryBody.dateRange` used `start`/`end`; the contract has `startDate`/`endDate` (not yet sent by any caller). `ApiError` now keeps `details.issues` as allow-listed path and code pairs (messages dropped) for P6-17.
+- Shell: a persistent demo notice on every page when `/analytics/capabilities` reports demo mode. `PageHeader` and `DataModeBadge` shared components. Build: Recharts stays in a lazily loaded chunk; `chunkSizeWarningLimit` 600 (a manual chunk group made Rolldown preload the chart chunk everywhere, so it was not used).
+- Tests: `workspace.test.tsx` 18 (adapters, streaming with tool calls and timing, session link, running and cancel, safe error with retry, error frame, malformed frame, demo label, length limit, copy, keyboard, 401 refresh during a question); the route test now checks every screen heading instead of the placeholder text. `vitest` 21 files `359 passed`; format, lint 0, typecheck, build exit 0.
+- Real Host (Python 8010 with the model, Host live 4010, `vite preview` proxy, `e2e/screens.spec.ts`): ADMIN, DATA_ANALYST and VIEWER each asked a real question; SSE response, completed with real `get_customer_metrics` calls, summary, VIEWER without `predict_churn` in its tools, answer linked to its session, axe WCAG 2.2 AA 0 violations and no horizontal overflow at 375/768/1280 px (a grid without `grid-cols-1` overflowed at 375 px; fixed), no request to another origin, empty web storage, no console output.
+- Status: P6-12 Completed. Progress 223/306 (72.9%).
+- Next: P6-13 (Query History and Execution Traces).
 
 ### 2026-12-26: Phase 6 Stage 3 checkpoint (frontend foundation complete; awaiting Project Owner review)
 - Branch/ref: `feat/phase6-ui` at `4ad27b6`, local only (W-08). Stage 3 commits: `cc83e26` (P6-08), `ed89915` (P6-09), `c063c65` (P6-10), `4ad27b6` (P6-11), and this record.

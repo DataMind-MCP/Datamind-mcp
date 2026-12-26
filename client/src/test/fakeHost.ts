@@ -98,6 +98,35 @@ export class FakeHost {
   reuseDetected = false;
   /** Connection refused for auth calls. */
   down = false;
+  /** Host mode reported in `dataMode` and capabilities. */
+  mode: 'live' | 'demo' = 'live';
+  /** Per-endpoint `data` overrides (REST contract endpoint id -> data). */
+  readonly overrides = new Map<string, unknown>();
+  /** Per-endpoint error answers. */
+  readonly failures = new Map<string, { status: number; code: string }>();
+  /** SSE frames sent for POST /analytics/query. */
+  stream: string[] = answerStream(FIXTURE_ANSWER);
+  /** When set, the last frame waits for this. */
+  streamGate: Promise<void> | null = null;
+  /** JSON error before the stream opens. */
+  queryFailure: { status: number; code: string } | null = null;
+  readonly queryBodies: unknown[] = [];
+  readonly predictBodies: unknown[] = [];
+  readonly adminBodies: unknown[] = [];
+  /** User administration store, seeded from the three test accounts. */
+  readonly users = new Map<string, FakeUserRow>(
+    Object.values(ACCOUNTS).map((a) => [
+      a.id,
+      {
+        id: a.id,
+        email: a.email,
+        role: a.role,
+        isActive: true,
+        createdAt: STAMP,
+        updatedAt: STAMP,
+      },
+    ]),
+  );
 
   count(path: string): number {
     return this.calls.filter((call) => call.path === path).length;
@@ -144,19 +173,57 @@ export class FakeHost {
     return account?.active ? account : null;
   }
 
+  /**
+   * Payload for a data endpoint: an override set by the test, else the
+   * contract example. In demo mode every `dataMode` becomes `demo`, and model
+   * metrics are the contract's "no model" example (the demo formula is not a
+   * trained model).
+   */
+  payload(name: string, index = 0): unknown {
+    if (this.overrides.has(name)) return structuredClone(this.overrides.get(name));
+    if (this.mode === 'demo' && name === 'churn.modelMetrics') return exampleData(name, 1);
+    const data = exampleData(name, index);
+    if (this.mode !== 'demo' || typeof data !== 'object' || data === null) return data;
+    if (name === 'analytics.capabilities') return { ...data, mode: 'demo', demoFallbackMode: true };
+    return 'dataMode' in data ? { ...data, dataMode: 'demo' } : data;
+  }
+
+  #guard(request: Request, roles: readonly Role[]): FakeAccount | Response {
+    this.#record(request);
+    const account = this.#bearer(request);
+    if (!account) return fail(401, 'UNAUTHORIZED');
+    if (!roles.includes(account.role)) return fail(403, 'FORBIDDEN_ROLE');
+    return account;
+  }
+
   #data(name: string, roles: readonly Role[], index = 0) {
     return async ({ request }: { request: Request }) => {
       await Promise.resolve();
-      this.#record(request);
-      const account = this.#bearer(request);
-      if (!account) return fail(401, 'UNAUTHORIZED');
-      if (!roles.includes(account.role)) return fail(403, 'FORBIDDEN_ROLE');
-      return ok(exampleData(name, index) as JsonBodyType);
+      const account = this.#guard(request, roles);
+      if (account instanceof Response) return account;
+      if (this.failures.has(name)) {
+        const failure = this.failures.get(name);
+        if (failure) return fail(failure.status, failure.code);
+      }
+      return ok(this.payload(name, index) as JsonBodyType);
     };
+  }
+
+  #admin(request: Request): FakeAccount | Response {
+    return this.#guard(request, ['ADMIN']);
+  }
+
+  #userResponse(user: FakeUserRow) {
+    return ok({ user: { ...user } });
+  }
+
+  #activeAdmins(): number {
+    return [...this.users.values()].filter((u) => u.role === 'ADMIN' && u.isActive).length;
   }
 
   handlers() {
     const all: readonly Role[] = ['ADMIN', 'DATA_ANALYST', 'VIEWER'];
+    const analysts: readonly Role[] = ['ADMIN', 'DATA_ANALYST'];
     return [
       http.post(`${API}/auth/login`, async ({ request }) => {
         this.#record(request);
@@ -205,11 +272,206 @@ export class FakeHost {
       http.get(`${API}/analytics/capabilities`, this.#data('analytics.capabilities', all)),
       http.get(`${API}/analytics/overview`, this.#data('analytics.overview', all)),
       http.get(`${API}/customers`, this.#data('customers.list', all)),
+      http.get(`${API}/customers/:customerId`, async ({ request, params }) => {
+        await Promise.resolve();
+        const account = this.#guard(request, all);
+        if (account instanceof Response) return account;
+        const data = this.payload('customers.detail') as { customer: { customerId: string } };
+        if (
+          params.customerId !== data.customer.customerId &&
+          !this.overrides.has('customers.detail')
+        ) {
+          return fail(404, 'RESOURCE_NOT_FOUND');
+        }
+        return ok(data as JsonBodyType);
+      }),
+      http.get(`${API}/customers/:customerId/activity`, this.#data('customers.activity', analysts)),
+      http.post(`${API}/churn/predict`, async ({ request }) => {
+        const account = this.#guard(request, analysts);
+        if (account instanceof Response) return account;
+        this.predictBodies.push(await request.json());
+        return ok(this.payload('churn.predict') as JsonBodyType);
+      }),
       http.get(`${API}/churn/overview`, this.#data('churn.overview', all)),
       http.get(`${API}/churn/model-metrics`, this.#data('churn.modelMetrics', all)),
       http.get(`${API}/analytics/sessions`, this.#data('analytics.sessions.list', all)),
+      http.get(`${API}/analytics/sessions/:sessionId`, async ({ request, params }) => {
+        await Promise.resolve();
+        const account = this.#guard(request, all);
+        if (account instanceof Response) return account;
+        const data = this.payload('analytics.sessions.detail') as { id: string };
+        // Owner only: any other id is 404 (as the Host does).
+        if (params.sessionId !== data.id) return fail(404, 'RESOURCE_NOT_FOUND');
+        return ok(data as JsonBodyType);
+      }),
+      http.get(`${API}/analytics/sessions/:sessionId/trace`, async ({ request, params }) => {
+        await Promise.resolve();
+        const account = this.#guard(request, all);
+        if (account instanceof Response) return account;
+        const data = this.payload('analytics.sessions.trace') as { sessionId: string };
+        if (params.sessionId !== data.sessionId) return fail(404, 'RESOURCE_NOT_FOUND');
+        return ok(data as JsonBodyType);
+      }),
+      http.post(`${API}/analytics/query`, async ({ request }) => {
+        const account = this.#guard(request, all);
+        if (account instanceof Response) return account;
+        this.queryBodies.push(await request.json());
+        if (this.queryFailure) return fail(this.queryFailure.status, this.queryFailure.code);
+        const frames = this.stream;
+        const gate = this.streamGate;
+        const encoder = new TextEncoder();
+        const body = new ReadableStream<Uint8Array>({
+          async start(controller) {
+            for (const [index, frame] of frames.entries()) {
+              if (gate && index === frames.length - 1) await gate;
+              controller.enqueue(encoder.encode(frame));
+              await Promise.resolve();
+            }
+            controller.close();
+          },
+        });
+        return new HttpResponse(body, {
+          headers: { 'content-type': 'text/event-stream; charset=utf-8' },
+        });
+      }),
       http.get(`${API}/system/status`, this.#data('system.status', ['ADMIN'])),
-      http.get(`${API}/admin/users`, this.#data('admin.users.list', ['ADMIN'])),
+      http.get(`${API}/admin/users`, ({ request }) => {
+        const account = this.#admin(request);
+        if (account instanceof Response) return account;
+        const url = new URL(request.url);
+        const status = url.searchParams.get('status') ?? 'all';
+        const role = url.searchParams.get('role');
+        const items = [...this.users.values()].filter(
+          (u) =>
+            (status === 'all' || (status === 'active') === u.isActive) &&
+            (!role || u.role === role),
+        );
+        return ok({ items, nextCursor: null });
+      }),
+      http.post(`${API}/admin/users`, async ({ request }) => {
+        const account = this.#admin(request);
+        if (account instanceof Response) return account;
+        const body = (await request.json()) as { email: string; password: string; role: Role };
+        this.adminBodies.push(body);
+        const email = body.email.trim().toLowerCase();
+        if ([...this.users.values()].some((u) => u.email === email))
+          return fail(409, 'RESOURCE_ALREADY_EXISTS');
+        const id = `00000000-0000-4000-8000-${String(100 + this.users.size).padStart(12, '0')}`;
+        const user: FakeUserRow = {
+          id,
+          email,
+          role: body.role,
+          isActive: true,
+          createdAt: STAMP,
+          updatedAt: STAMP,
+        };
+        this.users.set(id, user);
+        return ok({ user }, { status: 201 });
+      }),
+      http.post(`${API}/admin/users/:userId/:action`, async ({ request, params }) => {
+        const account = this.#admin(request);
+        if (account instanceof Response) return account;
+        const userId = String(params.userId);
+        const user = this.users.get(userId);
+        if (!user) return fail(404, 'RESOURCE_NOT_FOUND');
+        const action = String(params.action);
+        const body = (await request.json()) as { role?: Role };
+        this.adminBodies.push({ action, userId, ...body });
+        const lastAdmin = user.role === 'ADMIN' && user.isActive && this.#activeAdmins() <= 1;
+        if (action === 'role') {
+          if (userId === account.id) return semantic('userId', 'SELF_ROLE_CHANGE');
+          if (lastAdmin && body.role !== 'ADMIN') return semantic('userId', 'LAST_ACTIVE_ADMIN');
+          if (body.role) user.role = body.role;
+        } else if (action === 'deactivate') {
+          if (userId === account.id) return semantic('userId', 'SELF_DEACTIVATION');
+          if (lastAdmin) return semantic('userId', 'LAST_ACTIVE_ADMIN');
+          user.isActive = false;
+        } else if (action === 'reactivate') {
+          user.isActive = true;
+        } else {
+          return fail(404, 'RESOURCE_NOT_FOUND');
+        }
+        return this.#userResponse(user);
+      }),
     ];
   }
 }
+
+const STAMP = '2026-12-24T10:00:00.000Z';
+
+export interface FakeUserRow {
+  id: string;
+  email: string;
+  role: Role;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** 422 with one validation issue (the Host's SemanticValidationError shape). */
+export const semantic = (path: string, code: string) =>
+  HttpResponse.json(
+    {
+      success: false,
+      data: null,
+      meta: meta('trace-error-0001'),
+      error: {
+        code: 'SEMANTIC_VALIDATION_ERROR',
+        message: 'raw server text',
+        details: { issues: [{ path, code, message: 'raw issue text' }] },
+      },
+    },
+    { status: 422 },
+  );
+
+export const sseFrame = (event: string, data: unknown) =>
+  `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+
+/** A completed run: the contract-shaped transcript of docs/api/sse-protocol.md. */
+export function answerStream(result: unknown): string[] {
+  return [
+    sseFrame('progress', { stage: 'started' }),
+    sseFrame('progress', { stage: 'tools_discovered', tools: ['get_customer_metrics'] }),
+    sseFrame('progress', { stage: 'thinking', step: 1 }),
+    sseFrame('tool', {
+      step: 1,
+      tool: 'get_customer_metrics',
+      status: 'success',
+      durationMs: 51,
+      summary: '2 customers returned',
+    }),
+    sseFrame('progress', { stage: 'answering', step: 2 }),
+    sseFrame('result', result),
+  ];
+}
+
+/** Test-only answer (deterministic fixture, not business data). */
+export const FIXTURE_ANSWER = {
+  summary: 'Found 2 customers with total monthly spend of 229.00 [unverified].',
+  tableData: {
+    columns: [
+      { key: 'companyName', label: 'Company' },
+      { key: 'monthlySpend', label: 'Monthly spend' },
+    ],
+    rows: [
+      { companyName: 'Example Analytics', monthlySpend: 49 },
+      { companyName: 'Example Foods', monthlySpend: 180 },
+    ],
+  },
+  chartConfig: {
+    type: 'bar',
+    title: 'Monthly spend by company',
+    xKey: 'companyName',
+    yKeys: ['monthlySpend'],
+  },
+  executionTrace: [
+    {
+      step: 1,
+      tool: 'get_customer_metrics',
+      status: 'success',
+      durationMs: 51,
+      summary: '2 customers returned',
+    },
+  ],
+  meta: { demoFallbackMode: false, llmProvider: 'local-rule' },
+};

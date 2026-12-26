@@ -50,15 +50,13 @@ const PATHS: [path: string, title: string][] = [
 ];
 
 describe('routes for the eight screens', () => {
-  it.each(PATHS)('%s renders the %s route inside the shell, with no data', async (path, title) => {
+  it.each(PATHS)('%s renders the %s screen inside the shell', async (path, title) => {
     renderApp(path, { role: 'VIEWER' });
-    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
-    expect(screen.getByText('Screen not built yet')).toBeInTheDocument();
+    // Pages are lazy chunks; the first render in a file also compiles them.
+    expect(
+      await screen.findByRole('heading', { level: 1, name: title }, { timeout: 5000 }),
+    ).toBeInTheDocument();
     expect(screen.getAllByRole('navigation', { name: 'Main' })[0]).toBeInTheDocument();
-    // No figures: a placeholder must not contain digits apart from the task id and the session id in the path.
-    const main = screen.getByRole('main');
-    const text = main.textContent.replace(/P6-\d{2}|Stage 4/g, '');
-    expect(text).not.toMatch(/\d/);
     await waitFor(() => {
       expect(document.title).toBe(`${title} · DataMind MCP`);
     });

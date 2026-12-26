@@ -34,7 +34,12 @@ const screen = (id: ScreenId) => ({
 
 export const createPageRoutes = (): RouteObject[] => [
   { index: true, lazy: screen('overview') },
-  { path: 'workspace', lazy: screen('workspace') },
+  {
+    path: 'workspace',
+    lazy: {
+      Component: async () => (await import('../features/workspace/WorkspacePage')).WorkspacePage,
+    },
+  },
   { path: 'customers', lazy: screen('customers') },
   { path: 'churn', lazy: screen('churn') },
   { path: 'traces', lazy: screen('traces') },

@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { useCapabilities } from '../api/queries';
 import type { Role } from '../api/schemas/common';
+import { DemoNotice } from '../components/states/StateViews';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Icon } from '../components/ui/Icon';
@@ -49,9 +51,22 @@ export function UserMenu() {
   );
 }
 
+/**
+ * Demo mode is a Host setting (`DEMO_FALLBACK_MODE`), reported by
+ * /analytics/capabilities. While it is on, every page carries the demo label;
+ * each screen also labels the `dataMode` of its own responses.
+ */
+function DemoBanner() {
+  const capabilities = useCapabilities();
+  const demo = capabilities.data?.mode === 'demo' || capabilities.data?.demoFallbackMode === true;
+  return demo ? <DemoNotice /> : null;
+}
+
 function ShellForUser() {
   const user = useCurrentUser();
-  return <AppShell items={navItemsFor(user.role)} headerEnd={<UserMenu />} />;
+  return (
+    <AppShell items={navItemsFor(user.role)} headerEnd={<UserMenu />} banner={<DemoBanner />} />
+  );
 }
 
 /** Layout route of the signed-in area. */

@@ -54,6 +54,12 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       sourcemap: false,
+      // Recharts (about 490 kB minified, 137 kB gzip) lands in a chunk that only
+      // the chart screens load; Login and the shell never fetch it. A manual
+      // chunk group made Rolldown hoist its CommonJS helpers into that chunk and
+      // preload it everywhere, so the default splitting is kept and the warning
+      // limit raised above the Recharts chunk instead.
+      chunkSizeWarningLimit: 600,
       // Never inline fonts as data: URIs: the production CSP allows `font-src 'self'`
       // only, so an inlined small font subset would be blocked. Other assets keep
       // Vite's default 4 KiB limit (img-src allows data:).

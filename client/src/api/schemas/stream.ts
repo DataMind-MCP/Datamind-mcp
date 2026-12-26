@@ -82,10 +82,10 @@ export type StreamFrame =
   | { readonly event: 'result'; readonly data: FinalResponse }
   | { readonly event: 'error'; readonly data: ErrorFrame };
 
-/** Body of POST /analytics/query (docs/api/README.md section 4). */
+/** Body of POST /analytics/query (REST contract `analytics.query.body`). */
 export interface AnalyticsQueryBody {
   readonly prompt: string;
-  readonly dateRange?: { readonly start?: string; readonly end?: string };
+  readonly dateRange?: { readonly startDate: string; readonly endDate: string };
   readonly limit?: number;
   readonly tools?: readonly string[];
 }

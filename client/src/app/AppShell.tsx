@@ -11,6 +11,8 @@ interface AppShellProps {
   readonly items?: readonly NavItem[];
   /** Right side of the header (user menu, status). */
   readonly headerEnd?: ReactNode;
+  /** Persistent notice at the top of every page (the demo-mode label). */
+  readonly banner?: ReactNode;
 }
 
 function NavList({
@@ -68,7 +70,7 @@ function Brand() {
  *   focus returns to the button).
  * Skip link first; focus moves to <main> after each client-side navigation.
  */
-export function AppShell({ items = NAV_ITEMS, headerEnd }: AppShellProps) {
+export function AppShell({ items = NAV_ITEMS, headerEnd, banner }: AppShellProps) {
   const location = useLocation();
   const navigation = useNavigation();
   const mainRef = useRef<HTMLElement>(null);
@@ -203,6 +205,7 @@ export function AppShell({ items = NAV_ITEMS, headerEnd }: AppShellProps) {
           aria-busy={loading}
           className="mx-auto w-full max-w-content flex-1 px-4 py-6 focus:outline-none md:px-6"
         >
+          {banner ? <div className="mb-6">{banner}</div> : null}
           <Outlet />
         </main>
       </div>

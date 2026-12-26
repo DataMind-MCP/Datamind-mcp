@@ -21,6 +21,11 @@ export class ApiError extends Error {
   readonly traceId: string | undefined;
   /** Seconds from `Retry-After` (429, 503). */
   readonly retryAfterSeconds: number | undefined;
+  /**
+   * Validation issues of a 400/422 (`details.issues`): field path and issue
+   * code only, both allow-listed patterns. The server's message text is dropped.
+   */
+  readonly issues: readonly ApiIssue[];
 
   constructor(options: {
     readonly kind: ApiErrorKind;
@@ -28,6 +33,7 @@ export class ApiError extends Error {
     readonly code: string;
     readonly traceId?: string | undefined;
     readonly retryAfterSeconds?: number | undefined;
+    readonly issues?: readonly ApiIssue[];
   }) {
     // The message is the safe user text: never a server message, token or URL.
     super(userMessage(options.code, options.kind));
@@ -37,6 +43,7 @@ export class ApiError extends Error {
     this.code = options.code;
     this.traceId = options.traceId;
     this.retryAfterSeconds = options.retryAfterSeconds;
+    this.issues = options.issues ?? [];
   }
 
   get userMessage(): string {
@@ -55,6 +62,36 @@ export class ApiError extends Error {
 }
 
 export const isApiError = (value: unknown): value is ApiError => value instanceof ApiError;
+
+export interface ApiIssue {
+  /** Dotted field path, e.g. `userId` or `body.email`. */
+  readonly path: string;
+  /** Issue code, e.g. `LAST_ACTIVE_ADMIN`. */
+  readonly code: string;
+}
+
+const ISSUE_CODE = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+const ISSUE_PATH = /^[A-Za-z0-9_.[\]]{0,128}$/;
+
+/** `details.issues` of an error envelope, reduced to safe path and code pairs (at most 20). */
+export function parseIssues(details: unknown): ApiIssue[] {
+  if (typeof details !== 'object' || details === null || !('issues' in details)) return [];
+  const raw: unknown = details.issues;
+  if (!Array.isArray(raw)) return [];
+  const issues: ApiIssue[] = [];
+  for (const item of (raw as unknown[]).slice(0, 20)) {
+    if (typeof item !== 'object' || item === null) continue;
+    const code: unknown = 'code' in item ? item.code : undefined;
+    const path: unknown = 'path' in item ? item.path : '';
+    const pathText = Array.isArray(path) ? path.join('.') : path;
+    if (typeof code !== 'string' || !ISSUE_CODE.test(code)) continue;
+    issues.push({
+      code,
+      path: typeof pathText === 'string' && ISSUE_PATH.test(pathText) ? pathText : '',
+    });
+  }
+  return issues;
+}
 
 const BY_CODE = table<string, string>({
   UNAUTHORIZED: 'Your session has ended. Sign in again.',

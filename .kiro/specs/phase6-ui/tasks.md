@@ -35,7 +35,7 @@ Working rules: every code task runs its gates (Python: black, flake8, mypy, pyte
   - _Requirements: 7_
 
 - [ ] 4. Stage 4: screens
-  - [ ] 4.1 P6-12 SSE reader and AI Analytics Workspace.
+  - [x] 4.1 P6-12 SSE reader and AI Analytics Workspace. Composer, suggestions, streamed answer cards with live tool trace (real `tool` frames: step, status, duration, summary; current step running), cancel, retry, copy, answer chart and table, `[unverified]` markers kept, demo label, recent sessions, role tools; turn linked to its Host session by exact title (the stream has no session id). `workspace.test.tsx` 18; client `359 passed`; real Host e2e for three roles (axe 0, no overflow at 375/768/1280 px).
   - [ ] 4.2 P6-13 Query History and Execution Traces.
   - [ ] 4.3 P6-14 Overview Dashboard.
   - [ ] 4.4 P6-15 Customer Analytics.

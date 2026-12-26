@@ -111,8 +111,8 @@ function SeriesTable({
         </tr>
       </THead>
       <TBody>
-        {points.map((point) => (
-          <Tr key={point.x}>
+        {points.map((point, index) => (
+          <Tr key={`${point.x}-${String(index)}`}>
             <Th scope="row" className="font-normal text-fg">
               {xLabel(point.x)}
             </Th>
@@ -209,7 +209,9 @@ const xTickFor = (kind: 'month' | 'date' | 'category') =>
 export interface TimeSeriesChartProps extends CommonProps {
   readonly series: readonly ChartSeries[];
   readonly points: readonly SeriesPoint[];
-  readonly xKind: 'month' | 'date';
+  readonly xKind: 'month' | 'date' | 'category';
+  /** Header of the first table column (default Month or Date). */
+  readonly xHeader?: string;
   readonly variant?: 'line' | 'area';
   readonly stacked?: boolean;
 }
@@ -222,6 +224,7 @@ export function TimeSeriesChart({
   series,
   points,
   xKind,
+  xHeader,
   variant = 'line',
   stacked = false,
   format,
@@ -261,7 +264,9 @@ export function TimeSeriesChart({
       table={
         <SeriesTable
           title={title}
-          xHeader={xKind === 'month' ? 'Month' : 'Date'}
+          xHeader={
+            xHeader ?? (xKind === 'month' ? 'Month' : xKind === 'date' ? 'Date' : 'Category')
+          }
           xLabel={xLabel}
           series={series}
           points={points}
