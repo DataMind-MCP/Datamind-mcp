@@ -61,7 +61,13 @@ async function workspace(page: Page, role: Role) {
   if (role === 'VIEWER') await expect(tools.getByText('predict_churn')).toHaveCount(0);
   else await expect(tools.getByText('predict_churn')).toBeVisible();
 
-  const question = `Which customers have the highest monthly spend? (e2e ${role} ${String(Date.now())})`;
+  // A short letter tag keeps the question unique per run; a long digit run would be
+  // masked by the Host as a card number (unit tests cover matching masked titles).
+  const tag = Math.random()
+    .toString(36)
+    .replace(/[^a-z]/g, '')
+    .slice(0, 6);
+  const question = `Which customers have the highest monthly spend? (e2e ${role.toLowerCase()} ${tag})`;
   const query = page.waitForResponse((r) => r.url().endsWith('/api/v1/analytics/query'));
   await page.getByLabel('Your question').fill(question);
   await page.getByLabel('Your question').press('Enter');
@@ -82,13 +88,52 @@ async function workspace(page: Page, role: Role) {
   return { card, question };
 }
 
-for (const role of ['ADMIN', 'DATA_ANALYST', 'VIEWER'] as const) {
+/** Session ids created by the earlier roles in this run (to prove owner-only access). */
+const othersSessions: string[] = [];
+
+async function historyAndTraces(page: Page, question: string) {
+  // From the answer card to its stored trace.
+  const card = page.getByRole('article', { name: 'AI Analyst Response' }).last();
+  await card.getByRole('link', { name: /View execution trace/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Execution Traces' })).toBeVisible();
+  const sessionId = new URL(page.url()).pathname.split('/').at(-1) ?? '';
+  expect(sessionId).toMatch(/^[0-9a-f-]{36}$/);
+  await expect(page.getByText(question, { exact: true })).toBeVisible();
+  const timeline = page.getByRole('list', { name: 'Execution trace timeline' });
+  await expect(timeline.getByText('Question accepted')).toBeVisible();
+  await expect(timeline.getByText('MCP tool call: get_customer_metrics').first()).toBeVisible();
+  await expect(timeline.getByText('Answer sent')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Session summary' })).toContainText('completed');
+  await checkLayouts(page, 'traces');
+
+  await openFromSidebar(page, 'Query History', 'Query History');
+  const table = page.getByRole('table', { name: 'Your query sessions' });
+  const row = table.getByRole('row').filter({ hasText: question });
+  await expect(row).toHaveCount(1);
+  await expect(row.getByText('Completed')).toBeVisible();
+  await checkLayouts(page, 'history');
+
+  // Owner only: a session of another user is "not found" for every role (Host 404).
+  for (const other of othersSessions) {
+    const detail = page.waitForResponse((r) => r.url().endsWith(`/analytics/sessions/${other}`));
+    await page.evaluate((path) => {
+      window.history.pushState({}, '', path);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }, `/traces/${other}`);
+    expect((await detail).status()).toBe(404);
+    await expect(page.getByText('Session not found')).toBeVisible();
+  }
+  othersSessions.push(sessionId);
+}
+
+for (const role of ['DATA_ANALYST', 'VIEWER', 'ADMIN'] as const) {
   test(`${role}: every screen with real Host data (${HOST_MODE} mode)`, async ({ page }) => {
     const logs = recordConsole(page);
     const foreign = recordForeignRequests(page);
     await page.setViewportSize({ width: 1280, height: 900 });
     await signIn(page, role);
-    await workspace(page, role);
+    const { question } = await workspace(page, role);
+    await historyAndTraces(page, question);
     // Same origin only; no storage; no console output.
     expect(foreign).toEqual([]);
     const storage = await page.evaluate(() => localStorage.length + sessionStorage.length);

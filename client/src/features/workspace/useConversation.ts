@@ -30,18 +30,47 @@ export interface Turn {
 /** The Host stores the masked question, collapsed and cut to 255 characters (`toSessionTitle`). */
 export const sessionTitleOf = (prompt: string) => prompt.replace(/\s+/g, ' ').trim().slice(0, 255);
 
-/** A session belongs to a turn when its title equals the prompt and it started around the same time. */
+/** Placeholders the Host's question masking writes, e.g. `[CARD ****2679]` or `[EMAIL]`. */
+const PLACEHOLDER = /\[[A-Z][A-Z_ ]{0,20}[^\]]{0,24}\]/g;
+const MAX_SESSION_TITLE = 255;
+
+/**
+ * True when a stored session title is this prompt: equal, or equal apart from
+ * the masked placeholders (each stands for some text of the prompt). Literal
+ * pieces must appear in order; a title cut at 255 characters only has to match
+ * the start of the prompt. No regular expression is built from Host text.
+ */
+export function titleMatches(title: string, prompt: string): boolean {
+  const text = sessionTitleOf(prompt);
+  if (title === text) return true;
+  const pieces = title.split(PLACEHOLDER);
+  if (pieces.length === 1 || pieces.length > 6) return false;
+  const cut = title.length >= MAX_SESSION_TITLE;
+  const first = pieces[0] ?? '';
+  const last = pieces.at(-1) ?? '';
+  if (!text.startsWith(first)) return false;
+  let at = first.length;
+  for (const piece of pieces.slice(1, -1)) {
+    // Each placeholder replaced at least one character.
+    const found = text.indexOf(piece, at + 1);
+    if (found < 0) return false;
+    at = found + piece.length;
+  }
+  if (cut) return true;
+  return text.length - last.length > at && text.endsWith(last);
+}
+
+/** A session belongs to a turn when its title is the (masked) prompt and it started around the same time. */
 export function findSession(
   sessions: readonly SessionSummary[],
   turn: Pick<Turn, 'prompt' | 'startedAt'>,
   taken: ReadonlySet<string>,
 ): string | null {
-  const title = sessionTitleOf(turn.prompt);
   // Generous window for clock differences between this browser and the Host.
   const from = turn.startedAt - 5 * 60_000;
   const to = turn.startedAt + 5 * 60_000;
   const match = sessions
-    .filter((s) => !taken.has(s.id) && s.question === title)
+    .filter((s) => !taken.has(s.id) && titleMatches(s.question, turn.prompt))
     .filter((s) => {
       const at = Date.parse(s.createdAt);
       return at >= from && at <= to;

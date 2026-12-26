@@ -32,6 +32,11 @@ const screen = (id: ScreenId) => ({
   },
 });
 
+// A function: each route object needs its own lazy definition (see `screen`).
+const traces = () => ({
+  Component: async () => (await import('../features/traces/TracesPage')).TracesPage,
+});
+
 export const createPageRoutes = (): RouteObject[] => [
   { index: true, lazy: screen('overview') },
   {
@@ -42,9 +47,12 @@ export const createPageRoutes = (): RouteObject[] => [
   },
   { path: 'customers', lazy: screen('customers') },
   { path: 'churn', lazy: screen('churn') },
-  { path: 'traces', lazy: screen('traces') },
-  { path: 'traces/:sessionId', lazy: screen('traces') },
-  { path: 'history', lazy: screen('history') },
+  { path: 'traces', lazy: traces() },
+  { path: 'traces/:sessionId', lazy: traces() },
+  {
+    path: 'history',
+    lazy: { Component: async () => (await import('../features/history/HistoryPage')).HistoryPage },
+  },
   { path: 'settings', lazy: screen('settings') },
   {
     path: '*',

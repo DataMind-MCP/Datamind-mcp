@@ -109,6 +109,7 @@ export function useSessions(query: CursorQuery = {}) {
   return useQuery({
     queryKey: queryKeys.sessions(query),
     queryFn: ({ signal }) => api.sessions(query, signal),
+    placeholderData: keepPreviousData,
   });
 }
 

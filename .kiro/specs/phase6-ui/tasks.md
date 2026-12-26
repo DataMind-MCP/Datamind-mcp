@@ -36,7 +36,7 @@ Working rules: every code task runs its gates (Python: black, flake8, mypy, pyte
 
 - [ ] 4. Stage 4: screens
   - [x] 4.1 P6-12 SSE reader and AI Analytics Workspace. Composer, suggestions, streamed answer cards with live tool trace (real `tool` frames: step, status, duration, summary; current step running), cancel, retry, copy, answer chart and table, `[unverified]` markers kept, demo label, recent sessions, role tools; turn linked to its Host session by exact title (the stream has no session id). `workspace.test.tsx` 18; client `359 passed`; real Host e2e for three roles (axe 0, no overflow at 375/768/1280 px).
-  - [ ] 4.2 P6-13 Query History and Execution Traces.
+  - [x] 4.2 P6-13 Query History and Execution Traces. History: own sessions, cursor pages, loaded-page filters (labelled), duration from timestamps, trace links. Traces: stored observable events and tool calls, stage strip from observed stages, 404 shown as not found (owner only, ADMIN included). `history.test.tsx` 13; real Host e2e for three roles incl. cross-user 404; masked-title session matching added to the workspace.
   - [ ] 4.3 P6-14 Overview Dashboard.
   - [ ] 4.4 P6-15 Customer Analytics.
   - [ ] 4.5 P6-16 Churn Prediction.

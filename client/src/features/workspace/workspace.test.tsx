@@ -6,7 +6,7 @@ import { finalResponseSchema } from '../../api/schemas/stream';
 import { answerStream, FakeHost, FIXTURE_ANSWER, sseFrame } from '../../test/fakeHost';
 import { findMainAlert, renderApp } from '../../test/renderApp';
 import { answerChart, answerText, formatAnswerCell, splitUnverified } from './answer';
-import { findSession, sessionTitleOf } from './useConversation';
+import { findSession, sessionTitleOf, titleMatches } from './useConversation';
 
 async function openWorkspace(
   host = new FakeHost(),
@@ -108,6 +108,25 @@ describe('answer adapters', () => {
     expect(
       findSession(sessions, { prompt: 'Top customers', startedAt: at + 3_600_000 }, new Set()),
     ).toBeNull();
+  });
+
+  it('matches titles the Host masked (placeholders stand for prompt text)', () => {
+    // Seen on the real Host: a 13-digit number was masked as a card number.
+    expect(titleMatches('Top spend? (e2e [CARD ****2679])', 'Top spend? (e2e 1798264882679)')).toBe(
+      true,
+    );
+    expect(
+      titleMatches(
+        'Mail [EMAIL] about [CARD ****1111] now',
+        'Mail a@b.co about 4111111111111111 now',
+      ),
+    ).toBe(true);
+    expect(
+      titleMatches('Top spend? (e2e [CARD ****2679])', 'Other spend? (e2e 1798264882679)'),
+    ).toBe(false);
+    expect(titleMatches('Top spend? (e2e [CARD ****2679])', 'Top spend? (e2e )')).toBe(false);
+    expect(titleMatches('Exact', 'Exact')).toBe(true);
+    expect(titleMatches('x'.repeat(255), 'x'.repeat(300))).toBe(true);
   });
 });
 

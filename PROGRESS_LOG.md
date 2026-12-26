@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 223 | 306 | **72.9%** |
+| Complete project | 228 | 306 | **74.5%** |
 
-There are 88 tasks: 61 Completed, 0 In Progress, 0 Blocked, 27 Not Started. The completed points are:
+There are 88 tasks: 62 Completed, 0 In Progress, 0 Blocked, 26 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -55,6 +55,7 @@ There are 88 tasks: 61 Completed, 0 In Progress, 0 Blocked, 27 Not Started. The 
 - 5 for P6-10 (API client, session and refresh, guards, Login, stream reader; local, W-08).
 - 5 for P6-11 (data table and chart wrappers with table alternatives; local, W-08).
 - 5 for P6-12 (AI Analytics Workspace on the real Host stream; local, W-08).
+- 5 for P6-13 (Query History and Execution Traces; local, W-08).
 
 ### Current blockers
 
@@ -132,6 +133,17 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-26: Phase 6 Stage 4: P6-13 Query History and Execution Traces
+- Branch/ref: `feat/phase6-ui`, local only (W-08), on `5a59456`; this entry is part of the P6-13 commit.
+- Query History (Stitch `query_history`): the user's own sessions (`GET /analytics/sessions`, owner only for every role) in an accessible table: masked question, safe error text from the stored error code, start time (UTC), status badge, duration from `finishedAt - createdAt`, "View trace" link (replaces "Reopen Result": answers are not stored); cursor pages of 20 with Previous/Next; search and status filter on the loaded page only, labelled as such (the Host has no filter parameters, OD-P6-11); loading, empty, no-match and safe error states. Omitted Stitch values without data: "142 Total Queries", per-row tool counts and data sources (not in the list response), date-range and data-source filters.
+- Execution Traces (Stitch `execution_traces`): session selector of recent sessions, `/traces` opens the newest; question (masked, as stored) with a note that the answer text is not stored; summary tiles from `GET /analytics/sessions/{id}` (run time, tool-call count with unsuccessful calls, distinct tools, status with safe error text); stage strip built from the stages actually observed; timeline of the stored events from `GET /analytics/sessions/{id}/trace` (progress, each MCP tool call with step, status, duration and summary, completed or error marker with status and code); 100-event truncation notice; sessions recorded before P6-06 list their audit tool calls instead. A 404 (another user's or an unknown session, ADMIN included) is shown as "Session not found"; a malformed id never reaches the Host. Not shown because the Host never returns them: trace ids like `TR-8942`, a fixed 10-stage pipeline, PARAMETERS and OUTPUT PREVIEW, context tokens, model names.
+- Workspace improvement found on the real Host: a 13-digit number in a question was masked in the stored title as `[CARD ****2679]`, so the exact-title link from an answer to its session failed. `titleMatches` now treats the Host's masking placeholders as wildcards (literal pieces in order, no regular expression built from Host text, 255-character cut handled).
+- Router: a route-level lazy object shared by `/traces` and `/traces/:sessionId` was mutated by React Router across routers (test isolation failure); each route now gets its own lazy definition.
+- Tests: `history.test.tsx` 13 (formatting, table, loaded-page filters with no extra request, cursor pages, empty, safe error, stored timeline in order, no parameters shown, 404 not found, invalid id not sent, newest session, pre-trace sessions, selector, no sessions), workspace matcher test; `vitest` 22 files, all passing; lint 0, typecheck, build.
+- Real Host (`e2e/screens.spec.ts`, live, one sign-in per role in the order DATA_ANALYST, VIEWER, ADMIN): each role asked a question, followed "View execution trace" to its stored trace (question accepted, real `get_customer_metrics` call, answer sent, status completed), found the session in Query History as Completed; VIEWER and ADMIN opening the other users' sessions got Host 404 and "Session not found" (owner-only holds for ADMIN); axe 0 violations and no overflow at 375/768/1280 px on both screens (an accessible-name mismatch on the trace links was found and fixed).
+- Status: P6-13 Completed. Progress 228/306 (74.5%).
+- Next: P6-14 (Overview Dashboard).
 
 ### 2026-12-26: Phase 6 Stage 4: P6-12 AI Analytics Workspace
 - Branch/ref: `feat/phase6-ui`, local only (W-08), on `ce74551`; this entry is part of the P6-12 commit. Stage 4 authorised by the Project Owner (Stage 3 approved).
