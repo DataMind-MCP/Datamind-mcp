@@ -56,7 +56,10 @@ export const createPageRoutes = (): RouteObject[] => [
       Component: async () => (await import('../features/customers/CustomersPage')).CustomersPage,
     },
   },
-  { path: 'churn', lazy: screen('churn') },
+  {
+    path: 'churn',
+    lazy: { Component: async () => (await import('../features/churn/ChurnPage')).ChurnPage },
+  },
   { path: 'traces', lazy: traces() },
   { path: 'traces/:sessionId', lazy: traces() },
   {

@@ -8,7 +8,7 @@
  *   failures only.
  * Screens (P6-12..P6-18) use these hooks; nothing here fabricates data.
  */
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { useApi } from '../app/ServicesProvider';
 import type {
   AdminUserListQuery,
@@ -126,6 +126,14 @@ export function useSessionTrace(sessionId: string) {
   return useQuery({
     queryKey: queryKeys.sessionTrace(sessionId),
     queryFn: ({ signal }) => api.sessionTrace(sessionId, signal),
+  });
+}
+
+/** `POST /churn/predict` (ADMIN, DATA_ANALYST): scores on request; nothing is stored, so no cache entry. */
+export function usePredictChurn() {
+  const api = useApi();
+  return useMutation({
+    mutationFn: (customerIds: readonly string[]) => api.predictChurn(customerIds),
   });
 }
 

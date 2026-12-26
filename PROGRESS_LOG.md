@@ -58,6 +58,7 @@ There are 88 tasks: 64 Completed, 0 In Progress, 0 Blocked, 24 Not Started. The 
 - 5 for P6-13 (Query History and Execution Traces; local, W-08).
 - 3 for P6-14 (Overview Dashboard; local, W-08).
 - 3 for P6-15 (Customer Analytics; local, W-08).
+- 3 for P6-16 (Churn Prediction; local, W-08).
 
 ### Current blockers
 
@@ -135,6 +136,16 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-26: Phase 6 Stage 4: P6-16 Churn Prediction
+- Branch/ref: `feat/phase6-ui`, local only (W-08), on `516d318`; this entry is part of the P6-16 commit.
+- Screen (Stitch `churn_prediction`): header with `dataMode`, model version, algorithm (`RandomForestClassifier`), synthetic-data badge and as-of date; risk-band KPIs from `GET /churn/overview` (customers evaluated with the model/Rule_V1 split, high, medium, low with shares) and a source note (Rule_V1 is a fixed rule, not a prediction); probability histogram of the stored predictions only (with their count; empty state "No stored model predictions" when the Host sends `null`); risk-by-segment stacked bars; label definition, dataset version and training time; model performance from `GET /churn/model-metrics` (holdout PR-AUC 0.379, ROC-AUC 0.906, F1 0.500, recall 78.95%, precision 36.59%, accuracy 87.50%, i.e. the recorded 0.7895 and 0.3659 at full precision; holdout 240, training 958, 5-fold cross-validation; decision threshold 0.1808, medium from 0.0904, high from 0.1808; confusion matrix 15/4/26/195) with a fixed notice that the evaluation is on synthetic data, is not production performance and that probabilities are not calibrated; model selection table of the six cross-validation candidates as recorded; feature importance as ranked names and method only (no values, OD-P6-10); customers at highest risk (`topAtRisk`, stored predictions) with a labelled list-only id filter and masked-safe CSV export (formula guard tested with a company name starting with `=`), shown as permission-denied for VIEWER (field rule); on-demand scoring (`POST /churn/predict`, ADMIN and DATA_ANALYST) with id validation before any request, results, not-found list and "computed on request, not stored".
+- Demo mode: the bands are described as a fixed demo formula, not the trained model; model metrics show the not-trained state; no Random Forest claims.
+- Not built (no data or API): "XGBoost Classifier · 30d Horizon", "Model v4.2.1", "Retrain Model", "Run Churn Scan", "HEALTHY", the invented metrics, SHAP values, "Top Risk Driver", "Recommended Retention Action". No scoring batch was run.
+- Tests: `churn.test.tsx` 12 (id parsing, bands, real metrics with synthetic and calibration notices, no invented terms, ranked features without values, candidates, histogram, VIEWER restrictions, ranked list, filter and CSV with formula guard, scoring and not-found, validation before request, model-unavailable scoring, demo mode, empty histogram); `vitest` 26 files, all passing; format, lint 0, typecheck, build exit 0.
+- Real Host (`e2e/screens.spec.ts`, live, three roles): evaluated total and high band equal the captured `/churn/overview` response; `sourceCounts.model` is 50 (development scoring coverage unchanged); the metrics on screen are 0.379, 0.906, 0.500, 78.95%, 36.59% with holdout 240, training 958 and 5 folds; `days_to_renewal` ranked first; no XGBoost, Retrain or Churn Scan text; VIEWER gets `topAtRisk` null, the permission state and no scoring panel; DATA_ANALYST and ADMIN see one row per `topAtRisk` entry and scored a real customer plus an unknown id (200, prediction shown, unknown id listed as not found); axe 0 and no overflow at 375/768/1280 px.
+- Status: P6-16 Completed. Progress 237/306 (77.5%).
+- Next: P6-17 (Settings and administration).
 
 ### 2026-12-26: Phase 6 Stage 4: P6-15 Customer Analytics
 - Branch/ref: `feat/phase6-ui`, local only (W-08), on `5f1cfad`; this entry is part of the P6-15 commit.

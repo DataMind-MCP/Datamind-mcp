@@ -293,6 +293,8 @@ export class FakeHost {
         const account = this.#guard(request, analysts);
         if (account instanceof Response) return account;
         this.predictBodies.push(await request.json());
+        const failure = this.failures.get('churn.predict');
+        if (failure) return fail(failure.status, failure.code);
         return ok(this.payload('churn.predict') as JsonBodyType);
       }),
       http.get(`${API}/churn/overview`, this.#data('churn.overview', all)),

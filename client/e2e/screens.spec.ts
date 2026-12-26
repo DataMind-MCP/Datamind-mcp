@@ -233,6 +233,64 @@ async function customers(page: Page, role: Role, bodies: Map<string, unknown>) {
   await checkLayouts(page, 'customers');
 }
 
+async function churn(page: Page, role: Role, bodies: Map<string, unknown>) {
+  bodies.delete('/churn/overview');
+  await openFromSidebar(page, 'Churn Prediction', 'Churn Prediction');
+  await expect.poll(() => bodies.has('/churn/overview')).toBe(true);
+  const data = (
+    bodies.get('/churn/overview') as Envelope<{
+      distribution: { low: number; medium: number; high: number };
+      sourceCounts: { model: number; rule: number };
+      topAtRisk: { customerId: string }[] | null;
+    }>
+  ).data;
+  const bands = page.getByRole('region', { name: 'Risk bands' });
+  const total = data.distribution.low + data.distribution.medium + data.distribution.high;
+  await expect(bands.getByText(fmt.format(total), { exact: true })).toBeVisible();
+  await expect(bands.getByText(fmt.format(data.distribution.high), { exact: true })).toBeVisible();
+  const perf = page.getByRole('region', { name: 'Model performance' });
+  if (HOST_MODE === 'demo') {
+    await expect(perf.getByText('No churn model is active')).toBeVisible();
+  } else {
+    // Development scoring coverage stays at the 50 stored predictions (no batch is run).
+    expect(data.sourceCounts.model).toBe(50);
+    for (const value of ['0.379', '0.906', '0.500', '78.95%', '36.59%']) {
+      await expect(perf.getByText(value, { exact: true })).toBeVisible();
+    }
+    await expect(
+      perf.getByText(/Holdout set of 240 customers; trained on 958 with 5-fold/),
+    ).toBeVisible();
+    await expect(perf.getByText(/Evaluated on synthetic data/)).toBeVisible();
+    const features = page.getByRole('region', { name: 'Feature importance' });
+    await expect(features.getByRole('listitem').first()).toContainText('days_to_renewal');
+  }
+  await expect(page.getByText(/XGBoost|Retrain Model|Run Churn Scan/)).toHaveCount(0);
+  const ranked = page.getByRole('region', { name: 'Customers at highest risk' });
+  if (role === 'VIEWER') {
+    expect(data.topAtRisk).toBeNull();
+    await expect(ranked.getByText('Not available for your role')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Score customers' })).toHaveCount(0);
+  } else {
+    const top = data.topAtRisk ?? [];
+    await expect(
+      ranked.getByRole('table', { name: 'Ranked customers' }).getByRole('row'),
+    ).toHaveCount(top.length + 1);
+    const first = top[0];
+    if (first && HOST_MODE === 'live') {
+      const panel = page.getByRole('region', { name: 'Score customers' });
+      await panel.getByLabel('Customer ids').fill(`${first.customerId}, CUST-999999`);
+      const scored = page.waitForResponse((r) => r.url().endsWith('/api/v1/churn/predict'));
+      await panel.getByRole('button', { name: 'Score' }).click();
+      expect((await scored).status()).toBe(200);
+      const table = panel.getByRole('table', { name: 'Predictions' });
+      await expect(table.getByText(first.customerId)).toBeVisible();
+      await expect(panel.getByText(/Not found or already churned: CUST-999999/)).toBeVisible();
+    }
+  }
+  await expectDemoLabel(page);
+  await checkLayouts(page, 'churn');
+}
+
 /** Session ids created by the earlier roles in this run (to prove owner-only access). */
 const othersSessions: string[] = [];
 
@@ -282,6 +340,7 @@ for (const role of ['DATA_ANALYST', 'VIEWER', 'ADMIN'] as const) {
     const { question } = await workspace(page, role);
     await historyAndTraces(page, question);
     await customers(page, role, bodies);
+    await churn(page, role, bodies);
     // Same origin only; no storage; no console output.
     expect(foreign).toEqual([]);
     const storage = await page.evaluate(() => localStorage.length + sessionStorage.length);
