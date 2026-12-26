@@ -24,6 +24,13 @@ test.setTimeout(240_000);
 
 const WIDTHS = [375, 768, 1280] as const;
 
+/** Full-page screenshot at 1280 px for the side-by-side review against the Stitch screen.png files. */
+async function shot(page: Page, role: Role, name: string) {
+  if (role !== 'ADMIN') return;
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.screenshot({ path: `test-results/screens/${HOST_MODE}-${name}.png`, fullPage: true });
+}
+
 /** axe WCAG 2.2 AA and no horizontal overflow at the three Stage 4 widths. */
 async function checkLayouts(page: Page, name: string) {
   for (const width of WIDTHS) {
@@ -69,6 +76,12 @@ async function workspace(page: Page, role: Role) {
   if (role === 'VIEWER') await expect(tools.getByText('predict_churn')).toHaveCount(0);
   else await expect(tools.getByText('predict_churn')).toBeVisible();
 
+  if (HOST_MODE === 'demo') {
+    // No question in demo mode: a run would store a session of demo answers in the Host database.
+    await expectDemoLabel(page);
+    await checkLayouts(page, 'workspace');
+    return { question: null };
+  }
   // A short letter tag keeps the question unique per run; a long digit run would be
   // masked by the Host as a card number (unit tests cover matching masked titles).
   const tag = Math.random()
@@ -93,7 +106,8 @@ async function workspace(page: Page, role: Role) {
   await expect(card.getByRole('link', { name: /View execution trace/ })).toBeVisible({
     timeout: 15_000,
   });
-  return { card, question };
+  await shot(page, role, 'workspace');
+  return { question };
 }
 
 const fmt = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
@@ -167,6 +181,7 @@ async function overview(page: Page, role: Role, bodies: Map<string, unknown>) {
   }
   await expectDemoLabel(page);
   await checkLayouts(page, 'overview');
+  await shot(page, role, 'overview');
 }
 
 interface CustomerItem {
@@ -212,7 +227,10 @@ async function customers(page: Page, role: Role, bodies: Map<string, unknown>) {
   await page.getByLabel('Search customers').fill(needle);
   expect((await searched).status()).toBe(200);
   await expect(table.getByRole('row').nth(1)).toContainText(needle);
+  // Clearing the search shows the first page again (from the query cache, no new request).
   await page.getByLabel('Search customers').fill('');
+  await expect(table.getByRole('row')).toHaveCount(list.items.length + 1);
+  await expect(table.getByText(first.customerId, { exact: true })).toBeVisible();
 
   // Detail panel; activity for analysts only.
   await table.getByRole('button').filter({ hasText: first.companyName }).first().click();
@@ -236,9 +254,12 @@ async function customers(page: Page, role: Role, bodies: Map<string, unknown>) {
   const csv = (await import('node:fs')).readFileSync(path, 'utf-8').replace('\uFEFF', '');
   const lines = csv.trim().split('\r\n');
   expect(lines[0]).toContain('Customer ID,Company,Contact,Email');
+  // One CSV line per row on screen (the export never fetches more).
+  expect(lines.length - 1).toBe((await table.getByRole('row').count()) - 1);
   expect(lines.length - 1).toBe(list.items.length);
   expect(csv).not.toMatch(/,[^,\s@*][^,\s@*]+@/);
   await checkLayouts(page, 'customers');
+  await shot(page, role, 'customers');
 }
 
 async function churn(page: Page, role: Role, bodies: Map<string, unknown>) {
@@ -297,6 +318,7 @@ async function churn(page: Page, role: Role, bodies: Map<string, unknown>) {
   }
   await expectDemoLabel(page);
   await checkLayouts(page, 'churn');
+  await shot(page, role, 'churn');
 }
 
 async function settings(page: Page, role: Role, bodies: Map<string, unknown>) {
@@ -325,6 +347,8 @@ async function settings(page: Page, role: Role, bodies: Map<string, unknown>) {
   await expect(row(account('ADMIN').email).getByRole('button')).toHaveCount(0);
   await expect(card.getByText(/no audit table in the database/)).toBeVisible();
   await checkLayouts(page, 'settings');
+  await shot(page, role, 'settings');
+  if (HOST_MODE === 'demo') return;
 
   // Create: an existing email is refused by the Host (409); nothing is written.
   await card.getByRole('button', { name: 'Create user' }).click();
@@ -387,6 +411,7 @@ async function historyAndTraces(page: Page, question: string) {
   await expect(timeline.getByText('Answer sent')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Session summary' })).toContainText('completed');
   await checkLayouts(page, 'traces');
+  await shot(page, 'ADMIN', 'traces');
 
   await openFromSidebar(page, 'Query History', 'Query History');
   const table = page.getByRole('table', { name: 'Your query sessions' });
@@ -394,6 +419,7 @@ async function historyAndTraces(page: Page, question: string) {
   await expect(row).toHaveCount(1);
   await expect(row.getByText('Completed')).toBeVisible();
   await checkLayouts(page, 'history');
+  await shot(page, 'ADMIN', 'history');
 
   // Owner only: a session of another user is "not found" for every role (Host 404).
   for (const other of othersSessions) {
@@ -414,10 +440,15 @@ for (const role of ['DATA_ANALYST', 'VIEWER', 'ADMIN'] as const) {
     const foreign = recordForeignRequests(page);
     await page.setViewportSize({ width: 1280, height: 900 });
     const bodies = captureResponses(page);
+    if (role === 'ADMIN') {
+      await page.goto('/login');
+      await expect(page.getByRole('heading', { name: 'Sign in to your workspace' })).toBeVisible();
+      await shot(page, role, 'login');
+    }
     await signIn(page, role);
     await overview(page, role, bodies);
     const { question } = await workspace(page, role);
-    await historyAndTraces(page, question);
+    if (question) await historyAndTraces(page, question);
     await customers(page, role, bodies);
     await churn(page, role, bodies);
     await settings(page, role, bodies);

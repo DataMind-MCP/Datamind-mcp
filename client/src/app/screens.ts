@@ -7,7 +7,7 @@ export interface ScreenInfo {
   readonly task: string;
   /** Stitch reference folder under design-preference/. */
   readonly stitch: string;
-  /** Host endpoints (REST contract ids) the screen will use. */
+  /** Host endpoints (REST contract ids) the screen uses. */
   readonly sources: readonly string[];
 }
 

@@ -35,6 +35,10 @@ The Login screen calls the real Host (`POST /api/v1/auth/login`). The access tok
 
 `e2e/auth.spec.ts` is skipped unless `E2E_LIVE_HOST=1`. With the Host running (and its MCP server), set the seed passwords in `E2E_ADMIN_PASSWORD`, `E2E_ANALYST_PASSWORD`, `E2E_VIEWER_PASSWORD`, point the preview proxy at the Host with `HOST_PROXY_TARGET` (for example `http://localhost:4010`), then run `npx playwright test e2e/auth.spec.ts`. It signs in once per role (the Host allows 5 logins per 15 minutes per IP). Do not commit the passwords or put them in `.env` files read by Vite.
 
+## Screens
+
+All eight Stitch screens are built (Stage 4); the mapping and what each omits are in [`docs/frontend/SCREENS.md`](../docs/frontend/SCREENS.md). `e2e/screens.spec.ts` walks every screen against the real Host for ADMIN, DATA_ANALYST and VIEWER (one sign-in each; restart the Host between runs if the login rate limit is reached, since the in-memory fallback bucket resets). Set `E2E_HOST_MODE=demo` and point `HOST_PROXY_TARGET` at a Host started with `DEMO_FALLBACK_MODE=true` to check demo mode; that run asks no question and changes no user. The ADMIN run changes the VIEWER seed account's role and active flag and restores both. Screenshots for the Stitch comparison are written to `test-results/screens/`.
+
 ## Adding a dependency
 
 Exact version, at least 14 days old, whole tree included:
