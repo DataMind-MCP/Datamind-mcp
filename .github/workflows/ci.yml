@@ -155,3 +155,185 @@ jobs:
       # Only packages that ship to the browser; a dev-tool advisory does not block unrelated work.
       - name: Audit runtime dependencies
         run: npm audit --omit=dev --audit-level=high
+
+  # P6-02 (OD-P6-6): real-Python conformance on Python 3.11. Everything is built
+  # inside the job from the repository: logins and databases (the same
+  # scripts/dev-db/provision.py as local development), schema, the deterministic
+  # dataset (seed 20261223, as-of 2026-12-23, 2,000 customers) and the model.
+  # Nothing comes from a committed .env, dataset or model binary. The service
+  # passwords below are throwaway values for these CI containers only; every
+  # generated password and the service secret are masked before first use.
+  # Documented in docs/foundation.md (CI workflow).
+  python-conformance-ci:
+    name: Python 3.11 conformance (databases, dataset, model, MCP contract)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: datamind_ci_pg_superuser
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+      mongo:
+        image: mongo:8.0
+        env:
+          # The root user enables authentication; provision.py signs in with it.
+          MONGO_INITDB_ROOT_USERNAME: datamind_admin
+          MONGO_INITDB_ROOT_PASSWORD: datamind_ci_mongo_admin
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ping:1}).ok'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      # Throwaway CI-only values; they must equal the service settings above.
+      CI_PG_SUPERUSER_PASSWORD: datamind_ci_pg_superuser
+      CI_MONGO_ADMIN_PASSWORD: datamind_ci_mongo_admin
+      COMMITTED_MODEL: models/churn/churn-rf-ds-6f4f387c9517-v1.json
+      PYTHONIOENCODING: utf-8
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            server/requirements.txt
+            server/requirements-dev.txt
+
+      - name: Set up Node.js 24.x
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24.x"
+          cache: npm
+          cache-dependency-path: host/package-lock.json
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r server/requirements-dev.txt
+
+      - name: Job paths outside the repository
+        run: |
+          {
+            echo "DM_DEVTOOLS=$RUNNER_TEMP/devtools"
+            echo "DATASET_DIR=$RUNNER_TEMP/dataset"
+            echo "ML_OUT=$RUNNER_TEMP/ml"
+          } >> "$GITHUB_ENV"
+
+      - name: Bootstrap logins and databases (provision.py, generated passwords masked)
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$DM_DEVTOOLS/secrets"
+          printf 'PG_SUPERUSER_PASSWORD=%s\nMONGO_ADMIN_PASSWORD=%s\n' \
+            "$CI_PG_SUPERUSER_PASSWORD" "$CI_MONGO_ADMIN_PASSWORD" \
+            > "$DM_DEVTOOLS/secrets/dev-db.env"
+          python scripts/dev-db/provision.py ensure-secrets
+          while IFS='=' read -r key value; do
+            case "$key" in ''|'#'*) continue ;; esac
+            if [ -n "$value" ]; then echo "::add-mask::$value"; fi
+          done < "$DM_DEVTOOLS/secrets/dev-db.env"
+          # write-env updates these git-ignored files in place; start from the examples.
+          cp server/.env.example server/.env
+          cp host/.env.example host/.env
+          python scripts/dev-db/provision.py bootstrap
+          python scripts/dev-db/provision.py write-env
+          # The destructive tests read these from the process environment only.
+          grep -E '^DATAMIND_DESTRUCTIVE_TEST_[A-Z_]+=' server/.env.scripts >> "$GITHUB_ENV"
+
+      - name: Migrations and MongoDB setup (test targets)
+        working-directory: server
+        run: |
+          python -m scripts.migrate --profile test
+          python -m scripts.mongo_setup --profile test
+
+      - name: Build the deterministic dataset (test targets)
+        working-directory: server
+        run: >-
+          python -m scripts.reset_dataset --profile test
+          --confirm-business-db datamind_business_test
+          --confirm-activity-db datamind_activity_test
+          --seed 20261223 --as-of 2026-12-23 --customers 2000
+          --dataset-dir "$DATASET_DIR"
+
+      - name: Verify the dataset and cross-store consistency
+        working-directory: server
+        run: |
+          python -m scripts.verify_dataset --profile test
+          python -m scripts.check_consistency --profile test
+
+      - name: Train the model on Python 3.11 (temporary output)
+        working-directory: server
+        run: >-
+          python -m ml.train --profile test
+          --models-dir "$ML_OUT/models"
+          --artifacts-dir "$ML_OUT/artifacts"
+          --docs-dir "$ML_OUT/docs"
+
+      # Fails on a different version, dataset, feature schema, candidate, bands or
+      # holdout metrics. The artifact SHA-256 line is informational only.
+      - name: Compare with the committed model metadata
+        working-directory: server
+        run: python -m scripts.ci_compare_model --committed "$COMMITTED_MODEL" --candidate-dir "$ML_OUT/models"
+
+      - name: Install Host dependencies
+        working-directory: host
+        run: npm ci
+
+      - name: MCP contract against the real Python server
+        run: |
+          set -euo pipefail
+          secret="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          echo "::add-mask::$secret"
+          export INTERNAL_SERVICE_SECRET="$secret"
+          port="$(python -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
+          version="$(basename "$(ls "$ML_OUT"/models/*.json)" .json)"
+          log="$RUNNER_TEMP/python-server.log"
+          (
+            cd server
+            BUSINESS_DB_URL="$DATAMIND_DESTRUCTIVE_TEST_BUSINESS_ANALYTICS_URL" \
+            MONGODB_URI="$DATAMIND_DESTRUCTIVE_TEST_MONGODB_READER_URI" \
+            MONGODB_DB=datamind_activity_test \
+            CHURN_MODEL_VERSION="$version" \
+            CHURN_MODEL_DIR="$ML_OUT/models" \
+            CHURN_ARTIFACT_DIR="$ML_OUT/artifacts" \
+            exec python -m uvicorn main:app --host 127.0.0.1 --port "$port"
+          ) > "$log" 2>&1 &
+          pid=$!
+          ready=0
+          for _ in $(seq 1 60); do
+            if curl -fsS "http://127.0.0.1:$port/health" > /dev/null 2>&1; then ready=1; break; fi
+            sleep 1
+          done
+          status=0
+          if [ "$ready" = 1 ]; then
+            (cd host && npm run contract:verify -- --url "http://localhost:$port/mcp") || status=$?
+          else
+            echo "Python server did not become healthy on port $port"
+            status=1
+          fi
+          kill "$pid" 2> /dev/null || true
+          wait "$pid" 2> /dev/null || true
+          if grep -qF "$secret" "$log"; then
+            echo "the service secret appeared in the server log"
+            status=1
+          fi
+          if [ "$status" != 0 ]; then tail -n 50 "$log"; fi
+          exit "$status"
+
+      # Last: the destructive suite empties and rebuilds the test stores.
+      - name: Destructive integration tests (test targets)
+        working-directory: server
+        run: python -m pytest tests/integration -q -p no:cacheprovider -rs

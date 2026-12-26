@@ -12,7 +12,7 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 |---|---:|---:|---:|
 | Complete project | 245 | 306 | **80.1%** |
 
-There are 88 tasks: 67 Completed, 0 In Progress, 0 Blocked, 21 Not Started. The completed points are:
+There are 88 tasks: 67 Completed, 0 In Progress, 1 Blocked, 20 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -64,7 +64,9 @@ There are 88 tasks: 67 Completed, 0 In Progress, 0 Blocked, 21 Not Started. The 
 
 ### Current blockers
 
-None. P4-08 (blocked by P5-09 since Phase 4 Checkpoint C) was completed on 2026-12-25: `contract:verify` exit 0, 26 passed, 0 failed.
+- P6-01 Blocked Pending Provider Authorization (OD-P6-5): no hosted provider or key is authorised; `local-rule` stays the default. P7-04 and P7-05 depend on it.
+- P6-02 Not Verified, Blocked Pending GitHub Authorization (W-08): the `python-conformance-ci` job is prepared and its commands pass locally on Python 3.12; it earns its points only after a GitHub Actions run passes.
+- P4-08 (blocked by P5-09 since Phase 4 Checkpoint C) was completed on 2026-12-25: `contract:verify` exit 0, 26 passed, 0 failed.
 
 ## 2. Verified branch state (after `git fetch origin --prune`, 2026-12-22)
 
@@ -138,6 +140,26 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-26: Phase 6 Stage 5: P6-02 Python 3.11 conformance CI job prepared (local validation only)
+- Branch/ref: `feat/phase6-ui`, local only (W-08), on `266f063`. No fetch, pull, push, PR or GitHub Actions run.
+- Workflow: new job `python-conformance-ci` in `.github/workflows/ci.yml`, appended after the existing jobs. The file still starts with the previous text byte for byte; `python-server-ci`, `node-host-ci`, `node-host-db-ci` and `react-client-ci` parse identical to `HEAD` (PyYAML 6.0.5 from `server\.venv`), as do `on`, `permissions` and `concurrency`. Pins: `actions/checkout@v6`, `actions/setup-python@v6` (3.11, pip cache), `actions/setup-node@v6` (24.x, npm cache), services `postgres:16` and `mongo:8.0` with health checks, `server/requirements-dev.txt` (pytest 8.3.5, flake8 7.2.0, black 25.1.0, mypy 1.15.0, numpy 2.4.6, scipy 1.17.1, scikit-learn 1.9.1, joblib 1.6.0). No Windows path, user credential, committed `.env`, dataset or model binary; no `secrets.*` context. Steps: install; `provision.py ensure-secrets`, `bootstrap`, `write-env` with `DM_DEVTOOLS` under `$RUNNER_TEMP`, throwaway superuser and Mongo root passwords for the CI containers only, every generated value masked; migrate and `mongo_setup` (test); `reset_dataset --profile test` (seed 20261223, as-of 2026-12-23, 2,000 customers); `verify_dataset` and `check_consistency` (test); `ml.train --profile test` into temporary directories; `scripts.ci_compare_model`; `npm ci` and `contract:verify` against the Python server on a free port with a generated, masked 64-character `INTERNAL_SERVICE_SECRET`; the destructive integration tests last.
+- New script `server/scripts/ci_compare_model.py`: fails (exit 1) on any difference in model version, dataset reference, feature schema, candidate, model type, training counts, bands, confusion matrix or holdout metrics (floats within 1e-9); artifact SHA-256 and library versions are informational only; exit 2 on a usage or file error. Tests `server/tests/test_ci_compare_model.py`: `9 passed` (one seeded property over 100 cases: any changed numeric leaf gives exactly one FAIL line naming it).
+- Local equivalent (Python 3.12.10, `server\.venv`, local `_test` targets; output masked, 0 secret hits in every run): `migrate --profile test` "up to date"; `mongo_setup --profile test` exit 0; `reset_dataset --profile test ... --customers 2000` exit 0 in 150 s (customers 2000, subscriptions 6870, transactions 15260, events 395311, `dataset_checksum 6f4f387c95176fbcd383a77be7490ae77a7a9573ed5a5f48b63940b1673bbae5`, equal to the committed metadata); `verify_dataset` 5 PASS; `check_consistency` 7 checks at 0; `ml.train --profile test` into `%TEMP%` exit 0 in 232 s (`churn-rf-ds-6f4f387c9517-v1`, rf, threshold 0.1808, holdout PR-AUC 0.379, ROC-AUC 0.906, F1 0.500); `ci_compare_model` 10 fields compared, 0 failures, artifact SHA-256 equal on 3.12; Python server on port 8010 against the test stores with the temporary model, `contract:verify --url http://localhost:8010/mcp` exit 0, `26 passed, 0 failed, 0 warnings -> CONFORMS`, secret and URLs absent from the report and server log; `pytest tests/integration` with the destructive variables `297 passed, 1 skipped` (final gate, opt-in).
+- Python gate: black 188 files unchanged, flake8 0, mypy 0 issues in 188 files, pytest `1477 passed, 19 skipped` (the destructive variables were still loaded in the shell, so this run also covered the destructive suite; 1496 collected = the previous 1176 passed and 311 skipped plus 9 new tests).
+- Not verified until a GitHub run: the YAML on GitHub's parser and runner; service start-up and health checks; `provision.py` on Linux; Python 3.11 reproducing the same holdout metrics and dataset (the artifact SHA-256 may differ and is informational); `localhost` resolution for Node 24 on the runner; job duration within 45 minutes.
+- Unchanged: MCP contract SHA-256 `df6b40b03e8e38a5a1219d6620bf8b7ea0c310bd96fc209a77935f6c1fe4fdf0`; `server/models/churn/churn-rf-ds-6f4f387c9517-v1.json` and `docs/ml/*`; no schema, migration or dev dataset change; no scoring batch; no paid provider. The local `_test` stores were rebuilt by the reset and the destructive suite, as in every destructive run.
+- Docs: `docs/foundation.md` (CI workflow: five jobs, the new job's steps and the Python 3.11 artifact caveat).
+- Status: P6-02 (3 points) Not Verified — Blocked Pending GitHub Authorization (W-08), 0 points earned. Progress 245/306 (80.1%).
+- Next: task 5.3 final gate; the job is confirmed only by a GitHub Actions run after the Project Owner authorises the GitHub boundary.
+
+### 2026-12-26: Phase 6 Stage 5: P6-01 recorded as Blocked Pending Provider Authorization
+- Branch/ref: `feat/phase6-ui`, local only (W-08), on `266f063`; records only, no code. Part of the P6-02 commit.
+- Assessment (names and counts only, no value printed or copied): `host/.env` holds `LLM_PROVIDER=local-rule` and `LLM_TIMEOUT_MS`, and no `LLM_API_KEY`; `host/.env.example` holds only a placeholder; the process environment has 0 `LLM_*` variables; `E:\MCP-FYP\.devtools\secrets` holds only `dev-db.env` and `host-seed.env`. No hosted provider is authorised.
+- Status: P6-01 (3 points) Blocked Pending Provider Authorization, 0 points earned. Status counts: Blocked 0 to 1, Not Started 21 to 20; points unchanged at 245/306.
+- To unblock (OD-P6-5): the Project Owner chooses one supported provider (`openai`, `groq`, `openrouter`, `ollama` or `gemini`), puts a real key in the git-ignored `host/.env` and authorises paid usage. Until then `local-rule` stays the default and is labelled an offline baseline. No placeholder credential was added anywhere.
+- Knock-on: P7-04 and P7-05 depend on P6-01.
+- Progress after entry: complete project 80.1% (245/306 points).
 
 ### 2026-12-26: Phase 6 Stage 5: P6-18 responsive, accessibility and three-role acceptance
 - Branch/ref: `feat/phase6-ui`, local only (W-08), on `e4debd0`; this entry is part of the P6-18 commit.

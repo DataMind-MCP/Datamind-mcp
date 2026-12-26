@@ -45,7 +45,7 @@ Working rules: every code task runs its gates (Python: black, flake8, mypy, pyte
   - _Requirements: 8_
 
 - [ ] 5. Stage 5: accessibility, conformance, final gate
-  - [-] 5.1 P6-18 accessibility, responsive pass, component and route tests.
-  - [~] 5.2 P6-02 per OD-P6-6.
+  - [x] 5.1 P6-18 accessibility, responsive pass, component and route tests.
+  - [-] 5.2 P6-02 per OD-P6-6.
   - [~] 5.3 Final gate, records, documentation, Phase 6 report. **Stop** before any GitHub operation.
   - _Requirements: 9, 10_

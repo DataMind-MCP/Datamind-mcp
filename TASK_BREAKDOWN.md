@@ -112,8 +112,8 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 
 | ID | Task | Pts | Area | Depends on | Status |
 |---|---|---:|---|---|---|
-| P6-01 | Hosted LLM smoke run and prompt/tool-description tuning with the real Python server | 3 | Integration | P4-09 | Not Started (deferred by the Project Owner until a hosted provider and key are separately authorised; local-rule stays configured) |
-| P6-02 | Real-Python and resource conformance in CI | 3 | Integration | P4-08 | Not Started |
+| P6-01 | Hosted LLM smoke run and prompt/tool-description tuning with the real Python server | 3 | Integration | P4-09 | Blocked Pending Provider Authorization (OD-P6-5: no authorised hosted provider or key; host/.env keeps LLM_PROVIDER=local-rule and has no LLM_API_KEY; 0 points until the Project Owner chooses openai, groq, openrouter, ollama or gemini, puts a real key in host/.env and authorises paid usage) |
+| P6-02 | Real-Python and resource conformance in CI | 3 | Integration | P4-08 | Not Verified — Blocked Pending GitHub Authorization (W-08: job python-conformance-ci prepared in .github/workflows/ci.yml; local equivalent on Python 3.12 passed: test-profile dataset, training compare 0 failures, contract:verify 26 passed, destructive tests 297 passed; 0 points until a GitHub Actions run passes) |
 | P6-03 | Finalise the deterministic REST contract from D10 in `docs/api/` and `docs/contracts/` | 3 | Integration | P2-02 | Completed (local, W-08: REST contract 1.0.0 approved by the Project Owner in the Stage 2 prompt; OD-P6-11 adopted per customer; 14 contract tests pass) |
 | P6-04 | Python internal read-only REST endpoints (`/internal/v1/*`, D10) | 5 | Python | P6-03, P3-09, P3-10 (churn routes also P5-09) | Completed (local, W-08: 8 /internal/v1 endpoints with service-token auth, role and VIEWER field rules, strict parsing and fixed errors; 134 unit and 8 destructive tests pass; live check on the development stores) |
 | P6-05 | Host overview, customer, churn and system-status APIs | 5 | Host | P6-03, P6-04 | Completed (local, W-08: 8 Host data and status routes over the Python internal REST client or deterministic labelled demo fixtures, never mixed; role and VIEWER rules in three layers; 672 Host tests; live and demo checks) |
@@ -174,7 +174,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
 | **Complete project** | **88** | **306** | **245** | **80.1%** |
 
-Status counts: 67 Completed, 0 In Progress, 0 Blocked, 21 Not Started.
+Status counts: 67 Completed, 0 In Progress, 1 Blocked, 20 Not Started.
 
 ---
 ## 5. Acceptance checks
