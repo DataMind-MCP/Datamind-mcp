@@ -129,7 +129,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | P6-15 | Customer Analytics screen | 3 | Frontend | P6-05, P6-11 | Completed (local, W-08: server-side search, filters, sort and pages; per-customer model or Rule_V1 source; detail with subscription, churn and analyst-only activity; masked CSV export; real-Host e2e for three roles) |
 | P6-16 | Churn Prediction screen | 3 | Frontend | P5-09, P6-05, P6-11 | Completed (local, W-08: risk bands, stored-prediction histogram, real model metrics labelled synthetic and uncalibrated, candidates, ranked features without values, analyst-only ranked list and on-demand scoring; real-Host e2e for three roles, 50 stored predictions unchanged) |
 | P6-17 | Settings screen | 3 | Frontend | P6-05, P6-07, P6-11 | Completed (local, W-08: account, capabilities, ADMIN connectivity and user administration with confirmations and issue-code messages, no deletion, audit limitation stated; real-Host e2e incl. reversible admin changes) |
-| P6-18 | Responsive and accessibility pass; frontend tests | 5 | Frontend | P6-10 to P6-17 | Not Started |
+| P6-18 | Responsive and accessibility pass; frontend tests | 5 | Frontend | P6-10 to P6-17 | Completed (local, W-08: visible keyboard focus on inputs, 375/768/1024/1280 px, axe WCAG 2.2 AA 0 on every screen and role live and demo, keyboard and focus traps, three-role live acceptance with stored traces and CSV, outage and timeout fault runs, demo run; vitest 437 passed) |
 
 ### Phase 7: Full-system integration, security and evaluation (9 tasks, 29 points)
 
@@ -169,12 +169,12 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | 3 Business data | 12 | 42 | 42 | 100.0% |
 | 4 MCP tools and integration | 9 | 35 | 35 | 100.0% |
 | 5 Churn ML | 10 | 36 | 36 | 100.0% |
-| 6 Host APIs and eight screens | 18 | 68 | 57 | 83.8% |
+| 6 Host APIs and eight screens | 18 | 68 | 62 | 91.2% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **240** | **78.4%** |
+| **Complete project** | **88** | **306** | **245** | **80.1%** |
 
-Status counts: 66 Completed, 0 In Progress, 0 Blocked, 22 Not Started.
+Status counts: 67 Completed, 0 In Progress, 0 Blocked, 21 Not Started.
 
 ---
 ## 5. Acceptance checks

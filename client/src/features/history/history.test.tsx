@@ -124,6 +124,28 @@ describe('Query History', () => {
     await screen.findByText(/Page 1/);
   });
 
+  it('reads a running session again until the Host reports its end (P6-18)', async () => {
+    const host = new FakeHost();
+    const [first] = sessions().items;
+    if (!first) throw new Error('fixture missing');
+    const running = { ...first, status: 'running', finishedAt: null };
+    host.overrides.set('analytics.sessions.list', { items: [running], nextCursor: null });
+    await open('/history', host);
+    const table = await screen.findByRole('table', { name: 'Your query sessions' });
+    expect(await within(table).findByText('Running')).toBeInTheDocument();
+    // The run is closed on the Host (here: the cancelled run recorded as aborted).
+    host.overrides.set('analytics.sessions.list', {
+      items: [{ ...first, status: 'aborted', errorCode: 'CLIENT_DISCONNECTED' }],
+      nextCursor: null,
+    });
+    expect(await within(table).findByText('Aborted', {}, { timeout: 5000 })).toBeInTheDocument();
+    const reads = host.count('/analytics/sessions');
+    expect(reads).toBe(2);
+    // Finished sessions are not polled.
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    expect(host.count('/analytics/sessions')).toBe(reads);
+  });
+
   it('shows the empty state and the safe error state', async () => {
     const host = new FakeHost();
     host.overrides.set('analytics.sessions.list', { items: [], nextCursor: null });

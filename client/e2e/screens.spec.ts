@@ -8,6 +8,7 @@ import {
   openFromSidebar,
   recordForeignRequests,
   signIn,
+  signOut,
   type Role,
 } from './live';
 
@@ -22,7 +23,8 @@ test.skip(!LIVE, 'live Host checks are opt-in (E2E_LIVE_HOST=1)');
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(240_000);
 
-const WIDTHS = [375, 768, 1280] as const;
+// P6-18 adds 1024 px (the sidebar breakpoint) to the Stage 4 widths.
+const WIDTHS = [375, 768, 1024, 1280] as const;
 
 /** Full-page screenshot at 1280 px for the side-by-side review against the Stitch screen.png files. */
 async function shot(page: Page, role: Role, name: string) {
@@ -31,7 +33,7 @@ async function shot(page: Page, role: Role, name: string) {
   await page.screenshot({ path: `test-results/screens/${HOST_MODE}-${name}.png`, fullPage: true });
 }
 
-/** axe WCAG 2.2 AA and no horizontal overflow at the three Stage 4 widths. */
+/** axe WCAG 2.2 AA and no horizontal overflow at every width in WIDTHS. */
 async function checkLayouts(page: Page, name: string) {
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 900 });
@@ -59,6 +61,23 @@ async function checkLayouts(page: Page, name: string) {
     expect(results.violations, `${name} at ${String(width)} px`).toEqual([]);
   }
   await page.setViewportSize({ width: 1280, height: 900 });
+}
+
+/** Requirement 9.2: every drawn chart has a "Show data table" alternative with rows. */
+async function expectChartTables(page: Page, name: string) {
+  // ChartFrame: the section whose own (aria-hidden) chart box holds the SVG.
+  const frames = page.locator('section:has(> div[aria-hidden="true"] svg.recharts-surface)');
+  const count = await frames.count();
+  expect(count, `${name}: charts drawn`).toBeGreaterThan(0);
+  for (let i = 0; i < count; i += 1) {
+    const frame = frames.nth(i);
+    const toggle = frame.getByRole('button', { name: 'Show data table' });
+    await expect(toggle, `${name}: chart ${String(i + 1)} has a table alternative`).toHaveCount(1);
+    await toggle.click();
+    await expect(frame.getByRole('table').first()).toBeVisible();
+    expect(await frame.getByRole('table').first().getByRole('row').count()).toBeGreaterThan(1);
+    await frame.getByRole('button', { name: 'Hide data table' }).click();
+  }
 }
 
 async function expectDemoLabel(page: Page) {
@@ -180,6 +199,7 @@ async function overview(page: Page, role: Role, bodies: Map<string, unknown>) {
     expect(bodies.has('/system/status')).toBe(false);
   }
   await expectDemoLabel(page);
+  await expectChartTables(page, 'overview');
   await checkLayouts(page, 'overview');
   await shot(page, role, 'overview');
 }
@@ -317,6 +337,7 @@ async function churn(page: Page, role: Role, bodies: Map<string, unknown>) {
     }
   }
   await expectDemoLabel(page);
+  await expectChartTables(page, 'churn');
   await checkLayouts(page, 'churn');
   await shot(page, role, 'churn');
 }
@@ -457,5 +478,9 @@ for (const role of ['DATA_ANALYST', 'VIEWER', 'ADMIN'] as const) {
     const storage = await page.evaluate(() => localStorage.length + sessionStorage.length);
     expect(storage).toBe(0);
     expect(logs.filter((line) => !line.includes('Failed to load resource'))).toEqual([]);
+    // The walk ends with sign-out: the Host revokes the session and the screens are closed again.
+    await signOut(page);
+    await page.goto('/customers');
+    await expect(page.getByRole('heading', { name: 'Sign in to your workspace' })).toBeVisible();
   });
 }

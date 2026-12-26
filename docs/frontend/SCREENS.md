@@ -25,3 +25,16 @@ Loading (skeletons or loading state), empty (accurate message, never zeros), saf
 - The customer list has no subscription filter; there is no per-customer spending history or per-driver churn explanation.
 - Feature-importance values are not in the model metadata (OD-P6-10).
 - Admin changes are audit events in the Host logs only; there is no audit table to list.
+
+## P6-18 acceptance (responsive, accessibility, three roles)
+
+Recorded on 2026-12-26 against the real Host (4010) with the Python MCP server (8010), and against a demo Host (4011, `DEMO_FALLBACK_MODE=true`, Python stopped).
+
+- Widths: 375, 768, 1024 and 1280 px on every screen, with no horizontal overflow. Below 1024 px the sidebar is a drawer.
+- axe (WCAG 2.2 AA): 0 violations at all four widths on every screen for every role, live and demo, and on Login. The Overview and Churn charts each have a working "Show data table" alternative.
+- Keyboard: the skip link moves focus to the main region; the sidebar is reachable in order; focus moves to the main region after navigation; focus is trapped in the 768 px drawer and in the admin dialogs and returns to the trigger. Text inputs show a visible focus ring (`focus:outline-none` had cancelled `focus-visible` under Tailwind 4; `src/styles/focus.test.ts` guards the sources).
+- Roles (`e2e/acceptance.spec.ts`, `e2e/screens.spec.ts`): DATA_ANALYST and ADMIN get 10 stored trace frames with `get_customer_metrics` > `search_activity_logs` > `predict_churn`; VIEWER gets 7 frames with `get_customer_metrics` only. Customers shows 2,000 in total; the high-risk page has 25 rows and its CSV equals the visible masked rows. Own-account admin changes return 422 `SELF_*` for ADMIN and 403 for DATA_ANALYST and VIEWER. Cancel and both interruption cases end in a final state and can be retried; Query History shows the cancelled state (it polls every 2 s while a session is running).
+- Demo: `e2e/screens.spec.ts` with `E2E_HOST_MODE=demo` passes for the three roles, with the demo notice on every screen.
+- Fault runs (skipped unless enabled): `E2E_OUTAGE=1` checks 503 `MCP_UNAVAILABLE`, the safe message and "Try again". `E2E_TOOL_TIMEOUT=1` runs with the Host's `MCP_TIMEOUT_MS=100` and checks a real `get_customer_metrics` timeout on the card and in the stored trace. Precondition: run it against a warm Python server; on a cold start, tool discovery took about 1.2 s and the first try failed before any tool call.
+- Session linkage limitation: the SSE stream carries no session id. The workspace links an answer to its Host session by the exact or masked title; two identical questions within 5 minutes are told apart only by creation time and the set of sessions already linked. The masked-title path is covered by unit tests only.
+- Audit limitation: admin changes are structured Host log events only, not persisted; no audit history is shown.

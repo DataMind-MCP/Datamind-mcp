@@ -26,7 +26,9 @@ interface FieldChrome {
 export const controlClasses = cn(
   'w-full rounded-lg border border-line-strong bg-canvas px-3.5 text-body-md text-fg',
   'placeholder:text-fg-muted transition-colors duration-150',
-  'focus:border-accent focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus',
+  // No "outline-none on focus" here: in Tailwind 4 it sets --tw-outline-style to
+  // none, which also removes the focus-visible outline below (found in P6-18).
+  'focus:border-accent focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus',
   'disabled:cursor-not-allowed disabled:opacity-60',
   'aria-[invalid=true]:border-danger',
 );

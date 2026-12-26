@@ -206,14 +206,18 @@ export function CustomersPage() {
   const [selected, setSelected] = useState<string | null>(null);
 
   useEffect(() => {
+    const next = searchInput.trim();
+    // Only a changed search resets the page: before P6-18 the timer also ran on
+    // mount, so a page chosen in the first 300 ms was set back to 1.
+    if (next === search) return undefined;
     const timer = setTimeout(() => {
-      setSearch(searchInput.trim());
+      setSearch(next);
       setPage(1);
     }, SEARCH_DELAY_MS);
     return () => {
       clearTimeout(timer);
     };
-  }, [searchInput]);
+  }, [searchInput, search]);
 
   const query: CustomerListQuery = {
     ...filters,
@@ -299,7 +303,7 @@ export function CustomersPage() {
             onChange={(event) => {
               setSearchInput(event.target.value);
             }}
-            className="h-10 w-full rounded-lg border border-line-strong bg-canvas pr-3 pl-9 text-body-md text-fg placeholder:text-fg-muted focus:border-accent focus:outline-none"
+            className="h-10 w-full rounded-lg border border-line-strong bg-canvas pr-3 pl-9 text-body-md text-fg placeholder:text-fg-muted focus:border-accent focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus"
           />
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">

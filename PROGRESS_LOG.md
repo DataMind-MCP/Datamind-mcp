@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 240 | 306 | **78.4%** |
+| Complete project | 245 | 306 | **80.1%** |
 
-There are 88 tasks: 66 Completed, 0 In Progress, 0 Blocked, 22 Not Started. The completed points are:
+There are 88 tasks: 67 Completed, 0 In Progress, 0 Blocked, 21 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -60,6 +60,7 @@ There are 88 tasks: 66 Completed, 0 In Progress, 0 Blocked, 22 Not Started. The 
 - 3 for P6-15 (Customer Analytics; local, W-08).
 - 3 for P6-16 (Churn Prediction; local, W-08).
 - 3 for P6-17 (Settings and administration; local, W-08).
+- 5 for P6-18 (responsive and accessibility pass, frontend tests; local, W-08).
 
 ### Current blockers
 
@@ -137,6 +138,20 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-26: Phase 6 Stage 5: P6-18 responsive, accessibility and three-role acceptance
+- Branch/ref: `feat/phase6-ui`, local only (W-08), on `e4debd0`; this entry is part of the P6-18 commit.
+- Defects found and fixed: text inputs had no visible keyboard focus (Tailwind 4 `focus:outline-none` cancelled `focus-visible` in `Field`, Churn, Predict, Customers, History, Traces and Workspace; source guard test `src/styles/focus.test.ts`); the Customers search debounce reset the page on mount; Query History kept showing Running after a cancel (it now polls every 2 s while a session is running); `e2e/login.spec.ts` expected an offline-only notice in live mode.
+- Offline client gate: `vitest` 28 files `437 passed`; format check, lint 0 warnings, typecheck and build exit 0. Playwright without a Host `17 passed, 11 skipped` (live-only).
+- Live (Python MCP 8010 with the model, real Host 4010, `vite preview` proxy): `e2e/screens.spec.ts` `3 passed` (three roles, sign-out); `e2e/login.spec.ts` `7 passed` (offline also 7); `e2e/auth.spec.ts` `3 passed`; new `e2e/acceptance.spec.ts` `3 passed, 2 skipped` (the fault cases, by design): DATA_ANALYST and ADMIN get 10 stored trace frames with tools `get_customer_metrics` > `search_activity_logs` > `predict_churn`, VIEWER 7 frames with `get_customer_metrics` only; customers 2,000 in total, the high-risk page has 25 rows and its CSV equals the visible masked rows; own-account admin mutations return 422 `SELF_*` for ADMIN and 403 for the other roles; keyboard: skip link, sidebar, focus moves to main, focus trap in the 768 px drawer and the admin dialogs; cancel and the two interruption cases end correctly and can be retried.
+- Fault runs: `E2E_OUTAGE=1` `1 passed` (503 `MCP_UNAVAILABLE`, safe message, "Try again"); `E2E_TOOL_TIMEOUT=1` with `MCP_TIMEOUT_MS=100` `1 passed` against a warm Python server. The first try failed because cold-start tool discovery took about 1.2 s; precondition: run it against a warm Python server.
+- Demo mode (Python stopped, Host 4011 with `DEMO_FALLBACK_MODE=true`): `e2e/screens.spec.ts` `3 passed`.
+- axe WCAG 2.2 AA: 0 violations at 375, 768, 1024 and 1280 px on every screen for every role, live and demo, and on Login. The Overview and Churn charts each have a working "Show data table" alternative.
+- Data unchanged: users 3 with their original roles, all active; 50 stored predictions (high 7, medium 11, low 32). MCP contract SHA-256 `df6b40b03e8e38a5a1219d6620bf8b7ea0c310bd96fc209a77935f6c1fe4fdf0` unchanged; nothing changed under `host/`, `server/` or `docs/contracts/`. Log secret scan of every run 0 hits.
+- Known limitations: the SSE stream carries no session id, so an answer is linked to its Host session by exact or masked title; two identical questions within 5 minutes are told apart only by creation time and the set of sessions already linked; the masked-title path is covered by unit tests only. Admin audit is structured log events only, not persisted; no audit history is shown.
+- Docs: `docs/frontend/SCREENS.md` (P6-18 acceptance section).
+- Status: P6-18 Completed. Progress 245/306 (80.1%).
+- Next: Stage 5 remainder (P6-02 at the GitHub boundary, final gate) after Project Owner review.
 
 ### 2026-12-26: Phase 6 Stage 4 checkpoint (seven screens complete; awaiting Project Owner review)
 - Branch/ref: `feat/phase6-ui` at `cba5a24`, local only (W-08). Stage 4 commits: `5a59456` (P6-12), `e7b580e` (P6-13), `5f1cfad` (P6-14), `516d318` (P6-15), `26a0704` (P6-16), `cba5a24` (P6-17), and this record.

@@ -322,7 +322,7 @@ export function TracesPage() {
                   onChange={(event) => {
                     void navigate(`/traces/${event.target.value}`);
                   }}
-                  className="h-10 w-full max-w-[28rem] appearance-none truncate rounded-lg border border-line-strong bg-canvas pr-9 pl-3 text-body-md text-fg focus:border-accent focus:outline-none sm:w-[28rem]"
+                  className="h-10 w-full max-w-[28rem] appearance-none truncate rounded-lg border border-line-strong bg-canvas pr-9 pl-3 text-body-md text-fg focus:border-accent focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus sm:w-[28rem]"
                 >
                   {validId && !inList ? <option value={validId}>Selected session</option> : null}
                   {options.map((s) => (

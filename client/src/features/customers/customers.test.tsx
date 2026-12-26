@@ -2,7 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { exampleData } from '../../test/contractFixtures';
-import { FakeHost } from '../../test/fakeHost';
+import { http } from 'msw';
+import { API, FakeHost, ok } from '../../test/fakeHost';
 import { server } from '../../test/msw';
 import { findMainAlert, renderApp } from '../../test/renderApp';
 import { probabilityText } from './churnDisplay';
@@ -101,6 +102,22 @@ describe('Customer Analytics', () => {
       expect(urls.at(-1)?.searchParams.get('sort')).toBe('companyName');
     });
     server.events.removeAllListeners();
+  });
+
+  it('keeps a page chosen right after the screen opens (P6-18)', async () => {
+    const { user } = await open('DATA_ANALYST', analystHost());
+    // The Host answers with the page it was asked for (the fake host always says page 1).
+    server.use(
+      http.get(`${API}/customers`, ({ request }) => {
+        const page = Number(new URL(request.url).searchParams.get('page') ?? '1');
+        return ok({ ...(exampleData('customers.list', 1) as object), page });
+      }),
+    );
+    // Within the 300 ms search delay of the first render.
+    await user.click(screen.getByRole('button', { name: /Next/ }));
+    await screen.findByText(/Page 2 of/);
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    expect(screen.getByText(/Page 2 of/)).toBeInTheDocument();
   });
 
   it('opens the detail panel with subscription, model churn and activity (analyst)', async () => {

@@ -177,7 +177,7 @@ export function WorkspacePage() {
                   setPrompt(event.target.value);
                 }}
                 onKeyDown={onKeyDown}
-                className="min-h-12 w-full resize-y border-0 bg-transparent py-2 text-body-lg text-fg placeholder:text-fg-muted focus:outline-none disabled:opacity-60"
+                className="min-h-12 w-full resize-y border-0 bg-transparent py-2 text-body-lg text-fg placeholder:text-fg-muted focus-visible:rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
               />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 px-2">

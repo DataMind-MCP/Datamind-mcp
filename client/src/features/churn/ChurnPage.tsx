@@ -140,7 +140,7 @@ function TopAtRisk({ data }: { readonly data: ChurnOverviewData }) {
           onChange={(event) => {
             setFilter(event.target.value);
           }}
-          className="h-10 w-full max-w-xs rounded-lg border border-line-strong bg-canvas px-3 font-mono text-mono-code text-fg placeholder:text-fg-muted focus:border-accent focus:outline-none"
+          className="h-10 w-full max-w-xs rounded-lg border border-line-strong bg-canvas px-3 font-mono text-mono-code text-fg placeholder:text-fg-muted focus:border-accent focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus"
         />
       </div>
       <DataTable

@@ -36,6 +36,14 @@ export const queryKeys = {
   adminUsers: (query: AdminUserListQuery) => ['dm', 'admin', 'users', query] as const,
 };
 
+/**
+ * A session the Host still reports as running is read again every 2 s until
+ * it ends. After a cancel, the workspace refreshes the list before the Host has
+ * closed the run, so without this Query History kept showing "Running" (P6-18).
+ */
+export const RUNNING_POLL_MS = 2_000;
+const pollWhileRunning = (running: boolean) => (running ? RUNNING_POLL_MS : false);
+
 interface Enabled {
   /** False for roles that may not call the endpoint (the Host would answer 403). */
   readonly enabled?: boolean;
@@ -111,6 +119,8 @@ export function useSessions(query: CursorQuery = {}) {
     queryKey: queryKeys.sessions(query),
     queryFn: ({ signal }) => api.sessions(query, signal),
     placeholderData: keepPreviousData,
+    refetchInterval: (q) =>
+      pollWhileRunning(q.state.data?.items.some((s) => s.status === 'running') ?? false),
   });
 }
 
@@ -119,6 +129,7 @@ export function useQuerySession(sessionId: string) {
   return useQuery({
     queryKey: queryKeys.session(sessionId),
     queryFn: ({ signal }) => api.session(sessionId, signal),
+    refetchInterval: (q) => pollWhileRunning(q.state.data?.status === 'running'),
   });
 }
 
@@ -127,6 +138,7 @@ export function useSessionTrace(sessionId: string) {
   return useQuery({
     queryKey: queryKeys.sessionTrace(sessionId),
     queryFn: ({ signal }) => api.sessionTrace(sessionId, signal),
+    refetchInterval: (q) => pollWhileRunning(q.state.data?.status === 'running'),
   });
 }
 

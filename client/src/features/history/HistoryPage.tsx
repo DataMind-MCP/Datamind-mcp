@@ -144,7 +144,7 @@ export function HistoryPage() {
             onChange={(event) => {
               setSearch(event.target.value);
             }}
-            className="h-10 w-full rounded-lg border border-line-strong bg-canvas pr-3 pl-9 text-body-md text-fg placeholder:text-fg-muted focus:border-accent focus:outline-none"
+            className="h-10 w-full rounded-lg border border-line-strong bg-canvas pr-3 pl-9 text-body-md text-fg placeholder:text-fg-muted focus:border-accent focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus"
           />
         </div>
         <div

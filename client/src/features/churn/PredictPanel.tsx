@@ -85,7 +85,7 @@ export function PredictPanel() {
           onChange={(event) => {
             setText(event.target.value);
           }}
-          className="w-full rounded-lg border border-line-strong bg-canvas px-3.5 py-2 font-mono text-mono-code text-fg placeholder:text-fg-muted focus:border-accent focus:outline-none aria-[invalid=true]:border-danger"
+          className="w-full rounded-lg border border-line-strong bg-canvas px-3.5 py-2 font-mono text-mono-code text-fg placeholder:text-fg-muted focus:border-accent focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus aria-[invalid=true]:border-danger"
         />
         <p
           id={hintId}
