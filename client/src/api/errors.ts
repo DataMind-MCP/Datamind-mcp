@@ -117,6 +117,8 @@ const BY_CODE = table<string, string>({
   SERVICE_UNAVAILABLE: 'The service is temporarily unavailable. Try again shortly.',
   LLM_UPSTREAM_ERROR: 'The language model is unavailable right now. Try again shortly.',
   LLM_UPSTREAM_TIMEOUT: 'The language model took too long to answer. Try again.',
+  LLM_NOT_AVAILABLE:
+    'The configured AI provider is not available. An administrator must fix or replace it.',
   AGENT_MAX_STEPS_EXCEEDED: 'The question needed too many steps. Try narrowing it.',
   AGENT_DEADLINE_EXCEEDED: 'The question took too long to answer. Try narrowing it.',
   INTERNAL_SERVER_ERROR: 'Something went wrong on the server. Try again later.',

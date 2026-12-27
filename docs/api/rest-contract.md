@@ -116,7 +116,7 @@ Today refresh shares the login bucket, so a refresh loop can lock a user out of 
 
 ## 4. Errors
 
-The full table, with statuses, is `errors` in the JSON. New codes (D10): `MODEL_UNAVAILABLE` (503, a model-dependent call with no verified model) and `INVALID_UPSTREAM_RESPONSE` (502). New in 1.1.0 (section 2.4): `PROVIDER_CHECK_FAILED` (422), `PROVIDER_ACTIVE` (409), `PROVIDER_ALREADY_CONFIGURED` (409), `PROVIDER_STORAGE_UNAVAILABLE` (503). `RESOURCE_NOT_FOUND` (404) now also means an unknown entity or another user's session; the client tells this apart from an unknown route by the route it called.
+The full table, with statuses, is `errors` in the JSON. New codes (D10): `MODEL_UNAVAILABLE` (503, a model-dependent call with no verified model) and `INVALID_UPSTREAM_RESPONSE` (502). New in 1.1.0 (section 2.4): `PROVIDER_CHECK_FAILED` (422), `PROVIDER_ACTIVE` (409), `PROVIDER_ALREADY_CONFIGURED` (409), `PROVIDER_STORAGE_UNAVAILABLE` (503), and `LLM_NOT_AVAILABLE` (503, `analytics.query`): the active admin-managed AI provider cannot be loaded (`details.reason` is `storage_not_configured`, `key_unknown`, `decrypt_failed` or `config_missing`); it is a JSON response sent before the stream opens, and the Host never falls back to another provider. `RESOURCE_NOT_FOUND` (404) now also means an unknown entity or another user's session; the client tells this apart from an unknown route by the route it called.
 
 Internal errors and their Host mapping:
 

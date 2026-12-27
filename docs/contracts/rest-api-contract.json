@@ -51,7 +51,8 @@
     "PROVIDER_CHECK_FAILED": { "status": 422, "when": "admin.aiProviders create, update or activate: the credential or model check failed; details.reason is a ProviderCheckStatus value; the message is fixed (no upstream text)" },
     "PROVIDER_ACTIVE": { "status": 409, "when": "admin.aiProviders disable or remove of the active configuration" },
     "PROVIDER_ALREADY_CONFIGURED": { "status": 409, "when": "admin.aiProviders.create for a provider that already has a configuration (one per provider)" },
-    "PROVIDER_STORAGE_UNAVAILABLE": { "status": 503, "when": "admin.aiProviders: no LLM_CREDENTIALS_KEYS master key, or a stored key cannot be decrypted (unknown key version)" }
+    "PROVIDER_STORAGE_UNAVAILABLE": { "status": 503, "when": "admin.aiProviders: no LLM_CREDENTIALS_KEYS master key, or a stored key cannot be decrypted (unknown key version)" },
+    "LLM_NOT_AVAILABLE": { "status": 503, "when": "analytics.query only: the active admin-managed AI provider cannot be loaded (details.reason storage_not_configured, key_unknown, decrypt_failed or config_missing); sent as JSON before the stream opens; the Host never falls back to another provider" }
   },
   "internalErrors": {
     "UNAUTHORIZED": { "status": 401, "hostCode": "MCP_UNAVAILABLE" },
@@ -783,7 +784,7 @@
         }
       },
       "response": { "status": 200, "dataRef": "docs/contracts/mcp-tool-contract.json#/finalResponse (JSON mode; the SSE result event carries the same object; frames in docs/api/sse-protocol.md and #/sseEvents)" },
-      "errors": ["SYNTACTIC_VALIDATION_FAILED", "SEMANTIC_VALIDATION_ERROR", "PROMPT_INJECTION_DETECTED", "INJECTION_DETECTED", "UNAUTHORIZED", "FORBIDDEN_ROLE", "PAYLOAD_TOO_LARGE", "RATE_LIMIT_EXCEEDED", "CONCURRENT_QUERY_LIMIT", "AGENT_MAX_STEPS_EXCEEDED", "LLM_UPSTREAM_ERROR", "MCP_UNAVAILABLE", "AUDIT_UNAVAILABLE", "SERVICE_UNAVAILABLE", "AGENT_DEADLINE_EXCEEDED", "LLM_UPSTREAM_TIMEOUT", "MCP_UPSTREAM_TIMEOUT", "INTERNAL_SERVER_ERROR"],
+      "errors": ["SYNTACTIC_VALIDATION_FAILED", "SEMANTIC_VALIDATION_ERROR", "PROMPT_INJECTION_DETECTED", "INJECTION_DETECTED", "UNAUTHORIZED", "FORBIDDEN_ROLE", "PAYLOAD_TOO_LARGE", "RATE_LIMIT_EXCEEDED", "CONCURRENT_QUERY_LIMIT", "AGENT_MAX_STEPS_EXCEEDED", "LLM_UPSTREAM_ERROR", "LLM_NOT_AVAILABLE", "MCP_UNAVAILABLE", "AUDIT_UNAVAILABLE", "SERVICE_UNAVAILABLE", "AGENT_DEADLINE_EXCEEDED", "LLM_UPSTREAM_TIMEOUT", "MCP_UPSTREAM_TIMEOUT", "INTERNAL_SERVER_ERROR"],
       "examples": []
     },
     "analytics.sessions.list": {
