@@ -141,6 +141,15 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 
 ## 6. Entries
 
+### 2026-12-26: Data source management, part A built and part B data-plane library (correction sprint)
+- Branch/ref: `feat/phase6-ui`, local only (W-08). No fetch, pull, push, PR or GitHub Actions run. No Phase 7 work.
+- Commits: `dc32068` local-rule intents ("What can you do?" from the role's tools, segment comparison, explanations of missing data, tool failures reported); `56a7a14` ADMIN Data Sources screen, "Live database connection" and "Synthetic dataset" labels, fixed error text on the unauthenticated readiness probe; this commit: `server/app/datasources/` library and `docs/architecture/DATA_SOURCE_MANAGEMENT.md`.
+- Evidence: client vitest 29 files `447 passed` (twice), lint, format, typecheck and build exit 0; Host typecheck 0 and `686 passed, 1 skipped` (33 suites); Python black, flake8, strict mypy 0 (200 files), pytest `1375 passed, 321 skipped`, datasources integration `10 passed` on the `_test` stores (read-only); live `e2e/screens.spec.ts` 3 roles passed against the running Host, including the Data Sources step with axe at four widths.
+- Seven example questions on the live stack (local-rule, `demoFallbackMode: false`): capability answer with no tool call; three data-gap answers with no tool call; Starter vs Enterprise comparison from two filtered `get_customer_metrics` calls (1,094 vs 230 customers); churn question with `get_customer_metrics` then `predict_churn`; churn explanation from `retrieve_domain_context`. VIEWER gets no prediction tool.
+- Not changed: MCP contract v1.1.0 (checksum unchanged), D1-D10, REST contract 1.0.0, schemas, data, model.
+- Open decisions DS-1 to DS-8 (`docs/architecture/DATA_SOURCE_MANAGEMENT.md` section 9). P6-01 stays blocked (no `XAI_API_KEY`; the key under `LLM_API_KEY` must be rotated).
+- Progress after entry: complete project 80.1% (245/306 points), unchanged.
+
 ### 2026-12-26: Phase 6 finalization re-check and local showcase (P6-01 xAI check, P6-02 review)
 - Branch/ref: `feat/phase6-ui`, local only (W-08), on `1aa9501`. No fetch, pull, push, PR or GitHub Actions run. No application code changed.
 - P6-01 (xAI selected by the Project Owner): `host/.env` has no `XAI_API_KEY` (variable names checked only, no values read). The Host's hosted providers share one OpenAI-compatible Chat Completions adapter with per-provider presets (`host/src/infrastructure/llm/`); xAI is not among them, and adding it (preset, `LLM_PROVIDERS` entry, which also appears in the REST and stream schemas) was not started without a key to verify it. During the run `host/.env` was changed to `LLM_PROVIDER=groq` with a Groq key; two bounded test questions (live e2e) returned 502 `LLM_UPSTREAM_ERROR`, and no further Groq calls were made. The Hosts were restarted with a process-level `LLM_PROVIDER=local-rule` (dotenv does not override it); `host/.env` was not edited. Status: Blocked Pending Provider Configuration, 0 points.
