@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useOverview, useSystemStatus } from '../../api/queries';
 import type { OverviewData, SystemStatusData } from '../../api/schemas/dashboard';
 import { DataModeBadge } from '../../components/data/DataModeBadge';
@@ -14,7 +14,6 @@ import { formatCount, formatDate, MISSING } from '../../lib/format';
 import {
   ComponentList,
   componentOf,
-  type ComponentId,
   type ComponentRow,
   type ComponentState,
 } from '../overview/SystemStatusPanel';
@@ -66,44 +65,25 @@ const STATE_TONE = table<ComponentState['status'], BadgeTone>({
   up: 'success',
   down: 'danger',
   unknown: 'neutral',
+  not_configured: 'warning',
 });
 const STATE_LABEL = table<ComponentState['status'], string>({
   up: 'Connected',
   down: 'Not reachable',
   unknown: 'State not reported',
+  not_configured: 'Not configured',
 });
 
 /** Fixed, sanitized guidance: the status API carries no error text, so nothing raw can leak. */
 export const DOWN_MESSAGE =
   'The last check could not reach this database. Check that the database service is running and that the Host (for datamind_host) or the MCP server (for the business stores) is configured for it. Details are in the server logs.';
 export const UNKNOWN_MESSAGE =
-  'The MCP server did not report this database. Either the MCP server is unreachable or the store is not configured; the status API cannot tell these apart.';
+  'The MCP server did not report this database: the MCP server is unreachable or did not answer the status check.';
+export const NOT_CONFIGURED_MESSAGE =
+  'No connection settings are configured for this database on the server that reaches it, so it was not checked.';
 
 const localTime = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'medium' });
-const formatLocal = (ms: number) => localTime.format(new Date(ms));
-
-type LastUp = Partial<Record<ComponentId, number>>;
-
-/**
- * The most recent response time at which each component was 'up', for this
- * page visit in this browser session only (component state; never stored in
- * localStorage or sessionStorage). Updated while rendering when a new
- * response arrives (React's "adjust state on prop change" pattern).
- */
-function useLastUp(data: SystemStatusData | undefined, updatedAt: number): LastUp {
-  const [seen, setSeen] = useState<{ readonly at: number; readonly lastUp: LastUp }>({
-    at: 0,
-    lastUp: {},
-  });
-  if (data && updatedAt !== seen.at) {
-    const lastUp: LastUp = { ...seen.lastUp };
-    for (const db of DATABASES) {
-      if (componentOf(data, db.id).status === 'up') lastUp[db.id] = updatedAt;
-    }
-    setSeen({ at: updatedAt, lastUp });
-  }
-  return seen.lastUp;
-}
+const formatLocal = (iso: string) => localTime.format(new Date(iso));
 
 function Row({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (
@@ -143,13 +123,9 @@ export function activityText(data: OverviewData): string {
 function DatabaseCard({
   db,
   data,
-  updatedAt,
-  lastUp,
 }: {
   readonly db: DatabaseInfo;
   readonly data: SystemStatusData;
-  readonly updatedAt: number;
-  readonly lastUp: number | undefined;
 }) {
   const state = componentOf(data, db.id);
   return (
@@ -174,11 +150,13 @@ function DatabaseCard({
             {state.latencyMs === null ? MISSING : `${String(state.latencyMs)} ms`}
           </span>
         </Row>
-        <Row label="Checked at">{`Checked by the Host at ${formatLocal(updatedAt)}`}</Row>
+        <Row label="Checked at">
+          {state.checkedAt === null ? 'Not checked yet' : formatLocal(state.checkedAt)}
+        </Row>
         <Row label="Last successful check">
-          {lastUp === undefined
-            ? 'Not seen connected in this session'
-            : `${formatLocal(lastUp)} (this session)`}
+          {state.lastUpAt === null
+            ? 'Not connected since the server started'
+            : formatLocal(state.lastUpAt)}
         </Row>
         {db.id === 'businessPostgres' ? (
           <>
@@ -199,6 +177,11 @@ function DatabaseCard({
       {state.status === 'down' ? (
         <p className="mt-3 rounded-lg border border-danger bg-danger-surface p-3 text-body-sm text-fg">
           {DOWN_MESSAGE}
+        </p>
+      ) : null}
+      {state.status === 'not_configured' ? (
+        <p className="mt-3 rounded-lg border border-line bg-surface-raised p-3 text-body-sm text-fg">
+          {NOT_CONFIGURED_MESSAGE}
         </p>
       ) : null}
       {state.status === 'unknown' ? (
@@ -230,17 +213,15 @@ function Section({
 }
 
 /**
- * Data sources (ADMIN only; the route is wrapped in RequireRole). Built only
- * on `GET /system/status` and `GET /analytics/overview`: the browser never
- * connects to a database, and the status API returns states and latencies
- * only (no error text, hosts, URLs or timestamps), so "checked at" is the time
- * the response arrived and "last successful check" is remembered for this
- * session only.
+ * Data sources (ADMIN only; the route is wrapped in RequireRole). Built on
+ * `GET /system/status` and `GET /analytics/overview`: the browser never
+ * connects to a database. "Checked at" and "last successful check" are the
+ * server-side times of REST 1.2.0 (P9-01), kept by the Host and the MCP
+ * server, not by this browser.
  */
 export function DataSourcesPage() {
   const status = useSystemStatus({ refetchInterval: STATUS_REFRESH_MS });
   const data = status.data;
-  const lastUp = useLastUp(data, status.dataUpdatedAt);
   return (
     <>
       <PageHeader
@@ -265,13 +246,7 @@ export function DataSourcesPage() {
           {data && !status.error ? (
             <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
               {DATABASES.map((db) => (
-                <DatabaseCard
-                  key={db.id}
-                  db={db}
-                  data={data}
-                  updatedAt={status.dataUpdatedAt}
-                  lastUp={lastUp[db.id]}
-                />
+                <DatabaseCard key={db.id} db={db} data={data} />
               ))}
             </div>
           ) : null}
@@ -308,6 +283,26 @@ export function DataSourcesPage() {
                     </span>
                   </Row>
                   <Row label="As-of date">{formatDate(data.dataset.asOfDate)}</Row>
+                  <Row label="Generator">
+                    <span className="font-mono text-mono-code">
+                      {data.dataset.generatorVersion ?? MISSING}
+                    </span>
+                  </Row>
+                  <Row label="Seed">
+                    <span className="font-mono tabular">
+                      {data.dataset.seed === null ? MISSING : String(data.dataset.seed)}
+                    </span>
+                  </Row>
+                  <Row label="Customers">
+                    {data.dataset.customerCount === null
+                      ? MISSING
+                      : formatCount(data.dataset.customerCount)}
+                  </Row>
+                  <Row label="Generated at">
+                    {data.dataset.generatedAt === null
+                      ? MISSING
+                      : formatLocal(data.dataset.generatedAt)}
+                  </Row>
                 </dl>
               </>
             ) : null}

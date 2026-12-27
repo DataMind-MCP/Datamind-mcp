@@ -47,6 +47,8 @@ export interface DashboardSettings {
 export interface DashboardDeps {
   readonly source: DashboardDataSource;
   readonly readiness: () => Promise<ReadinessReport>;
+  /** Clock for the server-side check times (tests). */
+  readonly now?: () => Date;
   readonly settings: DashboardSettings;
   /**
    * The active provider (ActiveLlmResolver.status); replaces settings.llm when
@@ -65,14 +67,49 @@ export interface CallContext {
 }
 
 const ANALYSTS: readonly Role[] = ['ADMIN', 'DATA_ANALYST'];
-const UNKNOWN: ComponentState = { status: 'unknown', latencyMs: null };
+const UNKNOWN: ComponentState = { status: 'unknown', latencyMs: null, checkedAt: null, lastUpAt: null };
+const EMPTY_DATASET: SystemStatusData['dataset'] = {
+  asOfDate: null,
+  datasetVersion: null,
+  generatorVersion: null,
+  seed: null,
+  customerCount: null,
+  generatedAt: null,
+};
+
+/**
+ * Server-side check times of the Host components (REST 1.2.0, P9-01):
+ * `checkedAt` is the latest readiness check, `lastUpAt` the latest one that
+ * reported `up`. Kept per process, so they no longer depend on the browser.
+ */
+export class ComponentHistory {
+  private readonly lastUp = new Map<string, string>();
+
+  constructor(private readonly now: () => Date = () => new Date()) {}
+
+  record(name: string, component: { readonly status: 'up' | 'down'; readonly latencyMs: number } | undefined): ComponentState {
+    if (!component) return { ...UNKNOWN, lastUpAt: this.lastUp.get(name) ?? null };
+    const at = this.now().toISOString();
+    if (component.status === 'up') this.lastUp.set(name, at);
+    return {
+      status: component.status,
+      latencyMs: Math.max(0, Math.round(component.latencyMs)),
+      checkedAt: at,
+      lastUpAt: this.lastUp.get(name) ?? null,
+    };
+  }
+}
 
 function requireRoles(principal: Principal, roles: readonly Role[]): void {
   if (!roles.includes(principal.role)) throw new ForbiddenRoleError(`Role ${principal.role} cannot access this resource`);
 }
 
 export class DashboardService {
-  constructor(private readonly deps: DashboardDeps) {}
+  private readonly history: ComponentHistory;
+
+  constructor(private readonly deps: DashboardDeps) {
+    this.history = new ComponentHistory(deps.now);
+  }
 
   get mode(): 'live' | 'demo' {
     return this.deps.source.mode;
@@ -133,10 +170,7 @@ export class DashboardService {
       }),
       this.llmStatus(context),
     ]);
-    const host = (name: string): ComponentState => {
-      const component = report.components[name];
-      return component ? { status: component.status, latencyMs: Math.max(0, Math.round(component.latencyMs)) } : UNKNOWN;
-    };
+    const host = (name: string): ComponentState => this.history.record(name, report.components[name]);
     return {
       mode: this.deps.source.mode,
       contractVersion: this.deps.settings.contractVersion,
@@ -148,7 +182,7 @@ export class DashboardService {
         businessPostgres: internal?.components.businessPostgres ?? UNKNOWN,
         mongodb: internal?.components.mongodb ?? UNKNOWN,
       },
-      dataset: internal?.dataset ?? { asOfDate: null, datasetVersion: null },
+      dataset: internal?.dataset ?? EMPTY_DATASET,
       model: internal?.model ?? { status: 'unknown', modelVersion: null },
     };
   }

@@ -75,7 +75,7 @@ const AI_PROVIDER_ENDPOINTS = Object.keys(CONTRACT.endpoints).filter((id) => id.
 
 describe('REST contract mirrors', () => {
   it('track contract version 1.1.0', () => {
-    expect(CONTRACT.version).toBe('1.1.0');
+    expect(CONTRACT.version).toBe('1.2.0');
   });
 
   it('mirror the provider enums of $defs', () => {

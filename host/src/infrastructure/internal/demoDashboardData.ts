@@ -344,12 +344,21 @@ export class DemoDashboardData implements DashboardDataSource {
 
   async status(): Promise<InternalStatusData> {
     return {
-      components: { businessPostgres: { status: 'unknown', latencyMs: null }, mongodb: { status: 'unknown', latencyMs: null } },
-      dataset: { asOfDate: DEMO_AS_OF_DATE, datasetVersion: DEMO_DATASET_VERSION },
+      components: { businessPostgres: DEMO_UNKNOWN, mongodb: DEMO_UNKNOWN },
+      dataset: {
+        asOfDate: DEMO_AS_OF_DATE,
+        datasetVersion: DEMO_DATASET_VERSION,
+        generatorVersion: null,
+        seed: null,
+        customerCount: null,
+        generatedAt: null,
+      },
       model: { status: 'not_trained', modelVersion: null },
     };
   }
 }
+
+const DEMO_UNKNOWN = { status: 'unknown', latencyMs: null, checkedAt: null, lastUpAt: null } as const;
 
 const encodeOffset = (offset: number) => Buffer.from(`demo:${offset}`, 'utf8').toString('base64url');
 

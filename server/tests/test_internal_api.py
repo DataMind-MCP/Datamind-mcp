@@ -782,7 +782,14 @@ def test_store_failures_map_to_fixed_errors(
     if name == "internal.status":
         # Status still answers; the dataset is unknown, never an error text.
         assert response.status_code == 200
-        assert response.json()["dataset"] == {"asOfDate": None, "datasetVersion": None}
+        assert response.json()["dataset"] == {
+            "asOfDate": None,
+            "datasetVersion": None,
+            "generatorVersion": None,
+            "seed": None,
+            "customerCount": None,
+            "generatedAt": None,
+        }
         return
     body = assert_error(response, status, code)
     assert body["message"] == message
@@ -807,15 +814,49 @@ def test_status_shows_state_and_latency_only(world: World) -> None:
     }
     data = world.get("/status").json()
     valid("internal.status", data)
-    assert data["components"] == {
-        "businessPostgres": {"status": "down", "latencyMs": 5003},
-        "mongodb": {"status": "up", "latencyMs": 12},
-    }
+    components = data["components"]
+    assert components["businessPostgres"]["status"] == "down"
+    assert components["businessPostgres"]["latencyMs"] == 5003
+    assert components["businessPostgres"]["lastUpAt"] is None
+    assert components["businessPostgres"]["checkedAt"] is not None
+    assert components["mongodb"]["status"] == "up"
+    assert components["mongodb"]["latencyMs"] == 12
+    assert components["mongodb"]["lastUpAt"] == components["mongodb"]["checkedAt"]
     assert "timeout" not in json.dumps(data)
-    assert data["dataset"] == {
-        "asOfDate": "2026-12-23",
-        "datasetVersion": "ds-6f4f387c9517",
+    assert data["dataset"]["asOfDate"] == "2026-12-23"
+    assert data["dataset"]["datasetVersion"] == "ds-6f4f387c9517"
+    assert set(data["dataset"]) == {
+        "asOfDate",
+        "datasetVersion",
+        "generatorVersion",
+        "seed",
+        "customerCount",
+        "generatedAt",
     }
+
+
+def test_status_keeps_the_last_successful_check(world: World) -> None:
+    """P9-01: lastUpAt is server-side and survives a later failure."""
+    world.health.components = {
+        "postgres": ComponentHealth("up", 4),
+        "mongodb": ComponentHealth("not_configured"),
+    }
+    first = world.get("/status").json()["components"]
+    assert first["mongodb"] == {
+        "status": "not_configured",
+        "latencyMs": None,
+        "checkedAt": first["mongodb"]["checkedAt"],
+        "lastUpAt": None,
+    }
+    up_at = first["businessPostgres"]["lastUpAt"]
+    assert up_at is not None
+    world.health.components = {
+        "postgres": ComponentHealth("down", 5003, "timeout"),
+        "mongodb": ComponentHealth("not_configured"),
+    }
+    second = world.get("/status").json()["components"]
+    assert second["businessPostgres"]["status"] == "down"
+    assert second["businessPostgres"]["lastUpAt"] == up_at
 
 
 def test_correlation_id_is_echoed_and_logged(

@@ -68,7 +68,7 @@ describe('REST contract examples parse with the client schemas', () => {
     expect(Object.keys(REST_CONTRACT.endpoints).sort()).toEqual(
       [...SCHEMA_BY_ENDPOINT.keys(), ...NO_CONTENT_ENDPOINTS].sort(),
     );
-    expect(REST_CONTRACT.version).toBe('1.1.0');
+    expect(REST_CONTRACT.version).toBe('1.2.0');
   });
 
   const cases = Object.entries(REST_CONTRACT.endpoints).flatMap(([name, endpoint]) =>

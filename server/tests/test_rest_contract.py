@@ -178,7 +178,7 @@ def schemas_of(entry: dict[str, Any]) -> Iterator[tuple[str, dict[str, Any]]]:
 
 
 def test_document_identity_and_status() -> None:
-    assert DOC["version"] == "1.1.0"
+    assert DOC["version"] == "1.2.0"
     assert DOC["status"].startswith("approved by the Project Owner")
     assert set(DOC["rateLimitTiers"]) == {
         "global",

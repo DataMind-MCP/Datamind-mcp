@@ -155,7 +155,7 @@ describe('demo mode (DEMO_FALLBACK_MODE=true): every endpoint, every role', () =
     const metrics = (await get(app, '/churn/model-metrics', 'VIEWER')).body.data;
     expect(metrics).toEqual(CONTRACT.endpoints['churn.modelMetrics']!.examples[1]!.data);
     const status = (await get(app, '/system/status')).body.data;
-    expect(status.components.businessPostgres).toEqual({ status: 'unknown', latencyMs: null });
+    expect(status.components.businessPostgres).toEqual({ status: 'unknown', latencyMs: null, checkedAt: null, lastUpAt: null });
     expect(status.model).toEqual({ status: 'not_trained', modelVersion: null });
   });
 });
@@ -223,7 +223,7 @@ describe('live mode: InternalRestClient', () => {
       '/churn/predict': ok(example('churn.predict')),
       '/churn/overview': ok(example('churn.overview')),
       '/models/churn/metrics': ok(example('churn.modelMetrics')),
-      '/status': ok({ components: { businessPostgres: { status: 'up', latencyMs: 3 }, mongodb: { status: 'down', latencyMs: 5001 } }, dataset: { asOfDate: '2026-12-23', datasetVersion: 'ds-1' }, model: { status: 'trained', modelVersion: 'm-1' } }),
+      '/status': ok({ components: { businessPostgres: { status: 'up', latencyMs: 3, checkedAt: '2026-12-27T10:00:00.000Z', lastUpAt: '2026-12-27T10:00:00.000Z' }, mongodb: { status: 'down', latencyMs: 5001, checkedAt: '2026-12-27T10:00:00.000Z', lastUpAt: null } }, dataset: { asOfDate: '2026-12-23', datasetVersion: 'ds-1', generatorVersion: 'gen-1', seed: 7, customerCount: 2000, generatedAt: '2026-12-23T09:00:00.000Z' }, model: { status: 'trained', modelVersion: 'm-1' } }),
     });
     const overview = await get(app, '/analytics/overview?months=2&activityDays=7', 'DATA_ANALYST');
     expect(overview.status).toBe(200);
@@ -239,12 +239,21 @@ describe('live mode: InternalRestClient', () => {
 
     const status = (await get(app, '/system/status')).body.data;
     expect(status.mode).toBe('live');
+    const at = expect.any(String);
     expect(status.components).toEqual({
-      hostDatabase: { status: 'up', latencyMs: expect.any(Number) },
-      redis: { status: 'down', latencyMs: expect.any(Number) },
-      mcpServer: { status: 'up', latencyMs: expect.any(Number) },
-      businessPostgres: { status: 'up', latencyMs: 3 },
-      mongodb: { status: 'down', latencyMs: 5001 },
+      hostDatabase: { status: 'up', latencyMs: expect.any(Number), checkedAt: at, lastUpAt: at },
+      redis: { status: 'down', latencyMs: expect.any(Number), checkedAt: at, lastUpAt: null },
+      mcpServer: { status: 'up', latencyMs: expect.any(Number), checkedAt: at, lastUpAt: at },
+      businessPostgres: { status: 'up', latencyMs: 3, checkedAt: '2026-12-27T10:00:00.000Z', lastUpAt: '2026-12-27T10:00:00.000Z' },
+      mongodb: { status: 'down', latencyMs: 5001, checkedAt: '2026-12-27T10:00:00.000Z', lastUpAt: null },
+    });
+    expect(status.dataset).toEqual({
+      asOfDate: '2026-12-23',
+      datasetVersion: 'ds-1',
+      generatorVersion: 'gen-1',
+      seed: 7,
+      customerCount: 2000,
+      generatedAt: '2026-12-23T09:00:00.000Z',
     });
     expect(JSON.stringify(status)).not.toMatch(/redis down|error/);
 
@@ -327,7 +336,7 @@ describe('live mode: InternalRestClient', () => {
     expect([res.status, res.body.error.code]).toEqual([504, 'MCP_UPSTREAM_TIMEOUT']);
     const status = await get(app, '/system/status');
     expect(status.status).toBe(200);
-    expect(status.body.data.components.businessPostgres).toEqual({ status: 'unknown', latencyMs: null });
+    expect(status.body.data.components.businessPostgres).toEqual({ status: 'unknown', latencyMs: null, checkedAt: null, lastUpAt: null });
     expect(status.body.data.model).toEqual({ status: 'unknown', modelVersion: null });
     expect(python.seen).toHaveLength(0);
   });
