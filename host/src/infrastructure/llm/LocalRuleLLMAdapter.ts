@@ -23,7 +23,7 @@ import {
 } from '../../domain/analytics/analytics.schemas.js';
 import { unwrapToolData } from '../../domain/analytics/toolDataEnvelope.js';
 import type { ILLMService, LlmMessage, LlmStepRequest, LlmStepResult, LlmToolCall, LlmUsage } from '../../domain/interfaces/ILLMService.js';
-import { isMcpToolName, type McpToolName } from '../../domain/policies/rbac.policy.js';
+import { isMcpToolName, MCP_TOOLS, type McpToolName } from '../../domain/policies/rbac.policy.js';
 import {
   BaselineKeywordRouter,
   extractCustomerFilters,
@@ -32,6 +32,16 @@ import {
   type RouteDecision,
 } from './BaselineKeywordRouter.js';
 import { LOCAL_RULE_MODEL } from './llmProviderPresets.js';
+import {
+  ACTIVITY_TREND_NOTE,
+  capabilitiesAnswer,
+  COMPARE_ACTIVITY_NOTE,
+  detectIntent,
+  REVENUE_HISTORY_NOTE,
+  SUPPORT_TREND_NOTE,
+  UNSUPPORTED_NOTE,
+  type LocalIntent,
+} from './localRuleIntents.js';
 
 const ZERO_USAGE: LlmUsage = Object.freeze({ promptTokens: 0, completionTokens: 0 });
 /** Customers taken from get_customer_metrics for a follow-up churn prediction. */
@@ -49,6 +59,10 @@ interface ToolResults {
 interface Progress {
   readonly called: ReadonlySet<McpToolName>;
   readonly results: ToolResults;
+  /** Every valid get_customer_metrics result, in call order (segment comparisons make several). */
+  readonly metrics: readonly CustomerMetricsResult[];
+  /** Calls that came back as an error payload (tool error, timeout, invalid arguments, denied). */
+  readonly failures: readonly { readonly tool: McpToolName; readonly code: string }[];
   readonly step: number;
 }
 
@@ -66,12 +80,15 @@ export class LocalRuleLLMAdapter implements ILLMService {
 
     const prompt = lastUserPrompt(request.messages);
     const offered = request.tools.map((tool) => tool.name);
-    const route = this.router.route(prompt, offered);
     const progress = readProgress(request.messages);
 
+    const intent = detectIntent(prompt);
+    if (intent) return { result: intentStep(intent, offered.filter(isMcpToolName), progress), usage: ZERO_USAGE };
+
+    const route = this.router.route(prompt, offered);
     const calls = nextCalls(route, progress, prompt);
     const result: LlmStepResult =
-      calls.length > 0 ? { type: 'tool_calls', calls } : { type: 'final', summary: summarize(route, progress.results) };
+      calls.length > 0 ? { type: 'tool_calls', calls } : { type: 'final', summary: summarize(route, progress.results, progress) };
     return { result, usage: ZERO_USAGE };
   }
 }
@@ -104,16 +121,29 @@ function readProgress(messages: readonly LlmMessage[]): Progress {
   }
 
   const results: ToolResults = {};
+  const metrics: CustomerMetricsResult[] = [];
+  const failures: { tool: McpToolName; code: string }[] = [];
   for (const message of recent) {
     const tool = message.role === 'tool' && message.toolCallId ? toolById.get(message.toolCallId) : undefined;
     if (!tool) continue;
     // The agent wraps tool output in a <tool_data_*> envelope; plain JSON is accepted too.
     const parsed = unwrapToolData(message.content)?.data ?? parseJson(message.content);
-    // Failed calls (error payloads) do not parse and are simply not used.
     const valid = TOOL_RESULT_SCHEMAS[tool].safeParse(parsed);
-    if (valid.success) (results as Record<McpToolName, unknown>)[tool] = valid.data;
+    if (valid.success) {
+      (results as Record<McpToolName, unknown>)[tool] ??= valid.data;
+      if (tool === 'get_customer_metrics') metrics.push(valid.data as CustomerMetricsResult);
+    } else {
+      // An error payload ({ error: { code } }) is reported in the answer, never dropped silently.
+      failures.push({ tool, code: errorCode(parsed) });
+    }
   }
-  return { called: new Set(toolById.values()), results, step };
+  return { called: new Set(toolById.values()), results, metrics, failures, step };
+}
+
+function errorCode(payload: unknown): string {
+  const error = (payload as { error?: { code?: unknown } } | undefined)?.error;
+  const code = typeof error?.code === 'string' ? error.code : 'INVALID_TOOL_RESULT';
+  return /^[A-Z][A-Z0-9_]{0,63}$/.test(code) ? code : 'TOOL_ERROR';
 }
 
 function parseJson(text: string): unknown {
@@ -169,17 +199,84 @@ function nextCalls(route: RouteDecision, progress: Progress, prompt: string): Ll
 // Summary (numbers come only from tool results)
 // ---------------------------------------------------------------------------
 
-function summarize(route: RouteDecision, results: ToolResults): string {
+// ---------------------------------------------------------------------------
+// Intents the rule engine answers itself (see localRuleIntents.ts)
+// ---------------------------------------------------------------------------
+
+function intentStep(intent: LocalIntent, offered: readonly McpToolName[], progress: Progress): LlmStepResult {
+  const final = (...parts: string[]): LlmStepResult => ({ type: 'final', summary: parts.filter(Boolean).join(' ') });
+  switch (intent.kind) {
+    case 'capabilities':
+      return final(capabilitiesAnswer(offered, MCP_TOOLS));
+    case 'revenue_history':
+      return final(REVENUE_HISTORY_NOTE);
+    case 'support_trend':
+      return final(SUPPORT_TREND_NOTE);
+    case 'activity_trend':
+      return final(ACTIVITY_TREND_NOTE);
+    case 'compare': {
+      if (!offered.includes('get_customer_metrics')) return final(`Not available for your role: ${label('get_customer_metrics')}.`);
+      if (!progress.called.has('get_customer_metrics')) {
+        // One call per segment; limit 1 because only each call's summary (all matching customers) is used.
+        return {
+          type: 'tool_calls',
+          calls: intent.values.map((value, index) => ({
+            id: `local-${progress.step + 1}-${index + 1}`,
+            name: 'get_customer_metrics',
+            arguments: { filter_params: { [intent.field]: value }, limit: 1 },
+          })),
+        };
+      }
+      return final(compareSummary(intent, progress), failureNotes(progress));
+    }
+  }
+}
+
+function compareSummary(intent: Extract<LocalIntent, { kind: 'compare' }>, progress: Progress): string {
+  const lines = intent.values.map((value) => {
+    const result = progress.metrics.find((metrics) => metrics.filters[intent.field] === value);
+    const name = segmentName(value);
+    if (!result) return `${name}: no result.`;
+    const { summary } = result;
+    if (summary.customers === 0) return `${name}: no customers matched.`;
+    const parts = [`${formatNumber(summary.customers)} customers`];
+    if (summary.avg_monthly_spend !== null) parts.push(`average monthly spend ${formatNumber(summary.avg_monthly_spend)}`);
+    if (summary.avg_usage_score !== null) parts.push(`average usage score ${formatNumber(summary.avg_usage_score)}`);
+    parts.push(`${formatNumber(summary.by_status.at_risk ?? 0)} at risk`, `${formatNumber(summary.by_status.churned ?? 0)} churned`);
+    return `${name}: ${parts.join(', ')}.`;
+  });
+  return [
+    `Comparison by ${label(intent.field)} (current snapshot, every matching customer):`,
+    ...lines,
+    intent.mentionsActivity ? COMPARE_ACTIVITY_NOTE : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+const segmentName = (value: string): string =>
+  value === 'saas' || value === 'apac' ? value.toUpperCase() : label(value).replace(/\b\w/g, (c) => c.toUpperCase());
+
+function failureNotes(progress: Progress): string {
+  return progress.failures
+    .map(({ tool, code }) => `The ${label(tool)} call failed (${code}), so its data is not included.`)
+    .join(' ');
+}
+
+function summarize(route: RouteDecision, results: ToolResults, progress: Progress): string {
   const parts: string[] = [];
 
   const metrics = results.get_customer_metrics;
   if (metrics) {
     const { summary } = metrics;
     const filters = Object.values(metrics.filters).map(label);
+    const scope = filters.length ? ` (${filters.join(', ')})` : '';
     parts.push(
-      `Found ${summary.customers} customers${filters.length ? ` (${filters.join(', ')})` : ''} with total monthly spend of ` +
-        `${formatNumber(summary.total_monthly_spend)}` +
-        (summary.avg_monthly_spend === null ? '.' : ` (average ${formatNumber(summary.avg_monthly_spend)}).`),
+      summary.customers === 0
+        ? `No customers matched${scope || ' the question'}.`
+        : `Found ${summary.customers} customers${scope} with total monthly spend of ` +
+            `${formatNumber(summary.total_monthly_spend)}` +
+            (summary.avg_monthly_spend === null ? '.' : ` (average ${formatNumber(summary.avg_monthly_spend)}).`),
     );
   }
 
@@ -204,11 +301,23 @@ function summarize(route: RouteDecision, results: ToolResults): string {
     );
   }
 
-  const context = results.retrieve_domain_context?.matches[0];
-  if (context) parts.push(`${context.title}: ${context.content}`);
+  const domain = results.retrieve_domain_context;
+  const context = domain?.matches[0];
+  if (context) {
+    // A fallback lookup (no analysis keyword matched) says so instead of passing a definition off as the answer.
+    parts.push(route.fallback ? `No analysis matched this question; the closest business definition is ${context.title}: ${context.content}` : `${context.title}: ${context.content}`);
+  } else if (domain) {
+    parts.push(route.fallback ? UNSUPPORTED_NOTE : 'No business definition matched this question.');
+  }
 
   if (route.excluded.length) {
     parts.push(`Not available for your role: ${route.excluded.map(label).join(', ')}.`);
   }
-  return parts.length ? parts.join(' ') : 'No data was returned for this question.';
+  const failures = failureNotes(progress);
+  if (failures) parts.push(failures);
+  if (parts.length > 0) return parts.join(' ');
+  // Nothing ran and nothing failed: the tools this question needs were not called (for example no customer id).
+  return route.fallback || route.tools.length === 0
+    ? UNSUPPORTED_NOTE
+    : 'The tools for this question could not run: it needs a customer id (for example CUST-0042) or a filter the tools support.';
 }

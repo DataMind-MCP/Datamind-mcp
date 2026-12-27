@@ -85,6 +85,8 @@ export function buildDeterministicVisuals(toolName: string, toolOutput: unknown)
 
 /** Pick the visuals for a whole run: highest-priority tool first, latest call of that tool first. */
 export function selectPrimaryVisuals(outputs: readonly ToolOutputRecord[]): DeterministicVisuals {
+  const comparison = segmentComparisonVisuals(outputs);
+  if (comparison) return comparison;
   for (const tool of VISUAL_PRIORITY) {
     for (let index = outputs.length - 1; index >= 0; index -= 1) {
       const record = outputs[index];
@@ -94,6 +96,49 @@ export function selectPrimaryVisuals(outputs: readonly ToolOutputRecord[]): Dete
     }
   }
   return NO_VISUALS;
+}
+
+/**
+ * Two or more get_customer_metrics results that each filter one value of the
+ * same field (plan tier, region or industry) are a segment comparison: one
+ * row per segment from each call's summary, which covers every matching
+ * customer (not only the returned rows). Anything else returns undefined.
+ */
+export function segmentComparisonVisuals(outputs: readonly ToolOutputRecord[]): DeterministicVisuals | undefined {
+  const results = outputs
+    .filter((record) => record.tool === 'get_customer_metrics')
+    .map((record) => TOOL_RESULT_SCHEMAS.get_customer_metrics.safeParse(record.output))
+    .filter((parsed) => parsed.success)
+    .map((parsed) => parsed.data);
+  if (results.length < 2) return undefined;
+  const keys = results.map((result) => Object.entries(result.filters).filter(([, value]) => value !== undefined));
+  const field = keys[0]?.length === 1 ? keys[0][0]?.[0] : undefined;
+  if (!field || !['plan_tier', 'region', 'industry'].includes(field)) return undefined;
+  if (!keys.every((entries) => entries.length === 1 && entries[0]?.[0] === field)) return undefined;
+  const rows: Row[] = results.map((result, index) => ({
+    segment: String(keys[index]?.[0]?.[1] ?? ''),
+    customers: result.summary.customers,
+    avg_monthly_spend: result.summary.avg_monthly_spend,
+    avg_usage_score: result.summary.avg_usage_score,
+    active: result.summary.by_status.active ?? 0,
+    at_risk: result.summary.by_status.at_risk ?? 0,
+    churned: result.summary.by_status.churned ?? 0,
+  }));
+  return {
+    tableData: {
+      columns: [
+        column('segment', humanize(field)),
+        column('customers', 'Customers'),
+        column('avg_monthly_spend', 'Average monthly spend'),
+        column('avg_usage_score', 'Average usage score'),
+        column('active', 'Active'),
+        column('at_risk', 'At risk'),
+        column('churned', 'Churned'),
+      ],
+      rows,
+    },
+    chartConfig: { type: 'bar', title: `Customers by ${humanize(field).toLowerCase()}`, xKey: 'segment', yKeys: ['customers'] },
+  };
 }
 
 // ---------------------------------------------------------------------------
