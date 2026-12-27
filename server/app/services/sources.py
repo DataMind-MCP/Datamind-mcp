@@ -1,0 +1,245 @@
+"""External source operations behind ``/internal/v1/sources/*`` (REST 1.2.0).
+
+Only the Host calls these endpoints, with an ADMIN service token. The Host owns
+the registry; Python owns the master key. Each operation takes the structured
+settings and the sealed credential, opens it in memory, runs under the egress
+policy, TLS rules, read-only checks, timeouts and limits, and returns metadata
+or aggregates only. Passwords, ciphertext and key bytes are never logged or
+returned (except the sealed form to the Host from ``seal`` and ``reseal``).
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Annotated, Any, Final, Literal, TypeVar
+
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
+from pydantic import field_validator
+
+from app.datasources.connection import (
+    ConnectionSettings,
+    inspect_settings,
+    parse_settings,
+)
+from app.datasources.egress import EgressPolicy, Resolver, system_resolver
+from app.datasources.errors import SourceError
+from app.datasources.sealing import Keyring, SealedSecret
+from app.repositories.connections import run_blocking
+from app.services.internal_api import InternalApiError
+
+logger = logging.getLogger(__name__)
+T = TypeVar("T")
+
+UUID_PATTERN: Final = r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+STRICT: Final = ConfigDict(extra="forbid", frozen=True)
+SourceId = Annotated[str, Field(pattern=UUID_PATTERN)]
+Version = Annotated[int, Field(ge=1, le=2147483647)]
+
+STORAGE_UNAVAILABLE: Final = InternalApiError(
+    503,
+    "SOURCE_STORAGE_UNAVAILABLE",
+    "credential storage is not configured",
+)
+
+
+def source_unavailable(reason: str) -> InternalApiError:
+    return InternalApiError(
+        503, "SOURCE_UNAVAILABLE", "the data source is not available", reason
+    )
+
+
+def invalid_body() -> InternalApiError:
+    return InternalApiError(400, "INVALID_ARGUMENTS", "invalid body")
+
+
+class SealedModel(BaseModel):
+    model_config = STRICT
+    ciphertext: Annotated[str, Field(min_length=1, max_length=8192)]
+    nonce: Annotated[str, Field(min_length=1, max_length=64)]
+    tag: Annotated[str, Field(min_length=1, max_length=64)]
+    keyVersion: Annotated[str, Field(pattern=r"^v[0-9]{1,6}$")]
+
+    def secret(self) -> SealedSecret:
+        return SealedSecret.from_wire(self.model_dump())
+
+
+class _WithSettings(BaseModel):
+    model_config = STRICT
+    sourceId: SourceId
+    connectionVersion: Version
+    settings: dict[str, Any]
+
+    @field_validator("settings")
+    @classmethod
+    def _settings(cls, value: dict[str, Any]) -> dict[str, Any]:
+        parse_settings(value)
+        return value
+
+    def parsed(self) -> ConnectionSettings:
+        return parse_settings(self.settings)
+
+
+class SealBody(_WithSettings):
+    password: Annotated[SecretStr, Field(min_length=1, max_length=1024)]
+
+
+class SealedBody(_WithSettings):
+    sealed: SealedModel
+
+
+class ResealItem(BaseModel):
+    model_config = STRICT
+    sourceId: SourceId
+    connectionVersion: Version
+    engine: Literal["postgresql", "supabase", "mongodb"]
+    sealed: SealedModel
+
+
+class ResealBody(BaseModel):
+    model_config = STRICT
+    items: Annotated[list[ResealItem], Field(max_length=1000)]
+
+
+class RetireBody(BaseModel):
+    model_config = STRICT
+    sourceId: SourceId
+
+
+B = TypeVar("B", bound=BaseModel)
+
+
+def parse_body(model: type[B], data: Any) -> B:
+    try:
+        return model.model_validate(data)
+    except (ValidationError, ValueError):
+        raise invalid_body() from None
+
+
+@dataclass
+class SourceService:
+    """Stateless operations plus the loaded-source registry (stage 5)."""
+
+    policy: EgressPolicy
+    keyring: Keyring | None
+    ca_dir: Path | None = None
+    resolver: Resolver = system_resolver
+    budget_s: float = 30.0
+    retire_hook: Callable[[str], None] | None = None
+    health_hook: Callable[[], list[dict[str, Any]]] | None = None
+    extras: dict[str, Any] = field(default_factory=dict)
+
+    # --- helpers ------------------------------------------------------------
+
+    def _keys(self) -> Keyring:
+        if self.keyring is None:
+            raise STORAGE_UNAVAILABLE
+        return self.keyring
+
+    def open_secret(self, body: SealedBody) -> tuple[ConnectionSettings, SecretStr]:
+        settings = body.parsed()
+        try:
+            password = self._keys().open(
+                body.sealed.secret(),
+                body.sourceId,
+                body.connectionVersion,
+                settings.engine,
+            )
+        except SourceError as exc:
+            if exc.code == "storage_unavailable":
+                raise STORAGE_UNAVAILABLE from None
+            raise InternalApiError(
+                422,
+                "SOURCE_CHECK_FAILED",
+                "the credential could not be opened",
+                "error",
+            ) from None
+        return settings, password
+
+    async def run(self, func: Callable[[], T]) -> T:
+        try:
+            return await run_blocking(func, self.budget_s)
+        except TimeoutError:
+            raise source_unavailable("timeout") from None
+        except InternalApiError:
+            raise
+        except SourceError as exc:
+            raise source_unavailable(
+                exc.code if exc.code != "internal" else "error"
+            ) from None
+        except Exception as exc:  # never a driver message
+            logger.error("Source operation failed: %s", type(exc).__name__)
+            raise source_unavailable("error") from None
+
+    # --- stage 2 ------------------------------------------------------------
+
+    async def seal(self, body: SealBody) -> dict[str, Any]:
+        keys = self._keys()
+        settings = body.parsed()
+        inspection = await self.run(
+            lambda: inspect_settings(
+                settings,
+                body.password,
+                self.policy,
+                ca_dir=self.ca_dir,
+                resolver=self.resolver,
+            )
+        )
+        sealed = None
+        if inspection["status"] == "ok":
+            sealed = keys.seal(
+                body.password, body.sourceId, body.connectionVersion, settings.engine
+            ).to_wire()
+        return {"inspection": inspection, "sealed": sealed}
+
+    async def inspect(self, body: SealedBody) -> dict[str, Any]:
+        settings, password = self.open_secret(body)
+        return await self.run(
+            lambda: inspect_settings(
+                settings,
+                password,
+                self.policy,
+                ca_dir=self.ca_dir,
+                resolver=self.resolver,
+            )
+        )
+
+    def reseal(self, body: ResealBody) -> dict[str, Any]:
+        keys = self._keys()
+        items: list[dict[str, Any]] = []
+        unknown: list[dict[str, Any]] = []
+        for item in body.items:
+            sealed = item.sealed.secret()
+            if sealed.key_version not in keys.versions:
+                unknown.append(
+                    {
+                        "sourceId": item.sourceId,
+                        "connectionVersion": item.connectionVersion,
+                    }
+                )
+                continue
+            try:
+                fresh = keys.reseal(
+                    sealed, item.sourceId, item.connectionVersion, item.engine
+                )
+            except SourceError:
+                continue
+            items.append(
+                {
+                    "sourceId": item.sourceId,
+                    "connectionVersion": item.connectionVersion,
+                    "sealed": fresh.to_wire(),
+                }
+            )
+        return {"items": items, "unknownKeyVersions": unknown}
+
+    def retire(self, body: RetireBody) -> dict[str, Any]:
+        if self.retire_hook is not None:
+            self.retire_hook(body.sourceId)
+        return {"retired": True}
+
+    def health(self) -> dict[str, Any]:
+        items = self.health_hook() if self.health_hook is not None else []
+        return {"items": items, "egress": self.policy.describe()}

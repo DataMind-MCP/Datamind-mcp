@@ -11,6 +11,7 @@ from fastmcp import FastMCP
 from app import __version__
 from app.api.health import router as health_router
 from app.api.internal import install as install_internal_api
+from app.api.sources import install as install_source_api
 from app.config.log_config import configure_logging
 from app.config.settings import Settings, load_settings
 from app.mcp.server import MCP_PATH, build_contract_server, build_mcp_http_app
@@ -19,6 +20,16 @@ from app.security.guard import ServiceTokenGuard
 from app.security.service_token import ReplayGuard, ServiceTokenVerifier
 from app.services.internal_api import build_internal_service
 from app.services.runtime import build_tool_services, call_budget_s
+from app.services.sources import SourceService
+
+
+def build_source_service(settings: Settings) -> SourceService:
+    return SourceService(
+        policy=settings.egress_policy,
+        keyring=settings.source_keyring(),
+        ca_dir=settings.data_source_ca_bundle_dir,
+    )
+
 
 logger = logging.getLogger(__name__)
 
@@ -112,6 +123,11 @@ def create_app(
         ),
         verifier,
     )
+    # External Data Sources Extension: source operations for the Host registry.
+    # Python alone holds DATA_SOURCE_MASTER_KEYS; without them sealing and
+    # opening fail closed with SOURCE_STORAGE_UNAVAILABLE.
+    source_service = build_source_service(settings)
+    install_source_api(application, source_service)
     application.mount("/", ServiceTokenGuard(mcp_app, verifier, MCP_PATH))
 
     logger.info(

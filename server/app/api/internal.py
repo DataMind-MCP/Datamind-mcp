@@ -102,11 +102,10 @@ async def internal_error_handler(request: Request, exc: Exception) -> JSONRespon
     headers = _headers(request)
     if exc.status == 401:
         headers["WWW-Authenticate"] = 'Bearer realm="datamind-internal"'
-    return JSONResponse(
-        {"code": exc.code, "message": exc.message},
-        status_code=exc.status,
-        headers=headers,
-    )
+    payload: dict[str, Any] = {"code": exc.code, "message": exc.message}
+    if exc.reason is not None:
+        payload["reason"] = exc.reason
+    return JSONResponse(payload, status_code=exc.status, headers=headers)
 
 
 def _identity(request: Request, roles: frozenset[str]) -> ServiceIdentity:

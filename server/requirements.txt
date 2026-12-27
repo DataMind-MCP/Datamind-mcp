@@ -19,6 +19,10 @@ python-dotenv==1.2.4
 psycopg[binary]==3.3.10
 psycopg-pool==3.3.4
 pymongo==4.20.2
+# AES-256-GCM sealing of external-source credentials (EDS-8). Already installed
+# as a transitive dependency of mcp/fastmcp; pinned explicitly because app code
+# imports it directly.
+cryptography==51.0.1
 # Churn model inference (Phase 5, OD-P5-1 and OD-P5-11), added 2026-12-24. Newest
 # releases at least 14 days old with win_amd64 wheels for both CPython 3.11 (CI)
 # and 3.12 (local): numpy 2.5.x, scipy 1.18.x and scikit-learn 1.10.x were skipped

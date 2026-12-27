@@ -73,11 +73,15 @@ _ENTITY_ID: Final = re.compile(ENTITY_ID_PATTERN[1:-1])
 class InternalApiError(Exception):
     """A fixed internal error: HTTP status, contract code and safe text."""
 
-    def __init__(self, status: int, code: str, message: str) -> None:
+    def __init__(
+        self, status: int, code: str, message: str, reason: str | None = None
+    ) -> None:
         super().__init__(message)
         self.status = status
         self.code = code
         self.message = message
+        # A fixed SourceCheckStatus for SOURCE_* errors (REST 1.2.0), else None.
+        self.reason = reason
 
 
 def invalid(field: str) -> InternalApiError:
