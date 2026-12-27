@@ -1,11 +1,11 @@
 /**
  * Schemas of the analytics answer: the JSON-mode result and the four SSE
  * frames. Mirrors `finalResponse` and `sseEvents` of the frozen MCP contract
- * (docs/contracts/mcp-tool-contract.json v1.1.0); `contract.test.ts` checks
+ * (docs/contracts/mcp-tool-contract.json v1.2.0); `contract.test.ts` checks
  * them against that file.
  */
 import { z } from 'zod';
-import { llmProviderSchema, traceStatusSchema } from './common';
+import { llmProviderSchema, modelIdSchema, traceStatusSchema } from './common';
 
 const step = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
 
@@ -41,7 +41,12 @@ export const finalResponseSchema = z.strictObject({
     })
     .nullable(),
   executionTrace: z.array(executionTraceStepSchema).max(50),
-  meta: z.strictObject({ demoFallbackMode: z.boolean(), llmProvider: llmProviderSchema }),
+  meta: z.strictObject({
+    demoFallbackMode: z.boolean(),
+    llmProvider: llmProviderSchema,
+    /** The model that answered (optional since contract 1.2.0). */
+    modelId: modelIdSchema.optional(),
+  }),
 });
 
 export const progressFrameSchema = z.strictObject({

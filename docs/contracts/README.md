@@ -1,8 +1,14 @@
 # DataMind MCP contract (Host <-> FastMCP server)
 
-`mcp-tool-contract.json` in this folder is the machine-readable contract (JSON Schema, version 1.1.0). It is generated from `host/src/domain/analytics/analytics.schemas.ts` with `npm run contract:export` (run in `host/`); a Host test fails if the file is out of date.
+`mcp-tool-contract.json` in this folder is the machine-readable contract (JSON Schema, version 1.2.0). It is generated from `host/src/domain/analytics/analytics.schemas.ts` with `npm run contract:export` (run in `host/`); a Host test fails if the file is out of date.
 
-**Status: approved and frozen (risk R2 resolved).** The Project Owner approved contract v1.1.0 on 2026-12-23, and it is frozen from 2026-12-23 (`CONTRACT_DECISIONS.md` D2). The Project Owner is the single approver. Kiro, the coding agent, implements and proposes changes but does not approve its own work. The approval date is recorded in `CONTRACT_DECISIONS.md` (D2) and in `docs/DataMind_Agent_Handoff_Brief.md`, section 3; no names or signatures are recorded. After approval, every change needs the Project Owner's approval and a version bump, and is made in the Host first and then in the Python server.
+**Status: approved and frozen (risk R2 resolved).** The Project Owner approved contract v1.1.0 on 2026-12-23 (frozen from 2026-12-23) and v1.2.0 on 2026-12-26 (frozen from 2026-12-26) (`CONTRACT_DECISIONS.md` D2).
+
+Changes in 1.2.0 (`docs/architecture/AI_PROVIDER_MANAGEMENT.md` section 3.1), all in the Host's answer metadata (`finalResponse.meta` and the `result` SSE frame):
+- `meta.llmProvider` adds the provider identities `xai` and `anthropic` (existing values kept, `local-rule` last);
+- optional `meta.modelId` (1-200 characters, `^[\w.:/@+-]+$`): the model that answered.
+
+The four tools (names, descriptions, arguments, results), `constants` and `rules` are identical to 1.1.0 (a Host test compares them with a frozen copy), and the tool error codes of section 4 are unchanged, so the Python server needs no change. The Project Owner is the single approver. Kiro, the coding agent, implements and proposes changes but does not approve its own work. The approval date is recorded in `CONTRACT_DECISIONS.md` (D2) and in `docs/DataMind_Agent_Handoff_Brief.md`, section 3; no names or signatures are recorded. After approval, every change needs the Project Owner's approval and a version bump, and is made in the Host first and then in the Python server.
 
 ## 1. Transport
 

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "DataMind MCP tool contract",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "generatedFrom": "host/src/domain/analytics/analytics.schemas.ts, agentEvents.ts",
   "rules": [
     "All objects are strict: unknown keys are rejected in arguments and in results.",
@@ -991,8 +991,16 @@
               "openrouter",
               "ollama",
               "gemini",
+              "xai",
+              "anthropic",
               "local-rule"
             ]
+          },
+          "modelId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^[\\w.:/@+-]+$"
           }
         },
         "required": [
@@ -1260,8 +1268,16 @@
                 "openrouter",
                 "ollama",
                 "gemini",
+                "xai",
+                "anthropic",
                 "local-rule"
               ]
+            },
+            "modelId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[\\w.:/@+-]+$"
             }
           },
           "required": [

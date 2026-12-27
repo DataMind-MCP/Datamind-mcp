@@ -1,15 +1,18 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
+  MCP_CONTRACT_VERSION,
   MCP_TOOL_DESCRIPTIONS,
   TOOL_RESULT_SCHEMAS,
+  analyticsResponseMetaSchema,
   parseToolArguments,
   parseToolResult,
   structuredAnalyticsResponseSchema,
   type McpToolArguments,
 } from '../src/domain/analytics/analytics.schemas.js';
 import { composeAnalyticsResponse } from '../src/domain/analytics/composeResponse.js';
-import { renderMcpContract } from '../src/domain/analytics/contractDocument.js';
+import { buildMcpContractDocument, renderMcpContract } from '../src/domain/analytics/contractDocument.js';
 import { NO_VISUALS, buildDeterministicVisuals, selectPrimaryVisuals } from '../src/domain/analytics/deterministicVisuals.js';
 import {
   STRIPPED_FIGURE,
@@ -288,5 +291,27 @@ describe('shared contract file', () => {
   it('docs/contracts/mcp-tool-contract.json is up to date (run: npm run contract:export)', () => {
     const file = path.resolve(__dirname, '..', '..', 'docs', 'contracts', 'mcp-tool-contract.json');
     expect(readFileSync(file, 'utf8').replace(/\r\n/g, '\n')).toBe(renderMcpContract());
+  });
+
+  // 1.2.0 changed only the answer metadata. The tool-facing sections are frozen:
+  // SHA-256 of JSON.stringify({ tools, constants, rules }) of contract 1.1.0.
+  it('keeps tools, constants and rules identical to contract 1.1.0', () => {
+    const { tools, constants, rules } = buildMcpContractDocument();
+    const digest = createHash('sha256').update(JSON.stringify({ tools, constants, rules })).digest('hex');
+    expect(digest).toBe('4db3a4ccb82a995057dd892b105f9aa55ba1a171e97e17f5be44cad2427b589a');
+    expect(Object.keys(tools as object)).toEqual(['get_customer_metrics', 'search_activity_logs', 'predict_churn', 'retrieve_domain_context']);
+  });
+
+  it('1.2.0 meta: provider identities xai and anthropic, optional modelId, still strict', () => {
+    expect(MCP_CONTRACT_VERSION).toBe('1.2.0');
+    for (const llmProvider of ['xai', 'anthropic', 'local-rule'] as const) {
+      expect(analyticsResponseMetaSchema.safeParse({ demoFallbackMode: false, llmProvider }).success).toBe(true);
+    }
+    expect(analyticsResponseMetaSchema.safeParse({ demoFallbackMode: false, llmProvider: 'xai', modelId: 'grok-example-1' }).success).toBe(true);
+    for (const modelId of ['', 'a'.repeat(201), 'gpt 6', 'model;drop']) {
+      expect(analyticsResponseMetaSchema.safeParse({ demoFallbackMode: false, llmProvider: 'openai', modelId }).success).toBe(false);
+    }
+    expect(analyticsResponseMetaSchema.safeParse({ demoFallbackMode: false, llmProvider: 'mistral' }).success).toBe(false);
+    expect(analyticsResponseMetaSchema.safeParse({ demoFallbackMode: false, llmProvider: 'openai', extra: 1 }).success).toBe(false);
   });
 });

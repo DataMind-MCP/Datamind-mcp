@@ -1,9 +1,9 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "DataMind deterministic REST contract (Host /api/v1 and Python /internal/v1)",
-  "version": "1.0.0",
-  "status": "approved by the Project Owner (Phase 6 Stage 2, with OD-P6-11 per-customer churn source); implementation in progress (P6-04..P6-07)",
-  "basedOn": "CONTRACT_DECISIONS.md D10 (approved 2026-12-23), refined by the Phase 6 Stage 1 decisions; see docs/api/rest-contract.md",
+  "version": "1.1.0",
+  "status": "approved by the Project Owner (Phase 6 Stage 2, with OD-P6-11 per-customer churn source); 1.1.0 (admin-managed AI providers) approved 2026-12-26; implementation in progress (P6-04..P6-07, AI providers steps 2-4)",
+  "basedOn": "CONTRACT_DECISIONS.md D10 (approved 2026-12-23; 1.1.0 approved 2026-12-26), refined by the Phase 6 Stage 1 decisions and docs/architecture/AI_PROVIDER_MANAGEMENT.md; see docs/api/rest-contract.md",
   "conventions": {
     "hostPrefix": "/api/v1",
     "internalPrefix": "/internal/v1",
@@ -47,7 +47,11 @@
     "SERVICE_UNAVAILABLE": { "status": 503, "when": "instance shutting down or request timed out" },
     "MCP_UPSTREAM_TIMEOUT": { "status": 504, "when": "the Python service did not answer within MCP_TIMEOUT_MS after one retry" },
     "AGENT_DEADLINE_EXCEEDED": { "status": 504, "when": "analytics.query only" },
-    "LLM_UPSTREAM_TIMEOUT": { "status": 504, "when": "analytics.query only" }
+    "LLM_UPSTREAM_TIMEOUT": { "status": 504, "when": "analytics.query only" },
+    "PROVIDER_CHECK_FAILED": { "status": 422, "when": "admin.aiProviders create, update or activate: the credential or model check failed; details.reason is a ProviderCheckStatus value; the message is fixed (no upstream text)" },
+    "PROVIDER_ACTIVE": { "status": 409, "when": "admin.aiProviders disable or remove of the active configuration" },
+    "PROVIDER_ALREADY_CONFIGURED": { "status": 409, "when": "admin.aiProviders.create for a provider that already has a configuration (one per provider)" },
+    "PROVIDER_STORAGE_UNAVAILABLE": { "status": 503, "when": "admin.aiProviders: no LLM_CREDENTIALS_KEYS master key, or a stored key cannot be decrypted (unknown key version)" }
   },
   "internalErrors": {
     "UNAUTHORIZED": { "status": 401, "hostCode": "MCP_UNAVAILABLE" },
@@ -70,7 +74,7 @@
     "SubscriptionType": { "type": "string", "enum": ["monthly", "annual", "multi_year"] },
     "ActivityEventType": { "type": "string", "enum": ["login", "logout", "page_view", "report_export", "dashboard_view", "api_call", "support_ticket", "billing_update", "feature_usage"] },
     "Role": { "type": "string", "enum": ["ADMIN", "DATA_ANALYST", "VIEWER"] },
-    "LlmProvider": { "type": "string", "enum": ["openai", "groq", "openrouter", "ollama", "gemini", "local-rule"] },
+    "LlmProvider": { "type": "string", "enum": ["openai", "groq", "openrouter", "ollama", "gemini", "xai", "anthropic", "local-rule"] },
     "McpTool": { "type": "string", "enum": ["get_customer_metrics", "search_activity_logs", "predict_churn", "retrieve_domain_context"] },
     "SessionStatus": { "type": "string", "enum": ["running", "completed", "failed", "aborted"] },
     "TraceStatus": { "type": "string", "enum": ["success", "error", "timeout", "denied", "invalid"] },
@@ -121,6 +125,7 @@
         "mode": { "$ref": "#/$defs/DataMode" },
         "demoFallbackMode": { "type": "boolean" },
         "llmProvider": { "$ref": "#/$defs/LlmProvider" },
+        "llmModel": { "type": ["string", "null"], "maxLength": 200 },
         "contractVersion": { "type": "string" },
         "limits": {
           "type": "object", "additionalProperties": false,
@@ -638,7 +643,88 @@
       "type": "object", "additionalProperties": false, "required": ["user"],
       "properties": { "user": { "$ref": "#/$defs/PublicUser" } }
     },
-    "EmptyBody": { "type": "object", "additionalProperties": false, "properties": {} }
+    "EmptyBody": { "type": "object", "additionalProperties": false, "properties": {} },
+    "ManagedProvider": { "type": "string", "enum": ["xai", "anthropic", "openai", "gemini", "groq", "local-rule"] },
+    "KeyedManagedProvider": { "type": "string", "enum": ["xai", "anthropic", "openai", "gemini", "groq"] },
+    "ProviderCheckStatus": { "type": "string", "enum": ["ok", "auth_failed", "model_unavailable", "rate_limited", "timeout", "unavailable", "bad_response", "error"] },
+    "ModelId": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[\\w.:/@+-]+$" },
+    "ProviderApiKey": { "type": "string", "minLength": 1, "maxLength": 512, "writeOnly": true, "description": "Request bodies only. Never returned, logged or stored in clear (AES-256-GCM at rest)." },
+    "ModelInfo": {
+      "type": "object", "additionalProperties": false, "required": ["id"],
+      "properties": { "id": { "$ref": "#/$defs/ModelId" }, "label": { "type": "string", "minLength": 1, "maxLength": 200 } }
+    },
+    "ProviderConfigSummary": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "provider", "label", "modelId", "keyConfigured", "enabled", "active", "lastValidatedAt", "lastValidationStatus", "lastInferenceTestAt", "lastInferenceStatus", "createdAt", "updatedAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Uuid" },
+        "provider": { "$ref": "#/$defs/ManagedProvider" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "modelId": { "$ref": "#/$defs/ModelId" },
+        "keyConfigured": { "type": "boolean" },
+        "enabled": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "lastValidatedAt": { "oneOf": [{ "$ref": "#/$defs/IsoTimestamp" }, { "type": "null" }] },
+        "lastValidationStatus": { "oneOf": [{ "$ref": "#/$defs/ProviderCheckStatus" }, { "type": "null" }] },
+        "lastInferenceTestAt": { "oneOf": [{ "$ref": "#/$defs/IsoTimestamp" }, { "type": "null" }] },
+        "lastInferenceStatus": { "oneOf": [{ "$ref": "#/$defs/ProviderCheckStatus" }, { "type": "null" }] },
+        "createdAt": { "$ref": "#/$defs/IsoTimestamp" },
+        "updatedAt": { "$ref": "#/$defs/IsoTimestamp" }
+      }
+    },
+    "ProviderRegistryEntry": {
+      "type": "object", "additionalProperties": false, "required": ["provider", "label", "requiresKey", "inferenceTestCostNote"],
+      "properties": {
+        "provider": { "$ref": "#/$defs/ManagedProvider" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "requiresKey": { "type": "boolean" },
+        "inferenceTestCostNote": { "type": ["string", "null"], "minLength": 1, "maxLength": 300 }
+      }
+    },
+    "ActiveAiProvider": {
+      "type": "object", "additionalProperties": false, "required": ["provider", "modelId", "source", "configId", "activatedAt"],
+      "properties": {
+        "provider": { "$ref": "#/$defs/LlmProvider" },
+        "modelId": { "$ref": "#/$defs/ModelId" },
+        "source": { "type": "string", "enum": ["admin", "environment"] },
+        "configId": { "oneOf": [{ "$ref": "#/$defs/Uuid" }, { "type": "null" }] },
+        "activatedAt": { "oneOf": [{ "$ref": "#/$defs/IsoTimestamp" }, { "type": "null" }] }
+      }
+    },
+    "AiProvidersData": {
+      "type": "object", "additionalProperties": false, "required": ["storage", "active", "registry", "configs"],
+      "properties": {
+        "storage": { "type": "string", "enum": ["ready", "not_configured"] },
+        "active": { "$ref": "#/$defs/ActiveAiProvider" },
+        "registry": { "type": "array", "maxItems": 6, "items": { "$ref": "#/$defs/ProviderRegistryEntry" } },
+        "configs": { "type": "array", "maxItems": 6, "items": { "$ref": "#/$defs/ProviderConfigSummary" } }
+      }
+    },
+    "ProviderModelsData": {
+      "type": "object", "additionalProperties": false, "required": ["status", "models", "checkedAt"],
+      "properties": {
+        "status": { "$ref": "#/$defs/ProviderCheckStatus" },
+        "models": { "type": "array", "maxItems": 500, "items": { "$ref": "#/$defs/ModelInfo" } },
+        "checkedAt": { "$ref": "#/$defs/IsoTimestamp" }
+      }
+    },
+    "InferenceTestData": {
+      "type": "object", "additionalProperties": false, "required": ["status", "modelId", "latencyMs", "checkedAt"],
+      "properties": {
+        "status": { "$ref": "#/$defs/ProviderCheckStatus" },
+        "modelId": { "$ref": "#/$defs/ModelId" },
+        "latencyMs": { "$ref": "#/$defs/Count" },
+        "usage": {
+          "type": "object", "additionalProperties": false, "required": ["inputTokens", "outputTokens"],
+          "properties": { "inputTokens": { "$ref": "#/$defs/Count" }, "outputTokens": { "$ref": "#/$defs/Count" } }
+        },
+        "checkedAt": { "$ref": "#/$defs/IsoTimestamp" }
+      }
+    },
+    "AiProviderConfigPath": {
+      "type": "object", "additionalProperties": false, "required": ["configId"],
+      "properties": { "configId": { "$ref": "#/$defs/Uuid" } }
+    }
   },
   "endpoints": {
     "auth.login": {
@@ -683,7 +769,7 @@
       "status": "existing", "method": "GET", "path": "/analytics/capabilities", "auth": "bearer", "roles": ["ADMIN", "DATA_ANALYST", "VIEWER"], "rateLimit": "global",
       "response": { "status": 200, "data": { "$ref": "#/$defs/CapabilitiesData" } },
       "errors": ["UNAUTHORIZED"],
-      "examples": [{ "name": "viewer", "role": "VIEWER", "data": { "role": "VIEWER", "allowedTools": ["get_customer_metrics", "retrieve_domain_context"], "mode": "live", "demoFallbackMode": false, "llmProvider": "local-rule", "contractVersion": "1.1.0", "limits": { "maxQuestionChars": 8000, "maxQuestionTokens": 1000, "maxAgentSteps": 4, "streamTimeoutMs": 90000, "maxRows": 50, "maxDateRangeDays": 365 } } }]
+      "examples": [{ "name": "viewer", "role": "VIEWER", "data": { "role": "VIEWER", "allowedTools": ["get_customer_metrics", "retrieve_domain_context"], "mode": "live", "demoFallbackMode": false, "llmProvider": "local-rule", "llmModel": "baseline-keyword-router-v1", "contractVersion": "1.2.0", "limits": { "maxQuestionChars": 8000, "maxQuestionTokens": 1000, "maxAgentSteps": 4, "streamTimeoutMs": 90000, "maxRows": 50, "maxDateRangeDays": 365 } } }]
     },
     "analytics.query": {
       "status": "existing", "method": "POST", "path": "/analytics/query", "auth": "bearer", "roles": ["ADMIN", "DATA_ANALYST", "VIEWER"], "rateLimit": "user",
@@ -957,6 +1043,137 @@
       "semantics": "Sets isActive true; the user logs in again with their password. Idempotent.",
       "examples": [{ "name": "reactivate", "role": "ADMIN", "pathParams": { "userId": "00000000-0000-4000-8000-000000000004" }, "body": {},
         "data": { "user": { "id": "00000000-0000-4000-8000-000000000004", "email": "new.analyst@datamind.com", "role": "DATA_ANALYST", "isActive": true, "createdAt": "2026-12-25T12:00:00.000Z", "updatedAt": "2026-12-25T12:15:00.000Z" } } }]
+    },
+    "admin.aiProviders.list": {
+      "status": "new", "method": "GET", "path": "/admin/ai-providers", "auth": "bearer", "roles": ["ADMIN"], "rateLimit": "global",
+      "response": { "status": 200, "data": { "$ref": "#/$defs/AiProvidersData" } },
+      "errors": ["UNAUTHORIZED", "FORBIDDEN_ROLE", "DATABASE_UNAVAILABLE"],
+      "semantics": "Reads the Host database only; makes no provider call. storage is not_configured when LLM_CREDENTIALS_KEYS is missing (keyed providers cannot be saved). active.source environment means no configuration is active and LLM_PROVIDER is used. No key, masked key, ciphertext, nonce, tag or key version is ever returned.",
+      "examples": [
+        { "name": "admin-managed xai active", "role": "ADMIN", "data": { "storage": "ready", "active": { "provider": "xai", "modelId": "grok-example-1", "source": "admin", "configId": "00000000-0000-4000-8000-0000000000a1", "activatedAt": "2026-12-26T10:00:00.000Z" }, "registry": [{ "provider": "xai", "label": "xAI (Grok)", "requiresKey": true, "inferenceTestCostNote": "Sends one short prompt to xAI (Grok). Your provider may charge for it." }, { "provider": "anthropic", "label": "Anthropic (Claude)", "requiresKey": true, "inferenceTestCostNote": "Sends one short prompt to Anthropic (Claude). Your provider may charge for it." }, { "provider": "openai", "label": "OpenAI", "requiresKey": true, "inferenceTestCostNote": "Sends one short prompt to OpenAI. Your provider may charge for it." }, { "provider": "gemini", "label": "Google Gemini", "requiresKey": true, "inferenceTestCostNote": "Sends one short prompt to Google Gemini. Your provider may charge for it." }, { "provider": "groq", "label": "Groq", "requiresKey": true, "inferenceTestCostNote": "Sends one short prompt to Groq. Your provider may charge for it." }, { "provider": "local-rule", "label": "Offline rule engine (not a language model)", "requiresKey": false, "inferenceTestCostNote": null }], "configs": [{ "id": "00000000-0000-4000-8000-0000000000a1", "provider": "xai", "label": "xAI (Grok)", "modelId": "grok-example-1", "keyConfigured": true, "enabled": true, "active": true, "lastValidatedAt": "2026-12-26T10:00:00.000Z", "lastValidationStatus": "ok", "lastInferenceTestAt": null, "lastInferenceStatus": null, "createdAt": "2026-12-26T09:55:00.000Z", "updatedAt": "2026-12-26T10:00:00.000Z" }, { "id": "00000000-0000-4000-8000-0000000000a2", "provider": "local-rule", "label": "Offline rule engine (not a language model)", "modelId": "baseline-keyword-router-v1", "keyConfigured": false, "enabled": true, "active": false, "lastValidatedAt": null, "lastValidationStatus": null, "lastInferenceTestAt": null, "lastInferenceStatus": null, "createdAt": "2026-12-26T09:50:00.000Z", "updatedAt": "2026-12-26T09:50:00.000Z" }] } },
+        { "name": "environment provider, no master key", "role": "ADMIN", "data": { "storage": "not_configured", "active": { "provider": "openai", "modelId": "gpt-6-luna", "source": "environment", "configId": null, "activatedAt": null }, "registry": [{ "provider": "xai", "label": "xAI (Grok)", "requiresKey": true, "inferenceTestCostNote": "Sends one short prompt to xAI (Grok). Your provider may charge for it." }, { "provider": "anthropic", "label": "Anthropic (Claude)", "requiresKey": true, "inferenceTestCostNote": "Sends one short prompt to Anthropic (Claude). Your provider may charge for it." }, { "provider": "openai", "label": "OpenAI", "requiresKey": true, "inferenceTestCostNote": "Sends one short prompt to OpenAI. Your provider may charge for it." }, { "provider": "gemini", "label": "Google Gemini", "requiresKey": true, "inferenceTestCostNote": "Sends one short prompt to Google Gemini. Your provider may charge for it." }, { "provider": "groq", "label": "Groq", "requiresKey": true, "inferenceTestCostNote": "Sends one short prompt to Groq. Your provider may charge for it." }, { "provider": "local-rule", "label": "Offline rule engine (not a language model)", "requiresKey": false, "inferenceTestCostNote": null }], "configs": [] } }
+      ]
+    },
+    "admin.aiProviders.test": {
+      "status": "new", "method": "POST", "path": "/admin/ai-providers/test", "auth": "bearer", "roles": ["ADMIN"], "rateLimit": "global",
+      "body": {
+        "type": "object", "additionalProperties": false, "required": ["provider", "apiKey"],
+        "properties": { "provider": { "$ref": "#/$defs/KeyedManagedProvider" }, "apiKey": { "$ref": "#/$defs/ProviderApiKey" } }
+      },
+      "response": { "status": 200, "data": { "$ref": "#/$defs/ProviderModelsData" } },
+      "errors": ["SYNTACTIC_VALIDATION_FAILED", "UNAUTHORIZED", "FORBIDDEN_ROLE"],
+      "semantics": "Credential check of a candidate key with the provider's model-list endpoint (no inference). Nothing is stored. A failed check is still 200 with status other than ok and an empty models list. local-rule has no key and needs no check.",
+      "examples": [
+        { "name": "valid key", "role": "ADMIN", "body": { "provider": "xai", "apiKey": "example-key-not-real-000000" },
+          "data": { "status": "ok", "models": [{ "id": "grok-example-1" }, { "id": "grok-example-2", "label": "Grok example 2" }], "checkedAt": "2026-12-26T09:54:00.000Z" } },
+        { "name": "rejected key", "role": "ADMIN", "body": { "provider": "anthropic", "apiKey": "example-key-not-real-000000" },
+          "data": { "status": "auth_failed", "models": [], "checkedAt": "2026-12-26T09:54:30.000Z" } }
+      ]
+    },
+    "admin.aiProviders.create": {
+      "status": "new", "method": "POST", "path": "/admin/ai-providers/configs", "auth": "bearer", "roles": ["ADMIN"], "rateLimit": "global",
+      "body": {
+        "type": "object", "additionalProperties": false, "required": ["provider", "modelId"],
+        "properties": { "provider": { "$ref": "#/$defs/ManagedProvider" }, "apiKey": { "$ref": "#/$defs/ProviderApiKey" }, "modelId": { "$ref": "#/$defs/ModelId" } }
+      },
+      "response": { "status": 201, "data": { "$ref": "#/$defs/ProviderConfigSummary" } },
+      "errors": ["SYNTACTIC_VALIDATION_FAILED", "UNAUTHORIZED", "FORBIDDEN_ROLE", "SEMANTIC_VALIDATION_ERROR", "PROVIDER_CHECK_FAILED", "PROVIDER_ALREADY_CONFIGURED", "PROVIDER_STORAGE_UNAVAILABLE", "DATABASE_UNAVAILABLE"],
+      "semantics": "Runs the credential check first and saves only when it passes and modelId is listed (otherwise 422 PROVIDER_CHECK_FAILED). One configuration per provider (409). apiKey is required for every provider except local-rule and refused for local-rule (422 SEMANTIC_VALIDATION_ERROR); local-rule uses modelId baseline-keyword-router-v1. The new configuration is not active.",
+      "examples": [
+        { "name": "configure xai", "role": "ADMIN", "body": { "provider": "xai", "apiKey": "example-key-not-real-000000", "modelId": "grok-example-1" },
+          "data": { "id": "00000000-0000-4000-8000-0000000000a1", "provider": "xai", "label": "xAI (Grok)", "modelId": "grok-example-1", "keyConfigured": true, "enabled": true, "active": false, "lastValidatedAt": "2026-12-26T09:55:00.000Z", "lastValidationStatus": "ok", "lastInferenceTestAt": null, "lastInferenceStatus": null, "createdAt": "2026-12-26T09:55:00.000Z", "updatedAt": "2026-12-26T09:55:00.000Z" } },
+        { "name": "configure local-rule", "role": "ADMIN", "body": { "provider": "local-rule", "modelId": "baseline-keyword-router-v1" },
+          "data": { "id": "00000000-0000-4000-8000-0000000000a2", "provider": "local-rule", "label": "Offline rule engine (not a language model)", "modelId": "baseline-keyword-router-v1", "keyConfigured": false, "enabled": true, "active": false, "lastValidatedAt": null, "lastValidationStatus": null, "lastInferenceTestAt": null, "lastInferenceStatus": null, "createdAt": "2026-12-26T09:50:00.000Z", "updatedAt": "2026-12-26T09:50:00.000Z" } }
+      ]
+    },
+    "admin.aiProviders.update": {
+      "status": "new", "method": "PATCH", "path": "/admin/ai-providers/configs/{configId}", "auth": "bearer", "roles": ["ADMIN"], "rateLimit": "global",
+      "pathParams": { "$ref": "#/$defs/AiProviderConfigPath" },
+      "body": {
+        "type": "object", "additionalProperties": false, "minProperties": 1,
+        "properties": { "modelId": { "$ref": "#/$defs/ModelId" }, "apiKey": { "$ref": "#/$defs/ProviderApiKey" } }
+      },
+      "response": { "status": 200, "data": { "$ref": "#/$defs/ProviderConfigSummary" } },
+      "errors": ["SYNTACTIC_VALIDATION_FAILED", "UNAUTHORIZED", "FORBIDDEN_ROLE", "SEMANTIC_VALIDATION_ERROR", "RESOURCE_NOT_FOUND", "PROVIDER_CHECK_FAILED", "PROVIDER_STORAGE_UNAVAILABLE", "DATABASE_UNAVAILABLE"],
+      "semantics": "Replaces the key and/or changes the model, then re-validates with the provider (422 PROVIDER_CHECK_FAILED leaves the stored configuration unchanged). apiKey is refused for local-rule (422). The running provider snapshot changes only on activation.",
+      "examples": [
+        { "name": "change model", "role": "ADMIN", "pathParams": { "configId": "00000000-0000-4000-8000-0000000000a1" }, "body": { "modelId": "grok-example-2" },
+          "data": { "id": "00000000-0000-4000-8000-0000000000a1", "provider": "xai", "label": "xAI (Grok)", "modelId": "grok-example-2", "keyConfigured": true, "enabled": true, "active": false, "lastValidatedAt": "2026-12-26T09:58:00.000Z", "lastValidationStatus": "ok", "lastInferenceTestAt": null, "lastInferenceStatus": null, "createdAt": "2026-12-26T09:55:00.000Z", "updatedAt": "2026-12-26T09:58:00.000Z" } },
+        { "name": "replace key", "role": "ADMIN", "pathParams": { "configId": "00000000-0000-4000-8000-0000000000a1" }, "body": { "apiKey": "example-key-not-real-000000" },
+          "data": { "id": "00000000-0000-4000-8000-0000000000a1", "provider": "xai", "label": "xAI (Grok)", "modelId": "grok-example-2", "keyConfigured": true, "enabled": true, "active": false, "lastValidatedAt": "2026-12-26T09:58:00.000Z", "lastValidationStatus": "ok", "lastInferenceTestAt": null, "lastInferenceStatus": null, "createdAt": "2026-12-26T09:55:00.000Z", "updatedAt": "2026-12-26T09:58:00.000Z" } }
+      ]
+    },
+    "admin.aiProviders.refreshModels": {
+      "status": "new", "method": "POST", "path": "/admin/ai-providers/configs/{configId}/models", "auth": "bearer", "roles": ["ADMIN"], "rateLimit": "global",
+      "pathParams": { "$ref": "#/$defs/AiProviderConfigPath" },
+      "body": { "$ref": "#/$defs/EmptyBody" },
+      "response": { "status": 200, "data": { "$ref": "#/$defs/ProviderModelsData" } },
+      "errors": ["SYNTACTIC_VALIDATION_FAILED", "UNAUTHORIZED", "FORBIDDEN_ROLE", "RESOURCE_NOT_FOUND", "PROVIDER_STORAGE_UNAVAILABLE", "DATABASE_UNAVAILABLE"],
+      "semantics": "Lists the provider's models with the stored key (credential check, no inference) and records lastValidatedAt and lastValidationStatus. A failed check is 200 with status other than ok.",
+      "examples": [
+        { "name": "refresh", "role": "ADMIN", "pathParams": { "configId": "00000000-0000-4000-8000-0000000000a1" }, "body": {},
+          "data": { "status": "ok", "models": [{ "id": "grok-example-1" }, { "id": "grok-example-2" }], "checkedAt": "2026-12-26T09:57:00.000Z" } }
+      ]
+    },
+    "admin.aiProviders.inferenceTest": {
+      "status": "new", "method": "POST", "path": "/admin/ai-providers/configs/{configId}/inference-test", "auth": "bearer", "roles": ["ADMIN"], "rateLimit": "global",
+      "pathParams": { "$ref": "#/$defs/AiProviderConfigPath" },
+      "body": {
+        "type": "object", "additionalProperties": false, "required": ["confirmUsage"],
+        "properties": { "confirmUsage": { "const": true } }
+      },
+      "response": { "status": 200, "data": { "$ref": "#/$defs/InferenceTestData" } },
+      "errors": ["SYNTACTIC_VALIDATION_FAILED", "UNAUTHORIZED", "FORBIDDEN_ROLE", "RESOURCE_NOT_FOUND", "PROVIDER_STORAGE_UNAVAILABLE", "DATABASE_UNAVAILABLE"],
+      "semantics": "Explicit only, and may incur provider charges: one short prompt to the configured model, at most 16 output tokens. Records lastInferenceTestAt and lastInferenceStatus. A failed test is 200 with status other than ok. The model output is never returned or stored.",
+      "examples": [
+        { "name": "inference test", "role": "ADMIN", "pathParams": { "configId": "00000000-0000-4000-8000-0000000000a1" }, "body": { "confirmUsage": true },
+          "data": { "status": "ok", "modelId": "grok-example-1", "latencyMs": 640, "usage": { "inputTokens": 12, "outputTokens": 3 }, "checkedAt": "2026-12-26T09:59:00.000Z" } }
+      ]
+    },
+    "admin.aiProviders.activate": {
+      "status": "new", "method": "POST", "path": "/admin/ai-providers/configs/{configId}/activate", "auth": "bearer", "roles": ["ADMIN"], "rateLimit": "global",
+      "pathParams": { "$ref": "#/$defs/AiProviderConfigPath" },
+      "body": { "$ref": "#/$defs/EmptyBody" },
+      "response": { "status": 200, "data": { "$ref": "#/$defs/AiProvidersData" } },
+      "errors": ["SYNTACTIC_VALIDATION_FAILED", "UNAUTHORIZED", "FORBIDDEN_ROLE", "SEMANTIC_VALIDATION_ERROR", "RESOURCE_NOT_FOUND", "PROVIDER_CHECK_FAILED", "PROVIDER_STORAGE_UNAVAILABLE", "DATABASE_UNAVAILABLE"],
+      "semantics": "Re-checks the credentials and that the model is listed, then switches the one global active provider atomically. On any failure the previous provider stays active (422). A disabled configuration is refused (422 SEMANTIC_VALIDATION_ERROR). Questions already running keep the provider they started with. Returns the admin.aiProviders.list payload.",
+      "examples": [
+        { "name": "activate xai", "role": "ADMIN", "pathParams": { "configId": "00000000-0000-4000-8000-0000000000a1" }, "body": {}, "data": { "storage": "ready", "active": { "provider": "xai", "modelId": "grok-example-1", "source": "admin", "configId": "00000000-0000-4000-8000-0000000000a1", "activatedAt": "2026-12-26T10:00:00.000Z" }, "registry": [{ "provider": "xai", "label": "xAI (Grok)", "requiresKey": true, "inferenceTestCostNote": "Sends one short prompt to xAI (Grok). Your provider may charge for it." }, { "provider": "anthropic", "label": "Anthropic (Claude)", "requiresKey": true, "inferenceTestCostNote": "Sends one short prompt to Anthropic (Claude). Your provider may charge for it." }, { "provider": "openai", "label": "OpenAI", "requiresKey": true, "inferenceTestCostNote": "Sends one short prompt to OpenAI. Your provider may charge for it." }, { "provider": "gemini", "label": "Google Gemini", "requiresKey": true, "inferenceTestCostNote": "Sends one short prompt to Google Gemini. Your provider may charge for it." }, { "provider": "groq", "label": "Groq", "requiresKey": true, "inferenceTestCostNote": "Sends one short prompt to Groq. Your provider may charge for it." }, { "provider": "local-rule", "label": "Offline rule engine (not a language model)", "requiresKey": false, "inferenceTestCostNote": null }], "configs": [{ "id": "00000000-0000-4000-8000-0000000000a1", "provider": "xai", "label": "xAI (Grok)", "modelId": "grok-example-1", "keyConfigured": true, "enabled": true, "active": true, "lastValidatedAt": "2026-12-26T10:00:00.000Z", "lastValidationStatus": "ok", "lastInferenceTestAt": null, "lastInferenceStatus": null, "createdAt": "2026-12-26T09:55:00.000Z", "updatedAt": "2026-12-26T10:00:00.000Z" }, { "id": "00000000-0000-4000-8000-0000000000a2", "provider": "local-rule", "label": "Offline rule engine (not a language model)", "modelId": "baseline-keyword-router-v1", "keyConfigured": false, "enabled": true, "active": false, "lastValidatedAt": null, "lastValidationStatus": null, "lastInferenceTestAt": null, "lastInferenceStatus": null, "createdAt": "2026-12-26T09:50:00.000Z", "updatedAt": "2026-12-26T09:50:00.000Z" }] } }
+      ]
+    },
+    "admin.aiProviders.disable": {
+      "status": "new", "method": "POST", "path": "/admin/ai-providers/configs/{configId}/disable", "auth": "bearer", "roles": ["ADMIN"], "rateLimit": "global",
+      "pathParams": { "$ref": "#/$defs/AiProviderConfigPath" },
+      "body": { "$ref": "#/$defs/EmptyBody" },
+      "response": { "status": 200, "data": { "$ref": "#/$defs/ProviderConfigSummary" } },
+      "errors": ["SYNTACTIC_VALIDATION_FAILED", "UNAUTHORIZED", "FORBIDDEN_ROLE", "RESOURCE_NOT_FOUND", "PROVIDER_ACTIVE", "DATABASE_UNAVAILABLE"],
+      "semantics": "Refused for the active configuration (409 PROVIDER_ACTIVE). Idempotent.",
+      "examples": [
+        { "name": "disable local-rule", "role": "ADMIN", "pathParams": { "configId": "00000000-0000-4000-8000-0000000000a2" }, "body": {},
+          "data": { "id": "00000000-0000-4000-8000-0000000000a2", "provider": "local-rule", "label": "Offline rule engine (not a language model)", "modelId": "baseline-keyword-router-v1", "keyConfigured": false, "enabled": false, "active": false, "lastValidatedAt": null, "lastValidationStatus": null, "lastInferenceTestAt": null, "lastInferenceStatus": null, "createdAt": "2026-12-26T09:50:00.000Z", "updatedAt": "2026-12-26T10:05:00.000Z" } }
+      ]
+    },
+    "admin.aiProviders.enable": {
+      "status": "new", "method": "POST", "path": "/admin/ai-providers/configs/{configId}/enable", "auth": "bearer", "roles": ["ADMIN"], "rateLimit": "global",
+      "pathParams": { "$ref": "#/$defs/AiProviderConfigPath" },
+      "body": { "$ref": "#/$defs/EmptyBody" },
+      "response": { "status": 200, "data": { "$ref": "#/$defs/ProviderConfigSummary" } },
+      "errors": ["SYNTACTIC_VALIDATION_FAILED", "UNAUTHORIZED", "FORBIDDEN_ROLE", "RESOURCE_NOT_FOUND", "DATABASE_UNAVAILABLE"],
+      "semantics": "Makes a disabled configuration selectable again; does not activate it. Idempotent.",
+      "examples": [
+        { "name": "enable local-rule", "role": "ADMIN", "pathParams": { "configId": "00000000-0000-4000-8000-0000000000a2" }, "body": {},
+          "data": { "id": "00000000-0000-4000-8000-0000000000a2", "provider": "local-rule", "label": "Offline rule engine (not a language model)", "modelId": "baseline-keyword-router-v1", "keyConfigured": false, "enabled": true, "active": false, "lastValidatedAt": null, "lastValidationStatus": null, "lastInferenceTestAt": null, "lastInferenceStatus": null, "createdAt": "2026-12-26T09:50:00.000Z", "updatedAt": "2026-12-26T10:06:00.000Z" } }
+      ]
+    },
+    "admin.aiProviders.remove": {
+      "status": "new", "method": "DELETE", "path": "/admin/ai-providers/configs/{configId}", "auth": "bearer", "roles": ["ADMIN"], "rateLimit": "global",
+      "pathParams": { "$ref": "#/$defs/AiProviderConfigPath" },
+      "response": { "status": 204 },
+      "errors": ["SYNTACTIC_VALIDATION_FAILED", "UNAUTHORIZED", "FORBIDDEN_ROLE", "RESOURCE_NOT_FOUND", "PROVIDER_ACTIVE", "DATABASE_UNAVAILABLE"],
+      "semantics": "Deletes the configuration and purges its ciphertext. Refused for the active configuration (409 PROVIDER_ACTIVE). 204 No Content: the only Host response without an envelope body.",
+      "examples": [
+        { "name": "remove local-rule", "role": "ADMIN", "pathParams": { "configId": "00000000-0000-4000-8000-0000000000a2" } }
+      ]
     }
   },
   "internal": {
@@ -974,6 +1191,7 @@
     { "id": "OD-P6-11", "topic": "REST contract refinements", "status": "approved (Stage 2)", "contractEffect": "Adopted: churnRiskSource per customer on CustomerSummary and CustomerDetailData.customer (the list-level field is removed); sourceCounts on churn.overview and analytics.overview churn; topAtRisk entries are stored predictions, so model; history filters are client-side over loaded pages only (no list change); churn.modelMetrics is the dashboard model status for every role, connectivity (system.status) is ADMIN only; entity-level 404 documented." },
     { "id": "OD-P6-12", "topic": "Stitch elements without an API", "status": "approved (Stage 2)", "contractEffect": "None on the REST contract; CSV export is client-side over the currently displayed (masked) rows only." },
     { "id": "OD-P6-13", "topic": "demo fixtures for business screens", "status": "approved (Stage 2)", "contractEffect": "Deterministic, visibly labelled fixtures served by the Host only with DEMO_FALLBACK_MODE=true (dataMode demo); never mixed with live data and never written to a store." },
-    { "id": "OD-P6-8 (details)", "topic": "user administration", "contractEffect": "Review points: admin-set initial password; the last-active-ADMIN rule; whether data GETs and admin routes get a per-user rate-limit tier (currently global)." }
+    { "id": "OD-P6-8 (details)", "topic": "user administration", "contractEffect": "Review points: admin-set initial password; the last-active-ADMIN rule; whether data GETs and admin routes get a per-user rate-limit tier (currently global)." },
+    { "id": "AIP-RL", "topic": "admin AI-provider rate limit", "contractEffect": "docs/architecture/AI_PROVIDER_MANAGEMENT.md 3.2 names a rate-limit tier admin, which rateLimitTiers does not define. The admin.aiProviders endpoints use global, like admin.users, until an admin tier is approved (same review point as OD-P6-8)." }
   ]
 }

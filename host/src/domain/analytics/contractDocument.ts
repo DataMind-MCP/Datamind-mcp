@@ -4,6 +4,7 @@
  * `npm run contract:export`; a test fails when that file is stale.
  *
  * 1.1.0: added `sseEvents` (progress, tool, result, error).
+ * 1.2.0: provider identities xai and anthropic; optional meta.modelId.
  */
 import { MCP_TOOLS } from '../policies/rbac.policy.js';
 import { SSE_EVENT_SCHEMAS } from './agentEvents.js';

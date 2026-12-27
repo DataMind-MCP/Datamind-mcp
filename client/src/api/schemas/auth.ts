@@ -29,6 +29,8 @@ export const capabilitiesDataSchema = z.strictObject({
   mode: dataModeSchema,
   demoFallbackMode: z.boolean(),
   llmProvider: llmProviderSchema,
+  /** Optional since REST 1.1.0. */
+  llmModel: z.string().max(200).nullable().optional(),
   contractVersion: z.string(),
   limits: z.strictObject({
     maxQuestionChars: count,

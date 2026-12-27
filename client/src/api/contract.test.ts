@@ -12,6 +12,7 @@ import type { z } from 'zod';
 import mcpContract from '../../../docs/contracts/mcp-tool-contract.json';
 import { table } from '../lib/cn';
 import { REST_CONTRACT, exampleData } from '../test/contractFixtures';
+import * as aiProviders from './schemas/aiProviders';
 import * as auth from './schemas/auth';
 import * as common from './schemas/common';
 import * as dashboard from './schemas/dashboard';
@@ -43,7 +44,19 @@ const SCHEMA_BY_ENDPOINT = table<string, z.ZodType | null>({
   'admin.users.setRole': dashboard.adminUserDataSchema,
   'admin.users.deactivate': dashboard.adminUserDataSchema,
   'admin.users.reactivate': dashboard.adminUserDataSchema,
+  'admin.aiProviders.list': aiProviders.aiProvidersDataSchema,
+  'admin.aiProviders.test': aiProviders.providerModelsDataSchema,
+  'admin.aiProviders.create': aiProviders.providerConfigSummarySchema,
+  'admin.aiProviders.update': aiProviders.providerConfigSummarySchema,
+  'admin.aiProviders.refreshModels': aiProviders.providerModelsDataSchema,
+  'admin.aiProviders.inferenceTest': aiProviders.inferenceTestDataSchema,
+  'admin.aiProviders.activate': aiProviders.aiProvidersDataSchema,
+  'admin.aiProviders.disable': aiProviders.providerConfigSummarySchema,
+  'admin.aiProviders.enable': aiProviders.providerConfigSummarySchema,
 });
+
+/** 204 No Content: no envelope and no data (REST 1.1.0 admin.aiProviders.remove). */
+const NO_CONTENT_ENDPOINTS: ReadonlySet<string> = new Set(['admin.aiProviders.remove']);
 
 const META = {
   traceId: '3f6c1a52-8d1e-4f7b-9a3c-2b5e7d9f0a14',
@@ -53,9 +66,9 @@ const META = {
 describe('REST contract examples parse with the client schemas', () => {
   it('maps every contract endpoint (no endpoint without a client schema decision)', () => {
     expect(Object.keys(REST_CONTRACT.endpoints).sort()).toEqual(
-      [...SCHEMA_BY_ENDPOINT.keys()].sort(),
+      [...SCHEMA_BY_ENDPOINT.keys(), ...NO_CONTENT_ENDPOINTS].sort(),
     );
-    expect(REST_CONTRACT.version).toBe('1.0.0');
+    expect(REST_CONTRACT.version).toBe('1.1.0');
   });
 
   const cases = Object.entries(REST_CONTRACT.endpoints).flatMap(([name, endpoint]) =>
@@ -63,6 +76,10 @@ describe('REST contract examples parse with the client schemas', () => {
   );
 
   it.each(cases)('$name example $index', ({ name, example }) => {
+    if (NO_CONTENT_ENDPOINTS.has(name)) {
+      expect(example.data).toBeUndefined();
+      return;
+    }
     const schema = SCHEMA_BY_ENDPOINT.get(name);
     if (!schema) throw new Error(`no schema for ${name}`);
     const parsed = successEnvelope(schema).safeParse({
@@ -116,6 +133,9 @@ describe('REST contract enums match the Zod mirrors', () => {
     McpTool: common.mcpToolSchema,
     SessionStatus: common.sessionStatusSchema,
     TraceStatus: common.traceStatusSchema,
+    ManagedProvider: aiProviders.managedProviderSchema,
+    KeyedManagedProvider: aiProviders.keyedManagedProviderSchema,
+    ProviderCheckStatus: aiProviders.providerCheckStatusSchema,
   });
 
   it.each([...MIRRORS.entries()])('%s', (name, schema) => {

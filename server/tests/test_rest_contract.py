@@ -3,7 +3,8 @@
 Checks the contract document itself, without a server: every schema is valid
 JSON Schema 2020-12, every example validates, objects refuse unknown keys,
 ``data`` fields are camelCase, no forbidden field can be returned, error codes
-are defined, the endpoint set covers D10 plus user administration, Host and
+are defined, the endpoint set covers D10 plus user administration and the
+REST 1.1.0 admin AI-provider endpoints (API keys in request bodies only), Host and
 internal endpoints share one ``data`` schema, the VIEWER field rules hold in the
 examples, the model-metrics example is copied from the committed metadata, and
 the frozen MCP contract is unchanged.
@@ -24,7 +25,8 @@ from jsonschema import Draft202012Validator
 REPO = Path(__file__).resolve().parents[2]
 CONTRACT_PATH = REPO / "docs" / "contracts" / "rest-api-contract.json"
 MCP_CONTRACT = REPO / "docs" / "contracts" / "mcp-tool-contract.json"
-MCP_SHA256 = "df6b40b03e8e38a5a1219d6620bf8b7ea0c310bd96fc209a77935f6c1fe4fdf0"
+# MCP contract 1.2.0 (approved 2026-12-26), LF line endings as stored in git.
+MCP_SHA256 = "bd5881b590aab2f1252e4e6c9f5ae84303e13e74a0ebcfaa1a381eb78e7f88d7"
 METADATA = REPO / "server" / "models" / "churn" / "churn-rf-ds-6f4f387c9517-v1.json"
 
 DOC: dict[str, Any] = json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))
@@ -53,6 +55,19 @@ ADMIN = {
     ("POST", "/admin/users/{userId}/role"),
     ("POST", "/admin/users/{userId}/deactivate"),
     ("POST", "/admin/users/{userId}/reactivate"),
+}
+# REST 1.1.0: admin-managed AI providers (AI_PROVIDER_MANAGEMENT.md 3.2).
+AI_PROVIDERS = {
+    ("GET", "/admin/ai-providers"),
+    ("POST", "/admin/ai-providers/test"),
+    ("POST", "/admin/ai-providers/configs"),
+    ("PATCH", "/admin/ai-providers/configs/{configId}"),
+    ("POST", "/admin/ai-providers/configs/{configId}/models"),
+    ("POST", "/admin/ai-providers/configs/{configId}/inference-test"),
+    ("POST", "/admin/ai-providers/configs/{configId}/activate"),
+    ("POST", "/admin/ai-providers/configs/{configId}/disable"),
+    ("POST", "/admin/ai-providers/configs/{configId}/enable"),
+    ("DELETE", "/admin/ai-providers/configs/{configId}"),
 }
 EXISTING = {
     ("POST", "/auth/login"),
@@ -98,7 +113,20 @@ FORBIDDEN_RESPONSE_FIELDS = {
     "port",
     "parameters",
     "arguments",
+    # REST 1.1.0: LLM provider key material is never returned.
+    "apikey",
+    "maskedkey",
+    "ciphertext",
+    "keyciphertext",
+    "nonce",
+    "keynonce",
+    "keytag",
+    "keyversion",
 }
+AI_PROVIDER_ENDPOINTS = {
+    name for name in ENDPOINTS if name.startswith("admin.aiProviders.")
+}
+EXAMPLE_KEY = "example-key-not-real-000000"
 TOKEN_ENDPOINTS = {"auth.login", "auth.refresh"}
 CAMEL = re.compile(r"^[a-z][a-zA-Z0-9]*$")
 
@@ -150,7 +178,7 @@ def schemas_of(entry: dict[str, Any]) -> Iterator[tuple[str, dict[str, Any]]]:
 
 
 def test_document_identity_and_status() -> None:
-    assert DOC["version"] == "1.0.0"
+    assert DOC["version"] == "1.1.0"
     assert DOC["status"].startswith("approved by the Project Owner")
     assert set(DOC["rateLimitTiers"]) == {
         "global",
@@ -178,7 +206,7 @@ def test_every_schema_is_valid_json_schema() -> None:
 
 def test_endpoint_set_covers_d10_user_admin_and_existing_routes() -> None:
     routes = {(e["method"], e["path"]) for e in ENDPOINTS.values()}
-    assert routes == D10 | ADMIN | EXISTING
+    assert routes == D10 | ADMIN | AI_PROVIDERS | EXISTING
     assert {(e["method"], e["path"]) for e in INTERNAL.values()} == D10_INTERNAL
     for name, entry in ENDPOINTS.items():
         assert set(entry["roles"]) <= ROLES, name
@@ -425,6 +453,69 @@ def test_approved_open_items_are_adopted() -> None:
         ENDPOINTS["analytics.overview"]["examples"][0]["data"]["churn"],
     ):
         assert sum(data["sourceCounts"].values()) == sum(data["distribution"].values())
+
+
+def test_ai_provider_keys_are_write_only_request_fields() -> None:
+    """REST 1.1.0: apiKey exists in request bodies only, as the write-only
+    ProviderApiKey; responses never carry it, and examples use a fake key."""
+    assert len(AI_PROVIDER_ENDPOINTS) == 10
+    key = DEFS["ProviderApiKey"]
+    assert key["writeOnly"] is True
+    assert (key["minLength"], key["maxLength"]) == (1, 512)
+    with_key = set()
+    for name, entry in ENDPOINTS.items():
+        assert "ProviderApiKey" not in json.dumps(entry.get("response", {})), name
+        for part in ("query", "pathParams"):
+            assert "apiKey" not in property_names(entry.get(part) or {}), name
+        if "apiKey" in property_names(entry.get("body") or {}):
+            assert name in AI_PROVIDER_ENDPOINTS, name
+            assert deref(entry["body"])["properties"]["apiKey"] == {
+                "$ref": "#/$defs/ProviderApiKey"
+            }
+            with_key.add(name)
+        for example in entry["examples"]:
+            assert EXAMPLE_KEY not in json.dumps(example.get("data")), name
+            if "apiKey" in (example.get("body") or {}):
+                assert example["body"]["apiKey"] == EXAMPLE_KEY, name
+    assert with_key == {
+        "admin.aiProviders.test",
+        "admin.aiProviders.create",
+        "admin.aiProviders.update",
+    }
+    for name in AI_PROVIDER_ENDPOINTS:
+        entry = ENDPOINTS[name]
+        assert entry["status"] == "new" and entry["auth"] == "bearer", name
+        assert entry["roles"] == ["ADMIN"], name
+    remove = ENDPOINTS["admin.aiProviders.remove"]
+    assert remove["response"] == {"status": 204}
+    test_body = validator(ENDPOINTS["admin.aiProviders.test"]["body"])
+    assert not test_body.is_valid({"provider": "local-rule", "apiKey": EXAMPLE_KEY})
+    assert not test_body.is_valid({"provider": "xai", "apiKey": ""})
+    assert not test_body.is_valid({"provider": "xai", "apiKey": "k" * 513})
+    assert not test_body.is_valid(
+        {"provider": "xai", "apiKey": EXAMPLE_KEY, "baseUrl": "https://x"}
+    )
+    assert not validator(ENDPOINTS["admin.aiProviders.update"]["body"]).is_valid({})
+    inference = validator(ENDPOINTS["admin.aiProviders.inferenceTest"]["body"])
+    assert not inference.is_valid({"confirmUsage": False})
+    assert DEFS["LlmProvider"]["enum"] == [
+        "openai",
+        "groq",
+        "openrouter",
+        "ollama",
+        "gemini",
+        "xai",
+        "anthropic",
+        "local-rule",
+    ]
+    assert "llmModel" not in DEFS["CapabilitiesData"]["required"]
+    for code, status in (
+        ("PROVIDER_CHECK_FAILED", 422),
+        ("PROVIDER_ACTIVE", 409),
+        ("PROVIDER_ALREADY_CONFIGURED", 409),
+        ("PROVIDER_STORAGE_UNAVAILABLE", 503),
+    ):
+        assert DOC["errors"][code]["status"] == status, code
 
 
 @pytest.mark.parametrize("path", [MCP_CONTRACT])

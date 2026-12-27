@@ -5,7 +5,7 @@
  * report can be logged without leaking secrets.
  */
 import { z } from 'zod';
-import { LLM_PROVIDERS, requiresApiKey } from '../../domain/analytics/llmProviders.js';
+import { ENV_LLM_PROVIDERS, requiresApiKey } from '../../domain/analytics/llmProviders.js';
 
 const DURATION_RE = /^\d+(ms|s|m|h|d)$/;
 
@@ -23,7 +23,8 @@ const corsOrigins = z
 
 const httpUrl = (name: string) => z.url({ protocol: /^https?$/, error: `${name} must be an http(s) URL` });
 
-const llmProvider = z.enum(LLM_PROVIDERS);
+// Environment path only: 'xai' and 'anthropic' are configured by an ADMIN, not through LLM_PROVIDER.
+const llmProvider = z.enum(ENV_LLM_PROVIDERS);
 const llmApiKey = z.string().min(1, 'LLM_API_KEY must not be empty');
 /** Just the fields the API-key rule needs, so that rule can run even when other keys are invalid. */
 const llmKeyFields = z.object({ LLM_PROVIDER: llmProvider.default('openai'), LLM_API_KEY: llmApiKey.optional() });

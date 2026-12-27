@@ -30,7 +30,7 @@ describe('GET /api/v1/analytics/capabilities', () => {
       mode: 'demo',
       demoFallbackMode: true,
       llmProvider: 'local-rule',
-      contractVersion: '1.1.0',
+      contractVersion: '1.2.0',
       limits: { maxQuestionChars: 8_000, maxQuestionTokens: 1_000, maxAgentSteps: 4, streamTimeoutMs: 90_000, maxRows: 50, maxDateRangeDays: 365 },
     });
   });

@@ -120,6 +120,14 @@ const BY_CODE = table<string, string>({
   AGENT_MAX_STEPS_EXCEEDED: 'The question needed too many steps. Try narrowing it.',
   AGENT_DEADLINE_EXCEEDED: 'The question took too long to answer. Try narrowing it.',
   INTERNAL_SERVER_ERROR: 'Something went wrong on the server. Try again later.',
+  // REST 1.1.0, admin AI providers. Fixed texts: provider responses are never shown.
+  PROVIDER_CHECK_FAILED:
+    'The AI provider did not accept the key or model. Check them and try again.',
+  PROVIDER_ACTIVE: 'This AI provider is active. Activate another provider first.',
+  PROVIDER_ALREADY_CONFIGURED:
+    'This AI provider is already configured. Edit the existing configuration.',
+  PROVIDER_STORAGE_UNAVAILABLE:
+    'AI provider keys cannot be stored or read: the key storage is not configured on the server.',
 });
 
 const BY_KIND = table<ApiErrorKind, string>({

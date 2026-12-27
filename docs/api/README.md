@@ -88,13 +88,15 @@ Response `200` (real):
   "mode": "demo",
   "demoFallbackMode": true,
   "llmProvider": "local-rule",
-  "contractVersion": "1.1.0",
+  "contractVersion": "1.2.0",
   "limits": { "maxQuestionChars": 8000, "maxQuestionTokens": 1000, "maxAgentSteps": 4, "streamTimeoutMs": 90000, "maxRows": 50, "maxDateRangeDays": 365 }
 }
 ```
 
 - `mode`: `demo` = built-in sample data, `live` = the real MCP server. Every answer also carries `meta.demoFallbackMode`; trust that per-answer flag.
-- `llmProvider`: `openai`, `groq`, `openrouter`, `ollama`, `gemini`, or `local-rule` (an offline keyword engine, no model; label it as such).
+- `llmProvider`: `openai`, `groq`, `openrouter`, `ollama`, `gemini`, `xai`, `anthropic`, or `local-rule` (an offline keyword engine, no model; label it as such). `xai` and `anthropic` are configured by an ADMIN in Settings → AI Providers, not through `LLM_PROVIDER` (REST contract 1.1.0).
+- `llmModel` (optional, string or null, REST contract 1.1.0): the active model. Not returned yet; treat a missing field as unknown.
+- Answers (MCP contract 1.2.0) may carry `meta.modelId`, the model that answered.
 
 ### `POST /analytics/query`
 

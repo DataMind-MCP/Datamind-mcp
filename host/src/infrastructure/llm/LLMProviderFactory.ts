@@ -6,14 +6,15 @@
  * Config validation already guarantees a key for hosted providers; the checks
  * here make a wiring mistake fail at startup rather than on the first query.
  */
-import { requiresApiKey, type LlmProviderName } from '../../domain/analytics/llmProviders.js';
+import { requiresApiKey, type EnvLlmProviderName } from '../../domain/analytics/llmProviders.js';
 import type { ILLMService } from '../../domain/interfaces/ILLMService.js';
 import { LocalRuleLLMAdapter } from './LocalRuleLLMAdapter.js';
 import { OpenAICompatibleLLMAdapter } from './OpenAICompatibleLLMAdapter.js';
 
 /** The resolved `config.llm` section (see config.service.ts). */
 export interface LlmSettings {
-  readonly provider: LlmProviderName;
+  /** Environment path only (ENV_LLM_PROVIDERS); admin-managed providers get their own adapters. */
+  readonly provider: EnvLlmProviderName;
   readonly apiKey?: string | undefined;
   readonly model: string;
   readonly baseUrl?: string | undefined;

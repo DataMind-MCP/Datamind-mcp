@@ -12,12 +12,12 @@
 import { z } from 'zod';
 import { InvalidToolArgumentsError, InvalidToolResultError, type ValidationIssue } from '../errors/AppError.js';
 import { isMcpToolName, type McpToolName } from '../policies/rbac.policy.js';
-import { LLM_PROVIDERS } from './llmProviders.js';
+import { LLM_PROVIDERS, MAX_MODEL_ID_CHARS, MODEL_ID_PATTERN } from './llmProviders.js';
 
 export type { McpToolName };
 
 /** Bump on any breaking change to a schema below (the Python side pins it). */
-export const MCP_CONTRACT_VERSION = '1.1.0';
+export const MCP_CONTRACT_VERSION = '1.2.0';
 
 // ===========================================================================
 // Whitelists and limits
@@ -384,6 +384,8 @@ export const analyticsResponseMetaSchema = z.strictObject({
   demoFallbackMode: z.boolean(),
   /** The adapter that produced the summary ('local-rule' = offline baseline, no model). */
   llmProvider: z.enum(LLM_PROVIDERS),
+  /** The model that answered (reported by the provider, else the configured one). Optional since 1.2.0. */
+  modelId: z.string().min(1).max(MAX_MODEL_ID_CHARS).regex(MODEL_ID_PATTERN).optional(),
 });
 
 export const structuredAnalyticsResponseSchema = z

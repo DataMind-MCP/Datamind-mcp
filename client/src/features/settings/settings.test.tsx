@@ -59,7 +59,7 @@ describe('Settings', () => {
     expect(within(account).getByText('Viewer')).toBeInTheDocument();
     const caps = screen.getByRole('region', { name: 'Analytics configuration' });
     expect(await within(caps).findByText('local-rule')).toBeInTheDocument();
-    expect(within(caps).getByText('1.1.0')).toBeInTheDocument();
+    expect(within(caps).getByText('1.2.0')).toBeInTheDocument();
     expect(within(caps).getByText('8,000 characters')).toBeInTheDocument();
     expect(within(caps).getByText('1 min 30 s')).toBeInTheDocument();
     expect(within(caps).getByText('Live database connection')).toBeInTheDocument();
