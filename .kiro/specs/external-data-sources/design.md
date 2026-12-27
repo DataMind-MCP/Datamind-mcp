@@ -1,6 +1,6 @@
 # Design: External data sources with schema discovery and mapping
 
-Status: proposal for Project Owner review, 2026-12-27. Nothing here is implemented except the read-only connector library `server/app/datasources/` (`236ad96`) and the internal monitoring screen (`56a7a14`). No contract, decision, migration or credential has been changed for this design.
+Status: approved by the Project Owner, 2026-12-27 (Stage 0 final; see the approval status below). Nothing here is implemented except the read-only connector library `server/app/datasources/` (`236ad96`) and the internal monitoring screen (`56a7a14`). No contract in force, migration or credential has been changed for this design; `CONTRACT_DECISIONS.md` carries the approved amendments as dated blocks that take effect with the implementing tasks.
 
 ## 1. Overview
 
@@ -29,7 +29,7 @@ Principles:
 
 These supersede DS-1 to DS-8 of `docs/architecture/EXTERNAL_CONNECTOR_DECISIONS.md` where they differ; the recommendations there are kept unless stated.
 
-**Approval status (2026-12-27):** approved: EDS-1, EDS-2, EDS-5, EDS-6, EDS-7 (subject to the migration review), EDS-8, EDS-10 option (b), EDS-12. Open: EDS-3, EDS-4, EDS-9 (conflicts with the approved DS-7 on loopback), EDS-11 (confirm). The table below keeps the original wording; statuses, the exact D1-D10 amendments, the migration plan with role permissions and the final stage sequence are in `docs/architecture/EXTERNAL_DATA_SOURCES_DECISIONS.md`. Contract drafts: `docs/contracts/drafts/mcp-tool-contract-1.3.0.draft.md`, `docs/contracts/drafts/rest-api-contract-1.2.0.draft.md`.
+**Approval status (2026-12-27, Stage 0 final):** all of EDS-1 to EDS-12 approved; EDS-9 with conditions (test-only loopback flag refused in production, operator-managed CIDR allowlist, validation of every DNS result and of the connected peer address, `verify-full` for remote PostgreSQL, MongoDB fails closed: DNS names only with the operator's OS-level egress attestation `DATA_SOURCE_MONGODB_EGRESS_ENFORCED`, otherwise one IP-literal host with `directConnection`). EDS-3 adds the mapping's time zone, timestamp fields and history boundaries (`outside_history`); EDS-4 adds provenance (source id, name, mapping version, as-of) outside tool results; EDS-11 adds the ten-record masked preview rule. The table below keeps the original wording; where it differs, `docs/architecture/EXTERNAL_DATA_SOURCES_DECISIONS.md` (final decisions, exact D1-D10 amendments, migration DDL with append-only triggers and rollback, role permissions, contract freeze review, stage sequence) wins. Contract drafts: `docs/contracts/drafts/*.delta.schema.json` (authoritative) and `*.draft.md`.
 
 | Id | Decision | Recommendation | Changes |
 |---|---|---|---|

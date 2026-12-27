@@ -65,10 +65,11 @@ Monitoring of the internal databases stays; external PostgreSQL, Supabase Postgr
 
 1. TLS SHALL be required for every non-loopback host; PostgreSQL SHALL default to `verify-full` with a configurable CA bundle (built rule; CA setting to add).
 2. Unspecified, link-local and cloud metadata addresses SHALL always be refused, including IPv4-mapped and NAT64 forms (built).
-3. Private address ranges SHALL be refused unless an ADMIN-configured allowlist permits them; loopback SHALL be permitted in development only. The check SHALL apply to the resolved addresses at connection time, and PostgreSQL connections SHALL be pinned to the checked address.
+3. Private address ranges SHALL be refused unless the operator-managed allowlist `DATA_SOURCE_ALLOWED_CIDRS` permits them; no API and no ADMIN action SHALL change it. Loopback SHALL be refused unless `DATA_SOURCE_ALLOW_LOOPBACK_FOR_TESTS=true` and `APP_ENV` is `test` or `development`; Python SHALL refuse to start with the flag in any other environment. The check SHALL apply to every resolved address at connection time, PostgreSQL connections SHALL be pinned to the checked address with `hostaddr`, and the connected peer address SHALL be checked again after connecting. (Amended by EDS-9, 2026-12-27; previously "an ADMIN-configured allowlist" and "loopback in development only".)
 4. The login SHALL be verified read-only before activation and again whenever a pool is created: no superuser, role-creation, database-creation, replication or RLS-bypass attribute, and no write, DDL, sequence or CREATE privilege, including inherited roles and PUBLIC (built for PostgreSQL); MongoDB actions only from the read allowlist (built).
 5. Every runtime session SHALL be read-only with a statement timeout; every query SHALL have a row limit; connect, pool-wait and socket timeouts SHALL apply (built).
 6. Idle pools SHALL close after a configurable idle time; disabled or removed sources SHALL close their pools when the last lease ends (built).
+7. Remote PostgreSQL SHALL use `verify-full` (`require` SHALL NOT be accepted). When address validation cannot be guaranteed, the connection SHALL fail closed: MongoDB DNS host names and replica-set discovery SHALL be accepted only when the operator sets `DATA_SOURCE_MONGODB_EGRESS_ENFORCED=true` (OS-level egress restriction); otherwise a MongoDB source SHALL be one IP-literal host opened with `directConnection=true`. `mongodb+srv` SHALL be refused. TLS failure SHALL NOT be the only SSRF protection (EDS-9).
 
 ## Requirement 6: Supabase PostgreSQL
 
@@ -83,7 +84,7 @@ Monitoring of the internal databases stays; external PostgreSQL, Supabase Postgr
 2. MongoDB field paths and types SHALL come from the collection validator when present, otherwise from a bounded sample (at most 200 documents per collection), reporting the share of sampled documents that contain each path.
 3. Row-count figures SHALL be catalog estimates (no full-table count).
 4. A Discovery_Snapshot SHALL store metadata only, never row values, and SHALL be capped (at most 200 relations, 200 fields each).
-5. An optional preview SHALL show at most 10 rows per relation with PII-flagged fields masked, SHALL be ADMIN-only and explicitly requested, and SHALL NOT be stored.
+5. An optional preview SHALL show at most 10 rows per relation with PII-flagged fields masked, SHALL be ADMIN-only and explicitly requested, and SHALL NOT be stored. It SHALL show no complete customer email, no credential and no field flagged sensitive (EDS-11).
 6. Discovery SHALL run under the same timeouts and read-only rules as queries; a timeout SHALL produce a partial snapshot marked as such.
 
 ## Requirement 8: Mapping
@@ -91,7 +92,7 @@ Monitoring of the internal databases stays; external PostgreSQL, Supabase Postgr
 1. An ADMIN SHALL map discovered relations to the five concepts. For each concept the mapping SHALL define the source relation, the primary key, the mapped fields with their semantic types, timestamps with time zone handling, relationships to other concepts, optional fields and PII flags.
 2. Different physical names SHALL be supported for every field; nested MongoDB paths SHALL be supported.
 3. Enumerated business fields (plan tier, industry, region, status, subscription type, transaction status, event type, churn risk) SHALL be mapped through explicit value maps. Unmapped source values SHALL be reported, never guessed.
-4. Each Mapping_Version SHALL record its as-of policy (`request_time` or a mapped as-of field), currency (one per mapping) and time zone.
+4. Each Mapping_Version SHALL record its as-of policy (`request_time`, the default request-time snapshot, or a mapped as-of field), currency (one per mapping), time zone, the timestamp fields the policy applies to, and the supported history boundaries (earliest, latest, maximum range). A request outside the boundaries SHALL be reported as unavailable (`outside_history`); historical data SHALL NOT be invented (EDS-3).
 5. The mapping SHALL NOT invent data: an unmapped field SHALL stay unavailable, and capabilities that need it SHALL be reported as unavailable with the missing fields named.
 
 ## Requirement 9: Mapping validation and test queries
@@ -145,7 +146,7 @@ Monitoring of the internal databases stays; external PostgreSQL, Supabase Postgr
 
 1. The ADMIN Data Sources screen SHALL list internal and external sources with state, health timestamps, versions and capabilities, and SHALL provide the add, discovery, mapping wizard, validation, test, activation and lifecycle flows.
 2. The workspace SHALL show a source selector with only the sources the user may use, and every answer SHALL show the source name, mapping version and as-of instant.
-3. External data SHALL be labelled "External source" with the source name, never "Synthetic dataset".
+3. External data SHALL be labelled "External source" with the source name, never "Synthetic dataset", DataMind data or internal records, and SHALL keep its provenance (source identifier, display name, mapping version, as-of instant) outside any tool result sent to the LLM (EDS-4).
 4. The interface SHALL show no credential, connection string, host name of a removed source, or raw error text.
 
 ## Requirement 17: Testing and isolation

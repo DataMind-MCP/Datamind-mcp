@@ -160,9 +160,9 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | P8-09 | Production URL and TLS termination | 1 | Integration | P8-04 | Not Started |
 | P8-10 | Final production release: review all `main`-only commits, then one PR from `develop` into `main` | 1 | Integration | P8-07, P7-09 | Not Started |
 
-### Phase 9: External data sources with schema discovery and mapping (26 tasks, 90 points)
+### External Data Sources Extension (workstream; task ids P9-01 to P9-26; 26 tasks, 90 points)
 
-Approved by the Project Owner on 2026-12-27 (EDS-12). Spec: `.kiro/specs/external-data-sources/`; decisions and stage plan: `docs/architecture/EXTERNAL_DATA_SOURCES_DECISIONS.md`. "Phase 9" is an identifier: it runs before Phase 7, which needs separate authorisation. No task starts before decision-record task 0.2.
+Approved by the Project Owner on 2026-12-27 (EDS-12); Stage 0 decisions final on 2026-12-27. Spec: `.kiro/specs/external-data-sources/`; decisions, amendments, migration review and stage plan: `docs/architecture/EXTERNAL_DATA_SOURCES_DECISIONS.md`. This is a separate workstream, not a project phase: the `P9` prefix is only an identifier the progress records count. Phase 7 (integration and evaluation) and Phase 8 (deployment and release) are Not Started; this workstream does not complete or replace them, and Phase 7 still needs separate authorisation. Stage 1 (P9-01, P9-02) starts only after the Project Owner approves the Stage 0 package.
 
 | ID | Task | Pts | Area | Depends on | Status |
 |---|---|---:|---|---|---|
@@ -191,7 +191,7 @@ Approved by the Project Owner on 2026-12-27 (EDS-12). Spec: `.kiro/specs/externa
 | P9-23 | Capability-aware prompt, data-quality notes, answer source metadata | 3 | Host | P9-22 | Not Started |
 | P9-24 | Multi-source isolation and lifecycle suite | 5 | Integration | P9-23 | Not Started |
 | P9-25 | Threat-model tests and secret scans | 3 | Integration | P9-24 | Not Started |
-| P9-26 | Phase 9 records and report | 1 | Integration | P9-25 | Not Started |
+| P9-26 | External Data Sources Extension records and report | 1 | Integration | P9-25 | Not Started |
 
 ## 4. Progress summary
 
@@ -205,7 +205,7 @@ Approved by the Project Owner on 2026-12-27 (EDS-12). Spec: `.kiro/specs/externa
 | 6 Host APIs and eight screens | 18 | 68 | 62 | 91.2% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| 9 External data sources | 26 | 90 | 0 | 0.0% |
+| External Data Sources Extension (task ids P9) | 26 | 90 | 0 | 0.0% |
 | **Complete project** | **114** | **396** | **245** | **61.9%** |
 
 Status counts: 67 Completed, 0 In Progress, 1 Blocked, 46 Not Started.

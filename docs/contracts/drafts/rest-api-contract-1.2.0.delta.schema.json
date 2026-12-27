@@ -1,0 +1,4518 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DataMind REST contract 1.2.0: delta over 1.1.0 (draft, not in force)",
+  "version": "1.2.0",
+  "status": "draft",
+  "basedOn": {
+    "version": "1.1.0",
+    "file": "docs/contracts/rest-api-contract.json",
+    "sha256": "ff38ac3be4f835ad23d447c90e318c552b68d01f2e4b205d0492f61fea15770a",
+    "archived": "docs/contracts/archive/rest-api-contract-1.1.0.json"
+  },
+  "conventionsChanged": {
+    "forbiddenResponseFields": "host, hosts and port are allowed only inside ConnectionSettings in admin.dataSources.* responses (ADMIN only). Every other forbidden name (password, secret, url, uri, dsn, connectionstring, ciphertext, nonce, keyversion, ...) stays forbidden in every Host response. Internal infrastructure hosts are never returned.",
+    "internalCiphertext": "internal.sources.seal and internal.sources.reseal responses carry SealedSecret (ciphertext, nonce, tag, key version) to the Host only; no Host endpoint returns it.",
+    "writeOnly": "SourcePassword appears in request bodies only."
+  },
+  "inheritedDefs": [
+    "Uuid",
+    "IsoTimestamp",
+    "IsoDate",
+    "Role",
+    "Count",
+    "PlanTier",
+    "Region",
+    "Industry",
+    "CustomerStatus"
+  ],
+  "replacedDefs": [
+    "ComponentState",
+    "DatasetState",
+    "SessionDetailData",
+    "SessionSummary"
+  ],
+  "$defs": {
+    "Uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "IsoTimestamp": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$"
+    },
+    "IsoDate": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "Role": {
+      "type": "string",
+      "enum": [
+        "ADMIN",
+        "DATA_ANALYST",
+        "VIEWER"
+      ]
+    },
+    "Count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "PlanTier": {
+      "type": "string",
+      "enum": [
+        "starter",
+        "growth",
+        "enterprise"
+      ]
+    },
+    "Region": {
+      "type": "string",
+      "enum": [
+        "north_america",
+        "europe",
+        "apac",
+        "middle_east"
+      ]
+    },
+    "Industry": {
+      "type": "string",
+      "enum": [
+        "fintech",
+        "healthcare",
+        "retail",
+        "manufacturing",
+        "logistics",
+        "education",
+        "saas"
+      ]
+    },
+    "CustomerStatus": {
+      "type": "string",
+      "enum": [
+        "active",
+        "at_risk",
+        "churned"
+      ]
+    },
+    "Capability": {
+      "type": "string",
+      "enum": [
+        "customer.list",
+        "customer.segment_compare",
+        "revenue.by_period",
+        "transaction.analysis",
+        "subscription.mrr",
+        "activity.trend",
+        "support.trend",
+        "churn.rule_bands",
+        "churn.prediction",
+        "data_quality"
+      ]
+    },
+    "SourceEngine": {
+      "type": "string",
+      "enum": [
+        "postgresql",
+        "supabase",
+        "mongodb"
+      ]
+    },
+    "SourceStatus": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "active",
+        "disabled",
+        "deleted"
+      ]
+    },
+    "SourceCheckStatus": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "unreachable",
+        "timeout",
+        "auth_failed",
+        "tls_required",
+        "tls_failed",
+        "permission_denied",
+        "not_read_only",
+        "egress_refused",
+        "capacity",
+        "error"
+      ]
+    },
+    "SourceName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^[^\\u0000-\\u001f]+$"
+    },
+    "SourcePassword": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "writeOnly": true
+    },
+    "HealthState": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "up",
+            "down",
+            "unknown",
+            "not_configured"
+          ]
+        },
+        "latencyMs": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Count"
+            }
+          ]
+        },
+        "checkedAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/IsoTimestamp"
+            }
+          ]
+        },
+        "lastUpAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/IsoTimestamp"
+            }
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "latencyMs",
+        "checkedAt",
+        "lastUpAt"
+      ],
+      "additionalProperties": false
+    },
+    "PostgresSettings": {
+      "type": "object",
+      "properties": {
+        "engine": {
+          "const": "postgresql"
+        },
+        "host": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 253,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9.:-]*$"
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "database": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_$-]{0,62}$"
+        },
+        "username": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_$-]{0,62}$"
+        },
+        "tlsMode": {
+          "type": "string",
+          "enum": [
+            "verify-full",
+            "disable"
+          ],
+          "description": "verify-full for every remote host (require is not accepted); disable only for a loopback host, and only while DATA_SOURCE_ALLOW_LOOPBACK_FOR_TESTS is honoured (APP_ENV test or development)"
+        },
+        "caBundleId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[a-z0-9-]{1,40}$"
+            }
+          ]
+        },
+        "connectTimeoutMs": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 60000
+        },
+        "queryTimeoutMs": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 120000
+        },
+        "poolMaxSize": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        }
+      },
+      "required": [
+        "engine",
+        "host",
+        "port",
+        "database",
+        "username",
+        "tlsMode",
+        "caBundleId",
+        "connectTimeoutMs",
+        "queryTimeoutMs",
+        "poolMaxSize"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "tlsMode": {
+                "const": "disable"
+              }
+            },
+            "required": [
+              "tlsMode"
+            ]
+          },
+          "then": {
+            "properties": {
+              "host": {
+                "pattern": "^(localhost|127\\.0\\.0\\.1|\\[?::1\\]?)(:[0-9]{1,5})?$"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "SupabaseSettings": {
+      "type": "object",
+      "properties": {
+        "engine": {
+          "const": "supabase"
+        },
+        "host": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 253,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9.:-]*$"
+        },
+        "port": {
+          "type": "integer",
+          "enum": [
+            5432,
+            6543
+          ]
+        },
+        "database": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_$-]{0,62}$"
+        },
+        "username": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_$.-]{0,90}$"
+        },
+        "tlsMode": {
+          "const": "verify-full"
+        },
+        "caBundleId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[a-z0-9-]{1,40}$"
+            }
+          ]
+        },
+        "connectionMode": {
+          "type": "string",
+          "enum": [
+            "direct",
+            "session_pooler",
+            "transaction_pooler"
+          ]
+        },
+        "projectRef": {
+          "type": "string",
+          "pattern": "^[a-z0-9]{20}$"
+        },
+        "connectTimeoutMs": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 60000
+        },
+        "queryTimeoutMs": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 120000
+        },
+        "poolMaxSize": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        }
+      },
+      "required": [
+        "engine",
+        "host",
+        "port",
+        "database",
+        "username",
+        "tlsMode",
+        "caBundleId",
+        "connectionMode",
+        "projectRef",
+        "connectTimeoutMs",
+        "queryTimeoutMs",
+        "poolMaxSize"
+      ],
+      "additionalProperties": false
+    },
+    "MongoSettings": {
+      "type": "object",
+      "properties": {
+        "engine": {
+          "const": "mongodb"
+        },
+        "hosts": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "maxLength": 260,
+            "pattern": "^(?![^:]*\\+srv)([A-Za-z0-9][A-Za-z0-9.-]*|\\[[0-9A-Fa-f:.]+\\])(:[0-9]{1,5})?$"
+          },
+          "description": "No mongodb+srv. A DNS name is accepted only when the operator has set DATA_SOURCE_MONGODB_EGRESS_ENFORCED=true (OS-level egress restriction, EgressPolicy.mongodbHostnames); otherwise every host must be an IP literal whose certificate carries that IP as a subject alternative name"
+        },
+        "database": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_$-]{0,62}$"
+        },
+        "username": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_$-]{0,62}$"
+        },
+        "authSource": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_$-]{0,62}$"
+        },
+        "tls": {
+          "type": "boolean",
+          "description": "true with certificate and hostname verification for every remote host; false only for loopback hosts while DATA_SOURCE_ALLOW_LOOPBACK_FOR_TESTS is honoured"
+        },
+        "replicaSet": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+            }
+          ]
+        },
+        "connectTimeoutMs": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 60000
+        },
+        "queryTimeoutMs": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 120000
+        },
+        "poolMaxSize": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        }
+      },
+      "required": [
+        "engine",
+        "hosts",
+        "database",
+        "username",
+        "authSource",
+        "tls",
+        "replicaSet",
+        "connectTimeoutMs",
+        "queryTimeoutMs",
+        "poolMaxSize"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "tls": {
+                "const": false
+              }
+            },
+            "required": [
+              "tls"
+            ]
+          },
+          "then": {
+            "properties": {
+              "hosts": {
+                "items": {
+                  "pattern": "^(localhost|127\\.0\\.0\\.1|\\[?::1\\]?)(:[0-9]{1,5})?$"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ConnectionSettings": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/PostgresSettings"
+        },
+        {
+          "$ref": "#/$defs/SupabaseSettings"
+        },
+        {
+          "$ref": "#/$defs/MongoSettings"
+        }
+      ]
+    },
+    "Inspection": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/SourceCheckStatus"
+        },
+        "reachable": {
+          "type": "boolean"
+        },
+        "readOnly": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        },
+        "violations": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z_]+(:[A-Za-z_]+)?$"
+          }
+        },
+        "tls": {
+          "type": "string",
+          "enum": [
+            "verify-full",
+            "tls",
+            "disable"
+          ]
+        },
+        "latencyMs": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Count"
+            }
+          ]
+        },
+        "checkedAt": {
+          "$ref": "#/$defs/IsoTimestamp"
+        }
+      },
+      "required": [
+        "status",
+        "reachable",
+        "readOnly",
+        "violations",
+        "tls",
+        "latencyMs",
+        "checkedAt"
+      ],
+      "additionalProperties": false
+    },
+    "RelationRef": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_$-]{0,62}$"
+            }
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\u0000-\\u001f.$]+$"
+        }
+      },
+      "required": [
+        "schema",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "FieldMapping": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*){0,7}$"
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "id",
+                "text",
+                "email",
+                "integer",
+                "number",
+                "money",
+                "boolean",
+                "date",
+                "timestamp",
+                "enum"
+              ]
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "pii": {
+              "type": "boolean"
+            },
+            "valueMap": {
+              "type": "object",
+              "maxProperties": 500,
+              "propertyNames": {
+                "maxLength": 200
+              },
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,47}$"
+              }
+            },
+            "scale": {
+              "type": "integer",
+              "enum": [
+                1,
+                10,
+                100,
+                1000
+              ]
+            },
+            "timeZone": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^(UTC|[A-Za-z]+(/[A-Za-z0-9_+-]+){1,2})$"
+            }
+          },
+          "required": [
+            "path",
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "derive": {
+              "type": "string",
+              "enum": [
+                "status_rules",
+                "rule_v1_churn_risk",
+                "tenure_months",
+                "last_login_days",
+                "support_tickets_90d",
+                "usage_score"
+              ]
+            }
+          },
+          "required": [
+            "derive"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "MappingDocument": {
+      "type": "object",
+      "properties": {
+        "mappingSchema": {
+          "const": 1
+        },
+        "asOf": {
+          "type": "object",
+          "properties": {
+            "policy": {
+              "type": "string",
+              "enum": [
+                "request_time",
+                "mapped_field"
+              ]
+            },
+            "field": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(customer|subscription|transaction|payment|activity_event)\\.[a-z][a-z0-9_]{0,47}$"
+                }
+              ]
+            },
+            "timeZone": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^(UTC|[A-Za-z]+(/[A-Za-z0-9_+-]+){1,2})$"
+            },
+            "timestampFields": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 20,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^(customer|subscription|transaction|payment|activity_event)\\.[a-z][a-z0-9_]{0,47}$"
+              }
+            },
+            "history": {
+              "type": "object",
+              "properties": {
+                "earliest": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/$defs/IsoDate"
+                    }
+                  ]
+                },
+                "latest": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/$defs/IsoDate"
+                    }
+                  ]
+                },
+                "maxRangeDays": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 365
+                }
+              },
+              "required": [
+                "earliest",
+                "latest",
+                "maxRangeDays"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "policy",
+            "field",
+            "timeZone",
+            "timestampFields",
+            "history"
+          ],
+          "additionalProperties": false,
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "policy": {
+                    "const": "mapped_field"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "pattern": "^(customer|subscription|transaction|payment|activity_event)\\.[a-z][a-z0-9_]{0,47}$"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "field": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "concepts": {
+          "type": "object",
+          "properties": {
+            "customer": {
+              "type": "object",
+              "properties": {
+                "relation": {
+                  "$ref": "#/$defs/RelationRef"
+                },
+                "primaryKey": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*){0,7}$"
+                },
+                "relationships": {
+                  "type": "object",
+                  "properties": {
+                    "customer": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*){0,7}$"
+                        }
+                      },
+                      "required": [
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                },
+                "fields": {
+                  "type": "object",
+                  "propertyNames": {
+                    "enum": [
+                      "company_name",
+                      "contact_name",
+                      "contact_email",
+                      "plan_tier",
+                      "industry",
+                      "region",
+                      "status",
+                      "signup_at",
+                      "seats",
+                      "churned_at",
+                      "last_login_at",
+                      "usage_score",
+                      "support_tickets_90d",
+                      "churn_risk"
+                    ]
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/$defs/FieldMapping"
+                  },
+                  "minProperties": 1
+                }
+              },
+              "required": [
+                "relation",
+                "primaryKey",
+                "fields"
+              ],
+              "additionalProperties": false
+            },
+            "subscription": {
+              "type": "object",
+              "properties": {
+                "relation": {
+                  "$ref": "#/$defs/RelationRef"
+                },
+                "primaryKey": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*){0,7}$"
+                },
+                "relationships": {
+                  "type": "object",
+                  "properties": {
+                    "customer": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*){0,7}$"
+                        }
+                      },
+                      "required": [
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                },
+                "fields": {
+                  "type": "object",
+                  "propertyNames": {
+                    "enum": [
+                      "start_at",
+                      "end_at",
+                      "monthly_price",
+                      "term_months",
+                      "status",
+                      "subscription_type"
+                    ]
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/$defs/FieldMapping"
+                  },
+                  "minProperties": 1
+                }
+              },
+              "required": [
+                "relation",
+                "primaryKey",
+                "fields"
+              ],
+              "additionalProperties": false
+            },
+            "transaction": {
+              "type": "object",
+              "properties": {
+                "relation": {
+                  "$ref": "#/$defs/RelationRef"
+                },
+                "primaryKey": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*){0,7}$"
+                },
+                "relationships": {
+                  "type": "object",
+                  "properties": {
+                    "customer": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*){0,7}$"
+                        }
+                      },
+                      "required": [
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                },
+                "fields": {
+                  "type": "object",
+                  "propertyNames": {
+                    "enum": [
+                      "amount",
+                      "occurred_at",
+                      "status",
+                      "subscription_id"
+                    ]
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/$defs/FieldMapping"
+                  },
+                  "minProperties": 1
+                }
+              },
+              "required": [
+                "relation",
+                "primaryKey",
+                "fields"
+              ],
+              "additionalProperties": false
+            },
+            "payment": {
+              "type": "object",
+              "properties": {
+                "relation": {
+                  "$ref": "#/$defs/RelationRef"
+                },
+                "primaryKey": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*){0,7}$"
+                },
+                "relationships": {
+                  "type": "object",
+                  "properties": {
+                    "customer": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*){0,7}$"
+                        }
+                      },
+                      "required": [
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                },
+                "fields": {
+                  "type": "object",
+                  "propertyNames": {
+                    "enum": [
+                      "amount",
+                      "paid_at",
+                      "status",
+                      "method"
+                    ]
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/$defs/FieldMapping"
+                  },
+                  "minProperties": 1
+                }
+              },
+              "required": [
+                "relation",
+                "primaryKey",
+                "fields"
+              ],
+              "additionalProperties": false
+            },
+            "activity_event": {
+              "type": "object",
+              "properties": {
+                "relation": {
+                  "$ref": "#/$defs/RelationRef"
+                },
+                "primaryKey": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*){0,7}$"
+                },
+                "relationships": {
+                  "type": "object",
+                  "properties": {
+                    "customer": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*){0,7}$"
+                        }
+                      },
+                      "required": [
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                },
+                "fields": {
+                  "type": "object",
+                  "propertyNames": {
+                    "enum": [
+                      "event_type",
+                      "occurred_at"
+                    ]
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/$defs/FieldMapping"
+                  },
+                  "minProperties": 1
+                }
+              },
+              "required": [
+                "relation",
+                "primaryKey",
+                "fields"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "customer"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "mappingSchema",
+        "asOf",
+        "currency",
+        "concepts"
+      ],
+      "additionalProperties": false
+    },
+    "MappingIssue": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "missing_required_field",
+            "unknown_relation",
+            "unknown_field",
+            "type_mismatch",
+            "missing_primary_key",
+            "duplicate_keys",
+            "unmapped_values",
+            "invalid_timestamp",
+            "missing_time_zone",
+            "pii_not_flagged",
+            "orphan_rows",
+            "null_values",
+            "unverified_check",
+            "probe_failed",
+            "history_boundary"
+          ]
+        },
+        "concept": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "enum": [
+                "customer",
+                "subscription",
+                "transaction",
+                "payment",
+                "activity_event"
+              ]
+            }
+          ]
+        },
+        "field": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,47}$"
+            }
+          ]
+        },
+        "count": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Count"
+            }
+          ]
+        }
+      },
+      "required": [
+        "code",
+        "concept",
+        "field",
+        "count"
+      ],
+      "additionalProperties": false
+    },
+    "ValidationReport": {
+      "type": "object",
+      "properties": {
+        "blocking": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/MappingIssue"
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/MappingIssue"
+          }
+        },
+        "unverified": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/MappingIssue"
+          }
+        },
+        "capabilities": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/Capability"
+              },
+              "available": {
+                "type": "boolean"
+              },
+              "missing": {
+                "type": "array",
+                "maxItems": 20,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(customer|subscription|transaction|payment|activity_event)\\.[a-z][a-z0-9_]{0,47}$"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "available",
+              "missing"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "legacyProfile": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "blocking",
+        "warnings",
+        "unverified",
+        "capabilities",
+        "legacyProfile"
+      ],
+      "additionalProperties": false
+    },
+    "Probe": {
+      "type": "object",
+      "properties": {
+        "capability": {
+          "$ref": "#/$defs/Capability"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ok",
+            "failed",
+            "skipped"
+          ]
+        },
+        "count": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Count"
+            }
+          ]
+        },
+        "latencyMs": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Count"
+            }
+          ]
+        },
+        "code": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[a-z_]{1,48}$"
+            }
+          ]
+        }
+      },
+      "required": [
+        "capability",
+        "status",
+        "count",
+        "latencyMs",
+        "code"
+      ],
+      "additionalProperties": false
+    },
+    "SourceGrants": {
+      "type": "object",
+      "properties": {
+        "roles": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/Role"
+          }
+        },
+        "userIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/Uuid"
+          }
+        }
+      },
+      "required": [
+        "roles",
+        "userIds"
+      ],
+      "additionalProperties": false
+    },
+    "DataSourceSummary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "name": {
+          "$ref": "#/$defs/SourceName"
+        },
+        "engine": {
+          "$ref": "#/$defs/SourceEngine"
+        },
+        "status": {
+          "$ref": "#/$defs/SourceStatus"
+        },
+        "currentConnectionVersion": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          ]
+        },
+        "currentMappingVersion": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          ]
+        },
+        "health": {
+          "$ref": "#/$defs/HealthState"
+        },
+        "capabilities": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/Capability"
+          }
+        },
+        "legacyProfile": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/IsoTimestamp"
+        },
+        "updatedAt": {
+          "$ref": "#/$defs/IsoTimestamp"
+        },
+        "disabledAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/IsoTimestamp"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "engine",
+        "status",
+        "currentConnectionVersion",
+        "currentMappingVersion",
+        "health",
+        "capabilities",
+        "legacyProfile",
+        "createdAt",
+        "updatedAt",
+        "disabledAt"
+      ],
+      "additionalProperties": false
+    },
+    "DataSourceDetail": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "name": {
+          "$ref": "#/$defs/SourceName"
+        },
+        "engine": {
+          "$ref": "#/$defs/SourceEngine"
+        },
+        "status": {
+          "$ref": "#/$defs/SourceStatus"
+        },
+        "currentConnectionVersion": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          ]
+        },
+        "currentMappingVersion": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          ]
+        },
+        "health": {
+          "$ref": "#/$defs/HealthState"
+        },
+        "capabilities": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/Capability"
+          }
+        },
+        "legacyProfile": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/IsoTimestamp"
+        },
+        "updatedAt": {
+          "$ref": "#/$defs/IsoTimestamp"
+        },
+        "disabledAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/IsoTimestamp"
+            }
+          ]
+        },
+        "settings": {
+          "$ref": "#/$defs/ConnectionSettings"
+        },
+        "inspection": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Inspection"
+            }
+          ]
+        },
+        "connectionVersions": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "createdAt": {
+                "$ref": "#/$defs/IsoTimestamp"
+              },
+              "inspectionStatus": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/$defs/SourceCheckStatus"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "version",
+              "createdAt",
+              "inspectionStatus"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "mappingVersions": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "connectionVersion": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "validatedAt": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/$defs/IsoTimestamp"
+                  }
+                ]
+              },
+              "testedAt": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/$defs/IsoTimestamp"
+                  }
+                ]
+              },
+              "legacyProfile": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "version",
+              "connectionVersion",
+              "validatedAt",
+              "testedAt",
+              "legacyProfile"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "grants": {
+          "$ref": "#/$defs/SourceGrants"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "engine",
+        "status",
+        "currentConnectionVersion",
+        "currentMappingVersion",
+        "health",
+        "capabilities",
+        "legacyProfile",
+        "createdAt",
+        "updatedAt",
+        "disabledAt",
+        "settings",
+        "inspection",
+        "connectionVersions",
+        "mappingVersions",
+        "grants"
+      ],
+      "additionalProperties": false
+    },
+    "DiscoverySummary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "connectionVersion": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "partial": {
+          "type": "boolean"
+        },
+        "relations": {
+          "$ref": "#/$defs/Count"
+        },
+        "fields": {
+          "$ref": "#/$defs/Count"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/IsoTimestamp"
+        }
+      },
+      "required": [
+        "id",
+        "connectionVersion",
+        "partial",
+        "relations",
+        "fields",
+        "createdAt"
+      ],
+      "additionalProperties": false
+    },
+    "DiscoverySnapshot": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "connectionVersion": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "partial": {
+          "type": "boolean"
+        },
+        "relations": {
+          "$ref": "#/$defs/Count"
+        },
+        "fields": {
+          "$ref": "#/$defs/Count"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/IsoTimestamp"
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "properties": {
+              "relation": {
+                "$ref": "#/$defs/RelationRef"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "table",
+                  "view",
+                  "materialized_view",
+                  "foreign_table",
+                  "collection"
+                ]
+              },
+              "estimatedRows": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/$defs/Count"
+                  }
+                ]
+              },
+              "fields": {
+                "type": "array",
+                "maxItems": 200,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*){0,7}$"
+                    },
+                    "type": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "nullable": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "primaryKey": {
+                      "type": "boolean"
+                    },
+                    "presence": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "type",
+                    "nullable",
+                    "primaryKey",
+                    "presence"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "foreignKeys": {
+                "type": "array",
+                "maxItems": 50,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "fields": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 8,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*){0,7}$"
+                      }
+                    },
+                    "target": {
+                      "$ref": "#/$defs/RelationRef"
+                    },
+                    "targetFields": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 8,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*){0,7}$"
+                      }
+                    }
+                  },
+                  "required": [
+                    "fields",
+                    "target",
+                    "targetFields"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "indexes": {
+                "type": "array",
+                "maxItems": 50,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "fields": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 8,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*){0,7}$"
+                      }
+                    },
+                    "unique": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "fields",
+                    "unique"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "relation",
+              "kind",
+              "estimatedRows",
+              "fields",
+              "foreignKeys",
+              "indexes"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "id",
+        "connectionVersion",
+        "partial",
+        "relations",
+        "fields",
+        "createdAt",
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "PreviewData": {
+      "type": "object",
+      "properties": {
+        "columns": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*){0,7}$"
+          }
+        },
+        "rows": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "maxProperties": 200,
+            "propertyNames": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*){0,7}$"
+            },
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ],
+              "maxLength": 200
+            }
+          }
+        },
+        "masked": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*){0,7}$"
+          }
+        },
+        "hidden": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*){0,7}$"
+          }
+        }
+      },
+      "required": [
+        "columns",
+        "rows",
+        "masked",
+        "hidden"
+      ],
+      "additionalProperties": false
+    },
+    "MappingVersion": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "connectionVersion": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "discoveryId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "mapping": {
+          "$ref": "#/$defs/MappingDocument"
+        },
+        "validation": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ValidationReport"
+            }
+          ]
+        },
+        "capabilities": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/Capability"
+          }
+        },
+        "legacyProfile": {
+          "type": "boolean"
+        },
+        "validatedAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/IsoTimestamp"
+            }
+          ]
+        },
+        "testedAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/IsoTimestamp"
+            }
+          ]
+        },
+        "createdAt": {
+          "$ref": "#/$defs/IsoTimestamp"
+        }
+      },
+      "required": [
+        "version",
+        "connectionVersion",
+        "discoveryId",
+        "mapping",
+        "validation",
+        "capabilities",
+        "legacyProfile",
+        "validatedAt",
+        "testedAt",
+        "createdAt"
+      ],
+      "additionalProperties": false
+    },
+    "SelectableSource": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "const": "internal"
+            },
+            {
+              "$ref": "#/$defs/Uuid"
+            }
+          ]
+        },
+        "label": {
+          "$ref": "#/$defs/SourceName"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "internal",
+            "external"
+          ]
+        },
+        "capabilities": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/Capability"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "kind",
+        "capabilities"
+      ],
+      "additionalProperties": false
+    },
+    "DataSourceProvenance": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "const": "internal"
+            },
+            {
+              "$ref": "#/$defs/Uuid"
+            }
+          ]
+        },
+        "label": {
+          "$ref": "#/$defs/SourceName"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "internal",
+            "external"
+          ]
+        },
+        "connectionVersion": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          ]
+        },
+        "mappingVersion": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          ]
+        },
+        "asOf": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/IsoTimestamp"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "kind",
+        "connectionVersion",
+        "mappingVersion",
+        "asOf"
+      ],
+      "additionalProperties": false
+    },
+    "InternalSourceStatus": {
+      "type": "object",
+      "properties": {
+        "databases": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "properties": {
+              "component": {
+                "type": "string",
+                "enum": [
+                  "hostDatabase",
+                  "businessPostgres",
+                  "mongodb"
+                ]
+              },
+              "database": {
+                "type": "string",
+                "enum": [
+                  "datamind_host",
+                  "datamind_business",
+                  "datamind_activity"
+                ]
+              },
+              "health": {
+                "$ref": "#/$defs/HealthState"
+              }
+            },
+            "required": [
+              "component",
+              "database",
+              "health"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "databases"
+      ],
+      "additionalProperties": false
+    },
+    "EgressPolicy": {
+      "type": "object",
+      "properties": {
+        "allowedCidrs": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9A-Fa-f:.]+/[0-9]{1,3}$"
+          }
+        },
+        "loopbackForTests": {
+          "type": "boolean"
+        },
+        "mongodbHostnames": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "allowedCidrs",
+        "loopbackForTests",
+        "mongodbHostnames"
+      ],
+      "additionalProperties": false,
+      "description": "Read-only view of the operator's environment settings (DATA_SOURCE_ALLOWED_CIDRS, DATA_SOURCE_ALLOW_LOOPBACK_FOR_TESTS, DATA_SOURCE_MONGODB_EGRESS_ENFORCED); no endpoint changes them"
+    },
+    "SealedSecret": {
+      "type": "object",
+      "properties": {
+        "ciphertext": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 8192,
+          "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+        },
+        "nonce": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+/]{16}$"
+        },
+        "tag": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+/]{22}==$"
+        },
+        "keyVersion": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,32}$"
+        }
+      },
+      "required": [
+        "ciphertext",
+        "nonce",
+        "tag",
+        "keyVersion"
+      ],
+      "additionalProperties": false
+    },
+    "ComponentState": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "up",
+            "down",
+            "unknown",
+            "not_configured"
+          ]
+        },
+        "latencyMs": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Count"
+            }
+          ]
+        },
+        "checkedAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/IsoTimestamp"
+            }
+          ]
+        },
+        "lastUpAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/IsoTimestamp"
+            }
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "latencyMs",
+        "checkedAt",
+        "lastUpAt"
+      ],
+      "additionalProperties": false
+    },
+    "DatasetState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "asOfDate",
+        "datasetVersion",
+        "generatorVersion",
+        "seed",
+        "customerCount",
+        "generatedAt"
+      ],
+      "properties": {
+        "asOfDate": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/IsoDate"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "datasetVersion": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64
+        },
+        "generatorVersion": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          ]
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 0
+            }
+          ]
+        },
+        "customerCount": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Count"
+            }
+          ]
+        },
+        "generatedAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/IsoTimestamp"
+            }
+          ]
+        }
+      }
+    },
+    "SessionSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "question",
+        "status",
+        "errorCode",
+        "createdAt",
+        "finishedAt"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "question": {
+          "type": "string",
+          "maxLength": 255
+        },
+        "status": {
+          "$ref": "#/$defs/SessionStatus"
+        },
+        "errorCode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64
+        },
+        "createdAt": {
+          "$ref": "#/$defs/IsoTimestamp"
+        },
+        "finishedAt": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/IsoTimestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dataSource": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/DataSourceProvenance"
+            }
+          ]
+        }
+      }
+    },
+    "SessionDetailData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "question",
+        "status",
+        "errorCode",
+        "createdAt",
+        "finishedAt",
+        "durationMs",
+        "toolCalls"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "question": {
+          "type": "string",
+          "maxLength": 255
+        },
+        "status": {
+          "$ref": "#/$defs/SessionStatus"
+        },
+        "errorCode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 64
+        },
+        "createdAt": {
+          "$ref": "#/$defs/IsoTimestamp"
+        },
+        "finishedAt": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/IsoTimestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "durationMs": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "toolCalls": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tool",
+              "status",
+              "durationMs",
+              "at"
+            ],
+            "properties": {
+              "tool": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "status": {
+                "$ref": "#/$defs/TraceStatus"
+              },
+              "durationMs": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "at": {
+                "$ref": "#/$defs/IsoTimestamp"
+              }
+            }
+          }
+        },
+        "dataSource": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/DataSourceProvenance"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "errorsAdded": {
+    "FORBIDDEN_SOURCE": {
+      "status": 403,
+      "when": "the caller holds no grant for the selected source"
+    },
+    "SOURCE_DISABLED": {
+      "status": 403,
+      "when": "the selected source is disabled"
+    },
+    "SOURCE_ACTIVE": {
+      "status": 409,
+      "when": "removing an active source (disable it first)"
+    },
+    "SOURCE_UNAVAILABLE": {
+      "status": 503,
+      "when": "the source cannot be reached or loaded; details.reason is a SourceCheckStatus"
+    },
+    "SOURCE_CHECK_FAILED": {
+      "status": 422,
+      "when": "inspection failed; details.reason is a SourceCheckStatus"
+    },
+    "MAPPING_INVALID": {
+      "status": 422,
+      "when": "the mapping does not match the schema or the discovery; details.codes lists fixed issue codes"
+    },
+    "SOURCE_STORAGE_UNAVAILABLE": {
+      "status": 503,
+      "when": "Python has no DATA_SOURCE_MASTER_KEYS, so credentials cannot be sealed or opened"
+    }
+  },
+  "endpointsChanged": {
+    "system.status": {
+      "change": "ComponentState gains checkedAt, lastUpAt and status not_configured; DatasetState gains generatorVersion, seed, customerCount, generatedAt (ADMIN-only endpoint).",
+      "replacedDefs": [
+        "ComponentState",
+        "DatasetState"
+      ]
+    },
+    "analytics.query": {
+      "change": "Body gains optional dataSourceId ('internal' or a source UUID). Errors added: FORBIDDEN_SOURCE, SOURCE_DISABLED, SOURCE_UNAVAILABLE, RESOURCE_NOT_FOUND (unknown or deleted source), all before any LLM or tool call.",
+      "body": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000
+          },
+          "dateRange": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "startDate",
+              "endDate"
+            ],
+            "properties": {
+              "startDate": {
+                "$ref": "#/$defs/IsoDate"
+              },
+              "endDate": {
+                "$ref": "#/$defs/IsoDate"
+              }
+            }
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "tools": {
+            "type": "array",
+            "uniqueItems": true,
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/McpTool"
+            }
+          },
+          "dataSourceId": {
+            "anyOf": [
+              {
+                "const": "internal"
+              },
+              {
+                "$ref": "#/$defs/Uuid"
+              }
+            ]
+          }
+        }
+      },
+      "errorsAdded": [
+        "FORBIDDEN_SOURCE",
+        "SOURCE_DISABLED",
+        "SOURCE_UNAVAILABLE",
+        "RESOURCE_NOT_FOUND"
+      ]
+    },
+    "analytics.sessions.list": {
+      "change": "SessionSummary gains optional dataSource (DataSourceProvenance or null = internal).",
+      "replacedDefs": [
+        "SessionSummary"
+      ]
+    },
+    "analytics.sessions.detail": {
+      "change": "SessionDetailData gains optional dataSource.",
+      "replacedDefs": [
+        "SessionDetailData"
+      ]
+    },
+    "D10 dashboard endpoints": {
+      "change": "None (EDS-11): no source parameter; they read the internal stores."
+    }
+  },
+  "endpoints": {
+    "admin.dataSources.list": {
+      "status": "new",
+      "method": "GET",
+      "path": "/admin/data-sources",
+      "auth": "bearer",
+      "roles": [
+        "ADMIN"
+      ],
+      "rateLimit": "global",
+      "body": null,
+      "response": {
+        "status": 200,
+        "data": {
+          "type": "object",
+          "properties": {
+            "internal": {
+              "$ref": "#/$defs/InternalSourceStatus"
+            },
+            "sources": {
+              "type": "array",
+              "maxItems": 100,
+              "items": {
+                "$ref": "#/$defs/DataSourceSummary"
+              }
+            },
+            "egress": {
+              "$ref": "#/$defs/EgressPolicy"
+            }
+          },
+          "required": [
+            "internal",
+            "sources",
+            "egress"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "errors": [
+        "UNAUTHORIZED",
+        "FORBIDDEN_ROLE",
+        "DATABASE_UNAVAILABLE"
+      ],
+      "semantics": "Internal databases and every non-deleted external source with server-side health timestamps. No provider or database call beyond the cached health checks.",
+      "examples": [
+        {
+          "name": "one draft source",
+          "role": "ADMIN",
+          "data": {
+            "internal": {
+              "databases": [
+                {
+                  "component": "hostDatabase",
+                  "database": "datamind_host",
+                  "health": {
+                    "status": "up",
+                    "latencyMs": 24,
+                    "checkedAt": "2026-12-27T10:00:00.000Z",
+                    "lastUpAt": "2026-12-27T10:00:00.000Z"
+                  }
+                },
+                {
+                  "component": "businessPostgres",
+                  "database": "datamind_business",
+                  "health": {
+                    "status": "up",
+                    "latencyMs": 24,
+                    "checkedAt": "2026-12-27T10:00:00.000Z",
+                    "lastUpAt": "2026-12-27T10:00:00.000Z"
+                  }
+                },
+                {
+                  "component": "mongodb",
+                  "database": "datamind_activity",
+                  "health": {
+                    "status": "up",
+                    "latencyMs": 24,
+                    "checkedAt": "2026-12-27T10:00:00.000Z",
+                    "lastUpAt": "2026-12-27T10:00:00.000Z"
+                  }
+                }
+              ]
+            },
+            "sources": [
+              {
+                "id": "3f2b8c1e-7a4d-4e9b-8c21-5d6e7f8a9b0c",
+                "name": "Acme billing",
+                "engine": "postgresql",
+                "status": "draft",
+                "currentConnectionVersion": 1,
+                "currentMappingVersion": null,
+                "health": {
+                  "status": "up",
+                  "latencyMs": 24,
+                  "checkedAt": "2026-12-27T10:00:00.000Z",
+                  "lastUpAt": "2026-12-27T10:00:00.000Z"
+                },
+                "capabilities": [],
+                "legacyProfile": false,
+                "createdAt": "2026-12-27T09:00:00.000Z",
+                "updatedAt": "2026-12-27T09:00:00.000Z",
+                "disabledAt": null
+              }
+            ],
+            "egress": {
+              "allowedCidrs": [],
+              "loopbackForTests": false,
+              "mongodbHostnames": false
+            }
+          }
+        }
+      ]
+    },
+    "admin.dataSources.create": {
+      "status": "new",
+      "method": "POST",
+      "path": "/admin/data-sources",
+      "auth": "bearer",
+      "roles": [
+        "ADMIN"
+      ],
+      "rateLimit": "global",
+      "body": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "$ref": "#/$defs/SourceName"
+          },
+          "settings": {
+            "$ref": "#/$defs/ConnectionSettings"
+          },
+          "password": {
+            "$ref": "#/$defs/SourcePassword"
+          }
+        },
+        "required": [
+          "name",
+          "settings",
+          "password"
+        ],
+        "additionalProperties": false
+      },
+      "response": {
+        "status": 201,
+        "data": {
+          "$ref": "#/$defs/DataSourceDetail"
+        }
+      },
+      "errors": [
+        "SYNTACTIC_VALIDATION_FAILED",
+        "UNAUTHORIZED",
+        "FORBIDDEN_ROLE",
+        "DATABASE_UNAVAILABLE",
+        "SEMANTIC_VALIDATION_ERROR",
+        "SOURCE_CHECK_FAILED",
+        "RESOURCE_ALREADY_EXISTS",
+        "SOURCE_STORAGE_UNAVAILABLE",
+        "MCP_UNAVAILABLE"
+      ],
+      "semantics": "Relays the password once to Python (/internal/v1/sources/seal), which applies the egress policy, inspects the login read-only and seals the password. Saved as status draft only when the inspection passes; otherwise 422 SOURCE_CHECK_FAILED with details.reason and nothing is stored.",
+      "examples": [
+        {
+          "name": "postgresql",
+          "role": "ADMIN",
+          "body": {
+            "name": "Acme billing",
+            "settings": {
+              "engine": "postgresql",
+              "host": "db.example.com",
+              "port": 5432,
+              "database": "billing",
+              "username": "datamind_reader",
+              "tlsMode": "verify-full",
+              "caBundleId": null,
+              "connectTimeoutMs": 5000,
+              "queryTimeoutMs": 5000,
+              "poolMaxSize": 2
+            },
+            "password": "example-password-not-real"
+          },
+          "data": {
+            "id": "3f2b8c1e-7a4d-4e9b-8c21-5d6e7f8a9b0c",
+            "name": "Acme billing",
+            "engine": "postgresql",
+            "status": "draft",
+            "currentConnectionVersion": 1,
+            "currentMappingVersion": null,
+            "health": {
+              "status": "up",
+              "latencyMs": 24,
+              "checkedAt": "2026-12-27T10:00:00.000Z",
+              "lastUpAt": "2026-12-27T10:00:00.000Z"
+            },
+            "capabilities": [],
+            "legacyProfile": false,
+            "createdAt": "2026-12-27T09:00:00.000Z",
+            "updatedAt": "2026-12-27T09:00:00.000Z",
+            "disabledAt": null,
+            "settings": {
+              "engine": "postgresql",
+              "host": "db.example.com",
+              "port": 5432,
+              "database": "billing",
+              "username": "datamind_reader",
+              "tlsMode": "verify-full",
+              "caBundleId": null,
+              "connectTimeoutMs": 5000,
+              "queryTimeoutMs": 5000,
+              "poolMaxSize": 2
+            },
+            "inspection": {
+              "status": "ok",
+              "reachable": true,
+              "readOnly": true,
+              "violations": [],
+              "tls": "verify-full",
+              "latencyMs": 31,
+              "checkedAt": "2026-12-27T10:00:00.000Z"
+            },
+            "connectionVersions": [
+              {
+                "version": 1,
+                "createdAt": "2026-12-27T09:00:00.000Z",
+                "inspectionStatus": "ok"
+              }
+            ],
+            "mappingVersions": [],
+            "grants": {
+              "roles": [
+                "ADMIN",
+                "DATA_ANALYST"
+              ],
+              "userIds": []
+            }
+          }
+        }
+      ]
+    },
+    "admin.dataSources.detail": {
+      "status": "new",
+      "method": "GET",
+      "path": "/admin/data-sources/{sourceId}",
+      "auth": "bearer",
+      "roles": [
+        "ADMIN"
+      ],
+      "rateLimit": "global",
+      "body": null,
+      "response": {
+        "status": 200,
+        "data": {
+          "$ref": "#/$defs/DataSourceDetail"
+        }
+      },
+      "errors": [
+        "UNAUTHORIZED",
+        "FORBIDDEN_ROLE",
+        "DATABASE_UNAVAILABLE",
+        "RESOURCE_NOT_FOUND"
+      ],
+      "semantics": "Never the password, ciphertext, nonce, tag or key version.",
+      "examples": [
+        {
+          "name": "detail",
+          "role": "ADMIN",
+          "data": {
+            "id": "3f2b8c1e-7a4d-4e9b-8c21-5d6e7f8a9b0c",
+            "name": "Acme billing",
+            "engine": "postgresql",
+            "status": "draft",
+            "currentConnectionVersion": 1,
+            "currentMappingVersion": null,
+            "health": {
+              "status": "up",
+              "latencyMs": 24,
+              "checkedAt": "2026-12-27T10:00:00.000Z",
+              "lastUpAt": "2026-12-27T10:00:00.000Z"
+            },
+            "capabilities": [],
+            "legacyProfile": false,
+            "createdAt": "2026-12-27T09:00:00.000Z",
+            "updatedAt": "2026-12-27T09:00:00.000Z",
+            "disabledAt": null,
+            "settings": {
+              "engine": "postgresql",
+              "host": "db.example.com",
+              "port": 5432,
+              "database": "billing",
+              "username": "datamind_reader",
+              "tlsMode": "verify-full",
+              "caBundleId": null,
+              "connectTimeoutMs": 5000,
+              "queryTimeoutMs": 5000,
+              "poolMaxSize": 2
+            },
+            "inspection": {
+              "status": "ok",
+              "reachable": true,
+              "readOnly": true,
+              "violations": [],
+              "tls": "verify-full",
+              "latencyMs": 31,
+              "checkedAt": "2026-12-27T10:00:00.000Z"
+            },
+            "connectionVersions": [
+              {
+                "version": 1,
+                "createdAt": "2026-12-27T09:00:00.000Z",
+                "inspectionStatus": "ok"
+              }
+            ],
+            "mappingVersions": [],
+            "grants": {
+              "roles": [
+                "ADMIN",
+                "DATA_ANALYST"
+              ],
+              "userIds": []
+            }
+          }
+        }
+      ],
+      "params": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "$ref": "#/$defs/Uuid"
+          }
+        },
+        "required": [
+          "sourceId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "admin.dataSources.connectionVersion": {
+      "status": "new",
+      "method": "POST",
+      "path": "/admin/data-sources/{sourceId}/connection-versions",
+      "auth": "bearer",
+      "roles": [
+        "ADMIN"
+      ],
+      "rateLimit": "global",
+      "body": {
+        "type": "object",
+        "properties": {
+          "settings": {
+            "$ref": "#/$defs/ConnectionSettings"
+          },
+          "password": {
+            "$ref": "#/$defs/SourcePassword"
+          }
+        },
+        "required": [],
+        "additionalProperties": false,
+        "minProperties": 1
+      },
+      "response": {
+        "status": 201,
+        "data": {
+          "$ref": "#/$defs/DataSourceDetail"
+        }
+      },
+      "errors": [
+        "SYNTACTIC_VALIDATION_FAILED",
+        "UNAUTHORIZED",
+        "FORBIDDEN_ROLE",
+        "DATABASE_UNAVAILABLE",
+        "RESOURCE_NOT_FOUND",
+        "SOURCE_CHECK_FAILED",
+        "SOURCE_STORAGE_UNAVAILABLE",
+        "MCP_UNAVAILABLE"
+      ],
+      "semantics": "Edit settings and/or rotate the password: a new connection version, inspected before it is stored. The current version stays in use until activation. Changing the engine is refused (422).",
+      "examples": [
+        {
+          "name": "rotate",
+          "role": "ADMIN",
+          "body": {
+            "password": "example-password-not-real-2"
+          },
+          "data": {
+            "id": "3f2b8c1e-7a4d-4e9b-8c21-5d6e7f8a9b0c",
+            "name": "Acme billing",
+            "engine": "postgresql",
+            "status": "draft",
+            "currentConnectionVersion": 1,
+            "currentMappingVersion": null,
+            "health": {
+              "status": "up",
+              "latencyMs": 24,
+              "checkedAt": "2026-12-27T10:00:00.000Z",
+              "lastUpAt": "2026-12-27T10:00:00.000Z"
+            },
+            "capabilities": [],
+            "legacyProfile": false,
+            "createdAt": "2026-12-27T09:00:00.000Z",
+            "updatedAt": "2026-12-27T09:00:00.000Z",
+            "disabledAt": null,
+            "settings": {
+              "engine": "postgresql",
+              "host": "db.example.com",
+              "port": 5432,
+              "database": "billing",
+              "username": "datamind_reader",
+              "tlsMode": "verify-full",
+              "caBundleId": null,
+              "connectTimeoutMs": 5000,
+              "queryTimeoutMs": 5000,
+              "poolMaxSize": 2
+            },
+            "inspection": {
+              "status": "ok",
+              "reachable": true,
+              "readOnly": true,
+              "violations": [],
+              "tls": "verify-full",
+              "latencyMs": 31,
+              "checkedAt": "2026-12-27T10:00:00.000Z"
+            },
+            "connectionVersions": [
+              {
+                "version": 1,
+                "createdAt": "2026-12-27T09:00:00.000Z",
+                "inspectionStatus": "ok"
+              }
+            ],
+            "mappingVersions": [],
+            "grants": {
+              "roles": [
+                "ADMIN",
+                "DATA_ANALYST"
+              ],
+              "userIds": []
+            }
+          }
+        }
+      ],
+      "params": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "$ref": "#/$defs/Uuid"
+          }
+        },
+        "required": [
+          "sourceId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "admin.dataSources.test": {
+      "status": "new",
+      "method": "POST",
+      "path": "/admin/data-sources/{sourceId}/test",
+      "auth": "bearer",
+      "roles": [
+        "ADMIN"
+      ],
+      "rateLimit": "global",
+      "body": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "response": {
+        "status": 200,
+        "data": {
+          "$ref": "#/$defs/Inspection"
+        }
+      },
+      "errors": [
+        "UNAUTHORIZED",
+        "FORBIDDEN_ROLE",
+        "DATABASE_UNAVAILABLE",
+        "RESOURCE_NOT_FOUND",
+        "MCP_UNAVAILABLE"
+      ],
+      "semantics": "Re-runs the inspection of the current connection version. A failed check is 200 with status other than ok.",
+      "examples": [
+        {
+          "name": "ok",
+          "role": "ADMIN",
+          "body": {},
+          "data": {
+            "status": "ok",
+            "reachable": true,
+            "readOnly": true,
+            "violations": [],
+            "tls": "verify-full",
+            "latencyMs": 31,
+            "checkedAt": "2026-12-27T10:00:00.000Z"
+          }
+        }
+      ],
+      "params": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "$ref": "#/$defs/Uuid"
+          }
+        },
+        "required": [
+          "sourceId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "admin.dataSources.discover": {
+      "status": "new",
+      "method": "POST",
+      "path": "/admin/data-sources/{sourceId}/discover",
+      "auth": "bearer",
+      "roles": [
+        "ADMIN"
+      ],
+      "rateLimit": "global",
+      "body": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "response": {
+        "status": 201,
+        "data": {
+          "$ref": "#/$defs/DiscoverySummary"
+        }
+      },
+      "errors": [
+        "UNAUTHORIZED",
+        "FORBIDDEN_ROLE",
+        "DATABASE_UNAVAILABLE",
+        "RESOURCE_NOT_FOUND",
+        "SOURCE_UNAVAILABLE",
+        "MCP_UNAVAILABLE"
+      ],
+      "semantics": "Metadata only (names, types, keys, indexes, estimates); capped; partial on timeout.",
+      "examples": [
+        {
+          "name": "discover",
+          "role": "ADMIN",
+          "body": {},
+          "data": {
+            "id": "7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f",
+            "connectionVersion": 1,
+            "partial": false,
+            "relations": 2,
+            "fields": 9,
+            "createdAt": "2026-12-27T09:10:00.000Z"
+          }
+        }
+      ],
+      "params": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "$ref": "#/$defs/Uuid"
+          }
+        },
+        "required": [
+          "sourceId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "admin.dataSources.discovery": {
+      "status": "new",
+      "method": "GET",
+      "path": "/admin/data-sources/{sourceId}/discoveries/{discoveryId}",
+      "auth": "bearer",
+      "roles": [
+        "ADMIN"
+      ],
+      "rateLimit": "global",
+      "body": null,
+      "response": {
+        "status": 200,
+        "data": {
+          "$ref": "#/$defs/DiscoverySnapshot"
+        }
+      },
+      "errors": [
+        "UNAUTHORIZED",
+        "FORBIDDEN_ROLE",
+        "DATABASE_UNAVAILABLE",
+        "RESOURCE_NOT_FOUND"
+      ],
+      "semantics": "The stored snapshot; never row values.",
+      "examples": [
+        {
+          "name": "snapshot",
+          "role": "ADMIN",
+          "data": {
+            "id": "7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f",
+            "connectionVersion": 1,
+            "partial": false,
+            "relations": 1,
+            "fields": 2,
+            "createdAt": "2026-12-27T09:10:00.000Z",
+            "items": [
+              {
+                "relation": {
+                  "schema": "crm",
+                  "name": "accounts"
+                },
+                "kind": "table",
+                "estimatedRows": 1200,
+                "fields": [
+                  {
+                    "path": "account_id",
+                    "type": "text",
+                    "nullable": false,
+                    "primaryKey": true,
+                    "presence": null
+                  },
+                  {
+                    "path": "legal_name",
+                    "type": "text",
+                    "nullable": false,
+                    "primaryKey": false,
+                    "presence": null
+                  }
+                ],
+                "foreignKeys": [],
+                "indexes": [
+                  {
+                    "fields": [
+                      "account_id"
+                    ],
+                    "unique": true
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "params": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "discoveryId": {
+            "$ref": "#/$defs/Uuid"
+          }
+        },
+        "required": [
+          "sourceId",
+          "discoveryId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "admin.dataSources.preview": {
+      "status": "new",
+      "method": "POST",
+      "path": "/admin/data-sources/{sourceId}/preview",
+      "auth": "bearer",
+      "roles": [
+        "ADMIN"
+      ],
+      "rateLimit": "global",
+      "body": {
+        "type": "object",
+        "properties": {
+          "discoveryId": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "relation": {
+            "$ref": "#/$defs/RelationRef"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          }
+        },
+        "required": [
+          "discoveryId",
+          "relation",
+          "limit"
+        ],
+        "additionalProperties": false
+      },
+      "response": {
+        "status": 200,
+        "data": {
+          "$ref": "#/$defs/PreviewData"
+        }
+      },
+      "errors": [
+        "SYNTACTIC_VALIDATION_FAILED",
+        "UNAUTHORIZED",
+        "FORBIDDEN_ROLE",
+        "DATABASE_UNAVAILABLE",
+        "RESOURCE_NOT_FOUND",
+        "SOURCE_UNAVAILABLE",
+        "MCP_UNAVAILABLE"
+      ],
+      "semantics": "At most 10 rows; fields typed or named as email masked (x***@domain); fields named like passwords, tokens, secrets, keys, card or account numbers and binary fields hidden; long values cut to 200 characters. Not stored; audited.",
+      "examples": [
+        {
+          "name": "preview",
+          "role": "ADMIN",
+          "body": {
+            "discoveryId": "7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f",
+            "relation": {
+              "schema": "crm",
+              "name": "accounts"
+            },
+            "limit": 2
+          },
+          "data": {
+            "columns": [
+              "account_id",
+              "legal_name",
+              "owner_email"
+            ],
+            "rows": [
+              {
+                "account_id": "A-1",
+                "legal_name": "Example Ltd",
+                "owner_email": "j***@example.org"
+              }
+            ],
+            "masked": [
+              "owner_email"
+            ],
+            "hidden": [
+              "api_token"
+            ]
+          }
+        }
+      ],
+      "params": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "$ref": "#/$defs/Uuid"
+          }
+        },
+        "required": [
+          "sourceId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "admin.dataSources.createMapping": {
+      "status": "new",
+      "method": "POST",
+      "path": "/admin/data-sources/{sourceId}/mapping-versions",
+      "auth": "bearer",
+      "roles": [
+        "ADMIN"
+      ],
+      "rateLimit": "global",
+      "body": {
+        "type": "object",
+        "properties": {
+          "discoveryId": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "mapping": {
+            "$ref": "#/$defs/MappingDocument"
+          }
+        },
+        "required": [
+          "discoveryId",
+          "mapping"
+        ],
+        "additionalProperties": false
+      },
+      "response": {
+        "status": 201,
+        "data": {
+          "$ref": "#/$defs/MappingVersion"
+        }
+      },
+      "errors": [
+        "SYNTACTIC_VALIDATION_FAILED",
+        "UNAUTHORIZED",
+        "FORBIDDEN_ROLE",
+        "DATABASE_UNAVAILABLE",
+        "RESOURCE_NOT_FOUND",
+        "MAPPING_INVALID"
+      ],
+      "semantics": "Structural validation against the schema and the discovery snapshot (relations and paths must exist); 422 MAPPING_INVALID with details.codes otherwise.",
+      "examples": [
+        {
+          "name": "mapping",
+          "role": "ADMIN",
+          "body": {
+            "discoveryId": "7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f",
+            "mapping": {
+              "mappingSchema": 1,
+              "asOf": {
+                "policy": "request_time",
+                "field": null,
+                "timeZone": "Europe/London",
+                "timestampFields": [
+                  "payment.paid_at",
+                  "customer.signup_at"
+                ],
+                "history": {
+                  "earliest": "2024-01-01",
+                  "latest": null,
+                  "maxRangeDays": 365
+                }
+              },
+              "currency": "GBP",
+              "concepts": {
+                "customer": {
+                  "relation": {
+                    "schema": "crm",
+                    "name": "accounts"
+                  },
+                  "primaryKey": "account_id",
+                  "fields": {
+                    "company_name": {
+                      "path": "legal_name",
+                      "type": "text"
+                    },
+                    "contact_email": {
+                      "path": "owner_email",
+                      "type": "email",
+                      "pii": true
+                    },
+                    "plan_tier": {
+                      "path": "tier",
+                      "type": "enum",
+                      "valueMap": {
+                        "basic": "starter",
+                        "corp": "enterprise"
+                      }
+                    },
+                    "signup_at": {
+                      "path": "created_at",
+                      "type": "timestamp"
+                    },
+                    "status": {
+                      "derive": "status_rules"
+                    }
+                  }
+                },
+                "payment": {
+                  "relation": {
+                    "schema": "billing",
+                    "name": "payments"
+                  },
+                  "primaryKey": "id",
+                  "relationships": {
+                    "customer": {
+                      "path": "account_id"
+                    }
+                  },
+                  "fields": {
+                    "amount": {
+                      "path": "amount_pence",
+                      "type": "money",
+                      "scale": 100
+                    },
+                    "paid_at": {
+                      "path": "paid_at",
+                      "type": "timestamp"
+                    },
+                    "status": {
+                      "path": "state",
+                      "type": "enum",
+                      "valueMap": {
+                        "paid": "completed"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "data": {
+            "version": 1,
+            "connectionVersion": 1,
+            "discoveryId": "7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f",
+            "mapping": {
+              "mappingSchema": 1,
+              "asOf": {
+                "policy": "request_time",
+                "field": null,
+                "timeZone": "Europe/London",
+                "timestampFields": [
+                  "payment.paid_at",
+                  "customer.signup_at"
+                ],
+                "history": {
+                  "earliest": "2024-01-01",
+                  "latest": null,
+                  "maxRangeDays": 365
+                }
+              },
+              "currency": "GBP",
+              "concepts": {
+                "customer": {
+                  "relation": {
+                    "schema": "crm",
+                    "name": "accounts"
+                  },
+                  "primaryKey": "account_id",
+                  "fields": {
+                    "company_name": {
+                      "path": "legal_name",
+                      "type": "text"
+                    },
+                    "contact_email": {
+                      "path": "owner_email",
+                      "type": "email",
+                      "pii": true
+                    },
+                    "plan_tier": {
+                      "path": "tier",
+                      "type": "enum",
+                      "valueMap": {
+                        "basic": "starter",
+                        "corp": "enterprise"
+                      }
+                    },
+                    "signup_at": {
+                      "path": "created_at",
+                      "type": "timestamp"
+                    },
+                    "status": {
+                      "derive": "status_rules"
+                    }
+                  }
+                },
+                "payment": {
+                  "relation": {
+                    "schema": "billing",
+                    "name": "payments"
+                  },
+                  "primaryKey": "id",
+                  "relationships": {
+                    "customer": {
+                      "path": "account_id"
+                    }
+                  },
+                  "fields": {
+                    "amount": {
+                      "path": "amount_pence",
+                      "type": "money",
+                      "scale": 100
+                    },
+                    "paid_at": {
+                      "path": "paid_at",
+                      "type": "timestamp"
+                    },
+                    "status": {
+                      "path": "state",
+                      "type": "enum",
+                      "valueMap": {
+                        "paid": "completed"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "validation": null,
+            "capabilities": [],
+            "legacyProfile": false,
+            "validatedAt": null,
+            "testedAt": null,
+            "createdAt": "2026-12-27T09:30:00.000Z"
+          }
+        }
+      ],
+      "params": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "$ref": "#/$defs/Uuid"
+          }
+        },
+        "required": [
+          "sourceId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "admin.dataSources.validateMapping": {
+      "status": "new",
+      "method": "POST",
+      "path": "/admin/data-sources/{sourceId}/mapping-versions/{version}/validate",
+      "auth": "bearer",
+      "roles": [
+        "ADMIN"
+      ],
+      "rateLimit": "global",
+      "body": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "response": {
+        "status": 200,
+        "data": {
+          "$ref": "#/$defs/ValidationReport"
+        }
+      },
+      "errors": [
+        "UNAUTHORIZED",
+        "FORBIDDEN_ROLE",
+        "DATABASE_UNAVAILABLE",
+        "RESOURCE_NOT_FOUND",
+        "SOURCE_UNAVAILABLE",
+        "MCP_UNAVAILABLE"
+      ],
+      "semantics": "Bounded data checks (keys, nulls, observed values, orphans, timestamps, history boundaries); capability set and Legacy_Profile flag.",
+      "examples": [
+        {
+          "name": "report",
+          "role": "ADMIN",
+          "body": {},
+          "data": {
+            "blocking": [],
+            "warnings": [
+              {
+                "code": "unmapped_values",
+                "concept": "customer",
+                "field": "plan_tier",
+                "count": 3
+              }
+            ],
+            "unverified": [],
+            "capabilities": [
+              {
+                "id": "revenue.by_period",
+                "available": true,
+                "missing": []
+              }
+            ],
+            "legacyProfile": false
+          }
+        }
+      ],
+      "params": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "sourceId",
+          "version"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "admin.dataSources.testMapping": {
+      "status": "new",
+      "method": "POST",
+      "path": "/admin/data-sources/{sourceId}/mapping-versions/{version}/test",
+      "auth": "bearer",
+      "roles": [
+        "ADMIN"
+      ],
+      "rateLimit": "global",
+      "body": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "response": {
+        "status": 200,
+        "data": {
+          "type": "object",
+          "properties": {
+            "probes": {
+              "type": "array",
+              "maxItems": 10,
+              "items": {
+                "$ref": "#/$defs/Probe"
+              }
+            }
+          },
+          "required": [
+            "probes"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "errors": [
+        "UNAUTHORIZED",
+        "FORBIDDEN_ROLE",
+        "DATABASE_UNAVAILABLE",
+        "RESOURCE_NOT_FOUND",
+        "SOURCE_UNAVAILABLE",
+        "MCP_UNAVAILABLE"
+      ],
+      "semantics": "Read-only capability probes with limits; counts and timings only.",
+      "examples": [
+        {
+          "name": "probes",
+          "role": "ADMIN",
+          "body": {},
+          "data": {
+            "probes": [
+              {
+                "capability": "revenue.by_period",
+                "status": "ok",
+                "count": 12,
+                "latencyMs": 48,
+                "code": null
+              }
+            ]
+          }
+        }
+      ],
+      "params": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "sourceId",
+          "version"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "admin.dataSources.activate": {
+      "status": "new",
+      "method": "POST",
+      "path": "/admin/data-sources/{sourceId}/activate",
+      "auth": "bearer",
+      "roles": [
+        "ADMIN"
+      ],
+      "rateLimit": "global",
+      "body": {
+        "type": "object",
+        "properties": {
+          "connectionVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "mappingVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "connectionVersion",
+          "mappingVersion"
+        ],
+        "additionalProperties": false
+      },
+      "response": {
+        "status": 200,
+        "data": {
+          "$ref": "#/$defs/DataSourceDetail"
+        }
+      },
+      "errors": [
+        "SYNTACTIC_VALIDATION_FAILED",
+        "UNAUTHORIZED",
+        "FORBIDDEN_ROLE",
+        "DATABASE_UNAVAILABLE",
+        "RESOURCE_NOT_FOUND",
+        "SEMANTIC_VALIDATION_ERROR",
+        "SOURCE_CHECK_FAILED",
+        "MCP_UNAVAILABLE"
+      ],
+      "semantics": "Requires a passing inspection of the connection version (re-run now), a validation report without blocking issues and passing probes for the mapping version, which must belong to that connection version. Questions already running keep their versions.",
+      "examples": [
+        {
+          "name": "activate",
+          "role": "ADMIN",
+          "body": {
+            "connectionVersion": 1,
+            "mappingVersion": 1
+          },
+          "data": {
+            "id": "3f2b8c1e-7a4d-4e9b-8c21-5d6e7f8a9b0c",
+            "name": "Acme billing",
+            "engine": "postgresql",
+            "status": "active",
+            "currentConnectionVersion": 1,
+            "currentMappingVersion": 1,
+            "health": {
+              "status": "up",
+              "latencyMs": 24,
+              "checkedAt": "2026-12-27T10:00:00.000Z",
+              "lastUpAt": "2026-12-27T10:00:00.000Z"
+            },
+            "capabilities": [],
+            "legacyProfile": false,
+            "createdAt": "2026-12-27T09:00:00.000Z",
+            "updatedAt": "2026-12-27T09:00:00.000Z",
+            "disabledAt": null,
+            "settings": {
+              "engine": "postgresql",
+              "host": "db.example.com",
+              "port": 5432,
+              "database": "billing",
+              "username": "datamind_reader",
+              "tlsMode": "verify-full",
+              "caBundleId": null,
+              "connectTimeoutMs": 5000,
+              "queryTimeoutMs": 5000,
+              "poolMaxSize": 2
+            },
+            "inspection": {
+              "status": "ok",
+              "reachable": true,
+              "readOnly": true,
+              "violations": [],
+              "tls": "verify-full",
+              "latencyMs": 31,
+              "checkedAt": "2026-12-27T10:00:00.000Z"
+            },
+            "connectionVersions": [
+              {
+                "version": 1,
+                "createdAt": "2026-12-27T09:00:00.000Z",
+                "inspectionStatus": "ok"
+              }
+            ],
+            "mappingVersions": [],
+            "grants": {
+              "roles": [
+                "ADMIN",
+                "DATA_ANALYST"
+              ],
+              "userIds": []
+            }
+          }
+        }
+      ],
+      "params": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "$ref": "#/$defs/Uuid"
+          }
+        },
+        "required": [
+          "sourceId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "admin.dataSources.disable": {
+      "status": "new",
+      "method": "POST",
+      "path": "/admin/data-sources/{sourceId}/disable",
+      "auth": "bearer",
+      "roles": [
+        "ADMIN"
+      ],
+      "rateLimit": "global",
+      "body": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "response": {
+        "status": 200,
+        "data": {
+          "$ref": "#/$defs/DataSourceDetail"
+        }
+      },
+      "errors": [
+        "UNAUTHORIZED",
+        "FORBIDDEN_ROLE",
+        "DATABASE_UNAVAILABLE",
+        "RESOURCE_NOT_FOUND"
+      ],
+      "semantics": "New questions refused at once; running ones finish or fail; pools close after their last lease.",
+      "examples": [
+        {
+          "name": "disable",
+          "role": "ADMIN",
+          "body": {},
+          "data": {
+            "id": "3f2b8c1e-7a4d-4e9b-8c21-5d6e7f8a9b0c",
+            "name": "Acme billing",
+            "engine": "postgresql",
+            "status": "disabled",
+            "currentConnectionVersion": 1,
+            "currentMappingVersion": null,
+            "health": {
+              "status": "up",
+              "latencyMs": 24,
+              "checkedAt": "2026-12-27T10:00:00.000Z",
+              "lastUpAt": "2026-12-27T10:00:00.000Z"
+            },
+            "capabilities": [],
+            "legacyProfile": false,
+            "createdAt": "2026-12-27T09:00:00.000Z",
+            "updatedAt": "2026-12-27T09:00:00.000Z",
+            "disabledAt": "2026-12-27T11:00:00.000Z",
+            "settings": {
+              "engine": "postgresql",
+              "host": "db.example.com",
+              "port": 5432,
+              "database": "billing",
+              "username": "datamind_reader",
+              "tlsMode": "verify-full",
+              "caBundleId": null,
+              "connectTimeoutMs": 5000,
+              "queryTimeoutMs": 5000,
+              "poolMaxSize": 2
+            },
+            "inspection": {
+              "status": "ok",
+              "reachable": true,
+              "readOnly": true,
+              "violations": [],
+              "tls": "verify-full",
+              "latencyMs": 31,
+              "checkedAt": "2026-12-27T10:00:00.000Z"
+            },
+            "connectionVersions": [
+              {
+                "version": 1,
+                "createdAt": "2026-12-27T09:00:00.000Z",
+                "inspectionStatus": "ok"
+              }
+            ],
+            "mappingVersions": [],
+            "grants": {
+              "roles": [
+                "ADMIN",
+                "DATA_ANALYST"
+              ],
+              "userIds": []
+            }
+          }
+        }
+      ],
+      "params": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "$ref": "#/$defs/Uuid"
+          }
+        },
+        "required": [
+          "sourceId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "admin.dataSources.enable": {
+      "status": "new",
+      "method": "POST",
+      "path": "/admin/data-sources/{sourceId}/enable",
+      "auth": "bearer",
+      "roles": [
+        "ADMIN"
+      ],
+      "rateLimit": "global",
+      "body": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "response": {
+        "status": 200,
+        "data": {
+          "$ref": "#/$defs/DataSourceDetail"
+        }
+      },
+      "errors": [
+        "UNAUTHORIZED",
+        "FORBIDDEN_ROLE",
+        "DATABASE_UNAVAILABLE",
+        "RESOURCE_NOT_FOUND",
+        "SOURCE_CHECK_FAILED",
+        "MCP_UNAVAILABLE"
+      ],
+      "semantics": "Back to active after a fresh inspection; draft sources need activate.",
+      "examples": [
+        {
+          "name": "enable",
+          "role": "ADMIN",
+          "body": {},
+          "data": {
+            "id": "3f2b8c1e-7a4d-4e9b-8c21-5d6e7f8a9b0c",
+            "name": "Acme billing",
+            "engine": "postgresql",
+            "status": "draft",
+            "currentConnectionVersion": 1,
+            "currentMappingVersion": null,
+            "health": {
+              "status": "up",
+              "latencyMs": 24,
+              "checkedAt": "2026-12-27T10:00:00.000Z",
+              "lastUpAt": "2026-12-27T10:00:00.000Z"
+            },
+            "capabilities": [],
+            "legacyProfile": false,
+            "createdAt": "2026-12-27T09:00:00.000Z",
+            "updatedAt": "2026-12-27T09:00:00.000Z",
+            "disabledAt": null,
+            "settings": {
+              "engine": "postgresql",
+              "host": "db.example.com",
+              "port": 5432,
+              "database": "billing",
+              "username": "datamind_reader",
+              "tlsMode": "verify-full",
+              "caBundleId": null,
+              "connectTimeoutMs": 5000,
+              "queryTimeoutMs": 5000,
+              "poolMaxSize": 2
+            },
+            "inspection": {
+              "status": "ok",
+              "reachable": true,
+              "readOnly": true,
+              "violations": [],
+              "tls": "verify-full",
+              "latencyMs": 31,
+              "checkedAt": "2026-12-27T10:00:00.000Z"
+            },
+            "connectionVersions": [
+              {
+                "version": 1,
+                "createdAt": "2026-12-27T09:00:00.000Z",
+                "inspectionStatus": "ok"
+              }
+            ],
+            "mappingVersions": [],
+            "grants": {
+              "roles": [
+                "ADMIN",
+                "DATA_ANALYST"
+              ],
+              "userIds": []
+            }
+          }
+        }
+      ],
+      "params": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "$ref": "#/$defs/Uuid"
+          }
+        },
+        "required": [
+          "sourceId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "admin.dataSources.remove": {
+      "status": "new",
+      "method": "DELETE",
+      "path": "/admin/data-sources/{sourceId}",
+      "auth": "bearer",
+      "roles": [
+        "ADMIN"
+      ],
+      "rateLimit": "global",
+      "body": null,
+      "response": {
+        "status": 204,
+        "data": null
+      },
+      "errors": [
+        "UNAUTHORIZED",
+        "FORBIDDEN_ROLE",
+        "DATABASE_UNAVAILABLE",
+        "RESOURCE_NOT_FOUND",
+        "SOURCE_ACTIVE"
+      ],
+      "semantics": "Soft delete: allowed for draft or disabled sources (409 SOURCE_ACTIVE otherwise); sealed secrets purged, grants removed, sessions and audit kept. 204 with no body.",
+      "examples": [],
+      "params": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "$ref": "#/$defs/Uuid"
+          }
+        },
+        "required": [
+          "sourceId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "admin.dataSources.setGrants": {
+      "status": "new",
+      "method": "PUT",
+      "path": "/admin/data-sources/{sourceId}/grants",
+      "auth": "bearer",
+      "roles": [
+        "ADMIN"
+      ],
+      "rateLimit": "global",
+      "body": {
+        "$ref": "#/$defs/SourceGrants"
+      },
+      "response": {
+        "status": 200,
+        "data": {
+          "$ref": "#/$defs/SourceGrants"
+        }
+      },
+      "errors": [
+        "SYNTACTIC_VALIDATION_FAILED",
+        "UNAUTHORIZED",
+        "FORBIDDEN_ROLE",
+        "DATABASE_UNAVAILABLE",
+        "RESOURCE_NOT_FOUND"
+      ],
+      "semantics": "Replaces the grants; ADMIN may always select an active source.",
+      "examples": [
+        {
+          "name": "grants",
+          "role": "ADMIN",
+          "body": {
+            "roles": [
+              "DATA_ANALYST"
+            ],
+            "userIds": []
+          },
+          "data": {
+            "roles": [
+              "DATA_ANALYST"
+            ],
+            "userIds": []
+          }
+        }
+      ],
+      "params": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "$ref": "#/$defs/Uuid"
+          }
+        },
+        "required": [
+          "sourceId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "analytics.dataSources": {
+      "status": "new",
+      "method": "GET",
+      "path": "/analytics/data-sources",
+      "auth": "bearer",
+      "roles": [
+        "ADMIN",
+        "DATA_ANALYST",
+        "VIEWER"
+      ],
+      "rateLimit": "global",
+      "body": null,
+      "response": {
+        "status": 200,
+        "data": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 101,
+              "items": {
+                "$ref": "#/$defs/SelectableSource"
+              }
+            }
+          },
+          "required": [
+            "items"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "errors": [
+        "UNAUTHORIZED",
+        "DATABASE_UNAVAILABLE"
+      ],
+      "semantics": "The internal source first, then the active external sources the caller may select. Never settings or health details.",
+      "examples": [
+        {
+          "name": "analyst",
+          "role": "DATA_ANALYST",
+          "data": {
+            "items": [
+              {
+                "id": "internal",
+                "label": "DataMind internal dataset",
+                "kind": "internal",
+                "capabilities": [
+                  "customer.list",
+                  "customer.segment_compare",
+                  "revenue.by_period",
+                  "transaction.analysis",
+                  "subscription.mrr",
+                  "activity.trend",
+                  "support.trend",
+                  "churn.rule_bands",
+                  "churn.prediction",
+                  "data_quality"
+                ]
+              },
+              {
+                "id": "3f2b8c1e-7a4d-4e9b-8c21-5d6e7f8a9b0c",
+                "label": "Acme billing",
+                "kind": "external",
+                "capabilities": [
+                  "customer.list",
+                  "revenue.by_period",
+                  "data_quality"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "internal": {
+    "internal.sources.seal": {
+      "method": "POST",
+      "path": "/internal/v1/sources/seal",
+      "roles": [
+        "ADMIN"
+      ],
+      "body": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "connectionVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "settings": {
+            "$ref": "#/$defs/ConnectionSettings"
+          },
+          "password": {
+            "$ref": "#/$defs/SourcePassword"
+          }
+        },
+        "required": [
+          "sourceId",
+          "connectionVersion",
+          "settings",
+          "password"
+        ],
+        "additionalProperties": false
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "inspection": {
+            "$ref": "#/$defs/Inspection"
+          },
+          "sealed": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/SealedSecret"
+              }
+            ]
+          }
+        },
+        "required": [
+          "inspection",
+          "sealed"
+        ],
+        "additionalProperties": false
+      },
+      "semantics": "Egress policy, TLS and read-only inspection, then AES-256-GCM sealing under DATA_SOURCE_MASTER_KEYS (AAD datamind-source:v1|sourceId|connectionVersion|engine). sealed is null when the inspection fails. The password is never logged or kept unless the version is later loaded."
+    },
+    "internal.sources.load": {
+      "method": "POST",
+      "path": "/internal/v1/sources/load",
+      "roles": [
+        "ADMIN"
+      ],
+      "body": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "connectionVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "mappingVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "settings": {
+            "$ref": "#/$defs/ConnectionSettings"
+          },
+          "sealed": {
+            "$ref": "#/$defs/SealedSecret"
+          },
+          "mapping": {
+            "$ref": "#/$defs/MappingDocument"
+          }
+        },
+        "required": [
+          "sourceId",
+          "connectionVersion",
+          "mappingVersion",
+          "settings",
+          "sealed",
+          "mapping"
+        ],
+        "additionalProperties": false
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "loaded": {
+            "const": true
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Capability"
+            }
+          },
+          "legacyProfile": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "loaded",
+          "capabilities",
+          "legacyProfile"
+        ],
+        "additionalProperties": false
+      },
+      "semantics": "Unseals into memory, re-checks the read-only login, registers (sourceId, connectionVersion, mappingVersion)."
+    },
+    "internal.sources.retire": {
+      "method": "POST",
+      "path": "/internal/v1/sources/retire",
+      "roles": [
+        "ADMIN"
+      ],
+      "body": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "$ref": "#/$defs/Uuid"
+          }
+        },
+        "required": [
+          "sourceId"
+        ],
+        "additionalProperties": false
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "retired": {
+            "const": true
+          }
+        },
+        "required": [
+          "retired"
+        ],
+        "additionalProperties": false
+      },
+      "semantics": "Disable or remove: refuse new leases, drop secrets, close pools after drain."
+    },
+    "internal.sources.reseal": {
+      "method": "POST",
+      "path": "/internal/v1/sources/reseal",
+      "roles": [
+        "ADMIN"
+      ],
+      "body": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "type": "object",
+              "properties": {
+                "sourceId": {
+                  "$ref": "#/$defs/Uuid"
+                },
+                "connectionVersion": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "engine": {
+                  "$ref": "#/$defs/SourceEngine"
+                },
+                "sealed": {
+                  "$ref": "#/$defs/SealedSecret"
+                }
+              },
+              "required": [
+                "sourceId",
+                "connectionVersion",
+                "engine",
+                "sealed"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sourceId": {
+                  "$ref": "#/$defs/Uuid"
+                },
+                "connectionVersion": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "sealed": {
+                  "$ref": "#/$defs/SealedSecret"
+                }
+              },
+              "required": [
+                "sourceId",
+                "connectionVersion",
+                "sealed"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unknownKeyVersions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sourceId": {
+                  "$ref": "#/$defs/Uuid"
+                },
+                "connectionVersion": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                }
+              },
+              "required": [
+                "sourceId",
+                "connectionVersion"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items",
+          "unknownKeyVersions"
+        ],
+        "additionalProperties": false
+      },
+      "semantics": "Master-key rotation: re-wrap with the newest key; items with unknown key versions are listed, never dropped."
+    },
+    "internal.sources.health": {
+      "method": "GET",
+      "path": "/internal/v1/sources/health",
+      "roles": [
+        "ADMIN"
+      ],
+      "body": null,
+      "response": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sourceId": {
+                  "$ref": "#/$defs/Uuid"
+                },
+                "health": {
+                  "$ref": "#/$defs/HealthState"
+                }
+              },
+              "required": [
+                "sourceId",
+                "health"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "semantics": "Periodic checks of loaded sources, at most one in flight per source."
+    },
+    "internal.sources.operations": {
+      "method": "POST",
+      "path": "/internal/v1/sources/{inspect|discover|preview|validate|probe}",
+      "roles": [
+        "ADMIN"
+      ],
+      "body": "source reference plus the operation's parameters",
+      "response": "the matching shapes of the Host endpoints",
+      "semantics": "Each takes the sealed secret (or a loaded source) and runs under the read-only, timeout and limit rules."
+    }
+  }
+}

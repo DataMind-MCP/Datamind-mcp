@@ -10,10 +10,11 @@ Working rules: every code task runs its gates (Python: black, flake8, strict myp
 
 - [ ] 0. Review gate
   - [x] 0.1 Project Owner review of `requirements.md` and `design.md` (2026-12-27): EDS-1, EDS-2, EDS-5, EDS-6, EDS-7, EDS-8, EDS-10 (b) and EDS-12 approved; decision record, exact amendments, migration plan and contract drafts in `docs/architecture/EXTERNAL_DATA_SOURCES_DECISIONS.md` and `docs/contracts/drafts/`.
-  - [ ] 0.2 Decide EDS-3, EDS-4, EDS-9 and EDS-11 (decision record section 3); then apply the amendments of section 4 to `CONTRACT_DECISIONS.md` in one commit. **Stop.**
+  - [x] 0.2 Decide EDS-3, EDS-4, EDS-9 and EDS-11 (decision record section 3); then apply the amendments of section 4 to `CONTRACT_DECISIONS.md` in one commit. Decided 2026-12-27 (EDS-9 with conditions); amendments applied as dated blocks that keep the original text (45 lines added, none removed).
+  - [x] 0.3 Contract review package: previous contracts archived in `docs/contracts/archive/`; strict delta schemas for MCP 1.3.0 and REST 1.2.0 in `docs/contracts/drafts/` generated and checked (MCP 9 valid and 10 invalid examples; REST 31 examples and 14 negative cases; strictness and forbidden-field checks passed); migration DDL with append-only triggers, role permissions and rollback reviewed (decision record section 5). Contracts in force unchanged. **Stop: Stage 1 waits for Project Owner approval.**
   - _Requirements: 1_
 
-Task ids: stages 1-8 are tasks P9-01 to P9-26 in `TASK_BREAKDOWN.md` (decision record section 7).
+Task ids: stages 1-8 are tasks P9-01 to P9-26 of the External Data Sources Extension in `TASK_BREAKDOWN.md` (decision record section 8). The `P9` prefix is an identifier only; Phases 7 and 8 are Not Started.
 
 - [ ] 1. Stage 1: internal source status and metadata (4 points; needs EDS-6 for the status fields)
   - [ ] 1.1 Server-side `checkedAt`, `lastUpAt` and `not_configured` in Python `/internal/v1/status` and Host `system.status`; Data Sources screen uses them instead of per-browser memory.
@@ -22,8 +23,8 @@ Task ids: stages 1-8 are tasks P9-01 to P9-26 in `TASK_BREAKDOWN.md` (decision r
   - _Requirements: 2_
 
 - [ ] 2. Stage 2: external source registry and secure credentials (14 points; needs EDS-1, EDS-6, EDS-7, EDS-8, EDS-9)
-  - [ ] 2.1 Host migration of `design.md` section 13 (backup of `datamind_host` first; applied to `datamind_host_test`, then `datamind_host`).
-  - [ ] 2.2 Python: `cryptography` dependency, `DATA_SOURCE_MASTER_KEYS` keyring and AES-256-GCM sealing with AAD; egress resolver with CIDR allowlist and PostgreSQL `hostaddr` pinning; CA bundle setting for `verify-full`.
+  - [ ] 2.1 Host migration as reviewed in decision record section 5 (tables, hand-written CHECKs, append-only triggers, TRUNCATE rule, readiness check of trigger state; DB tests for every refused and allowed change; backup of `datamind_host` first; applied to `datamind_host_test`, then `datamind_host`; reviewed rollback script).
+  - [ ] 2.2 Python: `cryptography` dependency, `DATA_SOURCE_MASTER_KEYS` keyring and AES-256-GCM sealing with AAD; egress resolver per decision record section 3.1 (every DNS result validated, CIDR allowlist, test-only loopback flag refused outside `APP_ENV` test or development, PostgreSQL `hostaddr` pinning and connected-peer check, `verify-full`, MongoDB fail-closed rule with `DATA_SOURCE_MONGODB_EGRESS_ENFORCED` or one IP-literal host with `directConnection`); CA bundle setting for `verify-full`.
   - [ ] 2.3 Python `/internal/v1/sources/seal`, `/load`, `/retire`, `/reseal`, `/health` with strict schemas and fixed errors.
   - [ ] 2.4 Host registry API (create, connection versions, test, disable, enable, remove, grants), audit rows, redaction tests.
   - [ ] 2.5 Data Sources UI: external list, add source with inspection result, rotate credential, lifecycle actions; no secret in DOM, storage or caches.

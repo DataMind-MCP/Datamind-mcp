@@ -1,75 +1,44 @@
-# REST contract 1.2.0 — draft (not in force)
+# REST contract 1.2.0 — review draft (not in force)
 
-Status: draft, 2026-12-27. Approved in direction by the Project Owner (DS-3, DS-8). The contract in force is `docs/contracts/rest-api-contract.json` 1.1.0. This draft becomes the contract through the approved contract commits of stages 1, 2 and 5 (tasks P9-01, P9-05, P9-16), each updating the JSON, the Host Zod mirrors, the client schemas and `server/tests/test_rest_contract.py` together. All additions are additive; every object stays strict and camelCase.
+Status: Stage 0 review draft, 2026-12-27. Approved in direction by the Project Owner (DS-3, DS-8, EDS-3, EDS-4, EDS-9, EDS-11). **The machine-readable delta is `rest-api-contract-1.2.0.delta.schema.json` (this folder): 17 new Host endpoints, 6 internal endpoints, 30 new `$defs`, 4 replaced `$defs`, 9 inherited `$defs` copied verbatim, 7 new error codes, 31 examples and 14 negative cases (including TLS-off on a remote host, `require`, a mixed loopback and remote MongoDB seed list without TLS, and an `EgressPolicy` without `mongodbHostnames`), all checked.** Where this page and the JSON differ, the JSON wins. The contract in force stays `docs/contracts/rest-api-contract.json` 1.1.0 (SHA-256 `ff38ac3b…5770a`) until the approved contract commits of tasks P9-01 (status fields), P9-05 (registry) and P9-16 (selection), each updating the JSON, the Host Zod mirrors, the client schemas and `server/tests/test_rest_contract.py` together. Previous versions are archived in `docs/contracts/archive/` (1.0.0 `2cba4d05…a8bab`, 1.1.0 `ff38ac3b…5770a`).
 
-## 1. Rule change required
+## 1. Convention changes
 
-`test_rest_contract.py` forbids response fields named `host`, `port`, `url`, `uri` and others in every response. The ADMIN source detail must show the non-secret connection settings an ADMIN entered (host name and port). Proposed rule: `host`, `hosts` and `port` are allowed only inside `ConnectionSettings` in responses of `admin.dataSources.*` (ADMIN only); every other forbidden name (`password`, `secret`, `url`, `uri`, `dsn`, `connectionstring`, `ciphertext`, `nonce`, `keyversion`, …) stays forbidden everywhere. The test gets a narrowly scoped, documented exception. Internal infrastructure hosts are never returned.
+- `host`, `hosts` and `port` are allowed only inside `ConnectionSettings` in `admin.dataSources.*` responses (ADMIN only); every other forbidden response name stays forbidden everywhere. The test gets a narrowly scoped, documented exception.
+- `SourcePassword` (1-1024, `writeOnly`) appears in request bodies only. No Host response carries a password, ciphertext, nonce, tag or key version.
+- Only the internal `seal` and `reseal` responses carry `SealedSecret`, to the Host.
 
-## 2. Changes to existing endpoints
+## 2. Changed endpoints
 
 | Endpoint | Change |
 |---|---|
-| `system.status` (ADMIN) | Each component gains `checkedAt` (ISO timestamp, server-side) and `lastUpAt` (ISO timestamp or null); `status` gains `not_configured`. `dataset` gains `generatorVersion`, `seed`, `customerCount`, `generatedAt` (from `dataset_metadata`). |
-| `analytics.query` | Body gains optional `dataSourceId` (UUID, or the literal `internal`; absent = internal). New errors: `FORBIDDEN_SOURCE` 403, `SOURCE_DISABLED` 403, `SOURCE_UNAVAILABLE` 503, `RESOURCE_NOT_FOUND` 404 (unknown or deleted source), all before any LLM or tool call. |
-| `analytics.sessions.list`, `analytics.sessions.detail` | Items gain optional `dataSource`: `{ id, label, kind, connectionVersion, mappingVersion }` or null (internal). |
-| `analytics.capabilities` | Gains `dataSources`: the selectable sources (same shape as `analytics.dataSources`) — or the client calls `analytics.dataSources`; one of the two, decided in P9-17. |
-| D10 dashboard endpoints | Unchanged (EDS-11): no `source` parameter. |
+| `system.status` | `ComponentState` gains `checkedAt`, `lastUpAt`, status `not_configured`; `DatasetState` gains `generatorVersion`, `seed`, `customerCount`, `generatedAt` |
+| `analytics.query` | Optional `dataSourceId` (`internal` or a UUID); `FORBIDDEN_SOURCE`, `SOURCE_DISABLED`, `SOURCE_UNAVAILABLE`, `RESOURCE_NOT_FOUND` before any LLM or tool call |
+| `analytics.sessions.list`, `.detail` | Optional `dataSource` provenance (`id`, `label`, `kind`, `connectionVersion`, `mappingVersion`, `asOf`) |
+| D10 dashboards | Unchanged (EDS-11) |
 
-## 3. New endpoints
+The workspace gets selectable sources from the new `analytics.dataSources`; `analytics.capabilities` is unchanged.
 
-All ADMIN-only unless stated, bearer auth, rate tier `global` (open item AIP-RL), strict bodies. `password` (1-1024 characters, `writeOnly`) appears in request bodies only.
+## 3. New Host endpoints (ADMIN unless stated; bearer; tier `global`)
 
-| Id | Method and path | Body | `data` |
-|---|---|---|---|
-| `admin.dataSources.list` | `GET /admin/data-sources` | none | `{ internal: InternalSourceStatus, sources: DataSourceSummary[], egress: { allowedCidrs: string[], loopbackForTests: boolean } }` |
-| `admin.dataSources.create` | `POST /admin/data-sources` (201) | `{ name, engine, settings: ConnectionSettings, password }` | `DataSourceDetail` (inspection included) |
-| `admin.dataSources.detail` | `GET /admin/data-sources/{sourceId}` | none | `DataSourceDetail` |
-| `admin.dataSources.connectionVersion` | `POST /admin/data-sources/{sourceId}/connection-versions` (201) | `{ settings?: ConnectionSettings, password? }` (at least one) | `DataSourceDetail` |
-| `admin.dataSources.test` | `POST /admin/data-sources/{sourceId}/test` | empty | `Inspection` |
-| `admin.dataSources.discover` | `POST /admin/data-sources/{sourceId}/discover` (201) | empty | `DiscoverySummary` |
-| `admin.dataSources.discovery` | `GET /admin/data-sources/{sourceId}/discoveries/{discoveryId}` | none | `DiscoverySnapshot` |
-| `admin.dataSources.preview` | `POST /admin/data-sources/{sourceId}/preview` | `{ discoveryId, relation: RelationRef, limit (1-10) }` | `{ columns: string[], rows: Record<string, Cell>[], masked: string[] }` (not stored) |
-| `admin.dataSources.createMapping` | `POST /admin/data-sources/{sourceId}/mapping-versions` (201) | `{ discoveryId, mapping: MappingDocument }` | `MappingVersion` (structural validation included) |
-| `admin.dataSources.validateMapping` | `POST /admin/data-sources/{sourceId}/mapping-versions/{version}/validate` | empty | `ValidationReport` |
-| `admin.dataSources.testMapping` | `POST /admin/data-sources/{sourceId}/mapping-versions/{version}/test` | empty | `{ probes: Probe[] }` |
-| `admin.dataSources.activate` | `POST /admin/data-sources/{sourceId}/activate` | `{ connectionVersion, mappingVersion }` | `DataSourceDetail` |
-| `admin.dataSources.disable` / `.enable` | `POST /admin/data-sources/{sourceId}/disable` / `enable` | empty | `DataSourceDetail` |
-| `admin.dataSources.remove` | `DELETE /admin/data-sources/{sourceId}` | none | 204 |
-| `admin.dataSources.setGrants` | `PUT /admin/data-sources/{sourceId}/grants` | `{ roles: Role[], userIds: uuid[] }` | `{ roles, userIds }` |
-| `analytics.dataSources` (all roles) | `GET /analytics/data-sources` | none | `{ items: SelectableSource[] }` |
+`admin.dataSources.list`, `.create`, `.detail`, `.connectionVersion` (edit or rotate), `.test`, `.discover`, `.discovery`, `.preview` (≤ 10 rows, masked and hidden fields, not stored), `.createMapping`, `.validateMapping`, `.testMapping`, `.activate`, `.disable`, `.enable`, `.remove` (204, soft delete, refused while active), `.setGrants`; `analytics.dataSources` (all roles).
 
-## 4. Shapes
+Connection settings are structured (`PostgresSettings`, `SupabaseSettings` with `connectionMode` and `projectRef`, `MongoSettings` with no `+srv` host); there is no URL field. Remote PostgreSQL and Supabase use `tlsMode: verify-full` (`require` is not accepted); remote MongoDB uses `tls: true` with certificate and hostname verification. `tlsMode: disable` and `tls: false` validate only for loopback hosts (enforced in the schema) and are honoured only under the test-only flag (EDS-9). A MongoDB DNS host name is accepted only when the operator has set `DATA_SOURCE_MONGODB_EGRESS_ENFORCED=true`; otherwise MongoDB hosts must be IP literals. `EgressPolicy` in the `admin.dataSources.list` response shows `allowedCidrs`, `loopbackForTests` and `mongodbHostnames` read-only; no endpoint changes them.
 
-- `ConnectionSettings` (discriminated by `engine`):
-  - `postgresql`: `{ host, port, database, username, tlsMode: 'verify-full' | 'disable', caBundleId?: string | null, connectTimeoutMs, queryTimeoutMs, poolMaxSize }`. `disable` is accepted only for loopback hosts under the test-only flag (EDS-9).
-  - `supabase`: the PostgreSQL fields plus `connectionMode: 'direct' | 'session_pooler' | 'transaction_pooler'` and `projectRef` (`^[a-z0-9]{20}$`); `tlsMode` is always `verify-full`.
-  - `mongodb`: `{ hosts: string[] (1-5, host or host:port, no +srv), database, username, authSource, tls: true, replicaSet?, connectTimeoutMs, queryTimeoutMs, poolMaxSize }`.
-- `Inspection`: `{ status: SourceCheckStatus, reachable, readOnly, violations: string[] (fixed codes), tls: string, latencyMs, checkedAt }`. `SourceCheckStatus`: `ok`, `unreachable`, `timeout`, `auth_failed`, `tls_required`, `tls_failed`, `permission_denied`, `not_read_only`, `egress_refused`, `capacity`, `error`.
-- `DataSourceSummary`: `{ id, name, engine, status: 'draft' | 'active' | 'disabled' | 'deleted', currentConnectionVersion, currentMappingVersion, health: { status: 'up' | 'down' | 'unknown' | 'not_configured', latencyMs, checkedAt, lastUpAt }, capabilities: Capability[], legacyProfile, createdAt, updatedAt, disabledAt }`.
-- `DataSourceDetail`: summary plus `settings: ConnectionSettings`, `inspection: Inspection | null`, `connectionVersions: { version, createdAt, inspectionStatus }[]`, `mappingVersions: { version, connectionVersion, validatedAt, testedAt, legacyProfile }[]`, `grants: { roles, userIds }`. Never the password, ciphertext, nonce, tag or key version.
-- `DiscoverySummary`: `{ id, connectionVersion, partial, relations: integer, fields: integer, createdAt }`.
-- `DiscoverySnapshot`: summary plus `relations: { schema: string | null, name, kind: 'table' | 'view' | 'materialized_view' | 'foreign_table' | 'collection', estimatedRows: integer | null, fields: { path, type, nullable, primaryKey, presence: number | null }[], foreignKeys: { fields: string[], target: RelationRef, targetFields: string[] }[], indexes: { fields: string[], unique: boolean }[] }[]` (at most 200 relations, 200 fields each).
-- `RelationRef`: `{ schema: string | null, name }` (`schema` null for MongoDB).
-- `MappingDocument`: the schema of `.kiro/specs/external-data-sources/design.md` section 6 (concepts, relations, primary keys, fields with semantic types, value maps, derivations, relationships, as-of policy, currency, time zone).
-- `MappingVersion`: `{ version, connectionVersion, discoveryId, mapping, validation: ValidationReport | null, capabilities, legacyProfile, validatedAt, testedAt, createdAt }`.
-- `ValidationReport`: `{ blocking: Issue[], warnings: Issue[], unverified: Issue[], capabilities: { id, available, missing: string[] }[], legacyProfile }`; `Issue`: `{ code, concept, field: string | null, count: integer | null }` with fixed codes and fixed messages on the client.
-- `Probe`: `{ capability, status: 'ok' | 'failed' | 'skipped', count: integer | null, latencyMs: integer | null, code: string | null }`.
-- `SelectableSource`: `{ id: 'internal' | uuid, label, kind: 'internal' | 'external', capabilities: Capability[] }`.
-- `InternalSourceStatus`: the three internal databases with the `system.status` component fields.
-- `Capability`: the enum of MCP 1.3.0 section 3.1.
+`MappingDocument` (EDS-3) records: `asOf.policy` (`request_time` default, or `mapped_field` with a field), `asOf.timeZone`, `asOf.timestampFields`, `asOf.history` (`earliest`, `latest`, `maxRangeDays` ≤ 365), the currency, and per concept the relation, primary key, relationships and fields (fixed DataMind field names per concept; path, semantic type, optional, PII flag, value map, money scale, time zone, or a fixed derivation).
 
-## 5. Errors
+## 4. Errors
 
-New codes: `FORBIDDEN_SOURCE` 403, `SOURCE_DISABLED` 403, `SOURCE_ACTIVE` 409 (remove or edit-in-place of an active source), `SOURCE_UNAVAILABLE` 503 (`details.reason`: a `SourceCheckStatus`), `SOURCE_CHECK_FAILED` 422 (`details.reason`), `MAPPING_INVALID` 422 (`details.codes`: fixed issue codes), `SOURCE_STORAGE_UNAVAILABLE` 503 (no `DATA_SOURCE_MASTER_KEYS` on Python). Duplicate name: `RESOURCE_ALREADY_EXISTS` 409. Activation without a passing inspection, validation and probe set: 422 `SEMANTIC_VALIDATION_ERROR`.
+`FORBIDDEN_SOURCE` 403, `SOURCE_DISABLED` 403, `SOURCE_ACTIVE` 409, `SOURCE_UNAVAILABLE` 503, `SOURCE_CHECK_FAILED` 422, `MAPPING_INVALID` 422, `SOURCE_STORAGE_UNAVAILABLE` 503; duplicate name `RESOURCE_ALREADY_EXISTS` 409; activation without passing checks `SEMANTIC_VALIDATION_ERROR` 422. `details.reason` values are fixed `SourceCheckStatus` codes, including `egress_refused`.
 
-## 6. Internal API (`/internal/v1/sources/*`, Python, Host only, role ADMIN)
+## 5. Internal API (`/internal/v1/sources/*`, Python, Host only, role ADMIN)
 
-| Method and path | Body | Result |
-|---|---|---|
-| `POST /internal/v1/sources/seal` | `{ sourceId, connectionVersion, engine, settings, password }` | `{ inspection, sealed: { ciphertext, nonce, tag, keyVersion } }` (base64; the only response anywhere that carries ciphertext, Host-only) |
-| `POST /internal/v1/sources/load` | `{ sourceId, connectionVersion, mappingVersion, engine, settings, sealed, mapping }` | `{ loaded: true, capabilities, legacyProfile }` |
-| `POST /internal/v1/sources/retire` | `{ sourceId }` | `{ retired: true }` |
-| `POST /internal/v1/sources/reseal` | `{ items: { sourceId, connectionVersion, engine, sealed }[] }` | `{ items: { sourceId, connectionVersion, sealed }[], unknownKeyVersions: … }` |
-| `POST /internal/v1/sources/inspect`, `/discover`, `/preview`, `/validate`, `/probe` | the source reference plus the operation's parameters | the matching shapes of section 4 |
-| `GET /internal/v1/sources/health` | none | `{ items: { sourceId, status, latencyMs, checkedAt, lastUpAt }[] }` |
+`seal` (egress, TLS, read-only inspection, AES-256-GCM sealing; `sealed: null` when the inspection fails), `load`, `retire`, `reseal` (master-key rotation, unknown key versions listed), `health` (also returns Python's effective `EgressPolicy`), and the operations `inspect`, `discover`, `preview`, `validate`, `probe`.
+
+## 6. Per-session routing requirements
+
+1. The selection travels as `analytics.query.dataSourceId`; absent = internal.
+2. Before any LLM or tool call, the Host checks: the source is active, the caller has a grant or is ADMIN, the current versions are loaded. Otherwise it refuses with a fixed error.
+3. The Host snapshots `(id, connection version, mapping version)` at run start, records it on the query session, and sends it as `dms` on every Host-to-Python request of the run. An activation during the run affects only new runs.
+4. Python binds the source per HTTP request (`ContextVar`) and resolves services per `(id, cv, mv)`. There is no process-global source, shared lease or cached result across sources.
+5. The LLM never sees source ids, credentials, hosts or physical names. It cannot select a source: no tool argument and no request field it controls carries routing data.
