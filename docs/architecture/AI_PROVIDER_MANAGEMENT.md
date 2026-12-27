@@ -1,5 +1,7 @@
 # Admin-managed AI providers (BYOK): design, contract changes and migration review
 
+Implementation status (2026-12-27): built and tested locally (commits `91ad969` to `aa7d2a7`); the migration is applied to `datamind_host` and `datamind_host_test`. Real provider calls have not been made; they need a saved key and an explicitly authorised smoke test. Section 7.5 (offline retry) is not implemented.
+
 Status: approved by the Project Owner on 2026-12-26 (Bring Your Own Key prompt: "Approve MCP contract version 1.2.0 …", "Update the REST contract to include ADMIN-only provider-management endpoints", durable admin audit "subject to migration review"). This document is the migration and contract review the approval asks for. Branch `feat/phase6-ui`, local only (W-08).
 
 Supersedes, for the LLM provider, the open items LLM-1, LLM-2 and LLM-4 of `docs/architecture/LLM_PROVIDER_DESIGN.md`. The external database connector decisions (DS-1 to DS-8) are not affected and stay open.

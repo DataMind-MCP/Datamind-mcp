@@ -116,7 +116,9 @@ describe('Settings', () => {
     expect(within(own).getByText('You')).toBeInTheDocument();
     expect(within(own).getByText('Your own account')).toBeInTheDocument();
     expect(within(own).queryByRole('button')).not.toBeInTheDocument();
-    expect(within(card).getByText(/There is no audit table in the database/)).toBeInTheDocument();
+    expect(
+      within(card).getByText(/User changes are not yet stored in the audit table/),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/password/i, { selector: 'td' })).not.toBeInTheDocument();
   });
 
