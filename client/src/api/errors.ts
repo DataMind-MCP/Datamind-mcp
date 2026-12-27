@@ -26,6 +26,11 @@ export class ApiError extends Error {
    * code only, both allow-listed patterns. The server's message text is dropped.
    */
   readonly issues: readonly ApiIssue[];
+  /**
+   * `details.reason` (REST 1.1.0: a fixed provider check status such as
+   * `auth_failed`, or an LLM failure reason). Allow-listed pattern only.
+   */
+  readonly reason: string | undefined;
 
   constructor(options: {
     readonly kind: ApiErrorKind;
@@ -34,6 +39,7 @@ export class ApiError extends Error {
     readonly traceId?: string | undefined;
     readonly retryAfterSeconds?: number | undefined;
     readonly issues?: readonly ApiIssue[];
+    readonly reason?: string | undefined;
   }) {
     // The message is the safe user text: never a server message, token or URL.
     super(userMessage(options.code, options.kind));
@@ -44,6 +50,7 @@ export class ApiError extends Error {
     this.traceId = options.traceId;
     this.retryAfterSeconds = options.retryAfterSeconds;
     this.issues = options.issues ?? [];
+    this.reason = options.reason;
   }
 
   get userMessage(): string {
@@ -91,6 +98,15 @@ export function parseIssues(details: unknown): ApiIssue[] {
     });
   }
   return issues;
+}
+
+const REASON = /^[a-z][a-z_]{0,31}$/;
+
+/** `details.reason` of an error envelope when it is a short snake_case code; otherwise undefined. */
+export function parseReason(details: unknown): string | undefined {
+  if (typeof details !== 'object' || details === null || !('reason' in details)) return undefined;
+  const reason: unknown = details.reason;
+  return typeof reason === 'string' && REASON.test(reason) ? reason : undefined;
 }
 
 const BY_CODE = table<string, string>({

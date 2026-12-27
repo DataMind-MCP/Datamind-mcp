@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../api/errors';
@@ -6,6 +6,7 @@ import { finalResponseSchema } from '../../api/schemas/stream';
 import { answerStream, FakeHost, FIXTURE_ANSWER, sseFrame } from '../../test/fakeHost';
 import { findMainAlert, renderApp } from '../../test/renderApp';
 import { answerChart, answerText, formatAnswerCell, splitUnverified } from './answer';
+import { AnswerView } from './AnswerView';
 import { findSession, sessionTitleOf, titleMatches } from './useConversation';
 
 async function openWorkspace(
@@ -27,6 +28,37 @@ async function ask(user: ReturnType<typeof userEvent.setup>, text: string) {
   await user.type(screen.getByLabelText('Your question'), text);
   await user.click(screen.getByRole('button', { name: /Ask DataMind/ }));
 }
+
+describe('answer metadata', () => {
+  const answer = (meta: Record<string, unknown>) =>
+    finalResponseSchema.parse({
+      ...FIXTURE_ANSWER,
+      tableData: null,
+      chartConfig: null,
+      meta: { demoFallbackMode: false, ...meta },
+    });
+
+  it('names the provider by its label and the model that answered', () => {
+    const { unmount } = render(
+      <AnswerView result={answer({ llmProvider: 'xai', modelId: 'grok-example-1' })} />,
+    );
+    expect(screen.getByText('xAI (Grok) · grok-example-1')).toBeInTheDocument();
+    unmount();
+    render(
+      <AnswerView
+        result={answer({ llmProvider: 'local-rule', modelId: 'baseline-keyword-router-v1' })}
+      />,
+    );
+    expect(
+      screen.getByText('Offline rule engine (not a language model) · baseline-keyword-router-v1'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the label alone when the Host sent no model id', () => {
+    render(<AnswerView result={answer({ llmProvider: 'anthropic' })} />);
+    expect(screen.getByText('Anthropic (Claude)')).toBeInTheDocument();
+  });
+});
 
 describe('answer adapters', () => {
   it('the fixture answer is a valid contract result', () => {
@@ -171,7 +203,9 @@ describe('AI Analytics Workspace', () => {
     ).toBeInTheDocument();
     const table = within(card).getByRole('table', { name: 'Answer data' });
     expect(within(table).getByText('Example Foods')).toBeInTheDocument();
-    expect(within(card).getByText('local-rule')).toBeInTheDocument();
+    expect(
+      within(card).getByText('Offline rule engine (not a language model)'),
+    ).toBeInTheDocument();
     // The question is shown as the user's message.
     expect(
       within(card).getByText('Monthly spend by company', { selector: 'p' }),

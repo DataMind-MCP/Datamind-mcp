@@ -359,6 +359,7 @@ async function settings(page: Page, role: Role, bodies: Map<string, unknown>) {
   ).toHaveCount(0);
   if (role !== 'ADMIN') {
     await expect(page.getByRole('region', { name: 'User administration' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'AI providers' })).toHaveCount(0);
     expect([...bodies.keys()].some((k) => k.startsWith('/admin') || k === '/system/status')).toBe(
       false,
     );
@@ -372,6 +373,14 @@ async function settings(page: Page, role: Role, bodies: Map<string, unknown>) {
   await expect(row(account('ADMIN').email).getByText('Your own account')).toBeVisible();
   await expect(row(account('ADMIN').email).getByRole('button')).toHaveCount(0);
   await expect(card.getByText(/no audit table in the database/)).toBeVisible();
+  // AI providers (REST 1.1.0): opening the screen reads the list only, never a provider.
+  const providers = page.getByRole('region', { name: 'AI providers' });
+  await expect(providers.getByRole('region', { name: 'Active provider' })).toBeVisible();
+  await expect.poll(() => bodies.has('/admin/ai-providers')).toBe(true);
+  expect(
+    [...bodies.keys()].filter((k) => k.startsWith('/admin/ai-providers/')),
+    'no provider call on open',
+  ).toEqual([]);
   await checkLayouts(page, 'settings');
   await shot(page, role, 'settings');
   if (HOST_MODE === 'demo') return;

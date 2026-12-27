@@ -15,7 +15,7 @@
  * - X-Correlation-ID on every request (the Host echoes it as meta.traceId).
  */
 import type { z } from 'zod';
-import { ApiError, parseIssues, parseRetryAfter } from './errors';
+import { ApiError, parseIssues, parseReason, parseRetryAfter } from './errors';
 import { errorEnvelopeSchema, successEnvelope, type ResponseMeta } from './schemas/envelope';
 
 export const DEFAULT_TIMEOUT_MS = 15_000;
@@ -32,7 +32,7 @@ export interface TokenSource {
 export type QueryValue = string | number | boolean | readonly string[] | undefined;
 
 export interface RequestOptions {
-  readonly method?: 'GET' | 'POST';
+  readonly method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   readonly query?: Readonly<Record<string, QueryValue>>;
   readonly body?: unknown;
   readonly signal?: AbortSignal | undefined;
@@ -120,17 +120,30 @@ export class ApiClient {
     schema: S,
     options: RequestOptions = {},
   ): Promise<ApiResult<z.output<S>>> {
+    return this.withRefresh(options, () => this.send(path, schema, options));
+  }
+
+  /**
+   * A request whose success is `204 No Content` (REST 1.1.0
+   * `admin.aiProviders.remove`, the only Host response without an envelope).
+   * Any other 2xx is a contract violation; errors are the usual envelope.
+   */
+  async requestNoContent(path: string, options: RequestOptions = {}): Promise<void> {
+    return this.withRefresh(options, () => this.sendNoContent(path, options));
+  }
+
+  /** On a 401 `UNAUTHORIZED` to a Bearer request: one shared refresh, then exactly one retry. */
+  private async withRefresh<T>(options: RequestOptions, call: () => Promise<T>): Promise<T> {
     try {
-      return await this.send(path, schema, options);
+      return await call();
     } catch (error) {
       const unauthorized =
         error instanceof ApiError && error.status === 401 && error.code === 'UNAUTHORIZED';
       if (!unauthorized || (options.auth ?? 'bearer') !== 'bearer' || !this.tokens) throw error;
-      // One shared refresh, then exactly one retry of this request.
       const refreshed = await this.tokens.refresh();
       if (!refreshed) throw error;
       try {
-        return await this.send(path, schema, options);
+        return await call();
       } catch (retryError) {
         if (retryError instanceof ApiError && retryError.status === 401)
           this.tokens.expire('expired');
@@ -202,6 +215,39 @@ export class ApiClient {
     }
     return parseEnvelope(response, payload, schema);
   }
+
+  private async sendNoContent(path: string, options: RequestOptions): Promise<void> {
+    const auth = options.auth ?? 'bearer';
+    const hasBody = options.body !== undefined;
+    const { response, timedOut } = await this.fetchRaw(
+      this.url(path, options.query),
+      {
+        method: options.method ?? (hasBody ? 'POST' : 'GET'),
+        headers: this.headers({ auth, json: hasBody, accept: 'application/json' }),
+        ...(hasBody ? { body: JSON.stringify(options.body) } : {}),
+        withCookie: options.withCookie ?? false,
+      },
+      options.signal,
+      options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    );
+    if (response.status === 204) return;
+    let payload: unknown;
+    try {
+      payload = await readJson(response);
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      throw transportError(options.signal, timedOut());
+    }
+    if (response.ok) {
+      throw new ApiError({
+        kind: 'invalid_response',
+        status: response.status,
+        code: 'CONTRACT_MISMATCH',
+        traceId: traceIdOf(payload),
+      });
+    }
+    throwErrorEnvelope(response, payload);
+  }
 }
 
 function transportError(signal: AbortSignal | undefined, timedOut: boolean): ApiError {
@@ -244,6 +290,11 @@ export function parseEnvelope<S extends z.ZodType>(
     const envelope = parsed.data as { readonly data: z.output<S>; readonly meta: ResponseMeta };
     return { data: envelope.data, meta: envelope.meta };
   }
+  return throwErrorEnvelope(response, payload);
+}
+
+/** The ApiError of a non-2xx response: the envelope's code, trace id, issues and reason. */
+function throwErrorEnvelope(response: Response, payload: unknown): never {
   const parsed = errorEnvelopeSchema.safeParse(payload);
   if (!parsed.success) {
     throw new ApiError({
@@ -260,6 +311,7 @@ export function parseEnvelope<S extends z.ZodType>(
     traceId: parsed.data.meta.traceId,
     retryAfterSeconds: parseRetryAfter(response.headers.get('retry-after')),
     issues: parseIssues(parsed.data.error.details),
+    reason: parseReason(parsed.data.error.details),
   });
 }
 
