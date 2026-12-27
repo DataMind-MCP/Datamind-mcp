@@ -50,6 +50,12 @@ import { MCP_CONTRACT_VERSION } from './domain/analytics/analytics.schemas.js';
 import { DemoDashboardData } from './infrastructure/internal/demoDashboardData.js';
 import { InternalRestClient, internalBaseUrl } from './infrastructure/internal/internalRestClient.js';
 import { PrismaQuerySessionRepository } from './repository/querySession.repository.js';
+import { ActiveLlmResolver } from './application/services/activeLlmResolver.js';
+import { AiProviderAdminService } from './application/services/aiProviderAdmin.service.js';
+import { PROVIDER_ADAPTERS, REGISTRY_ENTRIES } from './infrastructure/llm/providers/providerRegistry.js';
+import { createCredentialSealer } from './infrastructure/security/credentialSealer.js';
+import { PrismaAdminAuditRepository } from './repository/adminAudit.repository.js';
+import { PrismaLlmProviderConfigRepository } from './repository/llmProviderConfig.repository.js';
 
 const SERVICE = 'datamind-host';
 
@@ -160,12 +166,39 @@ function main(): void {
   // ---- Analytics agent ----
   // Built at startup so a bad LLM configuration fails here, not on the first question.
   const llm = LLMProviderFactory.create(config.llm);
+  // Admin-managed AI providers (AI_PROVIDER_MANAGEMENT.md): the active configuration wins
+  // over LLM_PROVIDER; with none active the environment service above is used.
+  const llmConfigs = new PrismaLlmProviderConfigRepository(prisma.client);
+  const keyring = config.llm.credentialKeyring;
+  const sealer = keyring ? createCredentialSealer(keyring) : undefined;
+  const llmResolver = new ActiveLlmResolver({
+    repository: llmConfigs,
+    ...(sealer ? { sealer } : {}),
+    adapters: PROVIDER_ADAPTERS,
+    environment: llm,
+    timeoutMs: config.llm.timeoutMs,
+    logger,
+  });
+  // Initial load in the background; a failed load is logged with its reason code and the
+  // server still starts (questions then answer 503 LLM_NOT_AVAILABLE, never another provider).
+  llmResolver
+    .initialize()
+    .then((state) =>
+      logger.info(
+        state.ok
+          ? { llmProvider: state.snapshot.provider, llmModel: state.snapshot.modelId, source: state.snapshot.source, revision: state.snapshot.revision }
+          : { llmProvider: state.unavailable.provider, reason: state.unavailable.reason, revision: state.unavailable.revision },
+        state.ok ? 'active AI provider loaded' : 'active AI provider not available',
+      ),
+    )
+    .catch((error: unknown) => logger.error({ err: error }, 'active AI provider state could not be read at startup'));
+  if (!keyring) logger.info('LLM_CREDENTIALS_KEYS not set; admin AI provider key storage is not configured');
   const sessions = new PrismaQuerySessionRepository(prisma.client);
   const audit = new PrismaMcpAuditRepository(prisma.client);
   // P6-06: the observable trace of every session (additive table query_session_events).
   const traces = new PrismaQuerySessionTraceRepository(prisma.client);
   const agent = new AnalyticsAgentOrchestrator({
-    llm,
+    resolveLlm: () => llmResolver.current(),
     mcp,
     audit,
     guard: validateToolArguments,
@@ -176,7 +209,7 @@ function main(): void {
     auditStrict: config.audit.strict,
   });
   logger.info(
-    { llmProvider: llm.provider, llmModel: llm.model, mcpMode, mcpUrl: mcpMode === 'live' ? config.mcp.serverUrl : undefined },
+    { environmentLlmProvider: llm.provider, environmentLlmModel: llm.model, mcpMode, mcpUrl: mcpMode === 'live' ? config.mcp.serverUrl : undefined },
     'analytics agent configured',
   );
   const streams = new SseStreamRegistry();
@@ -203,6 +236,7 @@ function main(): void {
       {
         mode: mcpMode,
         llmProvider: llm.provider,
+        llmStatus: () => llmResolver.status(),
         maxQuestionChars: MAX_QUESTION_CHARS,
         maxQuestionTokens: config.llm.maxPromptTokens,
         maxAgentSteps: config.llm.maxAgentSteps,
@@ -212,6 +246,17 @@ function main(): void {
       { audit, traces },
     ),
     adminUsersService: new AdminUsersService({ users, tokens, hasher, logger }),
+    aiProvidersService: new AiProviderAdminService({
+      repository: llmConfigs,
+      audit: new PrismaAdminAuditRepository(prisma.client),
+      ...(sealer ? { sealer } : {}),
+      adapters: PROVIDER_ADAPTERS,
+      registry: REGISTRY_ENTRIES,
+      resolver: llmResolver,
+      logger,
+      llmTimeoutMs: config.llm.timeoutMs,
+      auditStrict: config.audit.strict,
+    }),
     // P6-05: one data source, chosen by DEMO_FALLBACK_MODE; demo fixtures are never mixed with live data.
     dashboardService: new DashboardService({
       source: config.mcp.demoFallbackMode
@@ -227,6 +272,7 @@ function main(): void {
         contractVersion: MCP_CONTRACT_VERSION,
         llm: { provider: llm.provider, model: llm.model ?? null, configured: true },
       },
+      llmStatus: () => llmResolver.status(),
       logger,
     }),
     auth: {

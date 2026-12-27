@@ -49,6 +49,12 @@ export type ErrorCode =
   // ---- dashboard data (REST contract 1.0.0, P6-05) ----
   | 'MODEL_UNAVAILABLE'
   | 'INVALID_UPSTREAM_RESPONSE'
+  // ---- admin-managed AI providers (REST contract 1.1.0) ----
+  | 'PROVIDER_CHECK_FAILED'
+  | 'PROVIDER_ACTIVE'
+  | 'PROVIDER_ALREADY_CONFIGURED'
+  | 'PROVIDER_STORAGE_UNAVAILABLE'
+  | 'LLM_NOT_AVAILABLE'
   // ---- generic ----
   | 'NOT_IMPLEMENTED'
   | 'SERVICE_UNAVAILABLE'
@@ -374,9 +380,58 @@ export interface LlmUpstreamErrorInfo {
 }
 
 /**
+ * Client-facing `details.reason` of a failed question (AI_PROVIDER_MANAGEMENT.md
+ * section 7.2): a fixed word, never upstream text.
+ */
+export type LlmFailureReason = 'auth' | 'model' | 'rate_limited' | 'timeout' | 'unavailable' | 'bad_response' | 'error';
+
+const FAILURE_REASON_BY_STATUS: Readonly<Record<ProviderCheckStatus, LlmFailureReason>> = {
+  ok: 'error',
+  auth_failed: 'auth',
+  model_unavailable: 'model',
+  rate_limited: 'rate_limited',
+  timeout: 'timeout',
+  unavailable: 'unavailable',
+  bad_response: 'bad_response',
+  error: 'error',
+};
+
+/**
+ * Fallback classification when the adapter did not attach a checkStatus
+ * (the environment-configured OpenAI-compatible adapter): HTTP status first,
+ * then the transport reason.
+ */
+function fallbackCheckStatus(info: LlmUpstreamErrorInfo): ProviderCheckStatus {
+  const status = info.status;
+  if (status !== undefined) {
+    if (status === 401 || status === 403) return 'auth_failed';
+    if (status === 404) return 'model_unavailable';
+    if (status === 408) return 'timeout';
+    if (status === 429) return 'rate_limited';
+    if (status >= 500 && status <= 599) return 'unavailable';
+    return 'error';
+  }
+  switch (info.reason) {
+    case 'network':
+      return 'unavailable';
+    case 'invalid_json':
+    case 'unexpected_response_shape':
+    case 'response_too_large':
+    case 'empty_completion':
+    case 'blocked':
+      return 'bad_response';
+    default:
+      return 'error';
+  }
+}
+
+export const llmFailureReasonOf = (status: ProviderCheckStatus): LlmFailureReason => FAILURE_REASON_BY_STATUS[status];
+
+/**
  * 502: the LLM provider failed (HTTP error, network error, unusable response).
- * The client sees a generic message plus the provider name; status, reason and
- * the redacted upstream text stay in `meta`.
+ * The client sees a generic message, the provider name and a fixed
+ * `reason` (auth, model, rate_limited, unavailable, bad_response, error);
+ * status, transport reason and the redacted upstream text stay in `meta`.
  */
 export class LlmUpstreamError extends AppError {
   declare public readonly upstreamStatus?: number;
@@ -389,7 +444,7 @@ export class LlmUpstreamError extends AppError {
       statusCode: 502,
       code: 'LLM_UPSTREAM_ERROR',
       retryAfterSeconds: 5,
-      details: { provider },
+      details: { provider, reason: llmFailureReasonOf(info.checkStatus ?? fallbackCheckStatus(info)) },
       meta: {
         provider,
         reason: info.reason,
@@ -416,7 +471,68 @@ export class LlmTimeoutError extends AppError {
     super(`The language model provider did not answer within ${timeoutMs}ms`, {
       statusCode: 504,
       code: 'LLM_UPSTREAM_TIMEOUT',
-      details: { provider, timeoutMs },
+      details: { provider, timeoutMs, reason: 'timeout' satisfies LlmFailureReason },
+    });
+  }
+}
+
+/** Why the active admin-managed provider cannot answer (LLM_NOT_AVAILABLE `details.reason`). */
+export const LLM_UNAVAILABLE_REASONS = ['storage_not_configured', 'key_unknown', 'decrypt_failed', 'config_missing'] as const;
+export type LlmUnavailableReason = (typeof LLM_UNAVAILABLE_REASONS)[number];
+
+/**
+ * 503: the active admin-managed AI provider cannot be loaded (no master key,
+ * unknown key version, decryption failure, missing or unusable configuration).
+ * Questions fail with this error; the Host never switches to another provider
+ * (local-rule included) on its own. An ADMIN fixes or activates another configuration.
+ */
+export class LlmNotAvailableError extends AppError {
+  declare public readonly reason: LlmUnavailableReason;
+
+  constructor(reason: LlmUnavailableReason) {
+    super('The configured AI provider is not available; an administrator must fix or replace it', {
+      statusCode: 503,
+      code: 'LLM_NOT_AVAILABLE',
+      details: { reason },
+    });
+    this.reason = reason;
+  }
+}
+
+// ===========================================================================
+// Admin-managed AI providers (REST contract 1.1.0 admin.aiProviders.*)
+// ===========================================================================
+
+/** 422: the credential or model check failed. `details.reason` is a fixed ProviderCheckStatus. */
+export class ProviderCheckFailedError extends AppError {
+  constructor(reason: ProviderCheckStatus) {
+    super('The AI provider check failed', { statusCode: 422, code: 'PROVIDER_CHECK_FAILED', details: { reason } });
+  }
+}
+
+/** 409: the active configuration cannot be disabled or removed. */
+export class ProviderActiveError extends AppError {
+  constructor() {
+    super('The active AI provider configuration cannot be disabled or removed', { statusCode: 409, code: 'PROVIDER_ACTIVE' });
+  }
+}
+
+/** 409: one configuration per provider. */
+export class ProviderAlreadyConfiguredError extends AppError {
+  constructor() {
+    super('This AI provider already has a configuration', { statusCode: 409, code: 'PROVIDER_ALREADY_CONFIGURED' });
+  }
+}
+
+export type ProviderStorageUnavailableReason = Extract<LlmUnavailableReason, 'storage_not_configured' | 'key_unknown' | 'decrypt_failed'>;
+
+/** 503: no LLM_CREDENTIALS_KEYS master key, or a stored key cannot be opened. */
+export class ProviderStorageUnavailableError extends AppError {
+  constructor(reason: ProviderStorageUnavailableReason) {
+    super('AI provider key storage is not available', {
+      statusCode: 503,
+      code: 'PROVIDER_STORAGE_UNAVAILABLE',
+      details: { reason },
     });
   }
 }

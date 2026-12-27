@@ -32,7 +32,15 @@ import { AdminUsersService } from '../src/application/services/adminUsers.servic
 import { DashboardService } from '../src/application/services/dashboard.service.js';
 import type { DashboardDataSource } from '../src/application/ports/dashboardData.port.js';
 import { DemoDashboardData } from '../src/infrastructure/internal/demoDashboardData.js';
-import { AnalyticsAgentOrchestrator } from '../src/application/orchestrator/AnalyticsAgentOrchestrator.js';
+import { AnalyticsAgentOrchestrator, type RunLlm } from '../src/application/orchestrator/AnalyticsAgentOrchestrator.js';
+import { ActiveLlmResolver } from '../src/application/services/activeLlmResolver.js';
+import { AiProviderAdminService } from '../src/application/services/aiProviderAdmin.service.js';
+import type { AiProviderAdapters } from '../src/application/ports/aiProviders.port.js';
+import type { ILLMService } from '../src/domain/interfaces/ILLMService.js';
+import { PROVIDER_ADAPTERS, REGISTRY_ENTRIES } from '../src/infrastructure/llm/providers/providerRegistry.js';
+import type { CredentialKeyring } from '../src/infrastructure/security/credentialKeyring.js';
+import { createCredentialSealer } from '../src/infrastructure/security/credentialSealer.js';
+import { InMemoryAdminAuditRepository, InMemoryLlmProviderConfigRepository } from './fakes/inMemoryLlmProviderStores.js';
 import { LocalRuleLLMAdapter } from '../src/infrastructure/llm/LocalRuleLLMAdapter.js';
 import { MockMcpClient } from '../src/infrastructure/mcp/MockMcpClient.js';
 import { validateToolArguments } from '../src/infrastructure/security/injection-guard.js';
@@ -107,6 +115,16 @@ export interface TestAppOptions {
   readonly hasher?: Argon2PasswordHasher;
   readonly clock?: AuthClock;
   readonly logger?: Logger;
+  /** Admin-managed AI providers. Default: no keyring, the real adapters (never called), env = local-rule. */
+  readonly aiProviders?: {
+    readonly keyring?: CredentialKeyring;
+    readonly adapters?: AiProviderAdapters;
+    readonly repository?: InMemoryLlmProviderConfigRepository;
+    readonly audit?: InMemoryAdminAuditRepository;
+    readonly environment?: ILLMService;
+    readonly cacheMs?: number;
+    readonly auditStrict?: boolean;
+  };
 }
 
 /** Low-cost argon2 for speed; production parameters are tested in security.test.ts. */
@@ -126,6 +144,31 @@ export function buildTestApp(options: TestAppOptions = {}) {
   const streams = new SseStreamRegistry();
   const audit = new InMemoryAuditRepository();
   const traces = options.traces ?? new InMemoryTraceRepository();
+  const ai = options.aiProviders ?? {};
+  const aiAudit = ai.audit ?? new InMemoryAdminAuditRepository();
+  const aiRepository = ai.repository ?? new InMemoryLlmProviderConfigRepository(aiAudit);
+  const sealer = ai.keyring ? createCredentialSealer(ai.keyring) : undefined;
+  const adapters = ai.adapters ?? PROVIDER_ADAPTERS;
+  const llmResolver = new ActiveLlmResolver({
+    repository: aiRepository,
+    ...(sealer ? { sealer } : {}),
+    adapters,
+    environment: ai.environment ?? new LocalRuleLLMAdapter(),
+    timeoutMs: config.llm.timeoutMs,
+    logger,
+    ...(ai.cacheMs === undefined ? {} : { cacheMs: ai.cacheMs }),
+  });
+  const aiProvidersService = new AiProviderAdminService({
+    repository: aiRepository,
+    audit: aiAudit,
+    ...(sealer ? { sealer } : {}),
+    adapters,
+    registry: REGISTRY_ENTRIES,
+    resolver: llmResolver,
+    logger,
+    llmTimeoutMs: config.llm.timeoutMs,
+    auditStrict: ai.auditStrict ?? false,
+  });
   const analyticsQueryService = new AnalyticsQueryService({
     limits: {
       maxPromptTokens: config.llm.maxPromptTokens,
@@ -133,7 +176,7 @@ export function buildTestApp(options: TestAppOptions = {}) {
       maxConcurrentPerUser: config.llm.maxConcurrentQueriesPerUser,
     },
     // Default: the real agent in demo mode (offline rule engine + mock MCP data), as server.ts wires it.
-    agent: options.agent ?? demoAgent(audit),
+    agent: options.agent ?? demoAgent(audit, logger, () => llmResolver.current()),
     sessions,
     traces: new SessionTraceRecorder(traces, logger),
     logger,
@@ -149,6 +192,7 @@ export function buildTestApp(options: TestAppOptions = {}) {
       {
         mode: 'demo',
         llmProvider: 'local-rule',
+        llmStatus: () => llmResolver.status(),
         maxQuestionChars: 8_000,
         maxQuestionTokens: config.llm.maxPromptTokens,
         maxAgentSteps: config.llm.maxAgentSteps,
@@ -162,8 +206,10 @@ export function buildTestApp(options: TestAppOptions = {}) {
       source: options.dataSource ?? new DemoDashboardData(),
       readiness: () => healthService.readiness(),
       settings: { contractVersion: '1.1.0', llm: { provider: 'local-rule', model: null, configured: true } },
+      llmStatus: () => llmResolver.status(),
       logger,
     }),
+    aiProvidersService,
     auth: {
       login: new LoginUseCase({ users, tokens, hasher, tokenService, hashToken, logger }),
       refresh: new RefreshTokenUseCase({
@@ -188,13 +234,39 @@ export function buildTestApp(options: TestAppOptions = {}) {
     return isActive ? user : ((await users.updateStatus(user.id, false)) ?? user);
   };
 
-  return { app, config, healthService, store, inflight, users, tokens, tokenService, addUser, sessions, streams, audit, traces, analyticsQueryService };
+  return {
+    app,
+    config,
+    healthService,
+    store,
+    inflight,
+    users,
+    tokens,
+    tokenService,
+    addUser,
+    sessions,
+    streams,
+    audit,
+    traces,
+    analyticsQueryService,
+    llmResolver,
+    aiRepository,
+    aiAudit,
+    aiProvidersService,
+  };
 }
 
-/** The orchestrator with the offline rule engine and mock MCP data (no network, deterministic). */
-export function demoAgent(audit = new InMemoryAuditRepository(), logger: Logger = silentLogger()): AnalyticsAgentOrchestrator {
+/**
+ * The orchestrator with mock MCP data (no network, deterministic): the offline
+ * rule engine, or the active-provider snapshot when `resolveLlm` is given.
+ */
+export function demoAgent(
+  audit = new InMemoryAuditRepository(),
+  logger: Logger = silentLogger(),
+  resolveLlm?: () => Promise<RunLlm>,
+): AnalyticsAgentOrchestrator {
   return new AnalyticsAgentOrchestrator({
-    llm: new LocalRuleLLMAdapter(),
+    ...(resolveLlm ? { resolveLlm } : { llm: new LocalRuleLLMAdapter() }),
     mcp: new MockMcpClient({ latencyMs: 0 }),
     audit,
     guard: validateToolArguments,

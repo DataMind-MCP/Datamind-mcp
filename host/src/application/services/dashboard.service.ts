@@ -48,8 +48,16 @@ export interface DashboardDeps {
   readonly source: DashboardDataSource;
   readonly readiness: () => Promise<ReadinessReport>;
   readonly settings: DashboardSettings;
+  /**
+   * The active provider (ActiveLlmResolver.status); replaces settings.llm when
+   * wired. configured=false when the active admin configuration cannot be loaded.
+   */
+  readonly llmStatus?: () => Promise<DashboardSettings['llm']>;
   readonly logger?: LoggerPort;
 }
+
+/** system.status `llm.model` holds at most 100 characters; a longer id is reported as null rather than cut. */
+const SYSTEM_STATUS_MODEL_MAX = 100;
 
 export interface CallContext {
   readonly traceId: string;
@@ -117,12 +125,13 @@ export class DashboardService {
 
   async systemStatus(principal: Principal, context: CallContext): Promise<SystemStatusData> {
     requireRoles(principal, ['ADMIN']);
-    const [report, internal] = await Promise.all([
+    const [report, internal, llm] = await Promise.all([
       this.deps.readiness(),
       this.deps.source.status({ principal, ...context }).catch((error: unknown): InternalStatusData | undefined => {
         this.deps.logger?.warn({ err: error, traceId: context.traceId }, 'internal status unavailable');
         return undefined;
       }),
+      this.llmStatus(context),
     ]);
     const host = (name: string): ComponentState => {
       const component = report.components[name];
@@ -131,7 +140,7 @@ export class DashboardService {
     return {
       mode: this.deps.source.mode,
       contractVersion: this.deps.settings.contractVersion,
-      llm: { ...this.deps.settings.llm },
+      llm,
       components: {
         hostDatabase: host('postgres'),
         redis: host('redis'),
@@ -142,5 +151,19 @@ export class DashboardService {
       dataset: internal?.dataset ?? { asOfDate: null, datasetVersion: null },
       model: internal?.model ?? { status: 'unknown', modelVersion: null },
     };
+  }
+
+  private async llmStatus(context: CallContext): Promise<DashboardSettings['llm']> {
+    let llm: DashboardSettings['llm'] = this.deps.settings.llm;
+    if (this.deps.llmStatus) {
+      try {
+        llm = await this.deps.llmStatus();
+      } catch (error) {
+        this.deps.logger?.warn({ err: error, traceId: context.traceId }, 'active AI provider status unavailable');
+        llm = { ...this.deps.settings.llm, configured: false };
+      }
+    }
+    const model = llm.model !== null && llm.model.length <= SYSTEM_STATUS_MODEL_MAX ? llm.model : null;
+    return { provider: llm.provider, model, configured: llm.configured };
   }
 }

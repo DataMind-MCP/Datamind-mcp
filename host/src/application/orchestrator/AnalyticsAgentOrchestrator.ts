@@ -31,6 +31,7 @@ import {
   McpUpstreamUnavailableError,
   isAppError,
 } from '../../domain/errors/AppError.js';
+import { metaModelId, type LlmProviderName } from '../../domain/analytics/llmProviders.js';
 import type { ILLMService, LlmMessage, LlmToolCall } from '../../domain/interfaces/ILLMService.js';
 import type { IMcpAuditRepository } from '../../domain/interfaces/IMcpAuditRepository.js';
 import type { IMcpClient, McpToolDescriptor, McpToolExecution } from '../../domain/interfaces/IMcpClient.js';
@@ -40,8 +41,21 @@ import type { PrivacyFilter, ProtectedQuestion, ToolArgumentGuard } from '../por
 import type { LoggerPort } from '../ports/logger.port.js';
 import { buildSystemPrompt, buildUserMessage } from './systemPrompt.js';
 
+/** The LLM one run uses from start to end (AI_PROVIDER_MANAGEMENT.md section 6). */
+export interface RunLlm {
+  readonly provider: LlmProviderName;
+  readonly service: ILLMService;
+}
+
 export interface AnalyticsAgentDependencies {
-  readonly llm: ILLMService;
+  /** A fixed LLM (tests, scripts). Either this or resolveLlm. */
+  readonly llm?: ILLMService;
+  /**
+   * The active-provider snapshot for a new run (ActiveLlmResolver.current).
+   * Called once per run, when it starts; throws LLM_NOT_AVAILABLE when the
+   * active provider cannot be loaded.
+   */
+  readonly resolveLlm?: () => Promise<RunLlm>;
   readonly mcp: IMcpClient;
   readonly audit: IMcpAuditRepository;
   readonly guard: ToolArgumentGuard;
@@ -89,20 +103,31 @@ function describeResult(tool: McpToolName, result: unknown): string {
 export class AnalyticsAgentOrchestrator implements AnalyticsAgent {
   constructor(private readonly deps: AnalyticsAgentDependencies) {
     if (!Number.isInteger(deps.maxSteps) || deps.maxSteps < 1) throw new RangeError('maxSteps must be a positive integer');
+    if (!deps.llm && !deps.resolveLlm) throw new TypeError('AnalyticsAgentOrchestrator needs llm or resolveLlm');
   }
 
-  run(request: AgentRunRequest): Promise<AgentRunResult> {
-    return new AgentRun(this.deps, request).execute();
+  async run(request: AgentRunRequest): Promise<AgentRunResult> {
+    // The snapshot is taken once, here: a provider switch never changes a running question.
+    const llm = await this.snapshot();
+    return new AgentRun(this.deps, llm, request).execute();
   }
 
   /**
-   * Called before the response starts: an unhealthy MCP server is a clean
-   * 503 MCP_UNAVAILABLE (JSON), never a silent switch to demo data.
+   * Called before the response starts: an active provider that cannot be
+   * loaded is a clean 503 LLM_NOT_AVAILABLE and an unhealthy MCP server a
+   * clean 503 MCP_UNAVAILABLE (JSON), never a silent switch.
    */
   async assertReady(signal: AbortSignal): Promise<void> {
+    if (this.deps.resolveLlm) await this.deps.resolveLlm();
     if (!(await this.deps.mcp.isHealthy(signal))) {
       throw new McpUpstreamUnavailableError(undefined, { reason: 'health_check_failed' });
     }
+  }
+
+  private async snapshot(): Promise<RunLlm> {
+    if (this.deps.resolveLlm) return this.deps.resolveLlm();
+    const llm = this.deps.llm as ILLMService;
+    return { provider: llm.provider, service: llm };
   }
 }
 
@@ -115,10 +140,13 @@ class AgentRun {
   private readonly outputs: ToolOutputRecord[] = [];
   private readonly trace: ExecutionTraceStep[] = [];
   private demoDataSeen = false;
+  /** The model the provider reported for the latest step (meta.modelId). */
+  private reportedModel: string | undefined;
   private question: ProtectedQuestion = { text: '', placeholders: 0, restore: (value) => value };
 
   constructor(
     private readonly deps: AnalyticsAgentDependencies,
+    private readonly llm: RunLlm,
     private readonly request: AgentRunRequest,
   ) {
     this.now = deps.now ?? Date.now;
@@ -299,13 +327,15 @@ class AgentRun {
   private async callLlm(tools: readonly McpToolDescriptor[]) {
     this.ensureActive();
     try {
-      return await this.deps.llm.nextStep({
+      const output = await this.llm.service.nextStep({
         messages: this.messages,
         tools,
         traceId: this.request.traceId,
         signal: this.request.signal,
         deadlineAt: this.request.deadlineAt,
       });
+      if (output.reportedModel !== undefined) this.reportedModel = output.reportedModel;
+      return output;
     } catch (error) {
       // An LLM timeout caused by the overall deadline is reported as the deadline.
       this.ensureActive();
@@ -338,13 +368,15 @@ class AgentRun {
   // -------------------------------------------------------------------------
 
   private compose(summary: string, maskedQuestion: string): AgentRunResult {
+    const modelId = metaModelId(this.reportedModel, this.llm.service.model);
     const { response, unsupportedFigures } = composeAnalyticsResponse({
       summary,
       toolOutputs: this.outputs,
       executionTrace: this.trace,
       meta: {
         demoFallbackMode: this.deps.mcp.demoFallbackMode || this.demoDataSeen,
-        llmProvider: this.deps.llm.provider,
+        llmProvider: this.llm.provider,
+        ...(modelId === undefined ? {} : { modelId }),
       },
       // Figures the user typed (e.g. "top 5") are legitimate in the answer.
       extraSupportedNumbers: [
@@ -354,7 +386,7 @@ class AgentRun {
     });
     if (unsupportedFigures.length > 0) {
       this.deps.logger.warn(
-        { traceId: this.request.traceId, unsupportedFigures: unsupportedFigures.length, provider: this.deps.llm.provider },
+        { traceId: this.request.traceId, unsupportedFigures: unsupportedFigures.length, provider: this.llm.provider },
         'summary contained figures not supported by tool data',
       );
     }

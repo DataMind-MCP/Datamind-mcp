@@ -73,7 +73,8 @@ describe.each(FIXTURES.map((fixture) => [fixture.id, fixture] as const))('agent 
     const audit = new InMemoryAuditRepository();
     const result = await run(llm, audit);
 
-    expect(result.meta).toEqual({ demoFallbackMode: true, llmProvider: fixture.id });
+    // meta.modelId (MCP 1.2.0): the model the provider reported for the final step.
+    expect(result.meta).toEqual({ demoFallbackMode: true, llmProvider: fixture.id, modelId: fixture.reportedModel });
     expect(result.summary).toBe('The enterprise customers are listed in the table.');
     expect(result.executionTrace.map((entry) => [entry.tool, entry.status])).toEqual([['get_customer_metrics', 'success']]);
     expect(audit.rows.map((row) => row.status)).toEqual(['success']);
@@ -102,7 +103,7 @@ describe('agent run through the managed local-rule provider', () => {
   it('answers offline and reports local-rule', async () => {
     const llm = new LocalRuleProvider().createService(undefined, 'baseline-keyword-router-v1', { timeoutMs: 1_000 });
     const result = await run(llm);
-    expect(result.meta).toEqual({ demoFallbackMode: true, llmProvider: 'local-rule' });
+    expect(result.meta).toEqual({ demoFallbackMode: true, llmProvider: 'local-rule', modelId: 'baseline-keyword-router-v1' });
     expect(result.executionTrace.length).toBeGreaterThan(0);
   });
 });

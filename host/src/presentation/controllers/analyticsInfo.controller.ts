@@ -7,14 +7,12 @@ import { getValidated } from '../validators/validateRequest.js';
 import { sessionDetailSchemas, sessionListSchemas } from '../validators/schemas/analyticsInfo.schema.js';
 
 /** GET {API_PREFIX}/analytics/capabilities */
-export const createCapabilities = (info: AnalyticsInfoService): RequestHandler => (_req, res, next) => {
-  const principal = res.locals.principal;
-  if (!principal) {
-    next(new UnauthorizedError());
-    return;
-  }
-  sendResponse(res, 200, info.capabilities(principal));
-};
+export const createCapabilities = (info: AnalyticsInfoService): RequestHandler =>
+  asyncHandler(async (_req, res) => {
+    const principal = res.locals.principal;
+    if (!principal) throw new UnauthorizedError();
+    sendResponse(res, 200, await info.capabilities(principal));
+  });
 
 /** GET {API_PREFIX}/analytics/sessions/:sessionId (owner only; otherwise 404). */
 export const createSessionDetail = (info: AnalyticsInfoService): RequestHandler =>

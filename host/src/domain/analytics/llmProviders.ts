@@ -46,6 +46,17 @@ export type ProviderCheckStatus = (typeof PROVIDER_CHECK_STATUSES)[number];
 export const MODEL_ID_PATTERN = /^[\w.:/@+-]+$/;
 export const MAX_MODEL_ID_CHARS = 200;
 
+export const isContractModelId = (value: unknown): value is string =>
+  typeof value === 'string' && value.length > 0 && value.length <= MAX_MODEL_ID_CHARS && MODEL_ID_PATTERN.test(value);
+
+/**
+ * MCP 1.2.0 `meta.modelId`: the model the provider reported for the latest
+ * step, otherwise the configured one; undefined when neither has the
+ * contract's shape (the field is optional).
+ */
+export const metaModelId = (reported: unknown, configured: unknown): string | undefined =>
+  isContractModelId(reported) ? reported : isContractModelId(configured) ? configured : undefined;
+
 /** Providers that work without an API key: a local Ollama server and the rule engine. */
 export const KEYLESS_LLM_PROVIDERS: ReadonlySet<LlmProviderName> = new Set<LlmProviderName>(['ollama', 'local-rule']);
 

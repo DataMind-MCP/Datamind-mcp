@@ -260,7 +260,7 @@ describe('authentication, RBAC, semantic and security validation', () => {
       .auth(signAccessToken('analyst-1', 'DATA_ANALYST'), { type: 'bearer' })
       .send({ prompt: 'churn by region' });
     expect(res.status).toBe(200);
-    expect(res.body.data.meta).toEqual({ demoFallbackMode: true, llmProvider: 'local-rule' });
+    expect(res.body.data.meta).toEqual({ demoFallbackMode: true, llmProvider: 'local-rule', modelId: 'baseline-keyword-router-v1' });
   });
 
   it('hides internal error details in production', async () => {

@@ -117,7 +117,7 @@ describe('OpenAI-compatible adapter against a local fake provider (real HTTP)', 
       deadlineAt: Date.now() + 20_000,
     });
 
-    expect(result.meta).toEqual({ demoFallbackMode: true, llmProvider: 'openai' });
+    expect(result.meta).toEqual({ demoFallbackMode: true, llmProvider: 'openai', modelId: 'gpt-6-luna' });
     expect(result.executionTrace.map((step) => [step.tool, step.status])).toEqual([
       ['get_customer_metrics', 'success'],
       ['predict_churn', 'invalid'],
@@ -156,7 +156,7 @@ describe('OpenAI-compatible adapter against a local fake provider (real HTTP)', 
     const { app } = buildTestApp({ agent: agent(PLACEHOLDER) });
     const res = await request(app).post('/api/v1/analytics/query').auth(signAccessToken('a-1', 'DATA_ANALYST'), { type: 'bearer' }).send({ prompt: 'churn by region' });
     expect(res.status).toBe(502);
-    expect(res.body.error).toEqual({ code: 'LLM_UPSTREAM_ERROR', message: 'The language model provider is temporarily unavailable', details: { provider: 'openai' } });
+    expect(res.body.error).toEqual({ code: 'LLM_UPSTREAM_ERROR', message: 'The language model provider is temporarily unavailable', details: { provider: 'openai', reason: 'auth' } });
     expect(JSON.stringify(res.body)).not.toContain('your-llm-api-key');
   });
 });
