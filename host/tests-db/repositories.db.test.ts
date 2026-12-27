@@ -26,6 +26,9 @@ const traces = new PrismaQuerySessionTraceRepository(prisma);
 
 beforeAll(async () => {
   await prisma.$executeRawUnsafe('TRUNCATE query_session_events, mcp_tool_audit_logs, query_sessions, refresh_tokens, users CASCADE');
+  // CASCADE also empties the BYOK tables that reference users (llm_provider_*, admin_audit_events):
+  // put back the singleton state row the migration seeds.
+  await prisma.$executeRawUnsafe('INSERT INTO llm_provider_state (id) VALUES (1) ON CONFLICT (id) DO NOTHING');
 });
 
 afterAll(async () => {

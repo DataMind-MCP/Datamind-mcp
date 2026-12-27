@@ -115,8 +115,10 @@ CREATE TABLE llm_provider_configs (
   -- local-rule stores no key; every other provider stores all four parts.
   CONSTRAINT llm_key_parts CHECK (
     (provider = 'local-rule' AND key_ciphertext IS NULL AND key_nonce IS NULL AND key_tag IS NULL AND key_version IS NULL)
-    OR (provider <> 'local-rule' AND key_ciphertext IS NOT NULL AND octet_length(key_nonce) = 12
-        AND octet_length(key_tag) = 16 AND key_version IS NOT NULL))
+    OR (provider <> 'local-rule' AND key_ciphertext IS NOT NULL AND key_nonce IS NOT NULL AND key_tag IS NOT NULL
+        AND key_version IS NOT NULL AND octet_length(key_nonce) = 12 AND octet_length(key_tag) = 16))
+  -- The explicit IS NOT NULL on nonce and tag is required: octet_length(NULL) = 12 is NULL,
+  -- and a CHECK that evaluates to NULL passes (found by the DB test, fixed before datamind_host was migrated).
 );
 
 -- Exactly one row: which configuration is active (NULL = the LLM_PROVIDER environment setting).
