@@ -12,6 +12,7 @@
  * - true  = expected failure (bad input, auth, outage); the message is safe to return;
  * - false = a bug or unknown failure; the client only ever sees a generic 500.
  */
+import type { ProviderCheckStatus } from '../analytics/llmProviders.js';
 
 export type ErrorCode =
   // ---- client / validation ----
@@ -366,6 +367,10 @@ export interface LlmUpstreamErrorInfo {
   readonly retryAfterMs?: number;
   /** Provider error text, already redacted by the adapter. Logs only. */
   readonly upstreamMessage?: string;
+  /** Provider's machine error code (e.g. 'rate_limit_error', 'RESOURCE_EXHAUSTED'). Logs only. */
+  readonly upstreamCode?: string;
+  /** The failure classified as a fixed provider-check status (REST `$defs.ProviderCheckStatus`). */
+  readonly checkStatus?: ProviderCheckStatus;
 }
 
 /**
@@ -376,6 +381,8 @@ export interface LlmUpstreamErrorInfo {
 export class LlmUpstreamError extends AppError {
   declare public readonly upstreamStatus?: number;
   declare public readonly upstreamRetryAfterMs?: number;
+  declare public readonly upstreamReason: string;
+  declare public readonly checkStatus?: ProviderCheckStatus;
 
   constructor(provider: string, info: LlmUpstreamErrorInfo) {
     super('The language model provider is temporarily unavailable', {
@@ -387,11 +394,15 @@ export class LlmUpstreamError extends AppError {
         provider,
         reason: info.reason,
         ...(info.status === undefined ? {} : { status: info.status }),
+        ...(info.checkStatus === undefined ? {} : { checkStatus: info.checkStatus }),
+        ...(info.upstreamCode === undefined ? {} : { upstreamCode: info.upstreamCode }),
         ...(info.upstreamMessage === undefined ? {} : { upstreamMessage: info.upstreamMessage }),
       },
     });
+    this.upstreamReason = info.reason;
     if (info.status !== undefined) this.upstreamStatus = info.status;
     if (info.retryAfterMs !== undefined) this.upstreamRetryAfterMs = info.retryAfterMs;
+    if (info.checkStatus !== undefined) this.checkStatus = info.checkStatus;
   }
 }
 
