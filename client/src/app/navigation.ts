@@ -4,7 +4,14 @@ export const ROLES = ['ADMIN', 'DATA_ANALYST', 'VIEWER'] as const;
 export type Role = (typeof ROLES)[number];
 
 export type ScreenId =
-  'overview' | 'workspace' | 'customers' | 'churn' | 'traces' | 'history' | 'settings';
+  | 'overview'
+  | 'workspace'
+  | 'customers'
+  | 'churn'
+  | 'traces'
+  | 'history'
+  | 'data-sources'
+  | 'settings';
 
 export interface NavItem {
   readonly id: ScreenId;
@@ -18,10 +25,13 @@ export interface NavItem {
 
 /**
  * The seven-item sidebar of every Stitch screen (design section 2), in the
- * Stitch order. Every role may open every screen: the REST contract gives
- * VIEWER read access to overview, customers, churn overview, model metrics and
- * its own sessions, and the restricted parts (activity, prediction, system
- * status, user administration) are controls inside a screen, gated there.
+ * Stitch order, plus the ADMIN-only Data sources entry before Settings. Every
+ * role may open the seven Stitch screens: the REST contract gives VIEWER read
+ * access to overview, customers, churn overview, model metrics and its own
+ * sessions, and the restricted parts (activity, prediction, system status,
+ * user administration) are controls inside a screen, gated there. Data
+ * sources is built only on the ADMIN-only `GET /system/status`, so the entry
+ * and the route are ADMIN only.
  */
 export const NAV_ITEMS: readonly NavItem[] = [
   { id: 'overview', to: '/', label: 'Overview', icon: 'dashboard', end: true, roles: ROLES },
@@ -30,6 +40,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { id: 'churn', to: '/churn', label: 'Churn Prediction', icon: 'trendDown', roles: ROLES },
   { id: 'traces', to: '/traces', label: 'Execution Traces', icon: 'trace', roles: ROLES },
   { id: 'history', to: '/history', label: 'Query History', icon: 'history', roles: ROLES },
+  {
+    id: 'data-sources',
+    to: '/data-sources',
+    label: 'Data Sources',
+    icon: 'database',
+    roles: ['ADMIN'],
+  },
   { id: 'settings', to: '/settings', label: 'Settings', icon: 'settings', roles: ROLES },
 ];
 

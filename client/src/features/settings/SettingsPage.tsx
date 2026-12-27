@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import { useCapabilities, useSystemStatus } from '../../api/queries';
 import { roleLabel } from '../../app/SignedInShell';
 import { useCurrentUser } from '../../app/ServicesProvider';
 import { PageHeader } from '../../components/layout/PageHeader';
+import { LiveDataBadges } from '../../components/data/DataModeBadge';
 import { ApiErrorState } from '../../components/states/ApiErrorState';
 import { Badge } from '../../components/ui/Badge';
 import { Card } from '../../components/ui/Card';
@@ -55,9 +57,9 @@ function Capabilities() {
                 Demo data
               </Badge>
             ) : (
-              <Badge tone="success" mono>
-                Live data
-              </Badge>
+              <span className="flex flex-wrap justify-end gap-1.5">
+                <LiveDataBadges />
+              </span>
             )}
           </Row>
           <Row label="LLM provider">
@@ -94,6 +96,11 @@ function SystemStatus() {
     <Card
       title="Service connectivity"
       description="Live readiness checks. Credentials and addresses are never shown."
+      actions={
+        <Link to="/data-sources" className="text-label-md text-primary hover:underline">
+          Open Data sources
+        </Link>
+      }
     >
       {status.isPending ? <SkeletonLines label="Loading service status" lines={5} /> : null}
       {status.error ? (

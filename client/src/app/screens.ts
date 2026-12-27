@@ -60,6 +60,12 @@ const SCREENS = table<ScreenId | 'login', ScreenInfo>({
     stitch: 'query_history',
     sources: ['analytics.sessions.list', 'analytics.sessions.detail'],
   },
+  'data-sources': {
+    title: 'Data sources',
+    task: 'Data sources (ADMIN, after P6-18)',
+    stitch: 'settings',
+    sources: ['system.status', 'analytics.overview'],
+  },
   settings: {
     title: 'Settings',
     task: 'P6-17',

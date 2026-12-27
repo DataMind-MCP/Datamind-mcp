@@ -5,7 +5,7 @@ import { NAV_ITEMS, ROLES, navItemsFor } from './navigation';
 import { screenInfo } from './screens';
 
 describe('navigation', () => {
-  it('has the seven Stitch sidebar entries in order', () => {
+  it('has the seven Stitch sidebar entries in order, with Data Sources before Settings', () => {
     expect(NAV_ITEMS.map((item) => item.label)).toEqual([
       'Overview',
       'AI Analytics',
@@ -13,12 +13,18 @@ describe('navigation', () => {
       'Churn Prediction',
       'Execution Traces',
       'Query History',
+      'Data Sources',
       'Settings',
     ]);
   });
 
-  it('shows every screen to every role (restricted parts are gated inside screens)', () => {
-    for (const role of ROLES) expect(navItemsFor(role)).toHaveLength(7);
+  it('shows the seven Stitch screens to every role and Data Sources to ADMIN only', () => {
+    for (const role of ROLES) {
+      const labels = navItemsFor(role).map((item) => item.label);
+      expect(labels).toHaveLength(role === 'ADMIN' ? 8 : 7);
+      if (role === 'ADMIN') expect(labels).toContain('Data Sources');
+      else expect(labels).not.toContain('Data Sources');
+    }
     expect(navItemsFor(undefined)).toEqual([]);
   });
 
@@ -52,9 +58,10 @@ const PATHS: [path: string, title: string][] = [
 describe('routes for the eight screens', () => {
   it.each(PATHS)('%s renders the %s screen inside the shell', async (path, title) => {
     renderApp(path, { role: 'VIEWER' });
-    // Pages are lazy chunks; the first render in a file also compiles them.
+    // Pages are lazy chunks; the first render in a file also compiles them, which can
+    // take more than 5 s while the other 28 test files run in parallel.
     expect(
-      await screen.findByRole('heading', { level: 1, name: title }, { timeout: 5000 }),
+      await screen.findByRole('heading', { level: 1, name: title }, { timeout: 15_000 }),
     ).toBeInTheDocument();
     expect(screen.getAllByRole('navigation', { name: 'Main' })[0]).toBeInTheDocument();
     // Every screen is built: no Stage 3 placeholder is left.

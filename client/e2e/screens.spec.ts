@@ -172,9 +172,14 @@ async function overview(page: Page, role: Role, bodies: Map<string, unknown>) {
     page.getByText(`${fmt.format(data.churn.sourceCounts.rule)} by Rule_V1`, { exact: false }),
   ).toBeVisible();
   expect(data.dataMode).toBe(HOST_MODE);
-  await expect(
-    page.getByText(HOST_MODE === 'demo' ? 'Demo data' : 'Live data', { exact: true }).first(),
-  ).toBeVisible();
+  // Live means a live database connection to the synthetic (D8) dataset: both labels show.
+  for (const label of HOST_MODE === 'demo'
+    ? ['Demo data']
+    : ['Live database connection', 'Synthetic dataset']) {
+    await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
+  }
+  if (HOST_MODE === 'live')
+    await expect(page.getByText('Live data', { exact: true })).toHaveCount(0);
   // Charts are drawn (SVG) from the response.
   await expect(
     page.getByRole('region', { name: 'Revenue' }).locator('svg.recharts-surface'),
@@ -415,6 +420,41 @@ async function settings(page: Page, role: Role, bodies: Map<string, unknown>) {
   await expect(row(viewer).getByText('Active', { exact: true })).toBeVisible();
 }
 
+/** ADMIN only: the Data sources screen from the real `GET /system/status`; other roles have no entry. */
+async function dataSources(page: Page, role: Role, bodies: Map<string, unknown>) {
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  if (role !== 'ADMIN') {
+    await expect(nav.getByRole('link', { name: 'Data Sources' })).toHaveCount(0);
+    return;
+  }
+  // The page shares the status query with Overview, so the latest response is the one shown
+  // (a fresh cache entry is not fetched again on open).
+  await openFromSidebar(page, 'Data Sources', 'Data sources');
+  await expect.poll(() => bodies.has('/system/status')).toBe(true);
+  const { components } = (
+    bodies.get('/system/status') as Envelope<{
+      components: Record<'hostDatabase' | 'businessPostgres' | 'mongodb', { status: string }>;
+    }>
+  ).data;
+  const label = (status: string) =>
+    status === 'up' ? 'Connected' : status === 'down' ? 'Not reachable' : 'State not reported';
+  for (const [name, status] of [
+    ['Host PostgreSQL', components.hostDatabase.status],
+    ['Business PostgreSQL', components.businessPostgres.status],
+    ['MongoDB', components.mongodb.status],
+  ] as const) {
+    const region = page.getByRole('region', { name });
+    // The badge is the Host's state for that store.
+    await expect(region.getByText(label(status), { exact: true })).toBeVisible();
+    await expect(region.getByText(/^Checked by the Host at /)).toBeVisible();
+  }
+  await expect(page.getByRole('region', { name: 'External data sources' })).toContainText(
+    'Not available yet',
+  );
+  await checkLayouts(page, 'data-sources');
+  await shot(page, role, 'data-sources');
+}
+
 /** Session ids created by the earlier roles in this run (to prove owner-only access). */
 const othersSessions: string[] = [];
 
@@ -472,6 +512,7 @@ for (const role of ['DATA_ANALYST', 'VIEWER', 'ADMIN'] as const) {
     if (question) await historyAndTraces(page, question);
     await customers(page, role, bodies);
     await churn(page, role, bodies);
+    await dataSources(page, role, bodies);
     await settings(page, role, bodies);
     // Same origin only; no storage; no console output.
     expect(foreign).toEqual([]);

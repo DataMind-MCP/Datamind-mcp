@@ -274,13 +274,18 @@ describe('three roles', () => {
     ['DATA_ANALYST', 'Data analyst'],
     ['VIEWER', 'Viewer'],
   ] as const)(
-    '%s sees the seven-entry sidebar and its own role badge (%s) only',
+    '%s sees the seven Stitch entries (plus Data Sources for ADMIN) and its own role badge (%s) only',
     async (role, label) => {
       renderApp('/', { role });
       await screen.findByRole('heading', { level: 1, name: 'Overview' });
       const nav = screen.getAllByRole('navigation', { name: 'Main' })[0];
       if (!nav) throw new Error('no nav');
-      expect(within(nav).getAllByRole('link')).toHaveLength(7);
+      expect(within(nav).getAllByRole('link')).toHaveLength(role === 'ADMIN' ? 8 : 7);
+      if (role === 'ADMIN') {
+        expect(within(nav).getByRole('link', { name: 'Data Sources' })).toBeInTheDocument();
+      } else {
+        expect(within(nav).queryByRole('link', { name: 'Data Sources' })).not.toBeInTheDocument();
+      }
       expect(roleLabel(role)).toBe(label);
       expect(screen.getByText(label)).toBeInTheDocument();
       expect(screen.getByText(accountFor(role).email)).toBeInTheDocument();

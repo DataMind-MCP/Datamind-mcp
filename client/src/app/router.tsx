@@ -1,7 +1,7 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
 import { PageLoading } from '../components/PageLoading';
 import { RouteErrorPage } from '../components/RouteErrorPage';
-import { PublicOnly } from './guards';
+import { PublicOnly, RequireRole } from './guards';
 import { SignedInShell } from './SignedInShell';
 
 /**
@@ -14,6 +14,7 @@ import { SignedInShell } from './SignedInShell';
  *     churn       Churn Prediction
  *     traces      Execution Traces (optionally /traces/:sessionId)
  *     history     Query History
+ *     data-sources Data sources (ADMIN only: RequireRole)
  *     settings    Settings
  *     *           not found, inside the shell
  *
@@ -55,6 +56,21 @@ export const createPageRoutes = (): RouteObject[] => [
   {
     path: 'history',
     lazy: { Component: async () => (await import('../features/history/HistoryPage')).HistoryPage },
+  },
+  {
+    // ADMIN only (`GET /system/status` is ADMIN-only); other roles get the forbidden state
+    // and the page chunk is not loaded for them.
+    path: 'data-sources',
+    element: <RequireRole roles={['ADMIN']} />,
+    children: [
+      {
+        index: true,
+        lazy: {
+          Component: async () =>
+            (await import('../features/datasources/DataSourcesPage')).DataSourcesPage,
+        },
+      },
+    ],
   },
   {
     path: 'settings',

@@ -183,12 +183,17 @@ export function useAdminUserMutations() {
   };
 }
 
-export function useSystemStatus({ enabled = true }: Enabled = {}) {
+/** Every call runs fresh checks on the Host; `refetchInterval` re-checks while the caller is mounted. */
+export function useSystemStatus({
+  enabled = true,
+  refetchInterval,
+}: Enabled & { readonly refetchInterval?: number } = {}) {
   const api = useApi();
   return useQuery({
     queryKey: queryKeys.systemStatus(),
     queryFn: ({ signal }) => api.systemStatus(signal),
     enabled,
+    ...(refetchInterval === undefined ? {} : { refetchInterval }),
   });
 }
 

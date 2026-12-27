@@ -77,7 +77,9 @@ describe('deep readiness', () => {
     const { app } = buildTestApp({ indicators: [indicator('mcp_server', true, false)] });
     const res = await request(app).get('/api/v1/health/ready');
     expect(res.status).toBe(503);
-    expect(res.body.error.details.components.mcp_server).toMatchObject({ status: 'down', error: 'mcp_server down' });
+    // The unauthenticated probe never echoes the dependency's own error text.
+    expect(res.body.error.details.components.mcp_server).toMatchObject({ status: 'down', error: 'check failed' });
+    expect(JSON.stringify(res.body)).not.toContain('mcp_server down');
   });
 
   it('times out a hung dependency instead of hanging the probe', async () => {

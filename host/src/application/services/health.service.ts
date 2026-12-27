@@ -43,25 +43,32 @@ export class HealthService {
       this.indicators.map(async (indicator): Promise<[string, ComponentReport]> => {
         const started = performance.now();
         const signal = AbortSignal.timeout(this.checkTimeoutMs);
+        let timedOut = false;
         try {
           await Promise.race([
             indicator.check(signal),
             new Promise<never>((_, reject) => {
-              signal.addEventListener('abort', () => reject(new Error(`timed out after ${this.checkTimeoutMs}ms`)), {
-                once: true,
-              });
+              signal.addEventListener(
+                'abort',
+                () => {
+                  timedOut = true;
+                  reject(new Error(`timed out after ${this.checkTimeoutMs}ms`));
+                },
+                { once: true },
+              );
             }),
           ]);
           return [indicator.name, { status: 'up', critical: indicator.critical, latencyMs: elapsed(started) }];
-        } catch (error) {
+        } catch {
           return [
             indicator.name,
             {
               status: 'down',
               critical: indicator.critical,
               latencyMs: elapsed(started),
-              // Message only: never stack traces or connection strings.
-              error: error instanceof Error ? error.message.slice(0, 200) : 'unknown error',
+              // Fixed text only. This probe is unauthenticated, and driver messages can carry
+              // addresses, ports, database or user names (e.g. "connect ECONNREFUSED 10.0.0.5:5432").
+              error: timedOut ? `timed out after ${this.checkTimeoutMs}ms` : 'check failed',
             },
           ];
         }

@@ -13,11 +13,12 @@ async function openWorkspace(
   role: 'ADMIN' | 'DATA_ANALYST' | 'VIEWER' = 'DATA_ANALYST',
 ) {
   const view = renderApp('/workspace', { role, host });
-  // The first render of a file also compiles the lazy page module.
+  // The first render of a file also compiles the lazy page module, which can
+  // take more than 5 s while the other test files run in parallel.
   await screen.findByRole(
     'heading',
     { level: 1, name: 'AI Analytics Workspace' },
-    { timeout: 5000 },
+    { timeout: 15_000 },
   );
   return { ...view, user: userEvent.setup() };
 }

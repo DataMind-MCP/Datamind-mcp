@@ -7,15 +7,17 @@ import { SkeletonLines } from '../../components/ui/Skeleton';
 import { cn, table } from '../../lib/cn';
 import { formatDate, MISSING } from '../../lib/format';
 
-type ComponentId = keyof SystemStatusData['components'];
-type ComponentState = SystemStatusData['components'][ComponentId];
+export type ComponentId = keyof SystemStatusData['components'];
+export type ComponentState = SystemStatusData['components'][ComponentId];
 
-/** Display names of the components `GET /system/status` reports (no host names or URLs exist in it). */
-export const COMPONENTS: readonly {
+export interface ComponentRow {
   readonly id: ComponentId;
   readonly label: string;
   readonly role: string;
-}[] = [
+}
+
+/** Display names of the components `GET /system/status` reports (no host names or URLs exist in it). */
+export const COMPONENTS: readonly ComponentRow[] = [
   { id: 'hostDatabase', label: 'Host database', role: 'Users, sessions, traces' },
   { id: 'redis', label: 'Redis', role: 'Shared rate limits (optional)' },
   { id: 'mcpServer', label: 'MCP server', role: 'Analytics tools' },
@@ -50,10 +52,17 @@ const LABEL = table<ComponentState['status'], string>({
 });
 
 /** Component state and latency only (the Host never returns error strings, URLs or versions here). */
-export function ComponentList({ data }: { readonly data: SystemStatusData }) {
+export function ComponentList({
+  data,
+  components = COMPONENTS,
+}: {
+  readonly data: SystemStatusData;
+  /** Rows to show (default: all five components). */
+  readonly components?: readonly ComponentRow[];
+}) {
   return (
     <ul className="flex flex-col divide-y divide-line">
-      {COMPONENTS.map((component) => {
+      {components.map((component) => {
         const state = componentOf(data, component.id);
         return (
           <li key={component.id} className="flex items-center justify-between gap-3 py-2.5">
