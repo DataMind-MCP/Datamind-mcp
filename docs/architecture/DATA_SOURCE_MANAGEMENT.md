@@ -144,6 +144,8 @@ MCP contract v1.1.0 and its checksum, D1-D10, the REST contract 1.0.0, all datab
 
 ## 9. Decisions needed from the Project Owner
 
+The options, recommendations and exact amendment text for DS-1 to DS-8 are in `docs/architecture/EXTERNAL_CONNECTOR_DECISIONS.md`. That design supersedes section 5 where they differ (for example the secret store: ciphertext in `datamind_host`, key only in Python).
+
 | Id | Decision | Why it is needed |
 |---|---|---|
 | DS-1 | Amend D9: external sources are allowed; Python connects with per-source read-only logins; the Host may transit (never store) a source password once | D9 rules 1 and 2 forbid both today |

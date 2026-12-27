@@ -141,6 +141,12 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 
 ## 6. Entries
 
+### 2026-12-26: Design package for external connectors and the xAI provider (for review)
+- Branch/ref: `feat/phase6-ui`, local only (W-08). Documents only; no code, migration, contract, decision, model or data change. No provider request.
+- New: `docs/architecture/EXTERNAL_CONNECTOR_DECISIONS.md` (DS-1 to DS-8 matrix, proposed D9, D1 token-rule, D3 and D10 amendment text, contract changes, STRIDE threat model, sequence, test matrix, DataMind-compatible versus unsupported schemas); `docs/architecture/LLM_PROVIDER_DESIGN.md` (xAI on the existing OpenAI-compatible adapter, configuration, tool continuation, streaming, errors, usage limits, explicit identity, bounded verification plan, LLM-1 to LLM-6).
+- Configuration fix (git-ignored `host/.env`, no key read or changed): `LLM_PROVIDER=groq` set to `local-rule`, the Groq `LLM_MODEL` and `LLM_BASE_URL` lines commented out; the file parses. `XAI_API_KEY` is absent. The `xai-` key under `LLM_API_KEY` must be revoked by the Project Owner.
+- Status: P6-01 Blocked Pending Provider Configuration; P6-02 Not Verified. Progress 245/306 (80.1%), unchanged.
+
 ### 2026-12-26: Data source management, part A built and part B data-plane library (correction sprint)
 - Branch/ref: `feat/phase6-ui`, local only (W-08). No fetch, pull, push, PR or GitHub Actions run. No Phase 7 work.
 - Commits: `dc32068` local-rule intents ("What can you do?" from the role's tools, segment comparison, explanations of missing data, tool failures reported); `56a7a14` ADMIN Data Sources screen, "Live database connection" and "Synthetic dataset" labels, fixed error text on the unauthenticated readiness probe; `236ad96` `server/app/datasources/` library and `docs/architecture/DATA_SOURCE_MANAGEMENT.md`.
