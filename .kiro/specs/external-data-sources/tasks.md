@@ -9,8 +9,11 @@ Working rules: every code task runs its gates (Python: black, flake8, strict myp
 ## Tasks
 
 - [ ] 0. Review gate
-  - [ ] 0.1 Project Owner review of `requirements.md` and `design.md`; record the decisions EDS-1 to EDS-12 (approved, changed or rejected) in `CONTRACT_DECISIONS.md` with the old and new wording of `design.md` section 3. **Stop.**
+  - [x] 0.1 Project Owner review of `requirements.md` and `design.md` (2026-12-27): EDS-1, EDS-2, EDS-5, EDS-6, EDS-7, EDS-8, EDS-10 (b) and EDS-12 approved; decision record, exact amendments, migration plan and contract drafts in `docs/architecture/EXTERNAL_DATA_SOURCES_DECISIONS.md` and `docs/contracts/drafts/`.
+  - [ ] 0.2 Decide EDS-3, EDS-4, EDS-9 and EDS-11 (decision record section 3); then apply the amendments of section 4 to `CONTRACT_DECISIONS.md` in one commit. **Stop.**
   - _Requirements: 1_
+
+Task ids: stages 1-8 are tasks P9-01 to P9-26 in `TASK_BREAKDOWN.md` (decision record section 7).
 
 - [ ] 1. Stage 1: internal source status and metadata (4 points; needs EDS-6 for the status fields)
   - [ ] 1.1 Server-side `checkedAt`, `lastUpAt` and `not_configured` in Python `/internal/v1/status` and Host `system.status`; Data Sources screen uses them instead of per-browser memory.

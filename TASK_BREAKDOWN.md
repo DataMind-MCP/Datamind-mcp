@@ -160,6 +160,39 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | P8-09 | Production URL and TLS termination | 1 | Integration | P8-04 | Not Started |
 | P8-10 | Final production release: review all `main`-only commits, then one PR from `develop` into `main` | 1 | Integration | P8-07, P7-09 | Not Started |
 
+### Phase 9: External data sources with schema discovery and mapping (26 tasks, 90 points)
+
+Approved by the Project Owner on 2026-12-27 (EDS-12). Spec: `.kiro/specs/external-data-sources/`; decisions and stage plan: `docs/architecture/EXTERNAL_DATA_SOURCES_DECISIONS.md`. "Phase 9" is an identifier: it runs before Phase 7, which needs separate authorisation. No task starts before decision-record task 0.2.
+
+| ID | Task | Pts | Area | Depends on | Status |
+|---|---|---:|---|---|---|
+| P9-01 | Server-side health timestamps and `not_configured` (REST 1.2.0 `system.status`) | 3 | Integration | P6-05 | Not Started |
+| P9-02 | ADMIN internal dataset metadata | 1 | Integration | P9-01 | Not Started |
+| P9-03 | Host migration: source registry, versions, discoveries, mappings, grants, audit triggers | 3 | Host | P9-01 | Not Started |
+| P9-04 | Python credential sealing, egress resolver (DNS rebinding protection), CA bundles | 3 | Python | P9-03 | Not Started |
+| P9-05 | Host source registry API, lifecycle and durable audit | 5 | Host | P9-03, P9-04 | Not Started |
+| P9-06 | Data Sources UI: external list, add, rotate, lifecycle | 3 | Frontend | P9-05 | Not Started |
+| P9-07 | PostgreSQL and Supabase schema discovery | 3 | Python | P9-05 | Not Started |
+| P9-08 | MongoDB schema discovery | 3 | Python | P9-05 | Not Started |
+| P9-09 | Masked schema preview | 1 | Python | P9-07, P9-08 | Not Started |
+| P9-10 | Discovery browser UI | 3 | Frontend | P9-07, P9-08 | Not Started |
+| P9-11 | Mapping schema and validator | 5 | Integration | P9-10 | Not Started |
+| P9-12 | Bounded data checks and capability probes | 3 | Python | P9-11 | Not Started |
+| P9-13 | Mapping wizard UI | 5 | Frontend | P9-11, P9-12 | Not Started |
+| P9-14 | Signed `dms` claim (MCP 1.3.0 token rules) | 3 | Integration | P9-13 | Not Started |
+| P9-15 | Python per-binding services and source loading | 5 | Python | P9-14 | Not Started |
+| P9-16 | Host grants, session binding and source errors | 3 | Host | P9-14 | Not Started |
+| P9-17 | Workspace source selector and answer source label | 3 | Frontend | P9-16 | Not Started |
+| P9-18 | PostgreSQL semantic query compiler | 5 | Python | P9-15 | Not Started |
+| P9-19 | MongoDB semantic query compiler | 5 | Python | P9-15 | Not Started |
+| P9-20 | Supabase presets and transaction-pooler mode | 3 | Python | P9-18 | Not Started |
+| P9-21 | Legacy_Profile backends for the existing tools; per-source tool advertising | 5 | Python | P9-18, P9-19 | Not Started |
+| P9-22 | MCP 1.3.0 `describe_data_source` and `analyze_metric` | 5 | Integration | P9-21 | Not Started |
+| P9-23 | Capability-aware prompt, data-quality notes, answer source metadata | 3 | Host | P9-22 | Not Started |
+| P9-24 | Multi-source isolation and lifecycle suite | 5 | Integration | P9-23 | Not Started |
+| P9-25 | Threat-model tests and secret scans | 3 | Integration | P9-24 | Not Started |
+| P9-26 | Phase 9 records and report | 1 | Integration | P9-25 | Not Started |
+
 ## 4. Progress summary
 
 | Phase | Tasks | Points | Completed points | Progress |
@@ -172,9 +205,10 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | 6 Host APIs and eight screens | 18 | 68 | 62 | 91.2% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **245** | **80.1%** |
+| 9 External data sources | 26 | 90 | 0 | 0.0% |
+| **Complete project** | **114** | **396** | **245** | **61.9%** |
 
-Status counts: 67 Completed, 0 In Progress, 1 Blocked, 20 Not Started.
+Status counts: 67 Completed, 0 In Progress, 1 Blocked, 46 Not Started.
 
 ---
 ## 5. Acceptance checks

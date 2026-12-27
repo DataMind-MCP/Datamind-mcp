@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 245 | 306 | **80.1%** |
+| Complete project | 245 | 396 | **61.9%** |
 
-There are 88 tasks: 67 Completed, 0 In Progress, 1 Blocked, 20 Not Started. The completed points are:
+There are 114 tasks: 67 Completed, 0 In Progress, 1 Blocked, 46 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -140,6 +140,14 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-27: External data sources: decision approval recorded, amendments and contract drafts (no implementation)
+- Branch/ref: `feat/phase6-ui`, local only (W-08). Documents and planning records only: no code, migration, contract file, `CONTRACT_DECISIONS.md` D1-D10 text, credential or data change.
+- Approved by the Project Owner (2026-12-27): DS-1 (EDS-1), DS-2 (EDS-2), DS-3 (EDS-6), DS-4 (EDS-7, subject to migration review), DS-5 (EDS-8), DS-6 (EDS-5), DS-7 (egress, see open EDS-9), DS-8, EDS-10 option (b) (MCP 1.3.0 `describe_data_source`, `analyze_metric`), EDS-12 (90 points). Scope decisions 1-9 recorded.
+- Open for review: EDS-9 (the approved DS-7 refuses loopback always; the design allowed loopback in development: recommendation is a test-only flag refused in production, operator-managed CIDR allowlist, DNS rebinding protection by resolve-validate-pin for PostgreSQL and TLS hostname verification plus no `+srv` for MongoDB), EDS-11 (confirm; scope decision 5 covers dashboards and the workspace), EDS-3 and EDS-4 (needed by the D7 and D8 texts, not named in the approval).
+- New: `docs/architecture/EXTERNAL_DATA_SOURCES_DECISIONS.md` (id mapping, decision matrix, EDS-9 and EDS-11 original wording with recommendations and consequences, exact old and new text of D1, D3, D5, D7, D9 incl. the one-time relay steps, D10, notes for D4 and D8, the additive migration with append-only audit triggers and role permissions, the final stage sequence); `docs/contracts/drafts/mcp-tool-contract-1.3.0.draft.md`; `docs/contracts/drafts/rest-api-contract-1.2.0.draft.md` (includes a required rule change: `host`/`port` allowed only inside ADMIN source settings). Spec `design.md` and `tasks.md` point to them.
+- Records: Phase 9 (P9-01 to P9-26, 90 points) added to `TASK_BREAKDOWN.md`; denominator 306 → 396.
+- Progress after entry: complete project 61.9% (245/396 points); no points earned or lost, the denominator changed.
 
 ### 2026-12-27: Specification for external data sources with schema mapping (for review)
 - Branch/ref: `feat/phase6-ui`, local only (W-08). Documents only: no code, migration, contract, decision, credential or data change; no external connection.

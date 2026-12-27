@@ -29,6 +29,8 @@ Principles:
 
 These supersede DS-1 to DS-8 of `docs/architecture/EXTERNAL_CONNECTOR_DECISIONS.md` where they differ; the recommendations there are kept unless stated.
 
+**Approval status (2026-12-27):** approved: EDS-1, EDS-2, EDS-5, EDS-6, EDS-7 (subject to the migration review), EDS-8, EDS-10 option (b), EDS-12. Open: EDS-3, EDS-4, EDS-9 (conflicts with the approved DS-7 on loopback), EDS-11 (confirm). The table below keeps the original wording; statuses, the exact D1-D10 amendments, the migration plan with role permissions and the final stage sequence are in `docs/architecture/EXTERNAL_DATA_SOURCES_DECISIONS.md`. Contract drafts: `docs/contracts/drafts/mcp-tool-contract-1.3.0.draft.md`, `docs/contracts/drafts/rest-api-contract-1.2.0.draft.md`.
+
 | Id | Decision | Recommendation | Changes |
 |---|---|---|---|
 | EDS-1 | External business sources may exist; the Host may relay a source credential once; Python connects with per-source read-only logins | Approve | D9 rules 1, 2 and a new rule 6 (section 3) |
