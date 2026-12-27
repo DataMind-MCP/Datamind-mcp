@@ -141,6 +141,12 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 
 ## 6. Entries
 
+### 2026-12-27: Specification for external data sources with schema mapping (for review)
+- Branch/ref: `feat/phase6-ui`, local only (W-08). Documents only: no code, migration, contract, decision, credential or data change; no external connection.
+- New spec `.kiro/specs/external-data-sources/` (requirements 1-17; design with decisions EDS-1 to EDS-12, exact old and new wording for D1, D3, D5, D7, D8, D9, D10, contract changes, connector compatibility matrix, mapping specification, validation, capability catalog, semantic query layer, MCP tool assessment, routing dependency map, credentials, migration proposal, REST 1.2.0 endpoints, STRIDE threat model, test matrix, 8 stages / 90 proposed points; tasks with review stops). `docs/architecture/DATA_SOURCE_MANAGEMENT.md` points to it.
+- Key finding: the four v1.2.0 tools can serve an external source only through a complete ("Legacy_Profile") mapping, because every customer field and enum in their results is required and strict; partial mappings need the proposed MCP 1.3.0 semantic tools (EDS-10).
+- Progress 245/306 (80.1%), unchanged; the proposed 90 points are not added to `TASK_BREAKDOWN.md` until EDS-12 is decided.
+
 ### 2026-12-27: Admin-managed AI providers (BYOK), MCP contract 1.2.0, REST contract 1.1.0
 - Branch/ref: `feat/phase6-ui`, local only (W-08). No fetch, pull, push, PR or GitHub Actions run. No Phase 7 work. No real provider request.
 - Approved by the Project Owner (BYOK prompt): MCP contract 1.2.0 (provider identities `xai`, `anthropic`; optional `meta.modelId`; the four tools byte-identical), REST contract 1.1.0 (ten ADMIN `admin.aiProviders.*` endpoints, `CapabilitiesData.llmModel`, new error codes incl. `LLM_NOT_AVAILABLE`), the reviewed migration. Records in `CONTRACT_DECISIONS.md` (D2, D9, D10) and `docs/architecture/AI_PROVIDER_MANAGEMENT.md`.

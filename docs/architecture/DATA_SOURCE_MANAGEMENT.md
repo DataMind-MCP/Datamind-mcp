@@ -144,6 +144,8 @@ MCP contract v1.1.0 and its checksum, D1-D10, the REST contract 1.0.0, all datab
 
 ## 9. Decisions needed from the Project Owner
 
+Update 2026-12-27: the Project Owner approved the product direction (external PostgreSQL, Supabase PostgreSQL and MongoDB with schema discovery and an ADMIN mapping wizard). The specification is `.kiro/specs/external-data-sources/` (requirements, design, tasks). Its decisions EDS-1 to EDS-12 (design section 2) and the exact D1, D3, D5, D7, D8, D9 and D10 wording changes (design section 3) supersede DS-1 to DS-8 below where they differ; they are not applied until approved. The mapping removes the earlier "DataMind-compatible schema only" limit of section 5.6: a source may have any schema, and DataMind offers only the capabilities its mapping supports.
+
 The options, recommendations and exact amendment text for DS-1 to DS-8 are in `docs/architecture/EXTERNAL_CONNECTOR_DECISIONS.md`. That design supersedes section 5 where they differ (for example the secret store: ciphertext in `datamind_host`, key only in Python).
 
 | Id | Decision | Why it is needed |

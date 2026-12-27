@@ -1,0 +1,72 @@
+# Implementation Plan
+
+## Overview
+
+Eight independent stages on a local branch, each ending with local commits, a report and a stop for Project Owner review (W-08: no fetch, pull, push, pull request or merge). Nothing starts before the Project Owner approves this spec and the decisions EDS-1 to EDS-12 (`design.md` section 2). Each stage lists the decisions it needs; a stage whose decisions are not approved is skipped, not worked around. Tests use `_test` databases only; development business data, the trained model and the frozen contracts are never changed outside an approved contract commit.
+
+Working rules: every code task runs its gates (Python: black, flake8, strict mypy, pytest, integration on `_test` stores; Host: typecheck, tests, DB tests; client: format, lint, typecheck, tests, build, Playwright). One commit per task after the staged secret scan and the MCP checksum check.
+
+## Tasks
+
+- [ ] 0. Review gate
+  - [ ] 0.1 Project Owner review of `requirements.md` and `design.md`; record the decisions EDS-1 to EDS-12 (approved, changed or rejected) in `CONTRACT_DECISIONS.md` with the old and new wording of `design.md` section 3. **Stop.**
+  - _Requirements: 1_
+
+- [ ] 1. Stage 1: internal source status and metadata (4 points; needs EDS-6 for the status fields)
+  - [ ] 1.1 Server-side `checkedAt`, `lastUpAt` and `not_configured` in Python `/internal/v1/status` and Host `system.status`; Data Sources screen uses them instead of per-browser memory.
+  - [ ] 1.2 ADMIN dataset metadata (version, generator, seed, as-of, customer count, generated at) from `dataset_metadata`; non-ADMIN version and as-of only.
+  - [ ] 1.3 Stage 1 report. **Stop.**
+  - _Requirements: 2_
+
+- [ ] 2. Stage 2: external source registry and secure credentials (14 points; needs EDS-1, EDS-6, EDS-7, EDS-8, EDS-9)
+  - [ ] 2.1 Host migration of `design.md` section 13 (backup of `datamind_host` first; applied to `datamind_host_test`, then `datamind_host`).
+  - [ ] 2.2 Python: `cryptography` dependency, `DATA_SOURCE_MASTER_KEYS` keyring and AES-256-GCM sealing with AAD; egress resolver with CIDR allowlist and PostgreSQL `hostaddr` pinning; CA bundle setting for `verify-full`.
+  - [ ] 2.3 Python `/internal/v1/sources/seal`, `/load`, `/retire`, `/reseal`, `/health` with strict schemas and fixed errors.
+  - [ ] 2.4 Host registry API (create, connection versions, test, disable, enable, remove, grants), audit rows, redaction tests.
+  - [ ] 2.5 Data Sources UI: external list, add source with inspection result, rotate credential, lifecycle actions; no secret in DOM, storage or caches.
+  - [ ] 2.6 Stage 2 report. **Stop.**
+  - _Requirements: 3, 4, 5, 15, 16_
+
+- [ ] 3. Stage 3: schema discovery (10 points)
+  - [ ] 3.1 PostgreSQL and Supabase discovery from `pg_catalog` (relations, columns, types, keys, indexes, estimates; system schemas hidden), capped snapshot, partial on timeout.
+  - [ ] 3.2 MongoDB discovery from validators, indexes and a bounded `$sample`, with presence shares per path.
+  - [ ] 3.3 Masked preview (at most 10 rows, ADMIN, not stored, audited).
+  - [ ] 3.4 Discovery browser UI.
+  - [ ] 3.5 Stage 3 report. **Stop.**
+  - _Requirements: 6, 7_
+
+- [ ] 4. Stage 4: mapping wizard and validation (13 points)
+  - [ ] 4.1 Mapping schema (Host Zod and Python Pydantic, identical rules), semantic types, value maps, derivations, as-of policy, currency, time zone.
+  - [ ] 4.2 Validator and bounded data checks (keys, nulls, observed values, orphans, timestamps, PII flags); capability computation; Legacy_Profile flag.
+  - [ ] 4.3 Capability probes (read-only, limited, counts only).
+  - [ ] 4.4 Mapping wizard UI (concept mapping, value-map editor, validation report, probes, activation).
+  - [ ] 4.5 Stage 4 report. **Stop.**
+  - _Requirements: 8, 9, 10_
+
+- [ ] 5. Stage 5: session-aware source routing (14 points; needs EDS-2)
+  - [ ] 5.1 Token rules 1.3: Host mints the optional `dms` claim; Python verifier validates it; contract README and version bump in one approved commit.
+  - [ ] 5.2 Python guard binds the source per request; `ServicesFor(binding)`; `SOURCE_NOT_LOADED` and the Host's reload-and-retry.
+  - [ ] 5.3 Host grant checks before every request, run-start snapshot of versions, query-session columns, fixed errors before any tool call.
+  - [ ] 5.4 Workspace source selector and answer source label; `GET /analytics/data-sources`.
+  - [ ] 5.5 Stage 5 report. **Stop.**
+  - _Requirements: 11, 16_
+
+- [ ] 6. Stage 6: PostgreSQL, Supabase and MongoDB adapters (13 points)
+  - [ ] 6.1 PostgreSQL semantic compiler (`psycopg.sql` identifiers, bound values, fixed templates, read-only transactions, limits).
+  - [ ] 6.2 MongoDB compiler (validated paths, operator allowlist, `maxTimeMS`, no server-side JavaScript).
+  - [ ] 6.3 Supabase presets (direct, session pooler, transaction pooler with per-transaction settings and no prepared statements); default-role warning.
+  - [ ] 6.4 Stage 6 report. **Stop.**
+  - _Requirements: 5, 6, 12_
+
+- [ ] 7. Stage 7: semantic analysis and AI integration (13 points; needs EDS-10, EDS-5)
+  - [ ] 7.1 Legacy_Profile backends for `get_customer_metrics` and `search_activity_logs` with unchanged schemas; per-source tool advertising; `predict_churn` hidden for external sources.
+  - [ ] 7.2 If EDS-10(b) is approved: MCP 1.3.0 `describe_data_source` and `analyze_metric` (Host schemas, fake server, export, Python, `contract:verify`).
+  - [ ] 7.3 Capability-aware system prompt, data-quality notes in answers, answer metadata with source, mapping version and as-of.
+  - [ ] 7.4 Stage 7 report. **Stop.**
+  - _Requirements: 10, 12, 13, 14_
+
+- [ ] 8. Stage 8: final security and integration testing (9 points)
+  - [ ] 8.1 Isolation and lifecycle suite of `design.md` section 18 on two PostgreSQL and two MongoDB `_test` pairs; Supabase only with an Owner-provided project.
+  - [ ] 8.2 Threat-model tests (forged claim, unauthorised selection, prompt injection in source data, SSRF classes, writable login), response and log secret scans.
+  - [ ] 8.3 Final gate, records, documentation, report. **Stop** before any GitHub operation.
+  - _Requirements: 17_
