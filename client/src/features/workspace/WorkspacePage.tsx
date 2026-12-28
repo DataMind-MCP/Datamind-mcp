@@ -55,9 +55,16 @@ function RecentSessions() {
                 <span className="truncate text-body-sm text-fg group-hover:text-primary">
                   {s.question}
                 </span>
-                <span className="flex items-center gap-2 text-body-sm text-fg-muted">
+                <span className="flex min-w-0 flex-wrap items-center gap-2 text-body-sm text-fg-muted">
                   <SessionStatusBadge status={s.status} />
-                  {s.dataSource ? <Badge mono>{`External: ${s.dataSource.label}`}</Badge> : null}
+                  {s.dataSource ? (
+                    // Source names run to 80 characters: never wider than the panel.
+                    <Badge mono className="max-w-full">
+                      <span className="min-w-0 truncate" title={s.dataSource.label}>
+                        {`External: ${s.dataSource.label}`}
+                      </span>
+                    </Badge>
+                  ) : null}
                   <span className="font-mono text-mono-label">{formatTimestamp(s.createdAt)}</span>
                 </span>
               </Link>

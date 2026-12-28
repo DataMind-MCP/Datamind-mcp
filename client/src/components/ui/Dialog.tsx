@@ -90,7 +90,8 @@ export function Dialog({
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={cn(
-          'w-full max-w-lg rounded-xl border border-line bg-surface p-6 focus:outline-none',
+          // Never taller than the viewport: long forms scroll inside the dialog.
+          'max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl border border-line bg-surface p-6 focus:outline-none',
           className,
         )}
       >

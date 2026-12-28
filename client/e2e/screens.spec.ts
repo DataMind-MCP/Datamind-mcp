@@ -372,7 +372,7 @@ async function settings(page: Page, role: Role, bodies: Map<string, unknown>) {
   const row = (email: string) => card.getByRole('row').filter({ hasText: email });
   await expect(row(account('ADMIN').email).getByText('Your own account')).toBeVisible();
   await expect(row(account('ADMIN').email).getByRole('button')).toHaveCount(0);
-  await expect(card.getByText(/no audit table in the database/)).toBeVisible();
+  await expect(card.getByText(/User changes are not yet stored in the audit table/)).toBeVisible();
   // AI providers (REST 1.1.0): opening the screen reads the list only, never a provider.
   const providers = page.getByRole('region', { name: 'AI providers' });
   await expect(providers.getByRole('region', { name: 'Active provider' })).toBeVisible();
@@ -453,13 +453,19 @@ async function dataSources(page: Page, role: Role, bodies: Map<string, unknown>)
     ['MongoDB', components.mongodb.status],
   ] as const) {
     const region = page.getByRole('region', { name });
-    // The badge is the Host's state for that store.
+    // The badge is the Host's state for that store; the times are the Host's own checks
+    // (P9-01: "Checked at" and "Last successful check" rows).
     await expect(region.getByText(label(status), { exact: true })).toBeVisible();
-    await expect(region.getByText(/^Checked by the Host at /)).toBeVisible();
+    await expect(region.getByText('Checked at', { exact: true })).toBeVisible();
+    await expect(region.getByText('Last successful check', { exact: true })).toBeVisible();
   }
-  await expect(page.getByRole('region', { name: 'External data sources' })).toContainText(
-    'Not available yet',
-  );
+  // External Data Sources Extension: the list, the add action and the operator's egress policy.
+  const external = page.getByRole('region', { name: 'External data sources' });
+  await expect(external.getByRole('button', { name: 'Add source' })).toBeVisible();
+  await expect(external.getByRole('table', { name: 'External source list' })).toBeVisible();
+  await expect(
+    external.getByText(/^Egress policy \(set by the operator, read-only here\)/),
+  ).toBeVisible();
   await checkLayouts(page, 'data-sources');
   await shot(page, role, 'data-sources');
 }

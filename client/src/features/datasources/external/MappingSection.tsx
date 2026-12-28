@@ -87,6 +87,8 @@ interface FieldDraft {
   readonly path: string;
   readonly valueMap: string;
   readonly cents: boolean;
+  /** churn_risk only: derive the band with Rule_V1 instead of mapping a field. */
+  readonly derive?: boolean;
 }
 interface ConceptDraft {
   readonly enabled: boolean;
@@ -128,7 +130,13 @@ function parseValueMap(text: string): Record<string, string> | undefined {
 function buildMapping(
   items: readonly DiscoveryItem[],
   concepts: ConceptDrafts,
-  asOf: { timeZone: string; earliest: string; maxRangeDays: string; currency: string },
+  asOf: {
+    timeZone: string;
+    earliest: string;
+    latest: string;
+    maxRangeDays: string;
+    currency: string;
+  },
 ): MappingDocument | null {
   const out: Record<string, unknown> = {};
   const timestampFields: string[] = [];
@@ -139,6 +147,11 @@ function buildMapping(
     if (!item || !draft.primaryKey) return null;
     const fields: Record<string, FieldMapping> = {};
     for (const [name, f] of draft.fields) {
+      if (!f.path && name === 'churn_risk' && f.derive) {
+        // The validated derivation: Rule_V1 over last login, support tickets and usage.
+        Object.assign(fields, { [name]: { derive: 'rule_v1_churn_risk' } });
+        continue;
+      }
       if (!f.path) continue;
       const type = FIELD_TYPE.get(name) ?? 'text';
       const valueMap = type === 'enum' ? parseValueMap(f.valueMap) : undefined;
@@ -175,7 +188,7 @@ function buildMapping(
       timestampFields,
       history: {
         earliest: asOf.earliest.trim() || null,
-        latest: null,
+        latest: asOf.latest.trim() || null,
         maxRangeDays: Math.min(365, Math.max(1, Number(asOf.maxRangeDays) || 365)),
       },
     },
@@ -289,6 +302,18 @@ function ConceptEditor({
                           />
                         </label>
                       ) : null}
+                      {!f.path && name === 'churn_risk' ? (
+                        <label className="flex items-center gap-2 text-body-sm text-fg">
+                          <input
+                            type="checkbox"
+                            checked={f.derive === true}
+                            onChange={(e) => {
+                              set({ derive: e.target.checked });
+                            }}
+                          />
+                          Derive with Rule_V1 (last login, support tickets, usage score)
+                        </label>
+                      ) : null}
                       {f.path && type === 'money' ? (
                         <label className="flex items-center gap-2 text-body-sm text-fg">
                           <input
@@ -326,6 +351,14 @@ function ReportView({ report }: { readonly report: ValidationReport }) {
       {report.warnings.length > 0 ? (
         <p>{`Warnings: ${report.warnings.map(issue).join('; ')}`}</p>
       ) : null}
+      <p data-testid="legacy-profile">
+        <Badge tone={report.legacyProfile ? 'success' : 'neutral'}>
+          {report.legacyProfile ? 'Available' : 'Unavailable'}
+        </Badge>{' '}
+        {report.legacyProfile
+          ? 'Legacy_Profile: the customer and activity tools can answer from this source, with the same result fields as for the internal data.'
+          : 'Legacy_Profile: only metric analysis is offered for this source. The warnings name the missing or invalid data the customer and activity tools would need.'}
+      </p>
       {report.unverified.length > 0 ? (
         <p>{`Not verified: ${report.unverified.map(issue).join('; ')}`}</p>
       ) : null}
@@ -361,6 +394,7 @@ export function MappingSection({
   const [asOf, setAsOf] = useState({
     timeZone: 'UTC',
     earliest: '',
+    latest: '',
     maxRangeDays: '365',
     currency: 'USD',
   });
@@ -431,6 +465,14 @@ export function MappingSection({
               value={asOf.earliest}
               onChange={(e) => {
                 setAsOf({ ...asOf, earliest: e.target.value });
+              }}
+            />
+            <TextField
+              label="Latest supported date (optional)"
+              hint="YYYY-MM-DD, the last day of the data. Needed for the customer and activity tools (Legacy_Profile)."
+              value={asOf.latest}
+              onChange={(e) => {
+                setAsOf({ ...asOf, latest: e.target.value });
               }}
             />
             <TextField

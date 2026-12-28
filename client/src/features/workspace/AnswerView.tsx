@@ -106,7 +106,11 @@ export function Provenance({ result }: { readonly result: FinalResponse }) {
       className="flex flex-wrap items-center gap-2 text-body-sm text-fg-muted"
       data-testid="answer-source"
     >
-      <Badge tone="info">{`External source: ${source.label}`}</Badge>
+      <Badge tone="info" className="max-w-full">
+        <span className="min-w-0 truncate" title={source.label}>
+          {`External source: ${source.label}`}
+        </span>
+      </Badge>
       <span className="font-mono text-mono-label">
         {`mapping v${String(source.mappingVersion ?? '')} · as of ${formatTimestamp(source.asOf)}`}
       </span>

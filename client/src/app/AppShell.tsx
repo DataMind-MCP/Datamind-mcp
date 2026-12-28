@@ -79,11 +79,14 @@ export function AppShell({ items = NAV_ITEMS, headerEnd, banner }: AppShellProps
   const menuButton = useRef<HTMLButtonElement>(null);
   const drawer = useRef<HTMLDivElement>(null);
 
+  // An automatic redirect (state.keepFocus, e.g. /traces opening the newest
+  // session) is not the user's navigation: the keyboard position stays put.
+  const keepFocus = (location.state as { keepFocus?: unknown } | null)?.keepFocus === true;
   useEffect(() => {
     if (shownPath.current === location.pathname) return;
     shownPath.current = location.pathname;
-    mainRef.current?.focus();
-  }, [location.pathname]);
+    if (!keepFocus) mainRef.current?.focus();
+  }, [location.pathname, keepFocus]);
 
   useEffect(() => {
     if (!drawerOpen) return undefined;

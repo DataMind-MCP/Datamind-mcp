@@ -82,6 +82,25 @@ describe('app shell and routes', () => {
       expect(screen.getByRole('main')).toHaveFocus();
     });
   });
+
+  it('keeps the keyboard position on an automatic redirect (state.keepFocus)', async () => {
+    const router = renderAt(
+      '/',
+      buildRoutes([
+        { index: true, Component: () => <h1>Start</h1> },
+        { path: 'auto', Component: () => <h1>Auto</h1> },
+      ]),
+    );
+    await screen.findByRole('heading', { name: 'Start' });
+    const skip = screen.getByRole('link', { name: 'Skip to main content' });
+    skip.focus();
+    await act(async () => {
+      await router.navigate('/auto', { replace: true, state: { keepFocus: true } });
+    });
+    expect(await screen.findByRole('heading', { name: 'Auto' })).toBeInTheDocument();
+    expect(skip).toHaveFocus();
+    expect(screen.getByRole('main')).not.toHaveFocus();
+  });
 });
 
 describe('responsive navigation drawer', () => {

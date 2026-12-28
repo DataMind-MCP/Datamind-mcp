@@ -272,7 +272,9 @@ async function sessionsOf(page: Page, token: string) {
 /** A question that needs several tools: frames arrive in order and the card and trace match them. */
 async function streamingOrder(page: Page, role: Role, token: string) {
   await openFromSidebar(page, 'AI Analytics', 'AI Analytics Workspace');
-  const question = `Which customers show reduced activity and churn risk? (p618 ${role.toLowerCase()} ${tag()})`;
+  // No trend word ("reduced", "declining"): since dc32068 local-rule explains
+  // that activity trends are not in the data instead of calling tools.
+  const question = `Which customers show low activity and churn risk? (p618 ${role.toLowerCase()} ${tag()})`;
   const responsePromise = page.waitForResponse((r) => r.url().endsWith('/api/v1/analytics/query'));
   await ask(page, question);
   const response = await responsePromise;
@@ -331,7 +333,8 @@ async function streamingOrder(page: Page, role: Role, token: string) {
 /** Cancel while the Host runs: the card says so and the Host stores the session as aborted. */
 async function cancellation(page: Page, role: Role, token: string) {
   await openFromSidebar(page, 'AI Analytics', 'AI Analytics Workspace');
-  const question = `Which customers show reduced activity and churn risk? (p618 cancel ${role.toLowerCase()} ${tag()})`;
+  // A multi-tool question (no trend word, see streamingOrder), so the run is still going.
+  const question = `Which customers show low activity and churn risk? (p618 cancel ${role.toLowerCase()} ${tag()})`;
   const sent = page.waitForRequest((r) => r.url().endsWith('/api/v1/analytics/query'));
   await ask(page, question);
   await sent;
