@@ -67,9 +67,11 @@ Response `200`: `{ "user": { "id": "<uuid>", "email": "viewer@datamind.com", "ro
 
 | Role | Tools the agent may use |
 |---|---|
-| `VIEWER` | `get_customer_metrics`, `retrieve_domain_context` |
-| `DATA_ANALYST` | all 4: also `search_activity_logs`, `predict_churn` |
-| `ADMIN` | all 4 |
+| `VIEWER` | `get_customer_metrics`, `retrieve_domain_context`, `describe_data_source`, `analyze_metric` |
+| `DATA_ANALYST` | all 6: also `search_activity_logs`, `predict_churn` |
+| `ADMIN` | all 6 |
+
+A run on an external source uses `describe_data_source`, `analyze_metric` and `retrieve_domain_context` only (MCP 1.3.0).
 
 Ask `GET /analytics/capabilities` instead of hard-coding this table.
 
@@ -203,6 +205,16 @@ Shapes and limits: [rest-contract.md](rest-contract.md) and [rest-api-contract.j
 | `POST /admin/users/{userId}/reactivate` | `{}` or none | `{ user }`; the user logs in again with their password. Idempotent |
 
 `AdminUser` is `{ id, email, role, isActive, createdAt, updatedAt }`; never a password hash. There is no delete. `422 SEMANTIC_VALIDATION_ERROR` (`details.issues[0].code`): `SELF_ROLE_CHANGE`, `SELF_DEACTIVATION`, `LAST_ACTIVE_ADMIN` (the check and the write are one locked transaction, so two admins demoting each other cannot both succeed). Unknown user `404`; DATA_ANALYST and VIEWER `403`. Every change writes one structured audit log event (`event: admin_user_created | admin_user_role_changed | admin_user_deactivated | admin_user_reactivated`, with actor id, target id, change and trace id; no email or password).
+
+### External data sources (REST 1.2.0, MCP 1.3.0)
+
+The exact schemas are in `docs/contracts/rest-api-contract.json` (`admin.dataSources.*`, `analytics.dataSources`); the guides are in `docs/guides/`.
+
+- `GET /analytics/data-sources` (every role): `{ items: SelectableSource[] }`, the internal dataset first, then the active external sources the caller is granted (ADMIN: all active). Each item has `id` (`internal` or a UUID), `label`, `kind`, `capabilities`, `aiProcessing`. No settings or health details.
+- `POST /analytics/query` accepts an optional `dataSourceId` (`internal` or a source UUID). Before any LLM or tool call the Host checks the grant (`403 FORBIDDEN_SOURCE`, also for unknown ids), the status (`403 SOURCE_DISABLED`, `503 SOURCE_UNAVAILABLE`), the guard triggers (`503 SOURCE_STORAGE_UNAVAILABLE`) and loads the current versions into Python. The run then uses `describe_data_source`, `analyze_metric` and `retrieve_domain_context` only.
+- The final answer's `meta.dataSource` (optional) is `{ kind: 'external', id, label, mappingVersion, asOf }` for an external run; absent for the internal dataset.
+- `GET /analytics/sessions` and the session detail carry `dataSource`: `null` for internal sessions, otherwise `{ id, label, kind, connectionVersion, mappingVersion, asOf }` recorded at run start (a removed source is labelled "Removed data source").
+- ADMIN: `GET/POST /admin/data-sources`, `GET/DELETE /admin/data-sources/{id}`, `POST …/connection-versions`, `…/test`, `…/disable`, `…/enable`, `…/discover`, `GET …/discoveries/{discoveryId}`, `POST …/preview` (`Cache-Control: no-store`), `…/mapping-versions`, `…/mapping-versions/{version}/validate`, `…/mapping-versions/{version}/test`, `…/activate`, `PUT …/grants`, `PUT …/ai-processing`. Passwords are accepted only in create and connection-version bodies and never returned.
 
 ## 5. Health
 

@@ -1,6 +1,32 @@
 # Data source management: internal monitoring and external sources
 
-Status: 2026-12-26, branch `feat/phase6-ui`, local only (W-08). Part A (monitoring of the internal databases) is built. Part B (ADMIN-managed external PostgreSQL and MongoDB sources) has its data-plane library built and tested; the registry, secret store, APIs, session routing and screens are designed here and wait for the decisions in section 9, because they change D9, the frozen token rules of v1.1.0, the REST contract (D10) and the Host database schema.
+Status: 2026-12-28, branch `feat/phase6-ui`, local only (W-08). **The External Data Sources Extension is implemented (section 0).** Sections 1 to 9 below are the 2026-12-26 analysis kept for the record; where they differ, section 0 and `EXTERNAL_DATA_SOURCES_DECISIONS.md` describe the built system.
+
+## 0. As built (External Data Sources Extension, 2026-12-28)
+
+```
+Browser ──▶ Host ──(service token + optional dms {id, cv, mv})──▶ Python
+             │  registry, grants, mapping versions, audit,         │  sealing keys (DATA_SOURCE_MASTER_KEYS), egress policy,
+             │  sealed credential (ciphertext only),               │  loaded sources (id, cv, mv), semantic compilers
+             │  session provenance (immutable)                     ├─▶ internal stores (built-in mapping)
+             └─ never queries an external database (D10)           └─▶ external PostgreSQL / Supabase / MongoDB (read-only login)
+```
+
+| Concern | Where | How |
+|---|---|---|
+| Registry, versions, grants, AI-processing permission, audit | Host `datamind_host` (migration `20261228100000_eds_external_data_sources`) | Append-only guard triggers (11) on versions, audit rows and session provenance; readiness reports them (`dataSourceGuards`, degraded when missing) and data-source writes and external runs fail closed with `SOURCE_STORAGE_UNAVAILABLE` |
+| Credential | Browser → Host request body (never stored) → Python `/internal/v1/sources/seal` | AES-256-GCM, AAD over source id, connection version and engine; the Host stores ciphertext, nonce, tag and key version only; rotation purges the replaced ciphertext; without master keys every operation fails closed |
+| Egress | Python `app/datasources/egress.py`, `connection.py` | Every DNS answer and the connected peer validated; PostgreSQL pinned with `hostaddr` and `verify-full`; MongoDB host names only with `DATA_SOURCE_MONGODB_EGRESS_ENFORCED=true`, otherwise one IP literal; no `+srv`; loopback only with `APP_ENV` test or development and `DATA_SOURCE_ALLOW_LOOPBACK_FOR_TESTS=true`; private ranges only through `DATA_SOURCE_ALLOWED_CIDRS` |
+| Discovery and preview | Python `app/datasources/discovery.py` | Catalogue metadata (PostgreSQL) and bounded field inference (MongoDB); preview at most 10 rows, masked, never stored |
+| Mapping | Host Zod `mappingDocumentSchema`, Python `app/semantic/model.py` | Business concepts and fields to physical paths, value maps, money scale, time zone, as-of policy, history boundaries; validation report with blocking issues, warnings and capabilities; capability probes |
+| Routing | Host `DataSourceRoutingService`, Python `LoadedSources` | `analytics.query.dataSourceId` → grant and status check → load `(id, cv, mv)` into Python → `dms` on every per-call request of the run → Python binds the request; a bound request lists and calls only `describe_data_source`, `analyze_metric`, `retrieve_domain_context`; an unknown binding is `TOOL_FAILED` "The data source is not loaded" (one re-push and retry) |
+| Queries | Python `app/semantic/engine.py` | Fixed templates: `psycopg.sql` identifiers with bound values in a read-only transaction with a statement timeout; MongoDB pipelines from allowlisted stages, `$lookup` only into the mapped customer collection, `maxTimeMS` |
+| AI processing | Host orchestrator | Per source, default off: without the ADMIN's permission a hosted provider is replaced by the local-rule engine for that run, which answers with the semantic tools (no value leaves for a hosted model) |
+| Provenance | Host | `query_sessions.data_source_*` set at insert; `meta.dataSource`; the UI labels answers "External source: <name>" with mapping version and as-of |
+
+Limits: the four original MCP tools read the internal stores only (Legacy_Profile backends are not built, P9-21); `predict_churn` is never offered for an external source; dashboards stay internal; Supabase presets are unit-tested but were not run against a Supabase project; the audit hash chain is deferred, so the triggers protect against changes through the application login, not against the database owner.
+
+Guides: `docs/guides/external-data-sources.md` (users and administrators), `docs/guides/external-source-credentials.md`, `docs/guides/external-source-mapping.md`, `docs/guides/external-source-troubleshooting.md`.
 
 ## 1. How data flows today
 

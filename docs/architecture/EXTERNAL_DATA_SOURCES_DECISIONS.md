@@ -675,3 +675,20 @@ Task ids `P9-01` to `P9-26` in `TASK_BREAKDOWN.md` (26 tasks, 90 points). Every 
 | 6 Adapters | P9-18 PostgreSQL compiler (5), P9-19 MongoDB compiler (5), P9-20 Supabase presets (3) | 13 | |
 | 7 Semantic analysis and AI | P9-21 Legacy_Profile backends (5), P9-22 semantic tools (5), P9-23 prompt and answer labels (3) | 13 | |
 | 8 Security and integration | P9-24 isolation suite (5), P9-25 threat-model tests (3), P9-26 records (1) | 9 | |
+
+## 9. Implementation record (2026-12-28, local, W-08)
+
+Stages 1 to 8 are implemented on `feat/phase6-ui` (commits listed in `.kiro/specs/external-data-sources/tasks.md`). Contracts in force: MCP 1.3.0 (`mcp-tool-contract.json`, SHA-256 `cd9e0fcc7ff4f90dd20868aaf9599f954f58410253c3a1e567371dab8e74df91`; the four 1.2.0 tools byte-identical, tested) and REST 1.2.0 (`rest-api-contract.json`).
+
+Differences from the reviewed design, all recorded here rather than silently changed:
+
+1. **Connections per call, not pools.** Python keeps the unsealed credential and the mapping per `(id, cv, mv)` in memory (`app/services/loaded_sources.py`, idle eviction, at most `DATA_SOURCE_MAX_LOADED`) and opens one egress-checked connection per tool call. Every read is fresh and re-runs the DNS and peer checks; nothing is shared between sessions. Cost: one connection set-up per tool call.
+2. **Legacy_Profile backends are not built (P9-21 In Progress).** `legacy_profile()` returns false for every mapping; a bound request lists and calls only `describe_data_source`, `analyze_metric` and `retrieve_domain_context`; the four original tools read the internal stores only. Per-source advertising and the `predict_churn` exclusion are built.
+3. **The semantic tools also serve the internal dataset** through a built-in mapping (PostgreSQL customers, subscriptions and transactions; MongoDB activity events), as of the dataset date, history starting 24 months before the as-of month. Joins across the two internal stores are refused (`capability_unavailable`), never approximated.
+4. **REST `$defs.McpTool`** lists the two 1.3.0 tools, because `analytics.capabilities.allowedTools` and `analytics.query.tools` carry them.
+5. **AI-processing permission (section 6 of the master prompt):** per source, default off. Without it a hosted provider is replaced by the local-rule engine for that run (`AnalyticsAgentOrchestrator`), which answers with `analyze_metric`/`describe_data_source`; `meta.llmProvider` reports `local-rule`.
+6. **Readiness** reports the 11 guard triggers as `dataSourceGuards` (non-critical, degraded); data-source writes and external runs fail closed with `SOURCE_STORAGE_UNAVAILABLE` while one is missing.
+7. **Supabase** presets follow the Supabase connection guide (direct, shared pooler session and transaction mode, dedicated pooler) and are enforced in Python and the Host; they are unit-tested only because no Supabase project was supplied.
+8. **Audit hash chain: deferred.** The append-only triggers stop changes through the application's database login; they are not a tamper-proof record against the database owner.
+
+Verification evidence (local): Python unit 1518 passed, 18 skipped; Python integration 332 passed, 1 skipped (final-gate opt-in), on the internal `_test` stores and two separate external test databases (`datamind_ext_crm_test` PostgreSQL, `datamind_ext_shop_test` MongoDB) with dedicated owner/writer and read-only logins; Host 1207 tests (1204 passed, 1 skipped, 2 wall-clock timing tests that pass when run serially); Host DB tests 32 passed; client 518 tests, build, Playwright 17 passed (11 opt-in live suites skipped); `contract:verify` against the live Python server 40 passed, 0 failed.

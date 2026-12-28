@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 245 | 396 | **61.9%** |
+| Complete project | 330 | 396 | **83.3%** |
 
-There are 114 tasks: 67 Completed, 0 In Progress, 1 Blocked, 46 Not Started. The completed points are:
+There are 114 tasks: 92 Completed, 1 In Progress, 1 Blocked, 20 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -67,6 +67,7 @@ There are 114 tasks: 67 Completed, 0 In Progress, 1 Blocked, 46 Not Started. The
 - P6-01 Blocked Pending Provider Configuration (OD-P6-5): xAI is the selected provider, but no rotated `XAI_API_KEY` is in `host/.env`; the xAI adapter is not implemented yet. `local-rule` stays active. P7-04 and P7-05 depend on it.
 - P6-02 Not Verified, Blocked Pending GitHub Authorization (W-08): the `python-conformance-ci` job is prepared and its commands pass locally on Python 3.12; Python 3.11 is not installed locally; it earns its points only after a GitHub Actions run passes.
 - P4-08 (blocked by P5-09 since Phase 4 Checkpoint C) was completed on 2026-12-25: `contract:verify` exit 0, 26 passed, 0 failed.
+- External Data Sources Extension (P9-01 to P9-26 except P9-21): 85 of 90 points, 2026-12-28, local
 
 ## 2. Verified branch state (after `git fetch origin --prune`, 2026-12-22)
 
@@ -140,6 +141,16 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-28: External Data Sources Extension, stages 1 to 8 implemented (local)
+- Branch/ref: `feat/phase6-ui`, local only (W-08). No fetch, pull, push, pull request or GitHub Actions run. No Phase 7 or Phase 8 work. `main` (`1922ef6`) and every other branch head unchanged.
+- Commits: `1ac3afd` (stage 1); `670fc15`, `66550ac`, `98b23b5`, `e05c0a6` (stage 2: sealing, egress, migration, registry API, UI); `7d0eeb6` (stage 3 discovery and preview); `6dcf409` (stage 4 mapping, validation, probes); `424dff6` (MCP 1.3.0, `dms`, Python loading and binding, Host routing); `51251cf` (workspace selector, provenance, prompt, local-rule semantic answers); `09db040` (Supabase presets); `5b5bfaa`, `072ee95`, `fed8a96` (internal history bound, threat-model tests, readiness guard check, DB provenance test); this commit (records and guides).
+- Contracts: MCP 1.3.0 SHA-256 `cd9e0fcc7ff4f90dd20868aaf9599f954f58410253c3a1e567371dab8e74df91` (four 1.2.0 tools byte-identical, tested); REST 1.2.0 with `$defs.McpTool` extended by the two new tools. `contract:verify` against the live Python server: 40 passed, 0 failed.
+- Migration `20261228100000_eds_external_data_sources` applied to `datamind_host_test` and `datamind_host` with `migrate deploy`; existing row counts identical before and after. Backup note: the pre-migration dump was verified before the deploy but later overwritten by a verification rerun; kept are `datamind_host_after_eds_extension.dump` and a data-only dump of the pre-existing tables (`datamind_host_data_pre_eds_tables.dump`).
+- Live local showcase through the running app (Vite → Host → Python): a separate external PostgreSQL test database (`datamind_ext_crm_test`, schema `crm`, read-only login) and a separate MongoDB test database (`datamind_ext_shop_test`, read-only user) were registered, discovered, mapped, validated, tested, activated and granted; revenue by month, customers per plan tier and MRR agree between both sources (same business data, different physical schemas); answers and sessions carry "External source: <name>" with mapping version and as-of; a VIEWER without a grant gets `403 FORBIDDEN_SOURCE`.
+- Not done: P9-21 Legacy_Profile backends (In Progress; the original tools stay internal-only). Not verified: Supabase against a live project (no project supplied). Deferred: audit hash chain (triggers protect against the application login, not the database owner).
+- Gates: Python black, flake8, mypy clean; unit 1518 passed; integration 332 passed, 1 skipped. Host typecheck clean; 1204 passed, 1 skipped, 2 wall-clock timing tests failed under parallel load and passed serially (`maintenance.test.ts`, `security.test.ts`, unchanged by this work); DB tests 32 passed. Client format, lint, typecheck clean; 518 tests; build; Playwright 17 passed, 11 opt-in live suites skipped.
+- Progress after entry: 330/396 points = 83.3% (External Data Sources Extension 85/90).
 
 ### 2026-12-27: External Data Sources Extension, Stage 0: final decisions, amendments applied, contract review package (no implementation)
 - Branch/ref: `feat/phase6-ui`, local only (W-08). Documents and planning records only: no code, migration, credential, data or external connection; contracts in force unchanged (`mcp-tool-contract.json` 1.2.0 `bd5881b5…f88d7`, `rest-api-contract.json` 1.1.0 `ff38ac3b…5770a`).
