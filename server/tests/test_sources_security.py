@@ -359,6 +359,82 @@ def test_supabase_transaction_pooler_has_no_session_state() -> None:
         SupabaseSettings.model_validate({**sb.model_dump(), "port": 5432})
 
 
+REF = "abcdefghijklmnopqrst"
+SUPABASE_PRESETS = {
+    "direct": {"host": f"db.{REF}.supabase.co", "port": 5432, "username": "dm_ro"},
+    "session_pooler": {
+        "host": "aws-1-eu-central-1.pooler.supabase.com",
+        "port": 5432,
+        "username": f"dm_ro.{REF}",
+    },
+    "transaction_pooler": {
+        "host": "aws-0-us-east-1.pooler.supabase.com",
+        "port": 6543,
+        "username": f"dm_ro.{REF}",
+    },
+}
+
+
+def supabase(mode: str, **over: Any) -> dict[str, Any]:
+    return {
+        **PG,
+        "engine": "supabase",
+        "database": "postgres",
+        "connectionMode": mode,
+        "projectRef": REF,
+        **SUPABASE_PRESETS.get(mode, {}),
+        **over,
+    }
+
+
+@pytest.mark.parametrize("mode", sorted(SUPABASE_PRESETS))
+def test_supabase_presets_are_accepted(mode: str) -> None:
+    settings = SupabaseSettings.model_validate(supabase(mode))
+    pinned = PinnedPostgres(
+        settings, SecretStr(PASSWORD), PUBLIC, resolver=resolver("93.184.215.8")
+    )
+    kwargs = pinned.kwargs()
+    assert kwargs["sslmode"] == "verify-full"
+    assert ("options" in kwargs) == (mode != "transaction_pooler")
+
+
+def test_the_dedicated_pooler_uses_the_project_host_and_the_plain_role() -> None:
+    SupabaseSettings.model_validate(
+        supabase("transaction_pooler", host=f"db.{REF}.supabase.co", username="dm_ro")
+    )
+    with pytest.raises(ValidationError):
+        SupabaseSettings.model_validate(
+            supabase(
+                "transaction_pooler",
+                host=f"db.{REF}.supabase.co",
+                username=f"dm_ro.{REF}",
+            )
+        )
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        supabase("direct", host="aws-0-eu-west-2.pooler.supabase.com"),
+        supabase("direct", host="db.otherprojectrefxxxxx.supabase.co"),
+        supabase("direct", username=f"dm_ro.{REF}"),
+        supabase("session_pooler", username="dm_ro"),
+        supabase("session_pooler", username="dm_ro.otherprojectrefxxxxx"),
+        supabase("session_pooler", host=f"db.{REF}.supabase.co"),
+        supabase("session_pooler", host="pooler.evil.example.com"),
+        supabase("transaction_pooler", port=5432),
+        supabase("direct", username="postgres"),
+        supabase("session_pooler", username=f"service_role.{REF}"),
+        supabase("session_pooler", username=f"authenticated.{REF}"),
+        supabase("direct", username="anon"),
+        supabase("direct", tlsMode="require"),
+    ],
+)
+def test_supabase_settings_that_fit_no_preset_are_refused(bad: dict[str, Any]) -> None:
+    with pytest.raises((ValidationError, ValueError)):
+        parse_settings(bad)
+
+
 def test_mongodb_names_need_the_egress_attestation() -> None:
     named = MongoSettings.model_validate({**MONGO, "hosts": ["db.example.com:27017"]})
     with pytest.raises(SourceError) as caught:

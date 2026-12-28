@@ -84,18 +84,68 @@ export const postgresSettingsSchema = z
     path: ['tlsMode'],
     message: 'TLS may be disabled only for a loopback host',
   });
-export const supabaseSettingsSchema = z.strictObject({
-  engine: z.literal('supabase'),
-  host,
-  port: z.union([z.literal(5432), z.literal(6543)]),
-  database: z.string().regex(NAME63),
-  username: z.string().regex(/^[A-Za-z_][A-Za-z0-9_$.-]{0,90}$/),
-  tlsMode: z.literal('verify-full'),
-  caBundleId,
-  connectionMode: z.enum(['direct', 'session_pooler', 'transaction_pooler']),
-  projectRef: z.string().regex(/^[a-z0-9]{20}$/),
-  ...timeouts,
-});
+/**
+ * Supabase presets (P9-20, mirrors Python `supabase_profile_problem`): direct
+ * and dedicated-pooler connections use db.<ref>.supabase.co and the plain role;
+ * the shared pooler uses aws-<index>-<region>.pooler.supabase.com and
+ * "<role>.<ref>"; built-in Supabase roles are refused.
+ */
+export const SUPABASE_RESERVED_ROLES = [
+  'postgres',
+  'service_role',
+  'authenticated',
+  'anon',
+  'supabase_admin',
+  'supabase_auth_admin',
+  'supabase_storage_admin',
+  'authenticator',
+  'dashboard_user',
+  'pgbouncer',
+] as const;
+const SUPABASE_POOLER_HOST = /^aws-[0-9]{1,2}-[a-z0-9-]{3,30}\.pooler\.supabase\.com$/;
+
+export function supabaseProfileProblem(mode: string, host: string, username: string, projectRef: string): string | undefined {
+  const directHost = `db.${projectRef}.supabase.co`;
+  const shared = SUPABASE_POOLER_HOST.test(host.toLowerCase());
+  const suffix = `.${projectRef}`;
+  let role: string;
+  if (mode === 'direct' || (mode === 'transaction_pooler' && !shared)) {
+    if (host.toLowerCase() !== directHost) return `use the host ${directHost} for this connection mode`;
+    if (username.endsWith(suffix)) return 'direct and dedicated-pooler connections use the plain role name';
+    role = username;
+  } else {
+    if (!shared) return 'use the shared pooler host aws-<index>-<region>.pooler.supabase.com';
+    if (!username.endsWith(suffix) || username.length === suffix.length) {
+      return `shared pooler connections use the username <role>${suffix}`;
+    }
+    role = username.slice(0, -suffix.length);
+  }
+  if ((SUPABASE_RESERVED_ROLES as readonly string[]).includes(role.toLowerCase())) {
+    return 'use a dedicated read-only role, not a built-in Supabase role';
+  }
+  return undefined;
+}
+
+export const supabaseSettingsSchema = z
+  .strictObject({
+    engine: z.literal('supabase'),
+    host,
+    port: z.union([z.literal(5432), z.literal(6543)]),
+    database: z.string().regex(NAME63),
+    username: z.string().regex(/^[A-Za-z_][A-Za-z0-9_$.-]{0,90}$/),
+    tlsMode: z.literal('verify-full'),
+    caBundleId,
+    connectionMode: z.enum(['direct', 'session_pooler', 'transaction_pooler']),
+    projectRef: z.string().regex(/^[a-z0-9]{20}$/),
+    ...timeouts,
+  })
+  .superRefine((s, ctx) => {
+    if ((s.connectionMode === 'transaction_pooler') !== (s.port === 6543)) {
+      ctx.addIssue({ code: 'custom', path: ['port'], message: 'the transaction pooler uses port 6543, the other modes 5432' });
+    }
+    const problem = supabaseProfileProblem(s.connectionMode, s.host, s.username, s.projectRef);
+    if (problem) ctx.addIssue({ code: 'custom', path: ['host'], message: problem });
+  });
 export const mongoSettingsSchema = z
   .strictObject({
     engine: z.literal('mongodb'),

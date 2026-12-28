@@ -144,6 +144,55 @@ describe('registration and the one-time credential relay', () => {
   });
 });
 
+describe('Supabase presets (P9-20)', () => {
+  const REF = 'abcdefghijklmnopqrst';
+  const supabase = (over: Record<string, unknown>) => ({
+    engine: 'supabase',
+    host: `db.${REF}.supabase.co`,
+    port: 5432,
+    database: 'postgres',
+    username: 'dm_ro',
+    tlsMode: 'verify-full',
+    caBundleId: 'supabase-root',
+    connectionMode: 'direct',
+    projectRef: REF,
+    connectTimeoutMs: 5000,
+    queryTimeoutMs: 5000,
+    poolMaxSize: 2,
+    ...over,
+  });
+
+  it('accepts the direct, session-pooler, transaction-pooler and dedicated-pooler presets', async () => {
+    const { app } = setup();
+    const presets = [
+      {},
+      { connectionMode: 'session_pooler', host: 'aws-1-eu-central-1.pooler.supabase.com', username: `dm_ro.${REF}` },
+      { connectionMode: 'transaction_pooler', host: 'aws-0-us-east-1.pooler.supabase.com', port: 6543, username: `dm_ro.${REF}` },
+      { connectionMode: 'transaction_pooler', port: 6543 },
+    ];
+    for (const [index, over] of presets.entries()) {
+      const res = await send(app, 'post', '', { name: `Supabase ${index}`, settings: supabase(over), password: PASSWORD });
+      expect([index, res.status]).toEqual([index, 201]);
+    }
+  });
+
+  it('refuses combinations that fit no preset and the built-in Supabase roles', async () => {
+    const { app, gateway } = setup();
+    for (const over of [
+      { username: `dm_ro.${REF}` },
+      { host: 'aws-0-eu-west-2.pooler.supabase.com' },
+      { connectionMode: 'session_pooler', host: 'aws-0-eu-west-2.pooler.supabase.com', username: 'dm_ro' },
+      { connectionMode: 'transaction_pooler', host: 'aws-0-eu-west-2.pooler.supabase.com', port: 5432, username: `dm_ro.${REF}` },
+      { username: 'postgres' },
+      { connectionMode: 'session_pooler', host: 'aws-0-eu-west-2.pooler.supabase.com', username: `service_role.${REF}` },
+    ]) {
+      const res = await send(app, 'post', '', { name: 'Supabase bad', settings: supabase(over), password: PASSWORD });
+      expect(res.status).toBe(400);
+    }
+    expect(gateway.calls).toHaveLength(0);
+  });
+});
+
 describe('roles', () => {
   it('every route needs a token and the ADMIN role', async () => {
     const { app } = setup();

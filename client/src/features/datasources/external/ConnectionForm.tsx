@@ -110,6 +110,28 @@ export function settingsFromDraft(d: SettingsDraft): ConnectionSettings {
   };
 }
 
+/**
+ * Supabase presets (P9-20, Supabase "Connect to your database" guide): copy the
+ * host from the dashboard's Connect dialog; the Host checks the combination.
+ */
+export function supabaseHostHint(d: Pick<SettingsDraft, 'connectionMode' | 'projectRef'>): string {
+  const ref = d.projectRef.trim() || '<project-ref>';
+  return d.connectionMode === 'direct'
+    ? `db.${ref}.supabase.co (port 5432). Supabase's root certificate must be installed for verify-full (CA bundle id).`
+    : d.connectionMode === 'session_pooler'
+      ? 'aws-<index>-<region>.pooler.supabase.com (port 5432), as shown in the Connect dialog.'
+      : `aws-<index>-<region>.pooler.supabase.com, or db.${ref}.supabase.co for the dedicated pooler (port 6543).`;
+}
+
+export function supabaseUserHint(d: Pick<SettingsDraft, 'connectionMode' | 'projectRef'>): string {
+  const ref = d.projectRef.trim() || '<project-ref>';
+  const name =
+    d.connectionMode === 'direct'
+      ? '<role>'
+      : `<role>.${ref} (shared pooler) or <role> (dedicated pooler)`;
+  return `A dedicated read-only role: ${name}. Never postgres, service_role, authenticated or anon.`;
+}
+
 export function ConnectionFields({
   draft,
   onChange,
@@ -202,6 +224,7 @@ export function ConnectionFields({
           ) : null}
           <TextField
             label="Host"
+            hint={draft.engine === 'supabase' ? supabaseHostHint(draft) : undefined}
             value={draft.host}
             autoComplete="off"
             spellCheck={false}
@@ -232,7 +255,11 @@ export function ConnectionFields({
       />
       <TextField
         label="Read-only user name"
-        hint="A dedicated login with SELECT (or MongoDB read) on the tables you will map. Never an owner, service_role or postgres login."
+        hint={
+          draft.engine === 'supabase'
+            ? supabaseUserHint(draft)
+            : 'A dedicated login with SELECT (or MongoDB read) on the tables you will map. Never an owner, service_role or postgres login.'
+        }
         value={draft.username}
         autoComplete="off"
         spellCheck={false}

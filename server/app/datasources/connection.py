@@ -95,6 +95,55 @@ class PostgresSettings(BaseModel):
         return self
 
 
+# Supabase connection presets (P9-20), from the Supabase "Connect to your
+# database" guide: direct and dedicated-pooler connections use
+# db.<ref>.supabase.co and the plain role name; the shared pooler (Supavisor)
+# uses aws-<index>-<region>.pooler.supabase.com and "<role>.<ref>". The login
+# must be a dedicated read-only role, never one of Supabase's built-in roles.
+SUPABASE_POOLER_HOST: Final = re.compile(
+    r"^aws-[0-9]{1,2}-[a-z0-9-]{3,30}\.pooler\.supabase\.com$"
+)
+SUPABASE_RESERVED_ROLES: Final = frozenset(
+    {
+        "postgres",
+        "service_role",
+        "authenticated",
+        "anon",
+        "supabase_admin",
+        "supabase_auth_admin",
+        "supabase_storage_admin",
+        "authenticator",
+        "dashboard_user",
+        "pgbouncer",
+    }
+)
+
+
+def supabase_profile_problem(
+    mode: str, host: str, username: str, project_ref: str
+) -> str | None:
+    """Why host, username and mode do not fit one Supabase preset (None: they do)."""
+    direct_host = f"db.{project_ref}.supabase.co"
+    shared = SUPABASE_POOLER_HOST.fullmatch(host.lower()) is not None
+    suffix = f".{project_ref}"
+    if mode == "direct" or (mode == "transaction_pooler" and not shared):
+        # Direct connection (5432) or the dedicated pooler (6543): plain role name.
+        if host.lower() != direct_host:
+            return f"use the host {direct_host} for this connection mode"
+        role = username
+        if username.endswith(suffix):
+            return "direct and dedicated-pooler connections use the plain role name"
+    else:
+        if not shared:
+            return "use the shared pooler host aws-<index>-<region>.pooler.supabase.com"
+        if not username.endswith(suffix) or len(username) == len(suffix):
+            return f"shared pooler connections use the username <role>{suffix}"
+        role = username[: -len(suffix)]
+    if role.lower() in SUPABASE_RESERVED_ROLES:
+        return "use a dedicated read-only role, not a built-in Supabase role"
+    return None
+
+
 class SupabaseSettings(BaseModel):
     model_config = STRICT
 
@@ -122,6 +171,11 @@ class SupabaseSettings(BaseModel):
             raise ValueError("the transaction pooler uses port 6543")
         if self.connectionMode != "transaction_pooler" and self.port != 5432:
             raise ValueError("direct and session pooler connections use port 5432")
+        problem = supabase_profile_problem(
+            self.connectionMode, self.host, self.username, self.projectRef
+        )
+        if problem:
+            raise ValueError(problem)
         return self
 
 
