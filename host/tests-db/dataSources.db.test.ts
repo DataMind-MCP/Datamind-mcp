@@ -13,6 +13,7 @@ import type { ConnectionSettings, DiscoveryItem, Inspection, MappingDocument, Se
 import { PrismaAdminAuditRepository } from '../src/repository/adminAudit.repository.js';
 import { DATA_SOURCE_GUARD_TRIGGERS, PrismaDataSourceRepository } from '../src/repository/dataSource.repository.js';
 import { PrismaClient } from '../src/repository/generated/prisma/client.js';
+import { PrismaQuerySessionRepository } from '../src/repository/querySession.repository.js';
 
 const url = process.env['DATABASE_URL'];
 if (!url) throw new Error('DATABASE_URL is required for npm run test:db');
@@ -228,6 +229,25 @@ describe('append-only guard triggers', () => {
       prisma.querySession.create({ data: { userId: actorId, title: 'q', dataSourceId: id, connectionVersion: 1, mappingVersion: mapping.version } }),
       /query_sessions_source_ck|violates check/,
     );
+  });
+
+  it('the session repository writes provenance once and finish never changes it', async () => {
+    const id = await newSource();
+    const discovery = await repo.addDiscovery({ id: randomUUID(), sourceId: id, connectionVersion: 1, partial: false, items: ITEMS, actorId });
+    const mapping = await repo.addMappingVersion({ sourceId: id, connectionVersion: 1, discoveryId: discovery.id, mapping: MAPPING, actorId });
+    const sessions = new PrismaQuerySessionRepository(prisma);
+    const asOf = new Date('2026-12-28T10:00:00.000Z');
+    const started = await sessions.start({
+      userId: actorId,
+      title: 'revenue by month',
+      dataSource: { id, connectionVersion: 1, mappingVersion: mapping.version, asOf },
+    });
+    await sessions.finish(started.id, { status: 'completed' });
+    const found = await sessions.findForUser(started.id, actorId);
+    expect(found?.status).toBe('completed');
+    expect(found?.dataSource).toEqual({ id, connectionVersion: 1, mappingVersion: mapping.version, asOf });
+    const internal = await sessions.start({ userId: actorId, title: 'internal question' });
+    expect(internal.dataSource).toBeNull();
   });
 
   it('TRUNCATE is allowed in a *_test database (the DB tests rely on it)', async () => {

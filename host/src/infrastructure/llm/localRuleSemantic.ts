@@ -62,7 +62,10 @@ export function metricSummary(result: AnalyzeMetricResult): string {
     const shown = result.rows.slice(0, 8).map((row) => `${label(row.key)} ${formatNumber(row.value)}`);
     parts.push(`${name[0]?.toUpperCase() ?? ''}${name.slice(1)} by ${label(result.group_by)}: ${shown.join(', ')}${result.rows.length > 8 ? ', …' : ''}.`);
   }
-  if (result.total) parts.push(`Total: ${formatNumber(result.total.value)}${unit}.`);
+  if (result.total) {
+    const title = `${name[0]?.toUpperCase() ?? ''}${name.slice(1)}`;
+    parts.push(parts.length > 0 ? `Total: ${formatNumber(result.total.value)}${unit}.` : `${title}: ${formatNumber(result.total.value)}${unit}.`);
+  }
   if (result.coverage.excluded > 0) parts.push(`${formatNumber(result.coverage.excluded)} records were excluded (unmapped or invalid values).`);
   parts.push(`As of ${result.as_of}.`);
   return parts.join(' ');
