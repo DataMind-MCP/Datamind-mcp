@@ -315,6 +315,7 @@ def test_the_connected_peer_must_be_the_pinned_address() -> None:
         pinned.connect(connect=connect)
     assert caught.value.code == "egress_refused"
     assert made[0].closed
+
     def same(**kwargs: Any) -> Any:
         return FakeConn("93.184.215.7")
 
