@@ -18,6 +18,7 @@ import type { Principal } from '../../domain/entities/principal.js';
 import {
   ForbiddenSourceError,
   SourceDisabledError,
+  SourceStorageUnavailableError,
   SourceUnavailableError,
 } from '../../domain/errors/AppError.js';
 import type { IDataSourceRepository, SourceRecord } from '../../domain/interfaces/IDataSourceRepository.js';
@@ -88,6 +89,8 @@ export class DataSourceRoutingService {
   async bind(principal: Principal, sourceId: string, context: BindContext): Promise<BoundSource> {
     const source = await this.deps.repository.find(sourceId);
     if (!source || !(await this.deps.repository.isGranted(sourceId, principal))) throw new ForbiddenSourceError();
+    // Session provenance is immutable only while the guard triggers are in place: fail closed.
+    if (!(await this.deps.repository.protectionIntact())) throw new SourceStorageUnavailableError();
     if (source.status === 'disabled') throw new SourceDisabledError();
     const cv = source.currentConnectionVersion;
     const mv = source.currentMappingVersion;

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import datetime as dt
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -738,9 +738,24 @@ def _date_expr(path: str) -> dict[str, Any]:
     }
 
 
-def check_pipeline(pipeline: Sequence[Mapping[str, Any]]) -> None:
+LOOKUP_KEYS: Final = frozenset({"from", "localField", "foreignField", "as"})
+
+
+def check_pipeline(
+    pipeline: Sequence[Mapping[str, Any]], lookups: Collection[str] = ()
+) -> None:
+    """Allowlisted stages only; a ``$lookup`` must be the simple equality form
+    into one of ``lookups`` (the mapped customer collection), never a
+    sub-pipeline or another collection."""
     for stage in pipeline:
         if len(stage) != 1 or next(iter(stage)) not in ALLOWED_STAGES:
+            raise SourceError("unsupported")
+        lookup = stage.get("$lookup")
+        if lookup is not None and (
+            not isinstance(lookup, Mapping)
+            or set(lookup) != LOOKUP_KEYS
+            or lookup.get("from") not in lookups
+        ):
             raise SourceError("unsupported")
 
 
@@ -849,7 +864,7 @@ class MongoBackend:
                 value = {"$sum": 1}
             pipeline.append({"$group": {"_id": key, "v": value, "n": {"$sum": 1}}})
         pipeline += [{"$sort": {"_id": 1}}, {"$limit": 500}]
-        check_pipeline(pipeline)
+        check_pipeline(pipeline, (p.customer.relation.name,))
         return pipeline
 
     def _run(
@@ -888,9 +903,12 @@ class MongoBackend:
     # --- bounded validation checks (P9-12) ---------------------------------
 
     def _agg(
-        self, concept: ConceptMap, pipeline: list[dict[str, Any]]
+        self,
+        concept: ConceptMap,
+        pipeline: list[dict[str, Any]],
+        lookups: Collection[str] = (),
     ) -> list[dict[str, Any]]:
-        check_pipeline(pipeline)
+        check_pipeline(pipeline, lookups)
         return self._run(concept, pipeline)
 
     def duplicate_keys(self, concept: ConceptMap, sample: int) -> int:
@@ -948,6 +966,7 @@ class MongoBackend:
                 {"$match": {"_c": {"$size": 0}}},
                 {"$group": {"_id": None, "n": {"$sum": 1}}},
             ],
+            lookups=(customer.relation.name,),
         )
         return int(rows[0]["n"]) if rows else 0
 

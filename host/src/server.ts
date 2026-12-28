@@ -5,6 +5,7 @@
  */
 import { DataSourceAdminService } from './application/services/dataSourceAdmin.service.js';
 import { DataSourceRoutingService } from './application/services/dataSourceRouting.service.js';
+import { dataSourceGuardsIndicator } from './infrastructure/database/dataSourceGuards.indicator.js';
 import { LocalRuleLLMAdapter } from './infrastructure/llm/LocalRuleLLMAdapter.js';
 import { SourceGatewayClient } from './infrastructure/internal/sourceGatewayClient.js';
 import { PrismaDataSourceRepository } from './repository/dataSource.repository.js';
@@ -125,6 +126,7 @@ function main(): void {
         logger,
       });
 
+  const dataSourceRepository = new PrismaDataSourceRepository(prisma.client);
   const healthService = new HealthService(
     [
       postgresHealthIndicator(pgPool),
@@ -132,6 +134,8 @@ function main(): void {
       redisHealthIndicator(redis, false),
       // The MCP backend in use is critical in both modes (the mock is always up).
       mcpHealthIndicator(mcp, true),
+      // External Data Sources Extension: the append-only guard triggers (degraded when missing).
+      dataSourceGuardsIndicator(dataSourceRepository),
     ],
     undefined,
     { mcpMode },
@@ -245,7 +249,6 @@ function main(): void {
 
   // External Data Sources Extension: the Host registry plus the Python source
   // API. The Host never holds DATA_SOURCE_MASTER_KEYS; Python seals credentials.
-  const dataSourceRepository = new PrismaDataSourceRepository(prisma.client);
   const sourceGateway = new SourceGatewayClient({
     baseUrl: internalBaseUrl(config.mcp.serverUrl),
     issueToken: (subject, role) => internalTokens.generateInternalMcpToken(subject, role),

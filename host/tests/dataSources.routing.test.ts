@@ -168,6 +168,12 @@ describe('analytics.query with dataSourceId', () => {
       expect([res.status, res.body.error.code]).toEqual([status, code]);
     }
     expect((await ask(app, token, { prompt: 'x', dataSourceId: 'not-a-uuid' })).status).toBe(400);
+    // A missing guard trigger fails closed (provenance would not be immutable).
+    const active = await add('Active');
+    repository.intact = false;
+    const unguarded = await ask(app, token, { prompt: 'customers per tier', dataSourceId: active });
+    expect([unguarded.status, unguarded.body.error.code]).toEqual([503, 'SOURCE_STORAGE_UNAVAILABLE']);
+    repository.intact = true;
     expect(llm.seen).toHaveLength(0);
     expect(fake.calls).toHaveLength(0);
     expect(gateway.calls.filter((c) => c.op === 'load')).toHaveLength(0);
