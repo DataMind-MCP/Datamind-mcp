@@ -21,8 +21,18 @@ from pydantic import field_validator
 
 from app.datasources.connection import (
     ConnectionSettings,
+    MongoSettings,
+    PinnedPostgres,
+    check_mongo_members,
     inspect_settings,
+    mongo_client,
     parse_settings,
+)
+from app.datasources.discovery import (
+    discover_mongo,
+    discover_postgres,
+    preview_mongo,
+    preview_postgres,
 )
 from app.datasources.egress import EgressPolicy, Resolver, system_resolver
 from app.datasources.errors import SourceError
@@ -88,6 +98,30 @@ class SealBody(_WithSettings):
 
 class SealedBody(_WithSettings):
     sealed: SealedModel
+
+
+class RelationModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True)
+    schema_: (
+        Annotated[str, Field(pattern=r"^[A-Za-z_][A-Za-z0-9_$-]{0,62}$")] | None
+    ) = Field(alias="schema")
+    name: Annotated[str, Field(min_length=1, max_length=128)]
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, value: str) -> str:
+        if any(ord(ch) < 0x20 for ch in value) or "." in value or "$" in value:
+            raise ValueError("invalid relation name")
+        return value
+
+
+FieldPath = Annotated[str, Field(min_length=1, max_length=128)]
+
+
+class PreviewBody(SealedBody):
+    relation: RelationModel
+    fields: Annotated[list[FieldPath], Field(max_length=200)]
+    limit: Annotated[int, Field(ge=1, le=10)]
 
 
 class ResealItem(BaseModel):
@@ -243,3 +277,70 @@ class SourceService:
     def health(self) -> dict[str, Any]:
         items = self.health_hook() if self.health_hook is not None else []
         return {"items": items, "egress": self.policy.describe()}
+
+    # --- stage 3: discovery and preview ---------------------------------------
+
+    def with_connection(
+        self,
+        settings: ConnectionSettings,
+        password: SecretStr,
+        work_pg: Callable[[Any], T],
+        work_mongo: Callable[[Any], T],
+    ) -> T:
+        """Run ``work`` on one short-lived, policy-checked connection."""
+        if isinstance(settings, MongoSettings):
+            client, guard = mongo_client(
+                settings, password, self.policy, resolver=self.resolver
+            )
+            try:
+                check_mongo_members(client, guard, settings.database)
+                return work_mongo(client)
+            finally:
+                client.close()
+        pinned = PinnedPostgres(
+            settings, password, self.policy, ca_dir=self.ca_dir, resolver=self.resolver
+        )
+        conn = pinned.connect(autocommit=True)
+        try:
+            return work_pg(conn)
+        finally:
+            conn.close()
+
+    async def discover(self, body: SealedBody) -> dict[str, Any]:
+        settings, password = self.open_secret(body)
+        timeout = settings.queryTimeoutMs
+        return await self.run(
+            lambda: self.with_connection(
+                settings,
+                password,
+                discover_postgres,
+                lambda client: discover_mongo(client, settings.database, timeout),
+            )
+        )
+
+    async def preview(self, body: PreviewBody) -> dict[str, Any]:
+        settings, password = self.open_secret(body)
+        timeout = settings.queryTimeoutMs
+        relation = body.relation
+        return await self.run(
+            lambda: self.with_connection(
+                settings,
+                password,
+                lambda conn: preview_postgres(
+                    conn,
+                    relation.schema_,
+                    relation.name,
+                    body.fields,
+                    body.limit,
+                    timeout,
+                ),
+                lambda client: preview_mongo(
+                    client,
+                    settings.database,
+                    relation.name,
+                    body.fields,
+                    body.limit,
+                    timeout,
+                ),
+            )
+        )

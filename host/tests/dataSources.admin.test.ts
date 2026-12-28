@@ -261,3 +261,49 @@ describe('lifecycle', () => {
     expect(repository.versions.get(id)?.[0]?.sealed?.keyVersion).toBe('v2');
   });
 });
+
+describe('schema discovery and preview (stage 3)', () => {
+  const ITEM = {
+    relation: { schema: 'public', name: 'accounts' },
+    kind: 'table' as const,
+    estimatedRows: 120,
+    fields: [
+      { path: 'id', type: 'text', nullable: false, primaryKey: true, presence: null },
+      { path: 'email', type: 'text', nullable: true, primaryKey: false, presence: null },
+    ],
+    foreignKeys: [],
+    indexes: [],
+  };
+
+  it('stores a metadata-only snapshot and serves it back', async () => {
+    const { app, gateway, audit, repository } = setup();
+    gateway.discovery = { partial: false, items: [ITEM] };
+    const { id } = await created(app);
+    const res = await send(app, 'post', `/${id}/discover`, {});
+    expect(res.status).toBe(201);
+    expect(res.body.data).toMatchObject({ connectionVersion: 1, partial: false, relations: 1, fields: 2 });
+    const snapshot = await send(app, 'get', `/${id}/discoveries/${res.body.data.id as string}`);
+    expect(snapshot.body.data.items).toEqual([ITEM]);
+    expect([...repository.discoveries.values()]).toHaveLength(1);
+    expect(audit.rows.at(-1)).toMatchObject({ action: 'data_source.discovered', outcome: 'success' });
+    expect((await send(app, 'get', `/${id}/discoveries/${randomUUID()}`)).status).toBe(404);
+  });
+
+  it('previews at most ten rows of a discovered relation only and never audits row values', async () => {
+    const { app, gateway, audit } = setup();
+    gateway.discovery = { partial: false, items: [ITEM] };
+    gateway.previewData = { columns: ['id', 'email'], rows: [{ id: 'a-1', email: 'a***@example.com' }], masked: ['email'], hidden: [] };
+    const { id } = await created(app);
+    const discovered = await send(app, 'post', `/${id}/discover`, {});
+    const discoveryId = discovered.body.data.id as string;
+    const unknown = await send(app, 'post', `/${id}/preview`, { discoveryId, relation: { schema: 'public', name: 'secrets' }, limit: 10 });
+    expect(unknown.status).toBe(404);
+    expect((await send(app, 'post', `/${id}/preview`, { discoveryId, relation: ITEM.relation, limit: 11 })).status).toBe(400);
+    const res = await send(app, 'post', `/${id}/preview`, { discoveryId, relation: ITEM.relation, limit: 10 });
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    const call = gateway.calls.find((c) => c.op === 'preview')?.body as { fields: string[]; limit: number };
+    expect(call).toMatchObject({ fields: ['id', 'email'], limit: 10 });
+    expect(JSON.stringify(audit.rows)).not.toContain('example.com');
+  });
+});

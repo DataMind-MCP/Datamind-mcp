@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 from app.api.internal import ADMIN_ONLY, PREFIX, _headers, _identity, _query
 from app.services.internal_api import InternalApiError
 from app.services.sources import (
+    PreviewBody,
     ResealBody,
     RetireBody,
     SealBody,
@@ -80,6 +81,24 @@ async def retire(request: Request) -> JSONResponse:
     _query(request, frozenset())
     body = parse_body(RetireBody, await json_body(request))
     return ok(request, service(request).retire(body))
+
+
+@router.post("/discover")
+async def discover(request: Request) -> JSONResponse:
+    _identity(request, ADMIN_ONLY)
+    _query(request, frozenset())
+    body = parse_body(SealedBody, await json_body(request))
+    return ok(request, await service(request).discover(body))
+
+
+@router.post("/preview")
+async def preview(request: Request) -> JSONResponse:
+    _identity(request, ADMIN_ONLY)
+    _query(request, frozenset())
+    body = parse_body(PreviewBody, await json_body(request))
+    response = ok(request, await service(request).preview(body))
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @router.get("/health")
