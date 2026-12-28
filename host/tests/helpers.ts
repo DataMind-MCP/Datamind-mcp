@@ -112,6 +112,8 @@ export interface TestAppOptions {
   readonly traces?: InMemoryTraceRepository;
   /** P6-05 data source; default the demo fixtures (offline). */
   readonly dataSource?: DashboardDataSource;
+  /** External Data Sources Extension admin service (in-memory fakes in tests). */
+  readonly dataSources?: import('../src/application/services/dataSourceAdmin.service.js').DataSourceAdminService;
   readonly hasher?: Argon2PasswordHasher;
   readonly clock?: AuthClock;
   readonly logger?: Logger;
@@ -210,6 +212,7 @@ export function buildTestApp(options: TestAppOptions = {}) {
       logger,
     }),
     aiProvidersService,
+    ...(options.dataSources ? { dataSourcesService: options.dataSources } : {}),
     auth: {
       login: new LoginUseCase({ users, tokens, hasher, tokenService, hashToken, logger }),
       refresh: new RefreshTokenUseCase({

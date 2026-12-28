@@ -97,6 +97,8 @@ describe('migration 20261227100000_p6_llm_provider_configs', () => {
       'admin_audit_events.admin_audit_events_actor_id_fkey',
       'admin_audit_events.admin_audit_events_outcome_ck',
       'admin_audit_events.admin_audit_events_pkey',
+      // Added by 20261228100000_eds_external_data_sources (External Data Sources Extension).
+      'admin_audit_events.admin_audit_events_target_type_ck',
       'llm_provider_configs.llm_key_parts',
       'llm_provider_configs.llm_provider_configs_created_by_fkey',
       'llm_provider_configs.llm_provider_configs_pkey',

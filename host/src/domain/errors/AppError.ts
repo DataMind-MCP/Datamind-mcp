@@ -55,6 +55,14 @@ export type ErrorCode =
   | 'PROVIDER_ALREADY_CONFIGURED'
   | 'PROVIDER_STORAGE_UNAVAILABLE'
   | 'LLM_NOT_AVAILABLE'
+  // ---- External Data Sources Extension (REST contract 1.2.0) ----
+  | 'FORBIDDEN_SOURCE'
+  | 'SOURCE_DISABLED'
+  | 'SOURCE_ACTIVE'
+  | 'SOURCE_UNAVAILABLE'
+  | 'SOURCE_CHECK_FAILED'
+  | 'MAPPING_INVALID'
+  | 'SOURCE_STORAGE_UNAVAILABLE'
   // ---- generic ----
   | 'NOT_IMPLEMENTED'
   | 'SERVICE_UNAVAILABLE'
@@ -619,6 +627,67 @@ export class InvalidUpstreamResponseError extends AppError {
       statusCode: 502,
       code: 'INVALID_UPSTREAM_RESPONSE',
       meta: { operation, ...(meta ?? {}) },
+    });
+  }
+}
+
+// ---- External Data Sources Extension (REST contract 1.2.0) ----
+// details carry fixed codes only (a SourceCheckStatus or mapping issue codes).
+
+/** 403: the caller holds no grant for the selected source. */
+export class ForbiddenSourceError extends AppError {
+  constructor() {
+    super('You do not have access to this data source', { statusCode: 403, code: 'FORBIDDEN_SOURCE' });
+  }
+}
+
+/** 403: the selected source is disabled. */
+export class SourceDisabledError extends AppError {
+  constructor() {
+    super('This data source is disabled', { statusCode: 403, code: 'SOURCE_DISABLED' });
+  }
+}
+
+/** 409: an active source cannot be removed (disable it first). */
+export class SourceActiveError extends AppError {
+  constructor() {
+    super('An active data source cannot be removed; disable it first', { statusCode: 409, code: 'SOURCE_ACTIVE' });
+  }
+}
+
+/** 503: the source cannot be reached or loaded; details.reason is a SourceCheckStatus. */
+export class SourceUnavailableError extends AppError {
+  constructor(reason: string, meta?: Record<string, unknown>) {
+    super('The data source is not available', {
+      statusCode: 503,
+      code: 'SOURCE_UNAVAILABLE',
+      details: { reason },
+      ...(meta === undefined ? {} : { meta }),
+    });
+  }
+}
+
+/** 422: the inspection failed; details.reason is a SourceCheckStatus. Nothing was stored. */
+export class SourceCheckFailedError extends AppError {
+  constructor(reason: string) {
+    super('The data source check failed', { statusCode: 422, code: 'SOURCE_CHECK_FAILED', details: { reason } });
+  }
+}
+
+/** 422: the mapping does not match the schema or the discovery; details.codes lists fixed issue codes. */
+export class MappingInvalidError extends AppError {
+  constructor(codes: readonly string[]) {
+    super('The mapping is not valid', { statusCode: 422, code: 'MAPPING_INVALID', details: { codes: [...new Set(codes)].slice(0, 20) } });
+  }
+}
+
+/** 503: Python has no DATA_SOURCE_MASTER_KEYS (or the Host registry protection is not intact). */
+export class SourceStorageUnavailableError extends AppError {
+  constructor(meta?: Record<string, unknown>) {
+    super('Data source credential storage is not available', {
+      statusCode: 503,
+      code: 'SOURCE_STORAGE_UNAVAILABLE',
+      ...(meta === undefined ? {} : { meta }),
     });
   }
 }

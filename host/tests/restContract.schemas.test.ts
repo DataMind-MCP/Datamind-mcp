@@ -9,6 +9,7 @@ import path from 'node:path';
 import type { ZodType } from 'zod';
 import { LLM_PROVIDERS, MANAGED_LLM_PROVIDERS, PROVIDER_CHECK_STATUSES } from '../src/domain/analytics/llmProviders.js';
 import * as rest from '../src/domain/rest/restContract.schemas.js';
+import * as ds from '../src/domain/rest/dataSources.schemas.js';
 
 interface Example {
   readonly name: string;
@@ -57,6 +58,24 @@ const DATA_SCHEMAS: Record<string, ZodType> = {
   'admin.aiProviders.activate': rest.aiProvidersDataSchema,
   'admin.aiProviders.disable': rest.providerConfigSummarySchema,
   'admin.aiProviders.enable': rest.providerConfigSummarySchema,
+  // REST 1.2.0: External Data Sources Extension.
+  'admin.dataSources.list': ds.dataSourceListDataSchema,
+  'admin.dataSources.create': ds.dataSourceDetailSchema,
+  'admin.dataSources.detail': ds.dataSourceDetailSchema,
+  'admin.dataSources.connectionVersion': ds.dataSourceDetailSchema,
+  'admin.dataSources.test': ds.inspectionSchema,
+  'admin.dataSources.discover': ds.discoverySummarySchema,
+  'admin.dataSources.discovery': ds.discoverySnapshotSchema,
+  'admin.dataSources.preview': ds.previewDataSchema,
+  'admin.dataSources.createMapping': ds.mappingVersionSchema,
+  'admin.dataSources.validateMapping': ds.validationReportSchema,
+  'admin.dataSources.testMapping': ds.probesDataSchema,
+  'admin.dataSources.activate': ds.dataSourceDetailSchema,
+  'admin.dataSources.disable': ds.dataSourceDetailSchema,
+  'admin.dataSources.enable': ds.dataSourceDetailSchema,
+  'admin.dataSources.setGrants': ds.sourceGrantsSchema,
+  'admin.dataSources.setAiProcessing': ds.dataSourceDetailSchema,
+  'analytics.dataSources': ds.selectableSourcesDataSchema,
 };
 
 /** Endpoint id -> the Host schema of its request body (admin AI providers). */
@@ -69,6 +88,13 @@ const BODY_SCHEMAS: Record<string, ZodType> = {
   'admin.aiProviders.activate': rest.emptyBodySchema,
   'admin.aiProviders.disable': rest.emptyBodySchema,
   'admin.aiProviders.enable': rest.emptyBodySchema,
+  'admin.dataSources.create': ds.dataSourceCreateBodySchema,
+  'admin.dataSources.connectionVersion': ds.connectionVersionBodySchema,
+  'admin.dataSources.preview': ds.previewBodySchema,
+  'admin.dataSources.createMapping': ds.createMappingBodySchema,
+  'admin.dataSources.activate': ds.activateBodySchema,
+  'admin.dataSources.setGrants': ds.sourceGrantsSchema,
+  'admin.dataSources.setAiProcessing': ds.aiProcessingBodySchema,
 };
 
 const AI_PROVIDER_ENDPOINTS = Object.keys(CONTRACT.endpoints).filter((id) => id.startsWith('admin.aiProviders.'));
@@ -145,5 +171,50 @@ describe('admin AI-provider mirrors', () => {
     expect(rest.aiProviderUpdateBodySchema.safeParse({}).success).toBe(false);
     expect(rest.aiProviderInferenceTestBodySchema.safeParse({ confirmUsage: false }).success).toBe(false);
     expect(rest.aiProviderConfigPathSchema.safeParse({ configId: 'not-a-uuid' }).success).toBe(false);
+  });
+});
+
+describe('external data source mirrors (REST 1.2.0)', () => {
+  it('mirror the data-source enums of $defs', () => {
+    expect(CONTRACT.$defs.Capability?.enum).toEqual([...ds.CAPABILITIES]);
+    expect(CONTRACT.$defs.SourceEngine?.enum).toEqual([...ds.SOURCE_ENGINES]);
+    expect(CONTRACT.$defs.SourceStatus?.enum).toEqual([...ds.SOURCE_STATUSES]);
+    expect(CONTRACT.$defs.SourceCheckStatus?.enum).toEqual([...ds.SOURCE_CHECK_STATUSES]);
+  });
+
+  it('cover every data-source endpoint; remove is 204 without data', () => {
+    const ids = Object.keys(CONTRACT.endpoints).filter((id) => id.startsWith('admin.dataSources.') || id === 'analytics.dataSources');
+    expect(ids).toHaveLength(18);
+    for (const id of ids.filter((name) => name !== 'admin.dataSources.remove')) expect(DATA_SCHEMAS[id]).toBeDefined();
+    expect(CONTRACT.endpoints['admin.dataSources.remove']?.response).toMatchObject({ status: 204 });
+    expect(CONTRACT.endpoints['admin.dataSources.remove']?.response.data ?? null).toBeNull();
+  });
+
+  it('never return a password or sealed credential; refuse URLs, weak TLS and +srv hosts', () => {
+    const detail = ds.dataSourceDetailSchema.shape;
+    for (const field of ['password', 'sealed', 'ciphertext', 'nonce', 'tag', 'keyVersion', 'url', 'connectionString']) {
+      expect(field in detail).toBe(false);
+    }
+    const body = CONTRACT.endpoints['admin.dataSources.create']?.examples[0]?.body as { settings: Record<string, unknown> };
+    const settings = body.settings;
+    expect(ds.connectionSettingsSchema.safeParse({ ...settings, url: 'postgresql://u:p@h/db' }).success).toBe(false);
+    expect(ds.connectionSettingsSchema.safeParse({ ...settings, tlsMode: 'require' }).success).toBe(false);
+    expect(ds.connectionSettingsSchema.safeParse({ ...settings, tlsMode: 'disable' }).success).toBe(false);
+    expect(ds.connectionSettingsSchema.safeParse({ ...settings, host: 'localhost', tlsMode: 'disable' }).success).toBe(true);
+    expect(
+      ds.mongoSettingsSchema.safeParse({
+        engine: 'mongodb',
+        hosts: ['cluster0.abc.mongodb+srv.net'],
+        database: 'app',
+        username: 'r',
+        authSource: 'admin',
+        tls: true,
+        replicaSet: null,
+        connectTimeoutMs: 5000,
+        queryTimeoutMs: 5000,
+        poolMaxSize: 2,
+      }).success,
+    ).toBe(false);
+    expect(ds.previewBodySchema.safeParse({ discoveryId: '3f2b8c1e-7a4d-4e9b-8c21-5d6e7f8a9b0c', relation: { schema: null, name: 'x' }, limit: 11 }).success).toBe(false);
   });
 });

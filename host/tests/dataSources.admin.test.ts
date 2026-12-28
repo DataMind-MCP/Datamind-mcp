@@ -1,0 +1,263 @@
+/**
+ * admin.dataSources.* (REST 1.2.0, External Data Sources Extension stage 2):
+ * one-time credential relay, ciphertext-only storage, rotation, lifecycle,
+ * grants, AI-processing permission, fail-closed guard check, audit rows, roles,
+ * strict validation and secret non-disclosure. In-memory registry and a fake
+ * Python gateway: no database or network.
+ */
+import { randomUUID } from 'node:crypto';
+import request from 'supertest';
+import type { ZodType } from 'zod';
+import { DataSourceAdminService } from '../src/application/services/dataSourceAdmin.service.js';
+import type { Role } from '../src/domain/policies/rbac.policy.js';
+import {
+  dataSourceDetailSchema,
+  dataSourceListDataSchema,
+  inspectionSchema,
+  sourceGrantsSchema,
+} from '../src/domain/rest/dataSources.schemas.js';
+import { ADMIN } from './fakes/aiProviderHarness.js';
+import { FakeSourceGateway, InMemoryDataSourceRepository } from './fakes/inMemoryDataSourceStores.js';
+import { InMemoryAdminAuditRepository } from './fakes/inMemoryLlmProviderStores.js';
+import { buildTestApp, captureLogger, signAccessToken } from './helpers.js';
+
+jest.setTimeout(30_000);
+
+const BASE = '/api/v1/admin/data-sources';
+const PASSWORD = 'Ext-S3cret-pw-only-for-tests!';
+const SETTINGS = {
+  engine: 'postgresql',
+  host: 'db.example.com',
+  port: 5432,
+  database: 'billing',
+  username: 'datamind_reader',
+  tlsMode: 'verify-full',
+  caBundleId: null,
+  connectTimeoutMs: 5000,
+  queryTimeoutMs: 5000,
+  poolMaxSize: 2,
+} as const;
+const HEALTH = { status: 'up', latencyMs: 3, checkedAt: '2026-12-27T10:00:00.000Z', lastUpAt: '2026-12-27T10:00:00.000Z' } as const;
+
+type App = Parameters<typeof request>[0];
+const tokenFor = (role: Role) => signAccessToken(role === 'ADMIN' ? ADMIN.userId : `user-${role.toLowerCase()}`, role);
+
+function setup() {
+  const repository = new InMemoryDataSourceRepository();
+  const gateway = new FakeSourceGateway();
+  const audit = new InMemoryAdminAuditRepository();
+  const { logger, lines } = captureLogger();
+  const changed: string[] = [];
+  const service = new DataSourceAdminService({
+    repository,
+    gateway,
+    audit,
+    logger,
+    internalStatus: async () => ({ hostDatabase: HEALTH, businessPostgres: HEALTH, mongodb: HEALTH }),
+    onSourceChanged: (id) => changed.push(id),
+    protectionCacheMs: 0,
+  });
+  const { app } = buildTestApp({ dataSources: service, logger });
+  return { app, repository, gateway, audit, lines, changed, service };
+}
+
+function send(app: App, method: 'get' | 'post' | 'put' | 'delete', path: string, body?: object, role: Role | null = 'ADMIN') {
+  let req = request(app)[method](`${BASE}${path}`);
+  if (role) req = req.auth(tokenFor(role), { type: 'bearer' });
+  return body === undefined ? req : req.send(body);
+}
+
+const expectShape = (schema: ZodType, data: unknown) => {
+  const result = schema.safeParse(data);
+  expect(result.success ? [] : result.error.issues).toEqual([]);
+};
+
+async function created(app: App, name = 'Acme billing') {
+  const res = await send(app, 'post', '', { name, settings: SETTINGS, password: PASSWORD });
+  expect(res.status).toBe(201);
+  return res.body.data as { id: string };
+}
+
+describe('registration and the one-time credential relay', () => {
+  it('relays the password once to Python, stores only the sealed form and returns no secret', async () => {
+    const { app, repository, gateway, audit, lines } = setup();
+    const res = await send(app, 'post', '', { name: 'Acme billing', settings: SETTINGS, password: PASSWORD });
+    expect(res.status).toBe(201);
+    expectShape(dataSourceDetailSchema, res.body.data);
+    expect(res.body.data).toMatchObject({ name: 'Acme billing', engine: 'postgresql', status: 'draft', currentConnectionVersion: 1, aiProcessing: false });
+    expect(res.body.data.grants).toEqual({ roles: ['ADMIN'], userIds: [] });
+    const seals = gateway.calls.filter((c) => c.op === 'seal');
+    expect(seals).toHaveLength(1);
+    expect(seals[0]?.body).toMatchObject({ connectionVersion: 1, password: PASSWORD });
+    const id = res.body.data.id as string;
+    const stored = repository.versions.get(id)?.[0];
+    expect(stored?.sealed?.ciphertext).toBeDefined();
+    const everything = JSON.stringify({ body: res.body, stored: [...repository.versions.values()], audit: audit.rows, lines });
+    expect(everything).not.toContain(PASSWORD);
+    expect(audit.rows.map((r) => [r.action, r.outcome, r.targetType])).toEqual([['data_source.created', 'success', 'data_source']]);
+  });
+
+  it('stores nothing when the inspection fails and answers 422 with the fixed reason', async () => {
+    const { app, repository, gateway, audit } = setup();
+    gateway.inspection = { ...gateway.inspection, status: 'not_read_only', readOnly: false, violations: ['role:superuser'] };
+    const res = await send(app, 'post', '', { name: 'Acme billing', settings: SETTINGS, password: PASSWORD });
+    expect(res.status).toBe(422);
+    expect(res.body.error).toMatchObject({ code: 'SOURCE_CHECK_FAILED', details: { reason: 'not_read_only' } });
+    expect(repository.sources.size).toBe(0);
+    expect(audit.rows[0]).toMatchObject({ action: 'data_source.created', outcome: 'refused', code: 'not_read_only' });
+  });
+
+  it('fails closed without master keys in Python (503 SOURCE_STORAGE_UNAVAILABLE)', async () => {
+    const { app, gateway, repository } = setup();
+    gateway.storage = false;
+    const res = await send(app, 'post', '', { name: 'Acme billing', settings: SETTINGS, password: PASSWORD });
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe('SOURCE_STORAGE_UNAVAILABLE');
+    expect(repository.sources.size).toBe(0);
+  });
+
+  it('fails closed when a guard trigger is missing or disabled', async () => {
+    const { app, gateway, repository } = setup();
+    repository.intact = false;
+    const res = await send(app, 'post', '', { name: 'Acme billing', settings: SETTINGS, password: PASSWORD });
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe('SOURCE_STORAGE_UNAVAILABLE');
+    expect(gateway.calls).toHaveLength(0);
+  });
+
+  it('refuses a duplicate name with 409 and a connection URL or weak TLS with 400', async () => {
+    const { app } = setup();
+    await created(app);
+    expect((await send(app, 'post', '', { name: 'Acme billing', settings: SETTINGS, password: PASSWORD })).status).toBe(409);
+    for (const body of [
+      { name: 'x', settings: { ...SETTINGS, url: 'postgresql://u:p@h/db' }, password: PASSWORD },
+      { name: 'x', settings: { ...SETTINGS, tlsMode: 'require' }, password: PASSWORD },
+      { name: 'x', settings: { ...SETTINGS, tlsMode: 'disable' }, password: PASSWORD },
+      { name: 'x', settings: SETTINGS },
+      { name: 'x', settings: { ...SETTINGS, engine: 'mongodb', hosts: ['c.mongodb+srv.net'] }, password: PASSWORD },
+    ]) {
+      const res = await send(app, 'post', '', body);
+      expect(res.status).toBe(400);
+      expect(JSON.stringify(res.body)).not.toContain(PASSWORD);
+    }
+  });
+});
+
+describe('roles', () => {
+  it('every route needs a token and the ADMIN role', async () => {
+    const { app } = setup();
+    const id = randomUUID();
+    const routes: [('get' | 'post' | 'put' | 'delete'), string, object?][] = [
+      ['get', ''],
+      ['post', '', { name: 'x', settings: SETTINGS, password: PASSWORD }],
+      ['get', `/${id}`],
+      ['post', `/${id}/connection-versions`, { password: PASSWORD }],
+      ['post', `/${id}/test`, {}],
+      ['post', `/${id}/disable`, {}],
+      ['post', `/${id}/enable`, {}],
+      ['delete', `/${id}`],
+      ['put', `/${id}/grants`, { roles: [], userIds: [] }],
+      ['put', `/${id}/ai-processing`, { allow: true }],
+    ];
+    for (const [method, path, body] of routes) {
+      expect((await send(app, method, path, body, null)).status).toBe(401);
+      for (const role of ['DATA_ANALYST', 'VIEWER'] as const) {
+        expect((await send(app, method, path, body, role)).status).toBe(403);
+      }
+    }
+  });
+});
+
+describe('lifecycle', () => {
+  it('lists sources with internal databases and the read-only egress policy', async () => {
+    const { app } = setup();
+    await created(app);
+    const res = await send(app, 'get', '');
+    expect(res.status).toBe(200);
+    expectShape(dataSourceListDataSchema, res.body.data);
+    expect(res.body.data.internal.databases.map((d: { database: string }) => d.database)).toEqual([
+      'datamind_host',
+      'datamind_business',
+      'datamind_activity',
+    ]);
+    expect(res.body.data.egress).toEqual({ allowedCidrs: ['10.20.0.0/16'], loopbackForTests: false, mongodbHostnames: false });
+    expect(res.body.data.sources[0]).toMatchObject({ name: 'Acme billing', health: { status: 'up' } });
+  });
+
+  it('rotation adds a connection version, purges the old credential and needs the password again', async () => {
+    const { app, repository, gateway } = setup();
+    const { id } = await created(app);
+    const missing = await send(app, 'post', `/${id}/connection-versions`, { settings: { ...SETTINGS, queryTimeoutMs: 8000 } });
+    expect(missing.status).toBe(422);
+    const res = await send(app, 'post', `/${id}/connection-versions`, { password: `${PASSWORD}-2` });
+    expect(res.status).toBe(201);
+    expect(res.body.data.currentConnectionVersion).toBe(2);
+    const versions = repository.versions.get(id) ?? [];
+    expect(versions.map((v) => [v.version, v.sealed === null])).toEqual([
+      [1, true],
+      [2, false],
+    ]);
+    expect(gateway.calls.filter((c) => c.op === 'seal').map((c) => (c.body as { connectionVersion: number }).connectionVersion)).toEqual([1, 2]);
+    expect(gateway.calls.some((c) => c.op === 'retire')).toBe(true);
+  });
+
+  it('test re-inspects with the sealed credential and records the result', async () => {
+    const { app, gateway, audit } = setup();
+    const { id } = await created(app);
+    const res = await send(app, 'post', `/${id}/test`, {});
+    expect(res.status).toBe(200);
+    expectShape(inspectionSchema, res.body.data);
+    const inspect = gateway.calls.find((c) => c.op === 'inspect');
+    expect(JSON.stringify(inspect?.body)).not.toContain(PASSWORD);
+    expect(inspect?.body).toMatchObject({ sealed: { keyVersion: 'v1' } });
+    expect(audit.rows.at(-1)).toMatchObject({ action: 'data_source.tested', outcome: 'success', code: 'ok' });
+  });
+
+  it('disable retires the source in Python; enable re-checks it; remove refuses an active source', async () => {
+    const { app, repository, gateway, changed } = setup();
+    const { id } = await created(app);
+    const disabled = await send(app, 'post', `/${id}/disable`, {});
+    expect(disabled.body.data).toMatchObject({ status: 'disabled' });
+    expect(disabled.body.data.disabledAt).not.toBeNull();
+    expect(gateway.calls.some((c) => c.op === 'retire')).toBe(true);
+    expect(changed).toContain(id);
+    gateway.inspection = { ...gateway.inspection, status: 'unreachable', reachable: false };
+    expect((await send(app, 'post', `/${id}/enable`, {})).status).toBe(422);
+    gateway.inspection = { ...gateway.inspection, status: 'ok', reachable: true };
+    expect((await send(app, 'post', `/${id}/enable`, {})).body.data.status).toBe('draft');
+    repository.sources.get(id)!.status = 'active';
+    const refused = await send(app, 'delete', `/${id}`);
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.code).toBe('SOURCE_ACTIVE');
+    repository.sources.get(id)!.status = 'disabled';
+    const removed = await send(app, 'delete', `/${id}`);
+    expect(removed.status).toBe(204);
+    expect(removed.headers['cache-control']).toBe('no-store');
+    expect(repository.versions.get(id)?.every((v) => v.sealed === null)).toBe(true);
+    expect((await send(app, 'get', `/${id}`)).status).toBe(404);
+  });
+
+  it('grants and the AI-processing permission are ADMIN settings with audit rows', async () => {
+    const { app, audit } = setup();
+    const { id } = await created(app);
+    const grants = await send(app, 'put', `/${id}/grants`, { roles: ['ADMIN', 'DATA_ANALYST'], userIds: [] });
+    expect(grants.status).toBe(200);
+    expectShape(sourceGrantsSchema, grants.body.data);
+    const unknown = await send(app, 'put', `/${id}/grants`, { roles: [], userIds: ['ffffffff-0000-4000-8000-000000000000'] });
+    expect(unknown.status).toBe(422);
+    const ai = await send(app, 'put', `/${id}/ai-processing`, { allow: true });
+    expect(ai.body.data.aiProcessing).toBe(true);
+    expect(audit.rows.map((r) => r.action)).toEqual(
+      expect.arrayContaining(['data_source.grants_changed', 'data_source.ai_processing_changed']),
+    );
+    expect(audit.rows.find((r) => r.action === 'data_source.ai_processing_changed')?.code).toBe('allowed');
+  });
+
+  it('master-key rotation reseals every stored credential through Python', async () => {
+    const { app, service, repository } = setup();
+    const { id } = await created(app);
+    const result = await service.resealAll({ userId: ADMIN.userId, role: 'ADMIN' }, { traceId: 'trace-reseal' });
+    expect(result).toEqual({ resealed: 1, unknown: 0 });
+    expect(repository.versions.get(id)?.[0]?.sealed?.keyVersion).toBe('v2');
+  });
+});

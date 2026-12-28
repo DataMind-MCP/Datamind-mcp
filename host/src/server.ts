@@ -3,6 +3,10 @@
  *
  * The only file that reads the environment, opens connections and listens.
  */
+import { DataSourceAdminService } from './application/services/dataSourceAdmin.service.js';
+import { SourceGatewayClient } from './infrastructure/internal/sourceGatewayClient.js';
+import { PrismaDataSourceRepository } from './repository/dataSource.repository.js';
+import { DATA_SOURCE_ROUTE_BUDGET_MS } from './app.js';
 import { createServer, type Server } from 'node:http';
 import { AnalyticsInfoService } from './application/services/analyticsInfo.service.js';
 import { AnalyticsQueryService } from './application/services/analyticsQuery.service.js';
@@ -215,6 +219,46 @@ function main(): void {
   const streams = new SseStreamRegistry();
 
   const inflight = new InflightTracker();
+  // P6-05: one data source, chosen by DEMO_FALLBACK_MODE; demo fixtures are never mixed with live data.
+  const dashboardService = new DashboardService({
+    source: config.mcp.demoFallbackMode
+      ? new DemoDashboardData()
+      : new InternalRestClient({
+          baseUrl: internalBaseUrl(config.mcp.serverUrl),
+          issueToken: (subject, role) => internalTokens.generateInternalMcpToken(subject, role),
+          timeoutMs: config.mcp.timeoutMs,
+          logger,
+        }),
+    readiness: () => healthService.readiness(),
+    settings: {
+      contractVersion: MCP_CONTRACT_VERSION,
+      llm: { provider: llm.provider, model: llm.model ?? null, configured: true },
+    },
+    llmStatus: () => llmResolver.status(),
+    logger,
+  });
+
+  // External Data Sources Extension: the Host registry plus the Python source
+  // API. The Host never holds DATA_SOURCE_MASTER_KEYS; Python seals credentials.
+  const dataSourcesService = new DataSourceAdminService({
+    repository: new PrismaDataSourceRepository(prisma.client),
+    gateway: new SourceGatewayClient({
+      baseUrl: internalBaseUrl(config.mcp.serverUrl),
+      issueToken: (subject, role) => internalTokens.generateInternalMcpToken(subject, role),
+      timeoutMs: DATA_SOURCE_ROUTE_BUDGET_MS - 5_000,
+      logger,
+    }),
+    audit: new PrismaAdminAuditRepository(prisma.client),
+    logger,
+    internalStatus: async (principal, context) => {
+      const status = await dashboardService.systemStatus(principal, context);
+      return {
+        hostDatabase: status.components.hostDatabase,
+        businessPostgres: status.components.businessPostgres,
+        mongodb: status.components.mongodb,
+      };
+    },
+  });
   const app = createApp({
     config,
     logger,
@@ -257,24 +301,8 @@ function main(): void {
       llmTimeoutMs: config.llm.timeoutMs,
       auditStrict: config.audit.strict,
     }),
-    // P6-05: one data source, chosen by DEMO_FALLBACK_MODE; demo fixtures are never mixed with live data.
-    dashboardService: new DashboardService({
-      source: config.mcp.demoFallbackMode
-        ? new DemoDashboardData()
-        : new InternalRestClient({
-            baseUrl: internalBaseUrl(config.mcp.serverUrl),
-            issueToken: (subject, role) => internalTokens.generateInternalMcpToken(subject, role),
-            timeoutMs: config.mcp.timeoutMs,
-            logger,
-          }),
-      readiness: () => healthService.readiness(),
-      settings: {
-        contractVersion: MCP_CONTRACT_VERSION,
-        llm: { provider: llm.provider, model: llm.model ?? null, configured: true },
-      },
-      llmStatus: () => llmResolver.status(),
-      logger,
-    }),
+    dashboardService,
+    dataSourcesService,
     auth: {
       login: new LoginUseCase({ users, tokens, hasher, tokenService: jwtService, hashToken, logger }),
       refresh: new RefreshTokenUseCase({ users, tokens, tokenService: jwtService, hashToken, timingSafeCompare, logger }),

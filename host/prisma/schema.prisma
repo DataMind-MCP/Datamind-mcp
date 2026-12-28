@@ -53,10 +53,16 @@ model User {
   querySessions QuerySession[]
   auditLogs     McpToolAuditLog[]
 
-  llmProviderConfigsCreated LlmProviderConfig[] @relation("LlmProviderConfigCreatedBy")
-  llmProviderConfigsUpdated LlmProviderConfig[] @relation("LlmProviderConfigUpdatedBy")
-  llmProviderActivations    LlmProviderState[]  @relation("LlmProviderStateActivatedBy")
-  adminAuditEvents          AdminAuditEvent[]   @relation("AdminAuditEventActor")
+  llmProviderConfigsCreated LlmProviderConfig[]           @relation("LlmProviderConfigCreatedBy")
+  llmProviderConfigsUpdated LlmProviderConfig[]           @relation("LlmProviderConfigUpdatedBy")
+  llmProviderActivations    LlmProviderState[]            @relation("LlmProviderStateActivatedBy")
+  adminAuditEvents          AdminAuditEvent[]             @relation("AdminAuditEventActor")
+  dataSourcesCreated        DataSource[]                  @relation("DataSourceCreatedBy")
+  connectionVersionsCreated DataSourceConnectionVersion[] @relation("DataSourceConnectionVersionCreatedBy")
+  discoveriesCreated        DataSourceDiscovery[]         @relation("DataSourceDiscoveryCreatedBy")
+  mappingVersionsCreated    DataSourceMappingVersion[]    @relation("DataSourceMappingVersionCreatedBy")
+  dataSourceGrants          DataSourceGrant[]             @relation("DataSourceGrantUser")
+  dataSourceGrantsCreated   DataSourceGrant[]             @relation("DataSourceGrantCreatedBy")
 
   @@index([email])
   @@index([role, isActive])
@@ -88,21 +94,31 @@ model RefreshToken {
 }
 
 model QuerySession {
-  id         String             @id @default(uuid()) @db.Uuid
-  userId     String             @map("user_id") @db.Uuid
+  id                String             @id @default(uuid()) @db.Uuid
+  userId            String             @map("user_id") @db.Uuid
   /// The user's question, PII-masked and cut to 255 characters. Never the raw text.
-  title      String             @db.VarChar(255)
-  status     QuerySessionStatus @default(RUNNING)
+  title             String             @db.VarChar(255)
+  status            QuerySessionStatus @default(RUNNING)
   /// Error code of a failed or aborted run (e.g. AGENT_DEADLINE_EXCEEDED, CLIENT_DISCONNECTED).
-  errorCode  String?            @map("error_code") @db.VarChar(64)
-  finishedAt DateTime?          @map("finished_at") @db.Timestamptz(6)
-  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  errorCode         String?            @map("error_code") @db.VarChar(64)
+  /// External Data Sources Extension: the source snapshot of the run (null =
+  /// internal stores). Set at insert, never changed (database trigger).
+  dataSourceId      String?            @map("data_source_id") @db.Uuid
+  connectionVersion Int?               @map("connection_version")
+  mappingVersion    Int?               @map("mapping_version")
+  /// The as-of instant the run used for the external source (EDS-3, EDS-4).
+  dataSourceAsOf    DateTime?          @map("data_source_as_of") @db.Timestamptz(6)
+  finishedAt        DateTime?          @map("finished_at") @db.Timestamptz(6)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  auditLogs McpToolAuditLog[]
-  events    QuerySessionEvent[]
+  user       User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  auditLogs  McpToolAuditLog[]
+  events     QuerySessionEvent[]
+  connection DataSourceConnectionVersion? @relation(fields: [dataSourceId, connectionVersion], references: [sourceId, version], onDelete: Restrict, onUpdate: NoAction, map: "query_sessions_connection_fkey")
+  mapping    DataSourceMappingVersion?    @relation(fields: [dataSourceId, mappingVersion], references: [sourceId, version], onDelete: Restrict, onUpdate: NoAction, map: "query_sessions_mapping_fkey")
 
+  @@index([dataSourceId, createdAt(sort: Desc)], map: "query_sessions_data_source")
   @@index([userId, createdAt(sort: Desc)])
   @@index([status, createdAt])
   @@map("query_sessions")
@@ -237,4 +253,117 @@ model AdminAuditEvent {
   @@index([createdAt(sort: Desc)], map: "admin_audit_events_created")
   @@index([targetType, targetId], map: "admin_audit_events_target")
   @@map("admin_audit_events")
+}
+
+/// External Data Sources Extension (docs/architecture/EXTERNAL_DATA_SOURCES_DECISIONS.md
+/// section 5). An ADMIN-registered external PostgreSQL, Supabase or MongoDB
+/// source. Soft delete only (status deleted); the row itself is never deleted
+/// (database trigger). No credential is ever stored here.
+model DataSource {
+  id                       String                        @id @db.Uuid
+  name                     String                        @unique(map: "data_sources_name_key") @db.VarChar(80)
+  /// postgresql | supabase | mongodb
+  engine                   String                        @db.VarChar(16)
+  /// draft | active | disabled | deleted
+  status                   String                        @default("draft") @db.VarChar(16)
+  currentConnectionVersion Int?                          @map("current_connection_version")
+  currentMappingVersion    Int?                          @map("current_mapping_version")
+  /// ADMIN-controlled: may results of this source go to a hosted AI provider (default no).
+  allowAiProcessing        Boolean                       @default(false) @map("allow_ai_processing")
+  createdById              String?                       @map("created_by") @db.Uuid
+  createdAt                DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime                      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  disabledAt               DateTime?                     @map("disabled_at") @db.Timestamptz(6)
+  deletedAt                DateTime?                     @map("deleted_at") @db.Timestamptz(6)
+  createdBy                User?                         @relation("DataSourceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "data_sources_created_by_fkey")
+  connectionVersions       DataSourceConnectionVersion[] @relation("DataSourceConnectionVersions")
+  mappingVersions          DataSourceMappingVersion[]    @relation("DataSourceMappingVersions")
+  grants                   DataSourceGrant[]
+
+  @@map("data_sources")
+}
+
+/// Append-only connection settings plus the credential sealed by Python
+/// (AES-256-GCM under DATA_SOURCE_MASTER_KEYS, which the Host never has).
+/// Only the inspection result, a purge or a reseal may change a row (trigger).
+model DataSourceConnectionVersion {
+  sourceId     String                     @map("source_id") @db.Uuid
+  version      Int
+  /// Structured, non-secret REST ConnectionSettings; never a URL.
+  settings     Json
+  sealedSecret Bytes?                     @map("sealed_secret")
+  secretNonce  Bytes?                     @map("secret_nonce")
+  secretTag    Bytes?                     @map("secret_tag")
+  keyVersion   String?                    @map("key_version") @db.VarChar(32)
+  inspection   Json?
+  inspectedAt  DateTime?                  @map("inspected_at") @db.Timestamptz(6)
+  createdById  String?                    @map("created_by") @db.Uuid
+  createdAt    DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  source       DataSource                 @relation("DataSourceConnectionVersions", fields: [sourceId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "dscv_source_fkey")
+  createdBy    User?                      @relation("DataSourceConnectionVersionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "dscv_created_by_fkey")
+  discoveries  DataSourceDiscovery[]
+  mappings     DataSourceMappingVersion[] @relation("DataSourceMappingConnection")
+  sessions     QuerySession[]
+
+  @@id([sourceId, version], map: "data_source_connection_versions_pkey")
+  @@map("data_source_connection_versions")
+}
+
+/// Schema discovery snapshot: metadata only (names, types, keys, estimates), never row values.
+model DataSourceDiscovery {
+  id                String                      @id @db.Uuid
+  sourceId          String                      @map("source_id") @db.Uuid
+  connectionVersion Int                         @map("connection_version")
+  snapshot          Json
+  partial           Boolean                     @default(false)
+  createdById       String?                     @map("created_by") @db.Uuid
+  createdAt         DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+  connection        DataSourceConnectionVersion @relation(fields: [sourceId, connectionVersion], references: [sourceId, version], onDelete: Restrict, onUpdate: NoAction, map: "dsd_connection_fkey")
+  createdBy         User?                       @relation("DataSourceDiscoveryCreatedBy", fields: [createdById], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "dsd_created_by_fkey")
+  mappings          DataSourceMappingVersion[]
+
+  @@index([sourceId, createdAt(sort: Desc)], map: "data_source_discoveries_source")
+  @@map("data_source_discoveries")
+}
+
+/// Append-only mapping versions. Validation results may change only while the
+/// version is not the source's current mapping (trigger).
+model DataSourceMappingVersion {
+  sourceId          String                      @map("source_id") @db.Uuid
+  version           Int
+  connectionVersion Int                         @map("connection_version")
+  discoveryId       String                      @map("discovery_id") @db.Uuid
+  mapping           Json
+  validation        Json?
+  capabilities      String[]                    @default([]) @db.VarChar(48)
+  legacyProfile     Boolean                     @default(false) @map("legacy_profile")
+  validatedAt       DateTime?                   @map("validated_at") @db.Timestamptz(6)
+  testedAt          DateTime?                   @map("tested_at") @db.Timestamptz(6)
+  createdById       String?                     @map("created_by") @db.Uuid
+  createdAt         DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+  source            DataSource                  @relation("DataSourceMappingVersions", fields: [sourceId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "dsmv_source_fkey")
+  connection        DataSourceConnectionVersion @relation("DataSourceMappingConnection", fields: [sourceId, connectionVersion], references: [sourceId, version], onDelete: Restrict, onUpdate: NoAction, map: "dsmv_connection_fkey")
+  discovery         DataSourceDiscovery         @relation(fields: [discoveryId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "dsmv_discovery_fkey")
+  createdBy         User?                       @relation("DataSourceMappingVersionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "dsmv_created_by_fkey")
+  sessions          QuerySession[]
+
+  @@id([sourceId, version], map: "data_source_mapping_versions_pkey")
+  @@map("data_source_mapping_versions")
+}
+
+/// Who may select a source: a role or a single user (exactly one of the two).
+model DataSourceGrant {
+  id          String     @id @db.Uuid
+  sourceId    String     @map("source_id") @db.Uuid
+  role        String?    @db.VarChar(16)
+  userId      String?    @map("user_id") @db.Uuid
+  createdById String?    @map("created_by") @db.Uuid
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  source      DataSource @relation(fields: [sourceId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "dsg_source_fkey")
+  user        User?      @relation("DataSourceGrantUser", fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "dsg_user_fkey")
+  createdBy   User?      @relation("DataSourceGrantCreatedBy", fields: [createdById], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "dsg_created_by_fkey")
+
+  @@unique([sourceId, role], map: "data_source_grants_role")
+  @@unique([sourceId, userId], map: "data_source_grants_user")
+  @@map("data_source_grants")
 }

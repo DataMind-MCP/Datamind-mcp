@@ -69,6 +69,39 @@ AI_PROVIDERS = {
     ("POST", "/admin/ai-providers/configs/{configId}/enable"),
     ("DELETE", "/admin/ai-providers/configs/{configId}"),
 }
+# REST 1.2.0: External Data Sources Extension (decision record section 6.2).
+DATA_SOURCES = {
+    ("GET", "/admin/data-sources"),
+    ("POST", "/admin/data-sources"),
+    ("GET", "/admin/data-sources/{sourceId}"),
+    ("POST", "/admin/data-sources/{sourceId}/connection-versions"),
+    ("POST", "/admin/data-sources/{sourceId}/test"),
+    ("POST", "/admin/data-sources/{sourceId}/discover"),
+    ("GET", "/admin/data-sources/{sourceId}/discoveries/{discoveryId}"),
+    ("POST", "/admin/data-sources/{sourceId}/preview"),
+    ("POST", "/admin/data-sources/{sourceId}/mapping-versions"),
+    ("POST", "/admin/data-sources/{sourceId}/mapping-versions/{version}/validate"),
+    ("POST", "/admin/data-sources/{sourceId}/mapping-versions/{version}/test"),
+    ("POST", "/admin/data-sources/{sourceId}/activate"),
+    ("POST", "/admin/data-sources/{sourceId}/disable"),
+    ("POST", "/admin/data-sources/{sourceId}/enable"),
+    ("DELETE", "/admin/data-sources/{sourceId}"),
+    ("PUT", "/admin/data-sources/{sourceId}/grants"),
+    ("PUT", "/admin/data-sources/{sourceId}/ai-processing"),
+    ("GET", "/analytics/data-sources"),
+}
+SOURCES_INTERNAL = {
+    ("POST", "/internal/v1/sources/seal"),
+    ("POST", "/internal/v1/sources/inspect"),
+    ("POST", "/internal/v1/sources/retire"),
+    ("POST", "/internal/v1/sources/reseal"),
+    ("GET", "/internal/v1/sources/health"),
+    ("POST", "/internal/v1/sources/discover"),
+    ("POST", "/internal/v1/sources/preview"),
+    ("POST", "/internal/v1/sources/validate"),
+    ("POST", "/internal/v1/sources/probe"),
+    ("POST", "/internal/v1/sources/load"),
+}
 EXISTING = {
     ("POST", "/auth/login"),
     ("POST", "/auth/refresh"),
@@ -129,6 +162,9 @@ AI_PROVIDER_ENDPOINTS = {
 EXAMPLE_KEY = "example-key-not-real-000000"
 TOKEN_ENDPOINTS = {"auth.login", "auth.refresh"}
 CAMEL = re.compile(r"^[a-z][a-zA-Z0-9]*$")
+# MappingDocument concept keys are the fixed DataMind vocabulary (MCP CONCEPTS),
+# not data fields; "activity_event" is the one that is not camelCase.
+CONCEPT_KEYS = {"activity_event"}
 
 
 def wrap(schema: dict[str, Any]) -> dict[str, Any]:
@@ -206,8 +242,9 @@ def test_every_schema_is_valid_json_schema() -> None:
 
 def test_endpoint_set_covers_d10_user_admin_and_existing_routes() -> None:
     routes = {(e["method"], e["path"]) for e in ENDPOINTS.values()}
-    assert routes == D10 | ADMIN | AI_PROVIDERS | EXISTING
-    assert {(e["method"], e["path"]) for e in INTERNAL.values()} == D10_INTERNAL
+    assert routes == D10 | ADMIN | AI_PROVIDERS | EXISTING | DATA_SOURCES
+    internal = {(e["method"], e["path"]) for e in INTERNAL.values()}
+    assert internal == D10_INTERNAL | SOURCES_INTERNAL
     for name, entry in ENDPOINTS.items():
         assert set(entry["roles"]) <= ROLES, name
         assert entry["rateLimit"] in DOC["rateLimitTiers"], name
@@ -268,10 +305,10 @@ def test_data_fields_are_camel_case() -> None:
     for name, entry in ENDPOINTS.items():
         data = entry.get("response", {}).get("data")
         for field in property_names(data) if data else set():
-            assert CAMEL.match(field), (name, field)
+            assert CAMEL.match(field) or field in CONCEPT_KEYS, (name, field)
     for name, entry in INTERNAL.items():
         for field in property_names(entry["data"]):
-            assert CAMEL.match(field), (name, field)
+            assert CAMEL.match(field) or field in CONCEPT_KEYS, (name, field)
 
 
 def test_no_forbidden_field_can_be_returned() -> None:
@@ -285,10 +322,19 @@ def test_no_forbidden_field_can_be_returned() -> None:
             if name in TOKEN_ENDPOINTS
             else set()
         )
-        assert not (fields & FORBIDDEN_RESPONSE_FIELDS), (
-            name,
-            fields & FORBIDDEN_RESPONSE_FIELDS,
+        # REST 1.2.0: host, hosts and port only inside ADMIN ConnectionSettings.
+        # "path" there is a field path of the source schema, never a file path.
+        settings = (
+            {"host", "hosts", "port", "path"}
+            if name.startswith("admin.dataSources.")
+            else set()
         )
+        assert not (fields & FORBIDDEN_RESPONSE_FIELDS - settings), (
+            name,
+            fields & FORBIDDEN_RESPONSE_FIELDS - settings,
+        )
+        for secret in ("ciphertext", "nonce", "keyversion", "sealed", "password"):
+            assert secret not in fields, (name, secret)
         assert not {f for f in fields if re.search("token(?!s)", f)} - allowed, name
         assert not {f for f in fields if "password" in f}, name
     text = json.dumps(DOC).lower()
@@ -316,6 +362,10 @@ def test_error_codes_are_defined() -> None:
 def test_host_and_internal_share_one_data_schema() -> None:
     for name, entry in INTERNAL.items():
         assert entry["auth"] == "serviceToken", name
+        if name.startswith("internal.sources."):
+            # Source operations serve several Host endpoints; ADMIN only.
+            assert entry["roles"] == ["ADMIN"], name
+            continue
         host = ENDPOINTS[entry["host"]]
         assert host["internal"] == name
         if name != "internal.status":

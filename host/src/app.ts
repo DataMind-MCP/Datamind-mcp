@@ -51,8 +51,15 @@ import { dashboardRoutes } from './presentation/routes/v1/dashboard.routes.js';
 import { AI_PROVIDER_CHECK_TIMEOUT_MS, type AiProviderAdminService } from './application/services/aiProviderAdmin.service.js';
 import { createAiProvidersController } from './presentation/controllers/aiProviders.controller.js';
 import { AI_PROVIDERS_PATH, aiProvidersRoutes } from './presentation/routes/v1/aiProviders.routes.js';
+import type { DataSourceAdminService } from './application/services/dataSourceAdmin.service.js';
+import { createDataSourcesController } from './presentation/controllers/dataSources.controller.js';
+import { DATA_SOURCES_PATH, dataSourcesRoutes } from './presentation/routes/v1/dataSources.routes.js';
 
 export const JSON_BODY_LIMIT = '15kb';
+/** admin.dataSources.* bodies carry mapping documents (value maps), so they get a larger cap. */
+export const DATA_SOURCE_BODY_LIMIT = '128kb';
+/** Source checks contact an external database through Python (connect timeout up to 60 s). */
+export const DATA_SOURCE_ROUTE_BUDGET_MS = 75_000;
 /** Backstop on the agent route, after its own AGENT_STREAM_TIMEOUT_MS deadline. */
 export const AGENT_ROUTE_GRACE_MS = 5_000;
 /** AI-provider admin routes: at least one provider check (15 s) plus this, so the check reports its own timeout. */
@@ -78,6 +85,8 @@ export interface AppDependencies {
   readonly dashboardService: DashboardService;
   /** REST 1.1.0 Settings -> AI Providers (ADMIN only). */
   readonly aiProvidersService: AiProviderAdminService;
+  /** REST 1.2.0 Data Sources (ADMIN only); absent in tests that do not need it. */
+  readonly dataSourcesService?: DataSourceAdminService;
   readonly auth: {
     readonly login: LoginUseCase;
     readonly refresh: RefreshTokenUseCase;
@@ -98,7 +107,7 @@ function corsOptions(origins: readonly string[]): CorsOptions {
     // Credentials (refresh cookie) are only possible with explicit origins.
     credentials: !wildcard,
     // PATCH and DELETE: admin.aiProviders.update and admin.aiProviders.remove (REST 1.1.0).
-    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     // Accept is listed explicitly for the SSE request (Accept: text/event-stream).
     allowedHeaders: ['Authorization', 'Content-Type', 'Accept', CORRELATION_HEADER],
     exposedHeaders: [
@@ -130,6 +139,7 @@ export function createApp(deps: AppDependencies): Express {
   app.use(requestLoggerMiddleware(logger));
   const agentRoute = `${server.apiPrefix}${ANALYTICS_QUERY_PATH}`;
   const aiProvidersRoute = `${server.apiPrefix}${AI_PROVIDERS_PATH}`;
+  const dataSourcesRoute = `${server.apiPrefix}${DATA_SOURCES_PATH}`;
   const aiProvidersBudgetMs = Math.max(server.requestTimeoutMs, AI_PROVIDER_CHECK_TIMEOUT_MS + AI_PROVIDER_ROUTE_GRACE_MS);
   app.use(
     requestContextMiddleware({
@@ -140,6 +150,7 @@ export function createApp(deps: AppDependencies): Express {
       timeoutFor: (req) => {
         if (req.method === 'POST' && req.path === agentRoute) return server.agentStreamTimeoutMs + AGENT_ROUTE_GRACE_MS;
         if (req.path.startsWith(aiProvidersRoute)) return aiProvidersBudgetMs;
+        if (req.path.startsWith(dataSourcesRoute)) return Math.max(server.requestTimeoutMs, DATA_SOURCE_ROUTE_BUDGET_MS);
         return undefined;
       },
       isDraining: () => deps.healthService.isDraining(),
@@ -161,6 +172,8 @@ export function createApp(deps: AppDependencies): Express {
 
   api.use(globalRateLimiter({ store, logger, ...rateLimit.global }));
 
+  // body-parser skips a body that is already parsed, so this route-specific cap wins.
+  api.use(DATA_SOURCES_PATH, express.json({ limit: DATA_SOURCE_BODY_LIMIT, strict: true, type: 'application/json' }));
   api.use(express.json({ limit: JSON_BODY_LIMIT, strict: true, type: 'application/json' }));
   api.use(cookieParser());
   api.use(hpp());
@@ -200,6 +213,12 @@ export function createApp(deps: AppDependencies): Express {
     aiProvidersRoutes({ authenticate: requireAuth, controller: createAiProvidersController(deps.aiProvidersService) }),
   );
 
+  if (deps.dataSourcesService) {
+    api.use(
+      '/admin',
+      dataSourcesRoutes({ authenticate: requireAuth, controller: createDataSourcesController(deps.dataSourcesService) }),
+    );
+  }
   app.use(server.apiPrefix, api);
   app.use(notFoundHandler);
   app.use(globalErrorHandler(JSON_BODY_LIMIT, !server.isProduction));
