@@ -89,10 +89,29 @@ export interface ProviderEndpoint {
 export const MAX_BASE_URL_CHARS = 200;
 
 /**
- * A gateway base URL: https, a host name, an optional port, no credentials,
- * no path (not even /v1), no query and no fragment. Returns the canonical
- * origin, or undefined when the value is not acceptable. The value is never
- * replaced by another URL.
+ * Gateways every deployment may use. Others are added only by the operator
+ * (LLM_GATEWAY_ALLOWED_HOSTS), never through the admin screen.
+ */
+export const BUILT_IN_GATEWAY_HOSTS = ['api.anthropic.com', 'api.fableaiapi.com'] as const;
+export const MAX_GATEWAY_ALLOWED_HOSTS = 20;
+const DNS_LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/;
+/**
+ * A lower-case DNS name with at least two labels, no trailing dot, and a last
+ * label that is not all digits (so no IPv4 literal in any notation; IPv6
+ * literals fail the label rule).
+ */
+export function isGatewayHostname(value: string): boolean {
+  if (value.length === 0 || value.length > 253 || value !== value.toLowerCase()) return false;
+  const labels = value.split('.');
+  if (labels.length < 2 || !labels.every((label) => DNS_LABEL.test(label))) return false;
+  return !/^\d+$/.test(labels[labels.length - 1] ?? '');
+}
+/**
+ * A gateway base URL: https on the default port, a DNS host name (no IP
+ * literal), no credentials, no path (not even /v1), no query and no fragment.
+ * Returns the canonical origin, or undefined when the value is not acceptable.
+ * Syntax only: whether the host may be used is gatewayHostAllowed(). The value
+ * is never replaced by another URL.
  */
 export function canonicalBaseUrl(value: unknown): string | undefined {
   if (typeof value !== 'string' || value.length === 0 || value.length > MAX_BASE_URL_CHARS) return undefined;
@@ -102,10 +121,40 @@ export function canonicalBaseUrl(value: unknown): string | undefined {
   } catch {
     return undefined;
   }
-  if (url.protocol !== 'https:' || !url.hostname || url.username || url.password) return undefined;
-  if (url.search || url.hash || value.includes('?') || value.includes('#')) return undefined;
+  if (url.protocol !== 'https:' || url.username || url.password || url.port !== '') return undefined;
+  if (url.search || url.hash || value.includes('?') || value.includes('#') || value.includes('@')) return undefined;
   if (url.pathname !== '/' && url.pathname !== '') return undefined;
+  if (!isGatewayHostname(url.hostname)) return undefined;
   return url.origin;
+}
+/** Host name of a canonical base URL (undefined when it is not one). */
+export function gatewayHostOf(baseUrl: string): string | undefined {
+  const canonical = canonicalBaseUrl(baseUrl);
+  return canonical === undefined ? undefined : new URL(canonical).hostname;
+}
+/** Exact host-name match against the effective allowlist; no wildcards, no suffix match. */
+export function gatewayHostAllowed(baseUrl: string, allowedHosts: readonly string[]): boolean {
+  const host = gatewayHostOf(baseUrl);
+  return host !== undefined && allowedHosts.includes(host);
+}
+/**
+ * Effective allowlist: the built-in gateways plus the operator's comma-separated
+ * host names. Throws on an entry that is not a plain DNS host name.
+ */
+export function gatewayAllowlist(operatorValue: string | undefined): readonly string[] {
+  const extra = (operatorValue ?? '')
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+  if (extra.length > MAX_GATEWAY_ALLOWED_HOSTS) {
+    throw new RangeError(`LLM_GATEWAY_ALLOWED_HOSTS may list at most ${MAX_GATEWAY_ALLOWED_HOSTS} host names`);
+  }
+  for (const entry of extra) {
+    if (!isGatewayHostname(entry)) {
+      throw new RangeError('LLM_GATEWAY_ALLOWED_HOSTS must list lower-case DNS host names (no scheme, port, path or IP address)');
+    }
+  }
+  return Object.freeze([...new Set<string>([...BUILT_IN_GATEWAY_HOSTS, ...extra])]);
 }
 
 export const supportsEndpoint = (provider: ManagedLlmProviderName): boolean =>

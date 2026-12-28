@@ -136,3 +136,31 @@ Other Phase 6 commits: `30aec31` readiness report and `944b9a1` spec (Stage 1); 
 - No GitHub operation took place in Phase 6: no fetch, pull, push, pull request, merge or Actions run.
 - `main` is unchanged at `1922ef6`. The final gate ran on `feat/phase6-ui`.
 - No Phase 7 work was started.
+
+## 10. Closeout addendum (2026-12-29, local, W-08)
+
+Phase 6 now has 17 of 18 tasks Completed, 65 of 68 points (95.6%). The complete project is at 338 of 396 points (85.4%), with 94 Completed, 0 In Progress, 0 Blocked and 20 Not Started. Sections 1 to 9 above record the state of 2026-12-26 and are kept as written.
+
+- **P6-01 Completed (3 points).** The Project Owner configured two admin-managed providers in Settings: Groq `openai/gpt-oss-120b` and Anthropic `claude-sonnet-5-5` through the FableAI gateway (`https://api.fableaiapi.com`, Bearer). The bounded runs of `docs/architecture/LLM_PROVIDER_DESIGN.md` section 5 went through the real browser, Host and Python server. Results are in `docs/architecture/AI_PROVIDER_MANAGEMENT.md` section 12. Tuning found by these runs:
+  - the inference test now offers a tool, so `allam-2-7b`, which has no tool calling, fails it;
+  - provider-rejected tool arguments (Groq `tool_use_failed`) are retried once with a fixed note;
+  - identifiers with Unicode hyphens are no longer flagged as unverified figures;
+  - the gateway has an outbound SSRF policy: exact host allowlist, DNS and peer checks on every request, no redirects.
+- **Groq limit.** On this Groq account, the multi-step questions reach the limit of 8,000 tokens per minute: the tools run, then the final step gets 429 and the rate-limit message. Single-tool questions answer. FableAI answered the multi-tool runs.
+- **P6-02 still Not Verified (0 points), Blocked Pending GitHub Authorization.** Python 3.11 is not installed locally; the launcher lists 3.12, 3.14 and 3.15. On 3.12:
+  - unit tests 1566 passed, 18 skipped;
+  - integration tests 355 passed, 1 skipped;
+  - mypy is clean after a typing-only fix in `tests/test_legacy_profile.py`; three errors had been there since `54ce28f`, and CI would have failed on them;
+  - flake8 and black are clean;
+  - `contract:verify` 40 passed.
+
+  These are local results, not a CI run.
+- **Acceptance on the real stack.** Host jest 1350 passed, 1 skipped; Host DB tests 35 passed; client vitest 523 passed; client lint, typecheck, Prettier and build are clean. Playwright: live `auth`, `screens` and `acceptance` 9 passed and 2 skipped (the fault runs need their own environments); offline 17 passed, 15 skipped (live specs).
+  - `external.spec.ts` was not re-run, because every run registers two more E2E sources.
+  - The external stores were checked instead by the integration suite and by read-only API calls: discovery, masked preview (ADMIN only, 403 for the other roles), answers with provenance on both showcase sources, and Legacy_Profile without `predict_churn`.
+- **Security.**
+  - The rotated MongoDB reader works and is read-only (insert, update and delete refused with code 13); a wrong password is refused.
+  - Five sources are on connection version 2, with the version-1 secrets purged and settings identical; no audit row names a secret.
+  - The revoked old value is still in the live Kiro session transcript; it was not edited while the session is in use.
+  - The secret scan found no real secret in any tracked file.
+- **Not done.** No GitHub operation, no Phase 7 or Phase 8 work, no source deleted. `main` is unchanged.

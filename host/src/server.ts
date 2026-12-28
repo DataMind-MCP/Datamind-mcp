@@ -59,7 +59,8 @@ import { InternalRestClient, internalBaseUrl } from './infrastructure/internal/i
 import { PrismaQuerySessionRepository } from './repository/querySession.repository.js';
 import { ActiveLlmResolver } from './application/services/activeLlmResolver.js';
 import { AiProviderAdminService } from './application/services/aiProviderAdmin.service.js';
-import { PROVIDER_ADAPTERS, REGISTRY_ENTRIES } from './infrastructure/llm/providers/providerRegistry.js';
+import { createGatewayFetch } from './infrastructure/llm/gatewayEgress.js';
+import { createProviderAdapters, REGISTRY_ENTRIES } from './infrastructure/llm/providers/providerRegistry.js';
 import { createCredentialSealer } from './infrastructure/security/credentialSealer.js';
 import { PrismaAdminAuditRepository } from './repository/adminAudit.repository.js';
 import { PrismaLlmProviderConfigRepository } from './repository/llmProviderConfig.repository.js';
@@ -182,10 +183,14 @@ function main(): void {
   const llmConfigs = new PrismaLlmProviderConfigRepository(prisma.client);
   const keyring = config.llm.credentialKeyring;
   const sealer = keyring ? createCredentialSealer(keyring) : undefined;
+  // Custom gateways (anthropic) only through the guarded fetch with the operator allowlist.
+  const providerAdapters = createProviderAdapters({
+    gatewayFetch: createGatewayFetch({ allowedHosts: config.llm.gatewayAllowedHosts }),
+  });
   const llmResolver = new ActiveLlmResolver({
     repository: llmConfigs,
     ...(sealer ? { sealer } : {}),
-    adapters: PROVIDER_ADAPTERS,
+    adapters: providerAdapters,
     environment: llm,
     timeoutMs: config.llm.timeoutMs,
     logger,
@@ -308,12 +313,13 @@ function main(): void {
       repository: llmConfigs,
       audit: new PrismaAdminAuditRepository(prisma.client),
       ...(sealer ? { sealer } : {}),
-      adapters: PROVIDER_ADAPTERS,
+      adapters: providerAdapters,
       registry: REGISTRY_ENTRIES,
       resolver: llmResolver,
       logger,
       llmTimeoutMs: config.llm.timeoutMs,
       auditStrict: config.audit.strict,
+      gatewayAllowedHosts: config.llm.gatewayAllowedHosts,
     }),
     dashboardService,
     dataSourcesService,

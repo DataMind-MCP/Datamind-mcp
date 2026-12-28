@@ -112,8 +112,8 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 
 | ID | Task | Pts | Area | Depends on | Status |
 |---|---|---:|---|---|---|
-| P6-01 | Hosted LLM smoke run and prompt/tool-description tuning with the real Python server | 3 | Integration | P4-09 | Blocked Pending Provider Configuration (OD-P6-5: 2026-12-27 the admin-managed provider feature (BYOK, MCP 1.2.0, adapters for xAI, Anthropic, OpenAI, Gemini, Groq) is built and tested with mock servers only; no hosted provider key has been saved and no real inference or multi-tool run has been made; earlier: the Project Owner selected xAI on 2026-12-26 and no XAI_API_KEY was present; host/.env was changed during the run to LLM_PROVIDER=groq, whose two bounded test questions failed with 502 LLM_UPSTREAM_ERROR, so the Host runs with a process-level LLM_PROVIDER=local-rule; 0 points until a rotated xAI key is in host/.env and a real Host smoke run with an MCP tool call passes) |
-| P6-02 | Real-Python and resource conformance in CI | 3 | Integration | P4-08 | Not Verified — Blocked Pending GitHub Authorization (W-08: job python-conformance-ci prepared in .github/workflows/ci.yml; local equivalent on Python 3.12 passed: test-profile dataset, training compare 0 failures, contract:verify 26 passed, destructive tests 297 passed; Python 3.11 is not installed locally (3.12, 3.14, 3.15 only), so 3.11 compatibility is unverified; 0 points until a GitHub Actions run passes) |
+| P6-01 | Hosted LLM smoke run and prompt/tool-description tuning with the real Python server | 3 | Integration | P4-09 | Completed (local, W-08, 2026-12-29: admin-managed providers configured by the Project Owner, Groq openai/gpt-oss-120b and Anthropic claude-sonnet-5-5 through the FableAI gateway; bounded live runs of LLM_PROVIDER_DESIGN section 5 through the real browser, Host and Python server: model lists and tool-probe inference tests ok on both, "Hi" and "What can you do?" without tools on both, a get_customer_metrics question on both with verified figures, multi-tool comparison (13 tool calls) and get_customer_metrics then predict_churn on FableAI, timeout 504 LLM_UPSTREAM_TIMEOUT, cancel recorded as aborted; on Groq the multi-step runs reach the account limit of 8,000 tokens per minute (429, shown as the rate-limit message); tuning: the inference test offers a tool, provider-rejected tool arguments (Groq tool_use_failed) are retried once with a fixed note, Unicode-hyphen identifiers no longer flagged; gateway SSRF policy) |
+| P6-02 | Real-Python and resource conformance in CI | 3 | Integration | P4-08 | Not Verified — Blocked Pending GitHub Authorization (W-08: job python-conformance-ci prepared in .github/workflows/ci.yml; local equivalent on Python 3.12 passed: test-profile dataset, training compare 0 failures, contract:verify 26 passed, destructive tests 297 passed; Python 3.11 is not installed locally (3.12, 3.14, 3.15 only), so 3.11 compatibility is unverified; 0 points until a GitHub Actions run passes; re-checked 2026-12-29: the Python launcher lists 3.12, 3.14 and 3.15 only, so 3.11 is still unverified; on 3.12 unit 1566 passed and 18 skipped, integration 355 passed and 1 skipped, mypy, flake8 and black clean, contract:verify 40 passed; no GitHub Actions run) |
 | P6-03 | Finalise the deterministic REST contract from D10 in `docs/api/` and `docs/contracts/` | 3 | Integration | P2-02 | Completed (local, W-08: REST contract 1.0.0 approved by the Project Owner in the Stage 2 prompt; OD-P6-11 adopted per customer; 14 contract tests pass) |
 | P6-04 | Python internal read-only REST endpoints (`/internal/v1/*`, D10) | 5 | Python | P6-03, P3-09, P3-10 (churn routes also P5-09) | Completed (local, W-08: 8 /internal/v1 endpoints with service-token auth, role and VIEWER field rules, strict parsing and fixed errors; 134 unit and 8 destructive tests pass; live check on the development stores) |
 | P6-05 | Host overview, customer, churn and system-status APIs | 5 | Host | P6-03, P6-04 | Completed (local, W-08: 8 Host data and status routes over the Python internal REST client or deterministic labelled demo fixtures, never mixed; role and VIEWER rules in three layers; 672 Host tests; live and demo checks) |
@@ -202,13 +202,13 @@ Approved by the Project Owner on 2026-12-27 (EDS-12); Stage 0 decisions final on
 | 3 Business data | 12 | 42 | 42 | 100.0% |
 | 4 MCP tools and integration | 9 | 35 | 35 | 100.0% |
 | 5 Churn ML | 10 | 36 | 36 | 100.0% |
-| 6 Host APIs and eight screens | 18 | 68 | 62 | 91.2% |
+| 6 Host APIs and eight screens | 18 | 68 | 65 | 95.6% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
 | External Data Sources Extension (task ids P9) | 26 | 90 | 90 | 100.0% |
-| **Complete project** | **114** | **396** | **335** | **84.6%** |
+| **Complete project** | **114** | **396** | **338** | **85.4%** |
 
-Status counts: 93 Completed, 0 In Progress, 1 Blocked, 20 Not Started.
+Status counts: 94 Completed, 0 In Progress, 0 Blocked, 20 Not Started.
 
 ---
 ## 5. Acceptance checks

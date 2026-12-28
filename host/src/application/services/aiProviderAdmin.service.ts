@@ -30,8 +30,10 @@
  */
 import { randomUUID } from 'node:crypto';
 import {
+  BUILT_IN_GATEWAY_HOSTS,
   canonicalBaseUrl,
   endpointBinding,
+  gatewayHostAllowed,
   isContractModelId,
   supportsEndpoint,
   type ManagedLlmProviderName,
@@ -90,6 +92,8 @@ export interface AiProviderAdminDeps {
   readonly llmTimeoutMs: number;
   /** AUDIT_STRICT. */
   readonly auditStrict?: boolean;
+  /** Gateway host names an anthropic endpoint may name (config.llm.gatewayAllowedHosts); default the built-ins. */
+  readonly gatewayAllowedHosts?: readonly string[];
   readonly checkTimeoutMs?: number;
   readonly newId?: () => string;
   readonly now?: () => Date;
@@ -132,6 +136,7 @@ const refuse = (path: string, code: string, message: string) => new SemanticVali
 function checkedEndpoint(
   provider: ManagedLlmProviderName,
   endpoint: ProviderEndpoint | null | undefined,
+  allowedHosts: readonly string[],
 ): ProviderEndpoint | null | undefined {
   if (endpoint === undefined || endpoint === null) return endpoint;
   if (!supportsEndpoint(provider)) {
@@ -140,6 +145,10 @@ function checkedEndpoint(
   const baseUrl = canonicalBaseUrl(endpoint.baseUrl);
   if (!baseUrl) {
     throw refuse('body.endpoint.baseUrl', 'INVALID_BASE_URL', 'Use an https origin without a path, for example https://api.example.com (no /v1)');
+  }
+  if (!gatewayHostAllowed(baseUrl, allowedHosts)) {
+    // Operator-managed only (LLM_GATEWAY_ALLOWED_HOSTS); the screen cannot widen it.
+    throw refuse('body.endpoint.baseUrl', 'INVALID_BASE_URL', 'This gateway host is not allowed by the server configuration');
   }
   return { baseUrl, authScheme: endpoint.authScheme };
 }
@@ -155,9 +164,11 @@ export class AiProviderAdminService {
   private readonly newId: () => string;
   private readonly checkTimeoutMs: number;
   private readonly labels: ReadonlyMap<ManagedLlmProviderName, string>;
+  private readonly gatewayHosts: readonly string[];
 
   constructor(private readonly deps: AiProviderAdminDeps) {
     this.now = deps.now ?? (() => new Date());
+    this.gatewayHosts = deps.gatewayAllowedHosts ?? BUILT_IN_GATEWAY_HOSTS;
     this.newId = deps.newId ?? randomUUID;
     this.checkTimeoutMs = deps.checkTimeoutMs ?? AI_PROVIDER_CHECK_TIMEOUT_MS;
     this.labels = new Map(deps.registry.map((entry) => [entry.provider, entry.label] as const));
@@ -209,7 +220,7 @@ export class AiProviderAdminService {
     const adapter = this.adapter(input.provider);
     // The route schema allows keyed providers only; local-rule has no key to check.
     if (!adapter.requiresKey) throw refuse('body.provider', 'KEYLESS_PROVIDER', 'This provider has no API key to check');
-    const endpoint = checkedEndpoint(input.provider, input.endpoint) ?? null;
+    const endpoint = checkedEndpoint(input.provider, input.endpoint, this.gatewayHosts) ?? null;
     const check = await this.check(adapter, input.apiKey, context, endpoint);
     await this.audit(actor, context, {
       action: 'llm_provider.tested',
@@ -288,7 +299,7 @@ export class AiProviderAdminService {
     if (adapter.requiresKey && input.apiKey === undefined) {
       throw refuse('body.apiKey', 'API_KEY_REQUIRED', 'This provider needs an API key');
     }
-    const endpoint = checkedEndpoint(input.provider, input.endpoint) ?? null;
+    const endpoint = checkedEndpoint(input.provider, input.endpoint, this.gatewayHosts) ?? null;
     if (adapter.requiresKey && !this.deps.sealer) throw new ProviderStorageUnavailableError('storage_not_configured');
     // One configuration per provider: refuse before calling the provider.
     if (await this.deps.repository.findByProvider(input.provider)) {
@@ -340,7 +351,7 @@ export class AiProviderAdminService {
     }
     const config = await this.found(configId);
     const adapter = this.adapter(config.provider);
-    const newEndpoint = checkedEndpoint(config.provider, input.endpoint);
+    const newEndpoint = checkedEndpoint(config.provider, input.endpoint, this.gatewayHosts);
     if (newEndpoint !== undefined && input.apiKey === undefined) {
       // The key is sealed for one endpoint; a new endpoint needs the key once more.
       throw refuse('body.apiKey', 'API_KEY_REQUIRED', 'Enter the API key again to change the endpoint');

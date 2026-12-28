@@ -86,6 +86,12 @@ export interface ProviderAdapter {
 /** Test-only seams shared by every adapter. No URL. */
 export interface ProviderDependencies {
   readonly fetch?: typeof fetch;
+  /**
+   * Fetch for a configuration's custom gateway (createGatewayFetch with the
+   * operator allowlist). Gateway calls never use `fetch`; default: the built-in
+   * gateways only.
+   */
+  readonly gatewayFetch?: typeof fetch;
   readonly now?: () => number;
   readonly random?: () => number;
   /** Base backoff before a retry (default 250 ms). */

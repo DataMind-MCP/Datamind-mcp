@@ -2628,7 +2628,7 @@
           "description": "How the key is sent: the x-api-key header, or Authorization: Bearer."
         }
       },
-      "description": "Custom endpoint of an anthropic configuration (added 2026-12-29, additive and optional). Not secret. Bound into the sealed key's AAD, so changing it needs the key again (422 SEMANTIC_VALIDATION_ERROR API_KEY_REQUIRED). Refused for other providers (422 ENDPOINT_NOT_ALLOWED) and for a URL that is not a bare https origin (422 INVALID_BASE_URL)."
+      "description": "Custom endpoint of an anthropic configuration (added 2026-12-29, additive and optional). Not secret. Bound into the sealed key's AAD, so changing it needs the key again (422 SEMANTIC_VALIDATION_ERROR API_KEY_REQUIRED). Refused for other providers (422 ENDPOINT_NOT_ALLOWED), and with 422 INVALID_BASE_URL for a URL that is not a bare https origin on the default port with a DNS host name (no IP literal), or whose host is not on the server's gateway allowlist (built in: api.anthropic.com, api.fableaiapi.com; others only through the operator setting LLM_GATEWAY_ALLOWED_HOSTS)."
     },
     "ModelInfo": {
       "type": "object",

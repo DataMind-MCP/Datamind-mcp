@@ -38,7 +38,8 @@ describe('canonicalBaseUrl', () => {
   it('accepts an https origin (trailing slash removed) and never substitutes another URL', () => {
     expect(canonicalBaseUrl('https://api.fableaiapi.com')).toBe('https://api.fableaiapi.com');
     expect(canonicalBaseUrl('https://api.fableaiapi.com/')).toBe('https://api.fableaiapi.com');
-    expect(canonicalBaseUrl('https://gw.example.com:8443')).toBe('https://gw.example.com:8443');
+    expect(canonicalBaseUrl('https://API.FableAIapi.com')).toBe('https://api.fableaiapi.com');
+    expect(canonicalBaseUrl('https://api.fableaiapi.com:443')).toBe('https://api.fableaiapi.com');
   });
   it.each([
     'http://api.fableaiapi.com',
@@ -48,6 +49,14 @@ describe('canonicalBaseUrl', () => {
     'https://api.fableaiapi.com#a',
     'https://user:pw@api.fableaiapi.com',
     'ftp://api.fableaiapi.com',
+    'https://gw.example.com:8443',
+    'https://127.0.0.1',
+    'https://169.254.169.254',
+    'https://0x7f.1',
+    'https://[::1]',
+    'https://localhost',
+    'https://api.fableaiapi.com.',
+    'https://api.fableaiapi.com@evil.example',
     'not a url',
     '',
   ])('refuses %s', (value) => {
@@ -68,7 +77,7 @@ describe('Anthropic gateway endpoint', () => {
       json(200, { data: [{ id: MODEL, display_name: 'Sonnet 5.6' }, { id: 'claude-haiku-5-5' }], has_more: false }),
       message,
     );
-    const adapter = new AnthropicProvider({ fetch: fake.fetch, retryBackoffMs: 1 });
+    const adapter = new AnthropicProvider({ gatewayFetch: fake.fetch, retryBackoffMs: 1 });
     const models = await adapter.listModels(ANTHROPIC_KEY, opts(FABLE));
     expect(models.status).toBe('ok');
     // The exact ids the gateway returns, no provider prefix added.
@@ -88,7 +97,7 @@ describe('Anthropic gateway endpoint', () => {
 
   it('gateway with x-api-key: same URLs, x-api-key header, no Authorization', async () => {
     const fake = scriptedFetch(message);
-    const service = new AnthropicProvider({ fetch: fake.fetch }).createService(ANTHROPIC_KEY, MODEL, {
+    const service = new AnthropicProvider({ gatewayFetch: fake.fetch }).createService(ANTHROPIC_KEY, MODEL, {
       timeoutMs: 5_000,
       endpoint: { baseUrl: FABLE.baseUrl, authScheme: 'x-api-key' },
     });
@@ -100,7 +109,7 @@ describe('Anthropic gateway endpoint', () => {
 
   it('the inference test goes to the gateway and offers the probe tool', async () => {
     const fake = scriptedFetch(message);
-    const result = await new AnthropicProvider({ fetch: fake.fetch }).testInference(ANTHROPIC_KEY, MODEL, opts(FABLE));
+    const result = await new AnthropicProvider({ gatewayFetch: fake.fetch }).testInference(ANTHROPIC_KEY, MODEL, opts(FABLE));
     expect(result.status).toBe('ok');
     expect(fake.sent[0]?.url).toBe('https://api.fableaiapi.com/v1/messages');
     expect(JSON.stringify(fake.sent[0]?.body?.['tools'])).toContain(INFERENCE_PROBE_TOOL.name);
@@ -110,7 +119,7 @@ describe('Anthropic gateway endpoint', () => {
     const fake = scriptedFetch(
       json(404, { type: 'error', error: { type: 'not_found_error', message: `model not found (${ANTHROPIC_KEY})` } }),
     );
-    const result = await new AnthropicProvider({ fetch: fake.fetch }).testInference(ANTHROPIC_KEY, MODEL, opts(FABLE));
+    const result = await new AnthropicProvider({ gatewayFetch: fake.fetch }).testInference(ANTHROPIC_KEY, MODEL, opts(FABLE));
     expect(result.status).toBe('model_unavailable');
     expect(JSON.stringify(result)).not.toContain(ANTHROPIC_KEY);
   });

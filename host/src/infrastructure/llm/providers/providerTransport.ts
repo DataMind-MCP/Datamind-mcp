@@ -21,6 +21,7 @@ import { LlmTimeoutError, LlmUpstreamError } from '../../../domain/errors/AppErr
 import { withRetry } from '../../resilience/withRetry.js';
 import { withTimeout } from '../../resilience/withTimeout.js';
 import { maskPIIInText, redactSecretsInText } from '../../security/security.utils.js';
+import { GatewayRequestError, POLICY_REFUSALS } from '../gatewayEgress.js';
 import {
   MAX_ERROR_TEXT_CHARS,
   MAX_RESPONSE_CHARS,
@@ -112,6 +113,12 @@ export class ProviderTransport {
     } catch (error) {
       // Caller disconnect or budget expiry: surface the abort reason, never retry.
       if (signal.aborted) throw signal.reason ?? error;
+      if (error instanceof GatewayRequestError) {
+        // Policy refusals are final (not 'network', so never retried); the code names no host or address.
+        if (error.reason === 'response_too_large') throw this.error({ reason: 'response_too_large' });
+        const reason = POLICY_REFUSALS.has(error.reason) ? 'egress_refused' : 'network';
+        throw this.error({ reason, upstreamCode: error.reason, upstreamMessage: error.message });
+      }
       throw this.error({ reason: 'network', upstreamMessage: error instanceof Error ? error.message : String(error) });
     }
 

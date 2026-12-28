@@ -287,7 +287,9 @@ export class AnthropicProvider extends KeyedProviderBase {
   createService(apiKey: string | undefined, modelId: string, options: ProviderServiceOptions): ILLMService {
     assertKey(this.id, apiKey);
     assertModelId(modelId);
-    const transport = this.transport(apiKey, options.fetch ?? this.fetchImpl, options.maxRetries ?? DEFAULT_MANAGED_MAX_RETRIES);
+    // A gateway configuration always goes through the guarded gateway fetch.
+    const fetchImpl = options.endpoint ? this.fetchFor(options.endpoint) : (options.fetch ?? this.fetchImpl);
+    const transport = this.transport(apiKey, fetchImpl, options.maxRetries ?? DEFAULT_MANAGED_MAX_RETRIES);
     return new AnthropicLLMService(modelId, apiKey, transport, options);
   }
 

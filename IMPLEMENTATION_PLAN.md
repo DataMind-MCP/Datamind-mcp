@@ -250,7 +250,7 @@ A dependent phase starts only after its prerequisites pass their acceptance chec
 - **Acceptance:** P6-03 to P6-18 checks; no hard-coded analytics; demo data labelled.
 - **Verification:** Host and client CI, component tests, visual comparison with the Stitch PNGs, role-based manual walkthroughs.
 - **Dependencies:** Phase 7.
-- **Status (2026-12-26, local, W-08):** 16 of 18 tasks Completed on `feat/phase6-ui` (62/68 points, 91.2%). P6-01 Blocked Pending Provider Configuration (OD-P6-5: xAI selected; a rotated `XAI_API_KEY` in `host/.env` and a verified xAI adapter are still needed). P6-02 Not Verified, Blocked Pending GitHub Authorization: the `python-conformance-ci` job is prepared and its steps pass locally on Python 3.12; it earns its points only after a GitHub Actions run passes. All eight screens run on the real Host for ADMIN, DATA_ANALYST and VIEWER and in labelled demo mode; axe WCAG 2.2 AA 0 violations at 375, 768, 1024 and 1280 px. MCP contract unchanged. Final record: `docs/phase6/PHASE6_FINAL_REPORT.md`.
+- **Status (2026-12-29, local, W-08):** 17 of 18 tasks Completed on `feat/phase6-ui` (65/68 points, 95.6%). P6-01 Completed: bounded live runs through the real browser, Host and Python server on the admin-managed providers the Project Owner configured (Groq `openai/gpt-oss-120b`; Anthropic `claude-sonnet-5-5` through the FableAI gateway), with the gateway SSRF policy and provider-side tool-argument repair (`docs/architecture/AI_PROVIDER_MANAGEMENT.md` sections 10 to 12). P6-02 Not Verified, Blocked Pending GitHub Authorization: the `python-conformance-ci` job is prepared and its steps pass locally on Python 3.12; Python 3.11 is not installed locally; it earns its points only after a GitHub Actions run passes. All eight screens run on the real Host for ADMIN, DATA_ANALYST and VIEWER and in labelled demo mode; axe WCAG 2.2 AA 0 violations at 375, 768, 1024 and 1280 px. Final record: `docs/phase6/PHASE6_FINAL_REPORT.md` (closeout addendum, section 10).
 
 ### Phase 7: Full-system integration, security and evaluation (P7-01 to P7-09)
 
@@ -406,7 +406,7 @@ By the Project Owner's direction (2026-12-23), GitHub integration is postponed u
 - Progress = completed points ÷ total points × 100, over the complete project only.
 - S = 1, M = 3, L = 5. Partial, unmerged or unreviewed work counts as 0.
 - The existing Host is counted once (P1-01 to P1-11). Documentation counts only as P2-01, now merged.
-- **Current: 335 of 396 points = 84.6%** (114 tasks: 93 Completed, 0 In Progress, 1 Blocked, 20 Not Started).
+- **Current: 338 of 396 points = 85.4%** (114 tasks: 94 Completed, 0 In Progress, 0 Blocked, 20 Not Started).
 - Changes in this update (logged in `PROGRESS_LOG.md`):
   - P2-01 Completed: PR #9 is merged (+3).
   - P2-03 Completed: `feat/python-mcp-server` exists on `origin` at `f911736` (+1).
