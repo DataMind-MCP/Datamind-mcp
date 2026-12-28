@@ -64,3 +64,53 @@ export const requiresApiKey = (provider: LlmProviderName): boolean => !KEYLESS_L
 
 export const isLlmProviderName = (value: unknown): value is LlmProviderName =>
   typeof value === 'string' && (LLM_PROVIDERS as readonly string[]).includes(value);
+
+// ---------------------------------------------------------------------------
+// Custom endpoint of an admin-managed configuration (REST 1.2.0 $defs.ProviderEndpoint)
+// ---------------------------------------------------------------------------
+
+/**
+ * Providers whose configuration may name a gateway instead of the provider's
+ * own API: Anthropic-format gateways (for example FableAI) speak the same
+ * Messages API at {baseUrl}/v1/messages and {baseUrl}/v1/models.
+ */
+export const ENDPOINT_CONFIGURABLE_PROVIDERS = ['anthropic'] as const satisfies readonly ManagedLlmProviderName[];
+
+/** How the key is sent: Anthropic's `x-api-key` header, or `Authorization: Bearer`. */
+export const PROVIDER_AUTH_SCHEMES = ['x-api-key', 'bearer'] as const;
+export type ProviderAuthScheme = (typeof PROVIDER_AUTH_SCHEMES)[number];
+
+export interface ProviderEndpoint {
+  /** https origin only, without a path: the adapter appends /v1/... itself. */
+  readonly baseUrl: string;
+  readonly authScheme: ProviderAuthScheme;
+}
+
+export const MAX_BASE_URL_CHARS = 200;
+
+/**
+ * A gateway base URL: https, a host name, an optional port, no credentials,
+ * no path (not even /v1), no query and no fragment. Returns the canonical
+ * origin, or undefined when the value is not acceptable. The value is never
+ * replaced by another URL.
+ */
+export function canonicalBaseUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length === 0 || value.length > MAX_BASE_URL_CHARS) return undefined;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return undefined;
+  }
+  if (url.protocol !== 'https:' || !url.hostname || url.username || url.password) return undefined;
+  if (url.search || url.hash || value.includes('?') || value.includes('#')) return undefined;
+  if (url.pathname !== '/' && url.pathname !== '') return undefined;
+  return url.origin;
+}
+
+export const supportsEndpoint = (provider: ManagedLlmProviderName): boolean =>
+  (ENDPOINT_CONFIGURABLE_PROVIDERS as readonly string[]).includes(provider);
+
+/** Canonical form bound into the sealed key's AAD: the key opens only for this endpoint. */
+export const endpointBinding = (endpoint: ProviderEndpoint | null | undefined): string | undefined =>
+  endpoint ? `${endpoint.baseUrl}|${endpoint.authScheme}` : undefined;

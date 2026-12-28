@@ -29,8 +29,15 @@
  * Roles are checked here as well as by the routes.
  */
 import { randomUUID } from 'node:crypto';
-import type { ManagedLlmProviderName, ProviderCheckStatus } from '../../domain/analytics/llmProviders.js';
-import { isContractModelId } from '../../domain/analytics/llmProviders.js';
+import {
+  canonicalBaseUrl,
+  endpointBinding,
+  isContractModelId,
+  supportsEndpoint,
+  type ManagedLlmProviderName,
+  type ProviderCheckStatus,
+  type ProviderEndpoint,
+} from '../../domain/analytics/llmProviders.js';
 import type { Principal } from '../../domain/entities/principal.js';
 import {
   AuditUnavailableError,
@@ -97,11 +104,15 @@ export interface CreateAiProviderInput {
   readonly provider: ManagedLlmProviderName;
   readonly apiKey?: string | undefined;
   readonly modelId: string;
+  /** Anthropic-format gateway (anthropic only); absent = the provider's own API. */
+  readonly endpoint?: ProviderEndpoint | undefined;
 }
 
 export interface UpdateAiProviderInput {
   readonly modelId?: string | undefined;
   readonly apiKey?: string | undefined;
+  /** A new gateway, or null for the provider's own API. Needs apiKey: the endpoint is in the key's AAD. */
+  readonly endpoint?: ProviderEndpoint | null | undefined;
 }
 
 interface AuditEntry {
@@ -113,6 +124,25 @@ interface AuditEntry {
 }
 
 const refuse = (path: string, code: string, message: string) => new SemanticValidationError([{ path, code, message }]);
+
+/**
+ * The endpoint an input names, canonicalised; refused for providers that
+ * cannot use one and for a base URL that is not a bare https origin.
+ */
+function checkedEndpoint(
+  provider: ManagedLlmProviderName,
+  endpoint: ProviderEndpoint | null | undefined,
+): ProviderEndpoint | null | undefined {
+  if (endpoint === undefined || endpoint === null) return endpoint;
+  if (!supportsEndpoint(provider)) {
+    throw refuse('body.endpoint', 'ENDPOINT_NOT_ALLOWED', 'Only the anthropic provider can use a custom endpoint');
+  }
+  const baseUrl = canonicalBaseUrl(endpoint.baseUrl);
+  if (!baseUrl) {
+    throw refuse('body.endpoint.baseUrl', 'INVALID_BASE_URL', 'Use an https origin without a path, for example https://api.example.com (no /v1)');
+  }
+  return { baseUrl, authScheme: endpoint.authScheme };
+}
 
 function assertAdmin(actor: Principal): void {
   if (actor.role !== 'ADMIN') throw new ForbiddenRoleError(`Role ${actor.role} cannot access this resource`);
@@ -172,14 +202,15 @@ export class AiProviderAdminService {
   /** Candidate key check: model list only, nothing stored. A failed check is still 200. */
   async test(
     actor: Principal,
-    input: { readonly provider: ManagedLlmProviderName; readonly apiKey: string },
+    input: { readonly provider: ManagedLlmProviderName; readonly apiKey: string; readonly endpoint?: ProviderEndpoint | undefined },
     context: AdminCallContext,
   ): Promise<ProviderModelsData> {
     assertAdmin(actor);
     const adapter = this.adapter(input.provider);
     // The route schema allows keyed providers only; local-rule has no key to check.
     if (!adapter.requiresKey) throw refuse('body.provider', 'KEYLESS_PROVIDER', 'This provider has no API key to check');
-    const check = await this.check(adapter, input.apiKey, context);
+    const endpoint = checkedEndpoint(input.provider, input.endpoint) ?? null;
+    const check = await this.check(adapter, input.apiKey, context, endpoint);
     await this.audit(actor, context, {
       action: 'llm_provider.tested',
       outcome: check.status === 'ok' ? 'success' : 'failed',
@@ -195,7 +226,7 @@ export class AiProviderAdminService {
     const config = await this.found(configId);
     const adapter = this.adapter(config.provider);
     const apiKey = await this.storedKey(config, adapter);
-    const check = await this.check(adapter, apiKey, context);
+    const check = await this.check(adapter, apiKey, context, config.endpoint);
     await this.deps.repository.recordValidation(config.id, check.status, this.now());
     await this.audit(actor, context, {
       action: 'llm_provider.tested',
@@ -213,7 +244,7 @@ export class AiProviderAdminService {
     const config = await this.found(configId);
     const adapter = this.adapter(config.provider);
     const apiKey = await this.storedKey(config, adapter);
-    const probe = await adapter.testInference(apiKey, config.modelId, this.callOptions(context));
+    const probe = await adapter.testInference(apiKey, config.modelId, this.callOptions(context, config.endpoint));
     if (probe.status !== 'ok') {
       this.deps.logger.warn(
         { provider: config.provider, configId: config.id, status: probe.status, diagnostic: probe.diagnostic, traceId: context.traceId },
@@ -257,6 +288,7 @@ export class AiProviderAdminService {
     if (adapter.requiresKey && input.apiKey === undefined) {
       throw refuse('body.apiKey', 'API_KEY_REQUIRED', 'This provider needs an API key');
     }
+    const endpoint = checkedEndpoint(input.provider, input.endpoint) ?? null;
     if (adapter.requiresKey && !this.deps.sealer) throw new ProviderStorageUnavailableError('storage_not_configured');
     // One configuration per provider: refuse before calling the provider.
     if (await this.deps.repository.findByProvider(input.provider)) {
@@ -264,7 +296,7 @@ export class AiProviderAdminService {
       throw new ProviderAlreadyConfiguredError();
     }
 
-    const check = await this.check(adapter, input.apiKey, context);
+    const check = await this.check(adapter, input.apiKey, context, endpoint);
     if (!adapter.requiresKey && !this.listed(check, input.modelId)) {
       throw refuse('body.modelId', 'UNSUPPORTED_MODEL', 'The offline rule engine has a single fixed model id');
     }
@@ -277,12 +309,13 @@ export class AiProviderAdminService {
     const id = this.newId();
     const sealedKey =
       adapter.requiresKey && input.apiKey !== undefined
-        ? this.sealer().seal(input.apiKey, { configId: id, provider: input.provider })
+        ? this.sealer().seal(input.apiKey, { configId: id, provider: input.provider, endpoint: endpointBinding(endpoint) })
         : null;
     const created = await this.deps.repository.create({
       id,
       provider: input.provider,
       modelId: input.modelId,
+      endpoint,
       sealedKey,
       actorId: this.actorId(actor),
     });
@@ -302,11 +335,17 @@ export class AiProviderAdminService {
    */
   async update(actor: Principal, configId: string, input: UpdateAiProviderInput, context: AdminCallContext): Promise<ProviderConfigSummary> {
     assertAdmin(actor);
-    if (input.apiKey === undefined && input.modelId === undefined) {
-      throw refuse('body', 'EMPTY_UPDATE', 'modelId or apiKey is required');
+    if (input.apiKey === undefined && input.modelId === undefined && input.endpoint === undefined) {
+      throw refuse('body', 'EMPTY_UPDATE', 'modelId, apiKey or endpoint is required');
     }
     const config = await this.found(configId);
     const adapter = this.adapter(config.provider);
+    const newEndpoint = checkedEndpoint(config.provider, input.endpoint);
+    if (newEndpoint !== undefined && input.apiKey === undefined) {
+      // The key is sealed for one endpoint; a new endpoint needs the key once more.
+      throw refuse('body.apiKey', 'API_KEY_REQUIRED', 'Enter the API key again to change the endpoint');
+    }
+    const endpoint = newEndpoint === undefined ? config.endpoint : newEndpoint;
     const action: AdminAuditAction = input.apiKey !== undefined ? 'llm_provider.key_replaced' : 'llm_provider.model_changed';
     const audit = (outcome: AdminAuditOutcome, code: string) =>
       this.audit(actor, context, { action, outcome, configId: config.id, provider: config.provider, code });
@@ -323,7 +362,7 @@ export class AiProviderAdminService {
     }
     const modelId = input.modelId ?? config.modelId;
 
-    const check = await this.check(adapter, apiKey, context);
+    const check = await this.check(adapter, apiKey, context, endpoint);
     if (!adapter.requiresKey && !this.listed(check, modelId)) {
       throw refuse('body.modelId', 'UNSUPPORTED_MODEL', 'The offline rule engine has a single fixed model id');
     }
@@ -336,8 +375,8 @@ export class AiProviderAdminService {
     const actorId = this.actorId(actor);
     let updated: LlmProviderConfigSummary | undefined = config;
     if (input.apiKey !== undefined) {
-      const sealed = this.sealer().seal(input.apiKey, { configId: config.id, provider: config.provider });
-      updated = await this.deps.repository.replaceSealedKey(config.id, sealed, actorId);
+      const sealed = this.sealer().seal(input.apiKey, { configId: config.id, provider: config.provider, endpoint: endpointBinding(endpoint) });
+      updated = await this.deps.repository.replaceSealedKey(config.id, sealed, actorId, endpoint);
     }
     const modelChanged = modelId !== config.modelId;
     if (updated && modelChanged) updated = await this.deps.repository.updateModel(config.id, modelId, actorId);
@@ -379,7 +418,7 @@ export class AiProviderAdminService {
       throw error;
     }
 
-    const check = await this.check(adapter, apiKey, context);
+    const check = await this.check(adapter, apiKey, context, config.endpoint);
     const failure = this.checkFailure(check, config.modelId);
     await this.deps.repository.recordValidation(config.id, failure ?? 'ok', this.now());
     if (failure) {
@@ -390,7 +429,10 @@ export class AiProviderAdminService {
     // Built before the commit: a service that cannot be built never becomes active.
     let service: ILLMService;
     try {
-      service = adapter.createService(apiKey, config.modelId, { timeoutMs: this.deps.llmTimeoutMs });
+      service = adapter.createService(apiKey, config.modelId, {
+        timeoutMs: this.deps.llmTimeoutMs,
+        ...(config.endpoint ? { endpoint: config.endpoint } : {}),
+      });
     } catch {
       await audit('failed', 'error');
       throw new ProviderCheckFailedError('error');
@@ -482,7 +524,7 @@ export class AiProviderAdminService {
     const stored = await this.deps.repository.getSealedKey(config.id);
     if (!stored) throw new NotFoundError('AI provider configuration not found');
     try {
-      return sealer.open(stored.sealed, { configId: config.id, provider: config.provider });
+      return sealer.open(stored.sealed, { configId: config.id, provider: config.provider, endpoint: endpointBinding(stored.endpoint) });
     } catch (error) {
       if (error instanceof CredentialUnavailableError) {
         const reason: ProviderStorageUnavailableReason = error.reason;
@@ -493,12 +535,21 @@ export class AiProviderAdminService {
     }
   }
 
-  private callOptions(context: AdminCallContext) {
-    return { signal: context.signal ?? new AbortController().signal, timeoutMs: this.checkTimeoutMs };
+  private callOptions(context: AdminCallContext, endpoint?: ProviderEndpoint | null) {
+    return {
+      signal: context.signal ?? new AbortController().signal,
+      timeoutMs: this.checkTimeoutMs,
+      ...(endpoint ? { endpoint } : {}),
+    };
   }
 
-  private async check(adapter: AiProviderAdapterPort, apiKey: string | undefined, context: AdminCallContext): Promise<ProviderCheck> {
-    const check = await adapter.listModels(apiKey, this.callOptions(context));
+  private async check(
+    adapter: AiProviderAdapterPort,
+    apiKey: string | undefined,
+    context: AdminCallContext,
+    endpoint?: ProviderEndpoint | null,
+  ): Promise<ProviderCheck> {
+    const check = await adapter.listModels(apiKey, this.callOptions(context, endpoint));
     if (check.status !== 'ok') {
       this.deps.logger.warn(
         { provider: adapter.id, status: check.status, diagnostic: check.diagnostic, traceId: context.traceId },
@@ -538,6 +589,7 @@ export class AiProviderAdminService {
       provider: config.provider,
       label: this.labels.get(config.provider) ?? config.provider,
       modelId: config.modelId,
+      ...(config.endpoint ? { endpoint: { ...config.endpoint } } : {}),
       keyConfigured: config.keyConfigured,
       enabled: config.enabled,
       active: config.active,

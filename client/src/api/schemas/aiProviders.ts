@@ -27,6 +27,16 @@ export const providerCheckStatusSchema = z.enum([
   'error',
 ]);
 
+/**
+ * REST 1.2.0 $defs.ProviderEndpoint: an Anthropic-format gateway of the
+ * anthropic provider (for example FableAI). Not secret; the Host validates it.
+ */
+export const providerEndpointSchema = z.strictObject({
+  baseUrl: z.string().min(1).max(200),
+  authScheme: z.enum(['x-api-key', 'bearer']),
+});
+export type ProviderEndpoint = z.infer<typeof providerEndpointSchema>;
+
 export const modelInfoSchema = z.strictObject({
   id: modelIdSchema,
   label: z.string().min(1).max(200).optional(),
@@ -37,6 +47,7 @@ export const providerConfigSummarySchema = z.strictObject({
   provider: managedProviderSchema,
   label: z.string().min(1).max(100),
   modelId: modelIdSchema,
+  endpoint: providerEndpointSchema.optional(),
   keyConfigured: z.boolean(),
   enabled: z.boolean(),
   active: z.boolean(),
@@ -86,15 +97,19 @@ export const inferenceTestDataSchema = z.strictObject({
 export interface AiProviderTestBody {
   readonly provider: z.infer<typeof keyedManagedProviderSchema>;
   readonly apiKey: string;
+  readonly endpoint?: ProviderEndpoint;
 }
 export interface AiProviderCreateBody {
   readonly provider: ManagedProvider;
   readonly apiKey?: string;
   readonly modelId: string;
+  readonly endpoint?: ProviderEndpoint;
 }
 export interface AiProviderUpdateBody {
   readonly modelId?: string;
   readonly apiKey?: string;
+  /** null = back to the provider's own API; needs apiKey. */
+  readonly endpoint?: ProviderEndpoint | null;
 }
 export interface AiProviderInferenceTestBody {
   readonly confirmUsage: true;

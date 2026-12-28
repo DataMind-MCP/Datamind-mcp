@@ -6,7 +6,7 @@
  * a fixed status. They throw the caller's abort reason when the caller cancels.
  * `diagnostic` is redacted context for server logs only, never for a client.
  */
-import type { ManagedLlmProviderName, ProviderCheckStatus } from '../../domain/analytics/llmProviders.js';
+import type { ManagedLlmProviderName, ProviderCheckStatus, ProviderEndpoint } from '../../domain/analytics/llmProviders.js';
 import type { ILLMService } from '../../domain/interfaces/ILLMService.js';
 
 export interface ProviderModel {
@@ -31,6 +31,8 @@ export interface ProviderInferenceProbe {
 export interface ProviderCallOptions {
   readonly signal: AbortSignal;
   readonly timeoutMs: number;
+  /** The configuration's custom gateway (anthropic only); absent = the provider's own API. */
+  readonly endpoint?: ProviderEndpoint;
 }
 
 export interface AiProviderAdapterPort {
@@ -39,7 +41,7 @@ export interface AiProviderAdapterPort {
   readonly requiresKey: boolean;
   listModels(apiKey: string | undefined, opts: ProviderCallOptions): Promise<ProviderCheck>;
   testInference(apiKey: string | undefined, modelId: string, opts: ProviderCallOptions): Promise<ProviderInferenceProbe>;
-  createService(apiKey: string | undefined, modelId: string, options: { readonly timeoutMs: number }): ILLMService;
+  createService(apiKey: string | undefined, modelId: string, options: { readonly timeoutMs: number; readonly endpoint?: ProviderEndpoint }): ILLMService;
 }
 
 export type AiProviderAdapters = Readonly<Record<ManagedLlmProviderName, AiProviderAdapterPort>>;

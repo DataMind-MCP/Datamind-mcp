@@ -18,10 +18,11 @@ export const CREDENTIAL_TAG_BYTES = 16;
 const ALGORITHM = 'aes-256-gcm';
 const AAD_PREFIX = 'datamind-llm-key:v1';
 
-/** Binds a ciphertext to one configuration row and its provider. */
+/** Binds a ciphertext to one configuration row and its provider (and its custom endpoint, if any). */
 export interface CredentialContext {
   readonly configId: string;
   readonly provider: string;
+  readonly endpoint?: string | undefined;
 }
 
 export interface SealedCredential {
@@ -47,8 +48,12 @@ export class CredentialDecryptError extends Error {
   }
 }
 
+/** Without an endpoint the AAD is unchanged, so every existing ciphertext still opens. */
 export const credentialAad = (context: CredentialContext): Buffer =>
-  Buffer.from(`${AAD_PREFIX}|${context.configId}|${context.provider}`, 'utf8');
+  Buffer.from(
+    `${AAD_PREFIX}|${context.configId}|${context.provider}${context.endpoint ? `|${context.endpoint}` : ''}`,
+    'utf8',
+  );
 
 export class CredentialCipher {
   constructor(private readonly keyring: CredentialKeyring) {}

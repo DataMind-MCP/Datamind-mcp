@@ -18,7 +18,7 @@
  *   one is `interrupted`.
  */
 import { z } from 'zod';
-import { ApiError, parseRetryAfter } from './errors';
+import { ApiError, parseReason, parseRetryAfter } from './errors';
 import { parseEnvelope, readJson, type ApiClient, type TokenSource } from './http';
 import {
   STREAM_FRAME_SCHEMAS,
@@ -238,6 +238,8 @@ export async function readStream(
             status: frame.data.status,
             code: frame.data.error.code,
             traceId: frame.data.meta.traceId,
+            // The fixed failure reason (allow-listed), so the message can name the cause.
+            reason: parseReason(frame.data.error.details),
           });
         }
         options.onFrame?.(frame);

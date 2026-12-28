@@ -5,12 +5,15 @@
  * One ProviderAdapter per managed provider. It offers three operations:
  * - listModels: the credential check. Calls the provider's model-list
  *   endpoint, which runs no inference.
- * - testInference: one tiny prompt with no tools, only when an ADMIN asks for
+ * - testInference: one tiny prompt with one tool definition (INFERENCE_PROBE_TOOL,
+ *   so a model without tool calling fails here), only when an ADMIN asks for
  *   it explicitly (it may cost money). The model's text is never returned.
  * - createService: the ILLMService the orchestrator uses for questions.
  *
- * Base URLs are constants inside each adapter. No public API accepts a URL;
- * tests inject `fetch` only.
+ * Base URLs are constants inside each adapter, except one: an anthropic
+ * configuration may name an Anthropic-format gateway (`endpoint`: an https
+ * origin validated by canonicalBaseUrl and an auth scheme), stored by an ADMIN
+ * and bound into the key's AAD. Tests inject `fetch`.
  *
  * listModels and testInference never throw for provider failures: they return
  * a fixed ProviderCheckStatus. They do throw the caller's abort reason when the
@@ -21,6 +24,7 @@ import {
   MODEL_ID_PATTERN,
   type ManagedLlmProviderName,
   type ProviderCheckStatus,
+  type ProviderEndpoint,
 } from '../../../domain/analytics/llmProviders.js';
 import { LlmTimeoutError, LlmUpstreamError } from '../../../domain/errors/AppError.js';
 import type { ILLMService } from '../../../domain/interfaces/ILLMService.js';
@@ -54,6 +58,8 @@ export interface ProviderCallOptions {
   readonly signal: AbortSignal;
   /** Total budget for the operation, retries and pages included. */
   readonly timeoutMs: number;
+  /** The configuration's custom gateway (anthropic only); absent = the provider's own API. */
+  readonly endpoint?: ProviderEndpoint;
 }
 
 export interface ProviderServiceOptions {
@@ -64,6 +70,8 @@ export interface ProviderServiceOptions {
   readonly limits?: Partial<PayloadLimits>;
   /** Injected in tests. */
   readonly fetch?: typeof fetch;
+  /** The configuration's custom gateway (anthropic only); absent = the provider's own API. */
+  readonly endpoint?: ProviderEndpoint;
 }
 
 export interface ProviderAdapter {
@@ -91,6 +99,17 @@ export interface ProviderDependencies {
 /** The only prompt the inference test sends. */
 export const INFERENCE_PROBE_PROMPT = 'Reply with the single word OK.';
 export const INFERENCE_PROBE_MAX_TOKENS = 16;
+/**
+ * One tool offered with the probe, because every analytics question offers
+ * the MCP tools: a model or gateway that rejects tool definitions must fail
+ * the inference test, not the first question. Takes no arguments; the prompt
+ * does not ask for it.
+ */
+export const INFERENCE_PROBE_TOOL = Object.freeze({
+  name: 'datamind_probe',
+  description: 'Connectivity check. Do not call this tool.',
+  parameters: Object.freeze({ type: 'object', properties: Object.freeze({}), additionalProperties: false }),
+});
 /** Managed services retry at most once (docs/architecture/LLM_PROVIDER_DESIGN.md: reduced from 2 for cost). */
 export const DEFAULT_MANAGED_MAX_RETRIES = 1;
 /** 429 and 5xx (529 is Anthropic's "overloaded"). */

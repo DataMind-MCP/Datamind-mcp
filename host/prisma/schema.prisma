@@ -191,6 +191,10 @@ model LlmProviderConfig {
   /// xai | anthropic | openai | gemini | groq | local-rule
   provider             String    @unique @db.VarChar(32)
   modelId              String    @map("model_id") @db.VarChar(200)
+  /// Custom gateway origin (anthropic only, https, no path); NULL = the provider's own API.
+  baseUrl              String?   @map("base_url") @db.VarChar(200)
+  /// x-api-key | bearer; set exactly when base_url is set.
+  authScheme           String?   @map("auth_scheme") @db.VarChar(16)
   enabled              Boolean   @default(true)
   keyCiphertext        Bytes?    @map("key_ciphertext")
   /// 12 bytes.

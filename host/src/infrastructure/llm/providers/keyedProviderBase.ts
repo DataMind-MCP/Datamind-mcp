@@ -4,7 +4,7 @@
  * network call), timing, and the classification of failures. Subclasses only
  * describe their wire format.
  */
-import type { KeyedManagedLlmProviderName } from '../../../domain/analytics/llmProviders.js';
+import type { KeyedManagedLlmProviderName, ProviderEndpoint } from '../../../domain/analytics/llmProviders.js';
 import type { ILLMService } from '../../../domain/interfaces/ILLMService.js';
 import { extractErrorCode, extractErrorText } from '../OpenAICompatibleLLMAdapter.js';
 import {
@@ -38,6 +38,8 @@ export interface CallContext {
   readonly timeoutMs: number;
   /** One deadline for the whole operation (all pages, all retries). */
   readonly deadlineAt: number;
+  /** Custom gateway of the configuration (anthropic only). */
+  readonly endpoint?: ProviderEndpoint;
 }
 
 export abstract class KeyedProviderBase implements ProviderAdapter {
@@ -123,6 +125,7 @@ export abstract class KeyedProviderBase implements ProviderAdapter {
       signal: opts.signal,
       timeoutMs: opts.timeoutMs,
       deadlineAt: this.now() + opts.timeoutMs,
+      ...(opts.endpoint ? { endpoint: opts.endpoint } : {}),
     };
   }
 }

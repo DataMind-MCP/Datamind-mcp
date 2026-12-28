@@ -17,7 +17,7 @@ Non-goals: per-user keys; arbitrary base URLs; browser-to-provider calls; silent
 | Id | Label | Protocol | Credential check (no inference) | Inference | Key header |
 |---|---|---|---|---|---|
 | `xai` | xAI (Grok) | OpenAI-compatible Chat Completions, `https://api.x.ai/v1` | `GET /v1/models` | `POST /v1/chat/completions` | `Authorization: Bearer` |
-| `anthropic` | Anthropic (Claude) | Messages API, `https://api.anthropic.com/v1`, `anthropic-version: 2023-06-01` | `GET /v1/models` | `POST /v1/messages` (`tools[].input_schema`, `tool_use` / `tool_result` blocks) | `x-api-key` |
+| `anthropic` | Anthropic (Claude) | Messages API, `https://api.anthropic.com/v1` or a configured gateway origin (section 10), `anthropic-version: 2023-06-01` | `GET /v1/models` | `POST /v1/messages` (`tools[].input_schema`, `tool_use` / `tool_result` blocks) | `x-api-key`, or `Authorization: Bearer` for a gateway |
 | `openai` | OpenAI | Chat Completions, `https://api.openai.com/v1` | `GET /v1/models` | `POST /v1/chat/completions` (`max_completion_tokens`) | `Authorization: Bearer` |
 | `gemini` | Google Gemini | Gemini API `generateContent`, `https://generativelanguage.googleapis.com/v1beta` | `GET /v1beta/models` (keeps models whose `supportedGenerationMethods` include `generateContent`) | `POST /v1beta/models/{model}:generateContent` (`functionDeclarations`, `functionCall` / `functionResponse` parts) | `x-goog-api-key` |
 | `groq` | Groq | OpenAI-compatible, `https://api.groq.com/openai/v1` | `GET /openai/v1/models` | `POST /openai/v1/chat/completions` | `Authorization: Bearer` |
@@ -158,7 +158,7 @@ Review notes:
 
 ## 5. Encryption
 
-- AES-256-GCM (Node `crypto`), a random 12-byte nonce per encryption, a 16-byte tag, additional authenticated data `datamind-llm-key:v1|<configId>|<provider>`, so a ciphertext cannot be moved to another row or provider.
+- AES-256-GCM (Node `crypto`), a random 12-byte nonce per encryption, a 16-byte tag, additional authenticated data `datamind-llm-key:v1|<configId>|<provider>`, so a ciphertext cannot be moved to another row or provider. A configuration with a gateway endpoint appends `|<baseUrl>|<authScheme>`, so a stored key cannot be redirected to another origin without re-entering it; rows without an endpoint keep the original AAD.
 - Keys: `LLM_CREDENTIALS_KEYS` in the git-ignored `host/.env` (or a secret manager): comma-separated `<keyVersion>:<base64 of 32 random bytes>`, the first entry is current. It is distinct from every other secret (the env schema refuses equality with the JWT, internal-service and any datasource key) and never sent to Python.
 - Rotation: add a new key in front, run `npm run llm:rekey` (re-encrypts every row with the current key in one transaction, preserving the configuration), then remove the old key. Rows encrypted with an unknown key version are reported, never deleted.
 - No master key: the admin screen shows `storage: not_configured` and refuses to save keyed providers (503 `PROVIDER_STORAGE_UNAVAILABLE`); the environment provider keeps working.
@@ -176,6 +176,8 @@ Review notes:
 ### 7.1 Credential check versus inference test
 
 Opening the screen calls only `GET /admin/ai-providers`, which reads the database and makes no provider call. The credential check calls the provider's model-list endpoint, which runs no inference. The inference test is a separate button with the text "Sends one short prompt to <provider>. Your provider may charge for it." and the body `{ "confirmUsage": true }`.
+
+The inference test sends one tool definition (`datamind_probe`) with the prompt. Analytics answers always send tools, so a model that rejects tool calling (for example Groq `allam-2-7b`) fails the test with `model_unavailable` instead of passing and then failing every question.
 
 ### 7.2 Errors
 
@@ -209,7 +211,7 @@ Not implemented in this change. It would need a request field in `analytics.quer
 | Key exposure in the browser | Password-type input, held in form state until the request completes, cleared after save, never in storage, URL or query cache; GET responses carry no key material |
 | Key exposure on the server | AES-256-GCM at rest with a Host-only key; pino redaction; fixed error messages; audit rows without values; tests scan responses and logs for the test key |
 | Unauthorised management | `requireRole('ADMIN')` on the routes and in the service; 403 for DATA_ANALYST and VIEWER |
-| SSRF through provider URLs | No URL input; base URLs are constants |
+| SSRF through provider URLs | Base URLs are constants, except the optional Anthropic gateway origin: ADMIN-only, `https` origin only (no path, query or credentials), stored canonical, bound into the key's AAD, audited |
 | LLM reaching data or credentials | The LLM sees only tool descriptors, the masked question and masked tool results; tools run through the Host guard and RBAC; it never receives keys, database URLs or SQL |
 | Mid-flight switch | Per-run snapshot |
 | Lost configuration after key rotation | `llm:rekey`, unknown key versions reported, not deleted |
@@ -219,3 +221,13 @@ Not implemented in this change. It would need a request field in `analytics.quer
 Mocked fetch for every provider (no network): credential check success and failure for 401, 403, 404, 429, timeout, 5xx and malformed bodies; model list parsing and filtering; text answer; tool calls and continuation in each provider's format (OpenAI-style `tool_calls`, Anthropic `tool_use`/`tool_result`, Gemini `functionCall`/`functionResponse`); final synthesis through the orchestrator; key never in errors or logs. Encryption round trip, wrong AAD, wrong key, rotation with `llm:rekey`. Service and routes: ADMIN-only, non-admin 403, one configuration per provider, activation only after a passing check, the previous provider kept on failure, refusal to disable or remove the active configuration, atomic switch with concurrent runs (runs started before the switch report the old provider, runs after it the new one), restart with a persisted active configuration, `storage: not_configured`. DB tests on `datamind_host_test` for the migration and the repository. Client tests for the screen (states, no key shown, form cleared, inference disclosure, 403 for other roles). Contract tests: 1.2.0 export current, tool sections byte-identical, REST 1.1.0 examples validate.
 
 Real provider calls happen only in a separate, explicitly authorised smoke test.
+
+## 10. Anthropic-compatible gateways
+
+An `anthropic` configuration may carry `endpoint: { baseUrl, authScheme }` (REST `ProviderEndpoint`). Other providers reject it with 422 `ENDPOINT_NOT_ALLOWED`.
+
+- `baseUrl` is an `https` origin such as `https://api.fableaiapi.com`, at most 200 characters, with no path, query, fragment or credentials; a trailing slash is removed. Anything else is 422 `INVALID_BASE_URL`. The Host appends `/v1/models` and `/v1/messages`. A configured gateway is never replaced by `api.anthropic.com`.
+- `authScheme` is `x-api-key` (Anthropic's header) or `bearer` (`Authorization: Bearer <key>`). `anthropic-version: 2023-06-01` is always sent.
+- The model is chosen from the gateway's `GET /v1/models` list; ids are used exactly as listed.
+- Changing or removing the endpoint requires the key again (`API_KEY_REQUIRED`), because the endpoint is part of the key's AAD.
+- Storage: migration `20261229100000_llm_provider_endpoint` adds nullable `base_url` and `auth_scheme` columns with CHECK `llm_endpoint_parts` (both set or both null).

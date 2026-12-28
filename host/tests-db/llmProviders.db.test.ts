@@ -99,6 +99,7 @@ describe('migration 20261227100000_p6_llm_provider_configs', () => {
       'admin_audit_events.admin_audit_events_pkey',
       // Added by 20261228100000_eds_external_data_sources (External Data Sources Extension).
       'admin_audit_events.admin_audit_events_target_type_ck',
+      'llm_provider_configs.llm_endpoint_parts',
       'llm_provider_configs.llm_key_parts',
       'llm_provider_configs.llm_provider_configs_created_by_fkey',
       'llm_provider_configs.llm_provider_configs_pkey',
@@ -179,7 +180,7 @@ describe('PrismaLlmProviderConfigRepository CRUD (real database)', () => {
       if (forbidden === API_KEY) expect(text).not.toContain(API_KEY);
     }
     expect(Object.keys(summaries[0]!).sort()).toEqual(
-      ['active', 'createdAt', 'enabled', 'id', 'keyConfigured', 'lastInferenceStatus', 'lastInferenceTestAt', 'lastValidatedAt', 'lastValidationStatus', 'modelId', 'provider', 'updatedAt'].sort(),
+      ['active', 'createdAt', 'enabled', 'endpoint', 'id', 'keyConfigured', 'lastInferenceStatus', 'lastInferenceTestAt', 'lastValidatedAt', 'lastValidationStatus', 'modelId', 'provider', 'updatedAt'].sort(),
     );
     expect(await configs.findByProvider('openai')).toMatchObject({ id: openai.id });
     expect(await configs.findById(randomUUID())).toBeUndefined();
@@ -320,5 +321,51 @@ describe('key rotation (real database)', () => {
     expect(Buffer.from(orphanAfter!.sealed.ciphertext).equals(Buffer.from(orphanBefore!.sealed.ciphertext))).toBe(true);
     expect(orphanCipher.decrypt(orphanAfter!.sealed, { configId: orphan.id, provider: 'anthropic' })).toBe(`${API_KEY}-anthropic`);
     expect(await prisma.llmProviderConfig.count()).toBe(4);
+  });
+});
+
+describe('custom endpoint (migration 20261229100000_llm_provider_endpoint)', () => {
+  const FABLE = { baseUrl: 'https://api.fableaiapi.com', authScheme: 'bearer' } as const;
+
+  it('round-trips with the sealed key; rotation keeps the endpoint in the AAD', async () => {
+    const id = randomUUID();
+    const binding = { configId: id, provider: 'anthropic', endpoint: `${FABLE.baseUrl}|${FABLE.authScheme}` };
+    const sealedKey = cipher.encrypt(API_KEY, binding);
+    const created = await configs.create({ id, provider: 'anthropic', modelId: 'claude-test', endpoint: FABLE, sealedKey, actorId });
+    expect(created.outcome).toBe('created');
+    expect((await configs.findById(id))?.endpoint).toEqual(FABLE);
+    const stored = await configs.getSealedKey(id);
+    expect(stored?.endpoint).toEqual(FABLE);
+    expect(cipher.decrypt(stored!.sealed, binding)).toBe(API_KEY);
+    // The AAD without the endpoint does not open it.
+    expect(() => cipher.decrypt(stored!.sealed, { configId: id, provider: 'anthropic' })).toThrow();
+    const NEW_KEY = b64();
+    const rotating = new CredentialCipher(keyringFromEnvValue(`v2:${NEW_KEY},v1:${OLD_KEY}`));
+    expect(await rekeyCredentials(configs, rotating)).toMatchObject({ resealed: 1, undecryptableIds: [] });
+    const after = await configs.getSealedKey(id);
+    expect(new CredentialCipher(keyringFromEnvValue(`v2:${NEW_KEY}`)).decrypt(after!.sealed, binding)).toBe(API_KEY);
+  });
+
+  it('existing rows have no endpoint; replaceSealedKey changes key and endpoint in one write', async () => {
+    const config = await createConfig('anthropic', 'claude-test');
+    expect(config.endpoint).toBeNull();
+    const next = cipher.encrypt(API_KEY, { configId: config.id, provider: 'anthropic', endpoint: `${FABLE.baseUrl}|${FABLE.authScheme}` });
+    const updated = await configs.replaceSealedKey(config.id, next, actorId, FABLE);
+    expect(updated?.endpoint).toEqual(FABLE);
+    const reverted = await configs.replaceSealedKey(config.id, cipher.encrypt(API_KEY, { configId: config.id, provider: 'anthropic' }), actorId, null);
+    expect(reverted?.endpoint).toBeNull();
+  });
+
+  it('the check constraint refuses an endpoint on another provider, a path, http, or half an endpoint', async () => {
+    const groq = await createConfig('groq');
+    const anthropic = await createConfig('anthropic', 'claude-test');
+    const set = (id: string, base: string | null, scheme: string | null) =>
+      prisma.$executeRawUnsafe('UPDATE llm_provider_configs SET base_url = $1, auth_scheme = $2 WHERE id = $3::uuid', base, scheme, id);
+    await expectRefused(set(groq.id, FABLE.baseUrl, 'bearer'), /llm_endpoint_parts|23514/);
+    await expectRefused(set(anthropic.id, 'https://api.fableaiapi.com/v1', 'bearer'), /llm_endpoint_parts|23514/);
+    await expectRefused(set(anthropic.id, 'http://api.fableaiapi.com', 'bearer'), /llm_endpoint_parts|23514/);
+    await expectRefused(set(anthropic.id, FABLE.baseUrl, null), /llm_endpoint_parts|23514/);
+    await expectRefused(set(anthropic.id, FABLE.baseUrl, 'basic'), /llm_endpoint_parts|23514/);
+    await expect(set(anthropic.id, FABLE.baseUrl, 'x-api-key')).resolves.toBe(1);
   });
 });

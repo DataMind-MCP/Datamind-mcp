@@ -29,7 +29,12 @@
  * swap() installs the snapshot built by an activation right after its commit;
  * a reload that read an older revision can never overwrite a newer snapshot.
  */
-import type { LlmProviderName, ManagedLlmProviderName } from '../../domain/analytics/llmProviders.js';
+import {
+  endpointBinding,
+  type LlmProviderName,
+  type ManagedLlmProviderName,
+  type ProviderEndpoint,
+} from '../../domain/analytics/llmProviders.js';
 import { LlmNotAvailableError, type LlmUnavailableReason } from '../../domain/errors/AppError.js';
 import { CredentialUnavailableError, type ICredentialSealer } from '../../domain/interfaces/ICredentialSealer.js';
 import type { ILLMService } from '../../domain/interfaces/ILLMService.js';
@@ -79,6 +84,8 @@ export interface LlmConfigRef {
   readonly id: string;
   readonly provider: ManagedLlmProviderName;
   readonly modelId: string;
+  /** Custom gateway (anthropic only); null/absent = the provider's own API. */
+  readonly endpoint?: ProviderEndpoint | null;
 }
 
 export interface ActiveLlmResolverDeps {
@@ -157,20 +164,31 @@ export class ActiveLlmResolver {
   async buildService(config: LlmConfigRef): Promise<ILLMService> {
     const adapter = this.deps.adapters[config.provider];
     let apiKey: string | undefined;
+    // The endpoint comes from the same sealed row the key is opened from.
+    let endpoint: ProviderEndpoint | null = null;
     if (adapter.requiresKey) {
       const { sealer } = this.deps;
       if (!sealer) throw new LlmNotAvailableError('storage_not_configured');
       const stored = await this.deps.repository.getSealedKey(config.id);
       if (!stored) throw new LlmNotAvailableError('config_missing');
+      endpoint = stored.endpoint;
       try {
-        apiKey = sealer.open(stored.sealed, { configId: config.id, provider: config.provider });
+        // The stored row's endpoint is in the AAD: a tampered base URL cannot open the key.
+        apiKey = sealer.open(stored.sealed, {
+          configId: config.id,
+          provider: config.provider,
+          endpoint: endpointBinding(stored.endpoint),
+        });
       } catch (error) {
         if (error instanceof CredentialUnavailableError) throw new LlmNotAvailableError(error.reason);
         throw error;
       }
     }
     try {
-      return adapter.createService(apiKey, config.modelId, { timeoutMs: this.deps.timeoutMs });
+      return adapter.createService(apiKey, config.modelId, {
+        timeoutMs: this.deps.timeoutMs,
+        ...(endpoint ? { endpoint } : {}),
+      });
     } catch {
       // The adapter refused the stored configuration (e.g. a model id it cannot use).
       throw new LlmNotAvailableError('config_missing');

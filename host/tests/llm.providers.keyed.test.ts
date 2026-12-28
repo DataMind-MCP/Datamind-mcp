@@ -6,7 +6,7 @@
 import { LlmTimeoutError, LlmUpstreamError } from '../src/domain/errors/AppError.js';
 import type { LlmMessage, LlmStepRequest } from '../src/domain/interfaces/ILLMService.js';
 import type { McpToolDescriptor } from '../src/domain/interfaces/IMcpClient.js';
-import { INFERENCE_PROBE_PROMPT } from '../src/infrastructure/llm/providers/providerAdapter.js';
+import { INFERENCE_PROBE_PROMPT, INFERENCE_PROBE_TOOL } from '../src/infrastructure/llm/providers/providerAdapter.js';
 import { MockMcpClient } from '../src/infrastructure/mcp/MockMcpClient.js';
 import {
   everything,
@@ -174,7 +174,7 @@ describe.each(FIXTURES.map((fixture) => [fixture.id, fixture] as const))('%s ada
 
   // ---- inference test ----
 
-  it('testInference: one tiny prompt, no tools, 16 output tokens; reports model, latency and usage, never the text', async () => {
+  it('testInference: one tiny prompt, the probe tool, 16 output tokens; reports model, latency and usage, never the text', async () => {
     const { adapter, sent } = adapterWith(json(200, fixture.textReply('OK')));
     const result = await adapter.testInference(fixture.key, fixture.model, opts());
     expect(result).toEqual({
@@ -189,8 +189,16 @@ describe.each(FIXTURES.map((fixture) => [fixture.id, fixture] as const))('%s ada
     expect(sent[0]?.url).toBe(fixture.chatUrl);
     expect(fixture.maxTokens(sent[0]?.body ?? {})).toBe(16);
     expect(JSON.stringify(sent[0]?.body)).toContain(INFERENCE_PROBE_PROMPT);
-    expect(sent[0]?.body).not.toHaveProperty('tools');
+    // A question always offers the MCP tools, so the test offers one too (P6 Groq regression).
+    expect(sent[0]?.body).toHaveProperty('tools');
+    expect(JSON.stringify((sent[0]?.body as Record<string, unknown>)['tools'])).toContain(INFERENCE_PROBE_TOOL.name);
     expect(sent[0]?.headers[fixture.authHeader[0]]).toBe(fixture.authHeader[1]);
+  });
+  it('testInference: a model that rejects tool definitions fails as model_unavailable (not ok)', async () => {
+    const { adapter } = adapterWith(json(400, fixture.errorBody(400, '`tool calling` is not supported with this model')));
+    const result = await adapter.testInference(fixture.key, fixture.model, opts());
+    expect(result).toMatchObject({ status: 'model_unavailable', modelId: fixture.model });
+    expectKeyHidden(result);
   });
 
   it('testInference failures map to fixed statuses with the requested model id', async () => {

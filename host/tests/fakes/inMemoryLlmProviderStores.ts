@@ -6,7 +6,7 @@
  * atomically (synchronously, after one tick), audit rows validated by the
  * same toAdminAuditRow as the database repository.
  */
-import type { ManagedLlmProviderName, ProviderCheckStatus } from '../../src/domain/analytics/llmProviders.js';
+import type { ManagedLlmProviderName, ProviderCheckStatus, ProviderEndpoint } from '../../src/domain/analytics/llmProviders.js';
 import type { AdminAuditEventInput, IAdminAuditRepository } from '../../src/domain/interfaces/IAdminAuditRepository.js';
 import type {
   ActivateInput,
@@ -31,6 +31,7 @@ interface Row {
   id: string;
   provider: ManagedLlmProviderName;
   modelId: string;
+  endpoint: ProviderEndpoint | null;
   enabled: boolean;
   sealed: SealedKey | null;
   lastValidatedAt: Date | null;
@@ -77,6 +78,7 @@ export class InMemoryLlmProviderConfigRepository implements ILlmProviderConfigRe
       id: row.id,
       provider: row.provider,
       modelId: row.modelId,
+      endpoint: row.endpoint ? { ...row.endpoint } : null,
       keyConfigured: row.provider !== 'local-rule',
       enabled: row.enabled,
       active: this.state.activeConfigId === row.id,
@@ -115,6 +117,7 @@ export class InMemoryLlmProviderConfigRepository implements ILlmProviderConfigRe
       id: input.id,
       provider: input.provider,
       modelId: input.modelId,
+      endpoint: input.endpoint ?? null,
       enabled: true,
       sealed: input.sealedKey ? copySealed(input.sealedKey) : null,
       lastValidatedAt: null,
@@ -137,11 +140,17 @@ export class InMemoryLlmProviderConfigRepository implements ILlmProviderConfigRe
     return this.summary(row);
   }
 
-  async replaceSealedKey(id: string, sealedKey: SealedKey): Promise<LlmProviderConfigSummary | undefined> {
+  async replaceSealedKey(
+    id: string,
+    sealedKey: SealedKey,
+    _actorId?: string | null,
+    endpoint?: ProviderEndpoint | null,
+  ): Promise<LlmProviderConfigSummary | undefined> {
     await tick();
     const row = this.rows.get(id);
     if (!row) return undefined;
     row.sealed = copySealed(sealedKey);
+    if (endpoint !== undefined) row.endpoint = endpoint;
     row.updatedAt = new Date();
     return this.summary(row);
   }
@@ -177,7 +186,7 @@ export class InMemoryLlmProviderConfigRepository implements ILlmProviderConfigRe
   async getSealedKey(id: string): Promise<StoredSealedKey | undefined> {
     await tick();
     const row = this.rows.get(id);
-    return row?.sealed ? { id: row.id, provider: row.provider, sealed: copySealed(row.sealed) } : undefined;
+    return row?.sealed ? { id: row.id, provider: row.provider, endpoint: row.endpoint, sealed: copySealed(row.sealed) } : undefined;
   }
 
   async getActiveState(): Promise<LlmProviderStateView> {
@@ -211,7 +220,7 @@ export class InMemoryLlmProviderConfigRepository implements ILlmProviderConfigRe
     let resealed = 0;
     const keyed = [...this.rows.values()].filter((row) => row.sealed !== null);
     for (const row of keyed) {
-      const next = reseal({ id: row.id, provider: row.provider, sealed: copySealed(row.sealed as SealedKey) });
+      const next = reseal({ id: row.id, provider: row.provider, endpoint: row.endpoint, sealed: copySealed(row.sealed as SealedKey) });
       if (!next) {
         skippedIds.push(row.id);
         continue;

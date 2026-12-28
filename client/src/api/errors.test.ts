@@ -19,6 +19,31 @@ describe('ApiError messages', () => {
     }
   });
 
+  it('names the cause of an LLM provider failure from details.reason, never the provider text', () => {
+    const generic = userMessage('LLM_UPSTREAM_ERROR');
+    expect(generic).toBe('The language model is unavailable right now. Try again shortly.');
+    const model = new ApiError({
+      kind: 'http',
+      status: 502,
+      code: 'LLM_UPSTREAM_ERROR',
+      reason: 'model',
+    });
+    expect(model.message).toMatch(/does not support tool calling/);
+    expect(model.message).toMatch(/Settings → AI providers/);
+    expect(
+      new ApiError({ kind: 'http', code: 'LLM_UPSTREAM_ERROR', reason: 'auth' }).message,
+    ).toMatch(/rejected the configured API key/);
+    expect(
+      new ApiError({ kind: 'http', code: 'LLM_UPSTREAM_ERROR', reason: 'rate_limited' }).message,
+    ).toMatch(/limiting requests/);
+    // Reasons without a specific text, and the same reason on another code, keep the code message.
+    expect(
+      new ApiError({ kind: 'http', code: 'LLM_UPSTREAM_ERROR', reason: 'unavailable' }).message,
+    ).toBe(generic);
+    expect(new ApiError({ kind: 'http', code: 'MCP_UNAVAILABLE', reason: 'model' }).message).toBe(
+      userMessage('MCP_UNAVAILABLE'),
+    );
+  });
   it('uses the kind, not the code, for transport failures', () => {
     expect(new ApiError({ kind: 'timeout', code: 'MCP_UNAVAILABLE' }).message).toBe(
       'The request took too long. Try again.',
