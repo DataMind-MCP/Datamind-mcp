@@ -41,6 +41,7 @@ from app.datasources.egress import EgressPolicy, Resolver, system_resolver
 from app.semantic.capabilities import available_ids, evaluate
 from app.semantic.engine import Backend, MongoBackend, PostgresBackend, SemanticSource
 from app.semantic.legacy import legacy_report, statically_complete
+from app.services.connection_limits import ConnectionLimits
 from app.services.loaded_sources import LoadedSources, SourceKey
 from app.semantic.model import CAPABILITIES, CONCEPTS, MappingDocument, parse_mapping
 from app.semantic.validate import validation_report
@@ -199,6 +200,7 @@ class SourceService:
     health_hook: Callable[[], list[dict[str, Any]]] | None = None
     extras: dict[str, Any] = field(default_factory=dict)
     loaded: LoadedSources = field(default_factory=LoadedSources)
+    limits: ConnectionLimits = field(default_factory=ConnectionLimits)
 
     # --- helpers ------------------------------------------------------------
 
@@ -445,24 +447,34 @@ class SourceService:
         work_pg: Callable[[Any], T],
         work_mongo: Callable[[Any], T],
     ) -> T:
-        """Run ``work`` on one short-lived, policy-checked connection."""
-        if isinstance(settings, MongoSettings):
-            client, guard = mongo_client(
-                settings, password, self.policy, resolver=self.resolver
+        """Run ``work`` on one short-lived, policy-checked connection.
+
+        At most ``poolMaxSize`` connections per source login are open at once
+        (:class:`ConnectionLimits`); a caller that waits too long gets
+        ``capacity``. The connection is closed in every case.
+        """
+        with self.limits.slot(settings):
+            if isinstance(settings, MongoSettings):
+                client, guard = mongo_client(
+                    settings, password, self.policy, resolver=self.resolver
+                )
+                try:
+                    check_mongo_members(client, guard, settings.database)
+                    return work_mongo(client)
+                finally:
+                    client.close()
+            pinned = PinnedPostgres(
+                settings,
+                password,
+                self.policy,
+                ca_dir=self.ca_dir,
+                resolver=self.resolver,
             )
+            conn = pinned.connect(autocommit=True)
             try:
-                check_mongo_members(client, guard, settings.database)
-                return work_mongo(client)
+                return work_pg(conn)
             finally:
-                client.close()
-        pinned = PinnedPostgres(
-            settings, password, self.policy, ca_dir=self.ca_dir, resolver=self.resolver
-        )
-        conn = pinned.connect(autocommit=True)
-        try:
-            return work_pg(conn)
-        finally:
-            conn.close()
+                conn.close()
 
     def with_backend(
         self,
