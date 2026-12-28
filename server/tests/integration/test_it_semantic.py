@@ -704,6 +704,17 @@ def test_the_internal_source_uses_the_built_in_mapping(
     described = asyncio.run(tools.describe(None))
     assert described.source.kind == "internal"
     assert described.source.as_of_policy == "dataset"
+    assert described.source.history.earliest is not None
+    before = asyncio.run(
+        tools.analyze(
+            args(
+                metric="revenue",
+                date_range={"start": "2000-01-01", "end": "2000-01-31"},
+            ),
+            None,
+        )
+    )
+    assert before.available is False and before.unavailable_reason == "outside_history"
     caps = {c.id: c.available for c in described.capabilities}
     assert caps["revenue.by_period"] and caps["activity.trend"]
     assert not caps["churn.prediction"]

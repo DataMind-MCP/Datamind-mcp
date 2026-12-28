@@ -21,6 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Final, TypeVar
 
+from app.domain.constants import HISTORY_MONTHS
 from app.models.contract import (
     AnalyzeMetricArgs,
     AnalyzeMetricOutput,
@@ -99,14 +100,21 @@ INTERNAL_MAPPING: Final[dict[str, Any]] = {
 }
 
 
+def history_start(as_of_date: dt.date) -> dt.date:
+    """First day of the history: HISTORY_MONTHS months before the as-of month."""
+    months = as_of_date.year * 12 + (as_of_date.month - 1) - HISTORY_MONTHS
+    return dt.date(months // 12, months % 12 + 1, 1)
+
+
 def internal_mapping(as_of_date: dt.date) -> MappingDocument:
-    """The built-in mapping, with the dataset's as-of day as the last history day."""
+    """The built-in mapping, with the dataset's history boundaries (EDS-3)."""
     data = {
         **INTERNAL_MAPPING,
         "asOf": {
             **INTERNAL_MAPPING["asOf"],
             "history": {
                 **INTERNAL_MAPPING["asOf"]["history"],
+                "earliest": history_start(as_of_date).isoformat(),
                 "latest": as_of_date.isoformat(),
             },
         },

@@ -294,3 +294,15 @@ def test_validate_and_probe_endpoints(
         assert (
             post(client, "probe", {**ref, "mapping": MAPPING}, role).status_code == 403
         )
+
+
+def test_the_internal_history_starts_24_months_before_the_as_of_month() -> None:
+    from app.services.semantic_tools import history_start, internal_mapping
+
+    assert history_start(dt.date(2026, 12, 23)) == dt.date(2024, 12, 1)
+    assert history_start(dt.date(2026, 1, 5)) == dt.date(2024, 1, 1)
+    history = internal_mapping(dt.date(2026, 12, 23)).asOf.history
+    assert (history.earliest, history.latest) == (
+        dt.date(2024, 12, 1),
+        dt.date(2026, 12, 23),
+    )
