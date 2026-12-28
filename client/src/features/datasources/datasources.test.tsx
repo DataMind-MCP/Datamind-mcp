@@ -154,7 +154,7 @@ describe('Data sources (ADMIN)', () => {
     expect(within(hostDb).getAllByText(/2026/).length).toBeGreaterThanOrEqual(2);
   });
 
-  it('shows the services, the synthetic dataset labels and no external source form', async () => {
+  it('shows the services, the synthetic dataset labels and the external sources list', async () => {
     await open();
     const services = await card('Services');
     expect(await within(services).findByText('MCP server')).toBeInTheDocument();
@@ -169,8 +169,10 @@ describe('Data sources (ADMIN)', () => {
     expect(within(dataset).getByText('gen-1.0.0')).toBeInTheDocument();
     expect(within(dataset).getByText('20261223')).toBeInTheDocument();
     expect(within(dataset).getByText('2,000')).toBeInTheDocument();
+    // External Data Sources Extension: the list replaces the earlier placeholder;
+    // no form or password field is shown until "Add source" is chosen.
     const external = await card('External data sources');
-    expect(within(external).getByText(/Not available yet/)).toBeInTheDocument();
+    expect(await within(external).findByRole('link', { name: 'Acme billing' })).toBeInTheDocument();
     expect(within(external).queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
   });

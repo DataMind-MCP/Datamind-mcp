@@ -70,6 +70,14 @@ export const createPageRoutes = (): RouteObject[] => [
             (await import('../features/datasources/DataSourcesPage')).DataSourcesPage,
         },
       },
+      {
+        // External Data Sources Extension: one external source (ADMIN).
+        path: ':sourceId',
+        lazy: {
+          Component: async () =>
+            (await import('../features/datasources/external/SourceDetailPage')).SourceDetailPage,
+        },
+      },
     ],
   },
   {

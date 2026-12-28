@@ -15,12 +15,15 @@ export interface RenderAppOptions {
   readonly role?: Role;
   readonly routes?: RouteObject[];
   readonly host?: FakeHost;
+  /** Extra MSW handlers that take precedence over the fake Host's. */
+  readonly overrides?: RequestHandler[];
 }
 
 /** The whole app (providers, guards, router) against the MSW fake Host. */
 export function renderApp(path: string, options: RenderAppOptions = {}) {
   const host = options.host ?? new FakeHost();
   server.use(...host.handlers());
+  if (options.overrides && options.overrides.length > 0) server.use(...options.overrides);
   if (options.role) host.cookie = accountFor(options.role).email;
   const services = createServices({ baseUrl: '/api/v1' });
   const router = createMemoryRouter(options.routes ?? buildRoutes(), { initialEntries: [path] });

@@ -538,6 +538,12 @@ export class FakeHost {
         });
       }),
       http.get(`${API}/system/status`, this.#data('system.status', ['ADMIN'])),
+      // REST 1.2.0: external sources list (ADMIN) and selectable sources (every role).
+      http.get(`${API}/admin/data-sources`, this.#data('admin.dataSources.list', ['ADMIN'])),
+      http.get(
+        `${API}/analytics/data-sources`,
+        this.#data('analytics.dataSources', ['ADMIN', 'DATA_ANALYST', 'VIEWER']),
+      ),
       ...this.#aiProviderHandlers(),
       http.get(`${API}/admin/users`, ({ request }) => {
         const account = this.#admin(request);

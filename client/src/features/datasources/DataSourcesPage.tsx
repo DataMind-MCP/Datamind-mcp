@@ -9,6 +9,7 @@ import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Icon } from '../../components/ui/Icon';
 import { SkeletonLines } from '../../components/ui/Skeleton';
+import { ExternalSources } from './external/ExternalSources';
 import { table } from '../../lib/cn';
 import { formatCount, formatDate, MISSING } from '../../lib/format';
 import {
@@ -312,16 +313,7 @@ export function DataSourcesPage() {
           </Card>
         </div>
 
-        <Card title="External data sources">
-          <p className="text-body-md text-fg-muted">
-            Not available yet. Adding external PostgreSQL or MongoDB sources needs an approved
-            design and contract changes; see{' '}
-            <span className="font-mono text-mono-code text-fg">
-              docs/architecture/DATA_SOURCE_MANAGEMENT.md
-            </span>
-            .
-          </p>
-        </Card>
+        <ExternalSources />
       </div>
     </>
   );

@@ -15,6 +15,14 @@ import type {
   AiProviderTestBody,
   AiProviderUpdateBody,
 } from './schemas/aiProviders';
+import type {
+  ActivateBody,
+  ConnectionVersionBody,
+  CreateMappingBody,
+  DataSourceCreateBody,
+  PreviewBody,
+  SourceGrants,
+} from './schemas/dataSources';
 import { useApi } from '../app/ServicesProvider';
 import type {
   AdminUserListQuery,
@@ -40,6 +48,11 @@ export const queryKeys = {
   systemStatus: () => ['dm', 'system', 'status'] as const,
   adminUsers: (query: AdminUserListQuery) => ['dm', 'admin', 'users', query] as const,
   aiProviders: () => ['dm', 'admin', 'ai-providers'] as const,
+  dataSources: () => ['dm', 'admin', 'data-sources'] as const,
+  dataSource: (sourceId: string) => ['dm', 'admin', 'data-sources', sourceId] as const,
+  discovery: (sourceId: string, discoveryId: string) =>
+    ['dm', 'admin', 'data-sources', sourceId, 'discovery', discoveryId] as const,
+  selectableSources: () => ['dm', 'selectable-sources'] as const,
 };
 
 /**
@@ -304,6 +317,177 @@ export function useAiProviderMutations() {
     remove: useMutation({
       mutationFn: (configId: string) => api.removeAiProvider(configId),
       onSettled: refresh,
+      gcTime,
+    }),
+  };
+}
+
+// ---- REST 1.2.0 External Data Sources Extension ---------------------------
+
+export function useDataSources(options: Enabled = {}) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.dataSources(),
+    queryFn: ({ signal }) => api.dataSources(signal),
+    staleTime: 10_000,
+    enabled: options.enabled ?? true,
+  });
+}
+
+export function useDataSource(sourceId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.dataSource(sourceId),
+    queryFn: ({ signal }) => api.dataSource(sourceId, signal),
+    staleTime: 5_000,
+  });
+}
+
+export function useDiscovery(sourceId: string, discoveryId: string | null) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.discovery(sourceId, discoveryId ?? 'none'),
+    queryFn: ({ signal }) => api.discovery(sourceId, discoveryId ?? '', signal),
+    enabled: discoveryId !== null,
+    staleTime: Infinity,
+  });
+}
+
+/** Sources the caller may select in the AI Workspace (internal first). */
+export function useSelectableSources() {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.selectableSources(),
+    queryFn: ({ signal }) => api.selectableSources(signal),
+    staleTime: 30_000,
+  });
+}
+
+/**
+ * Data-source mutations. Password-carrying variables (create, new connection
+ * version) are never cached: `gcTime: 0`, and the components reset the
+ * mutation once it settles. Previews are never cached either (masked rows of
+ * a real database).
+ */
+export function useDataSourceMutations() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const refreshList = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.dataSources() }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.selectableSources() }),
+    ]);
+  const refreshOne = (sourceId: string) =>
+    Promise.all([
+      refreshList(),
+      queryClient.invalidateQueries({ queryKey: queryKeys.dataSource(sourceId) }),
+    ]);
+  const gcTime = 0;
+  return {
+    create: useMutation({
+      mutationFn: (body: DataSourceCreateBody) => api.createDataSource(body),
+      onSuccess: refreshList,
+      gcTime,
+    }),
+    addConnectionVersion: useMutation({
+      mutationFn: ({
+        sourceId,
+        body,
+      }: {
+        readonly sourceId: string;
+        readonly body: ConnectionVersionBody;
+      }) => api.addConnectionVersion(sourceId, body),
+      onSettled: (_d, _e, v) => refreshOne(v.sourceId),
+      gcTime,
+    }),
+    test: useMutation({
+      mutationFn: (sourceId: string) => api.testDataSource(sourceId),
+      onSettled: (_d, _e, sourceId) => refreshOne(sourceId),
+      gcTime,
+    }),
+    disable: useMutation({
+      mutationFn: (sourceId: string) => api.disableDataSource(sourceId),
+      onSettled: (_d, _e, sourceId) => refreshOne(sourceId),
+      gcTime,
+    }),
+    enable: useMutation({
+      mutationFn: (sourceId: string) => api.enableDataSource(sourceId),
+      onSettled: (_d, _e, sourceId) => refreshOne(sourceId),
+      gcTime,
+    }),
+    remove: useMutation({
+      mutationFn: (sourceId: string) => api.removeDataSource(sourceId),
+      onSettled: refreshList,
+      gcTime,
+    }),
+    setGrants: useMutation({
+      mutationFn: ({
+        sourceId,
+        grants,
+      }: {
+        readonly sourceId: string;
+        readonly grants: SourceGrants;
+      }) => api.setDataSourceGrants(sourceId, grants),
+      onSettled: (_d, _e, v) => refreshOne(v.sourceId),
+      gcTime,
+    }),
+    setAiProcessing: useMutation({
+      mutationFn: ({ sourceId, allow }: { readonly sourceId: string; readonly allow: boolean }) =>
+        api.setDataSourceAiProcessing(sourceId, allow),
+      onSettled: (_d, _e, v) => refreshOne(v.sourceId),
+      gcTime,
+    }),
+    discover: useMutation({
+      mutationFn: (sourceId: string) => api.discoverDataSource(sourceId),
+      gcTime,
+    }),
+    preview: useMutation({
+      mutationFn: ({ sourceId, body }: { readonly sourceId: string; readonly body: PreviewBody }) =>
+        api.previewDataSource(sourceId, body),
+      gcTime,
+    }),
+    createMapping: useMutation({
+      mutationFn: ({
+        sourceId,
+        body,
+      }: {
+        readonly sourceId: string;
+        readonly body: CreateMappingBody;
+      }) => api.createMapping(sourceId, body),
+      onSettled: (_d, _e, v) => refreshOne(v.sourceId),
+      gcTime,
+    }),
+    validateMapping: useMutation({
+      mutationFn: ({
+        sourceId,
+        version,
+      }: {
+        readonly sourceId: string;
+        readonly version: number;
+      }) => api.validateMapping(sourceId, version),
+      onSettled: (_d, _e, v) => refreshOne(v.sourceId),
+      gcTime,
+    }),
+    testMapping: useMutation({
+      mutationFn: ({
+        sourceId,
+        version,
+      }: {
+        readonly sourceId: string;
+        readonly version: number;
+      }) => api.testMapping(sourceId, version),
+      onSettled: (_d, _e, v) => refreshOne(v.sourceId),
+      gcTime,
+    }),
+    activate: useMutation({
+      mutationFn: ({
+        sourceId,
+        body,
+      }: {
+        readonly sourceId: string;
+        readonly body: ActivateBody;
+      }) => api.activateDataSource(sourceId, body),
+      onSettled: (_d, _e, v) => refreshOne(v.sourceId),
       gcTime,
     }),
   };

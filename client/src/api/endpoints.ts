@@ -1,5 +1,5 @@
 /**
- * Typed functions for every Host endpoint of REST contract 1.1.0
+ * Typed functions for every Host endpoint of REST contract 1.2.0
  * (docs/contracts/rest-api-contract.json). Each call goes through ApiClient, so
  * it is same-origin, carries the in-memory Bearer token, and returns data that
  * passed the strict schema of its endpoint. The auth endpoints live in
@@ -11,6 +11,25 @@
 import type { ApiClient, ApiResult, QueryValue } from './http';
 import { ApiError } from './errors';
 import { capabilitiesDataSchema, type CapabilitiesData } from './schemas/auth';
+import * as ds from './schemas/dataSources';
+import type {
+  ActivateBody,
+  ConnectionVersionBody,
+  CreateMappingBody,
+  DataSourceCreateBody,
+  DataSourceDetail,
+  DataSourceListData,
+  DiscoverySnapshot,
+  DiscoverySummary,
+  Inspection,
+  MappingVersion,
+  PreviewBody,
+  PreviewData,
+  ProbesData,
+  SelectableSourcesData,
+  SourceGrants,
+  ValidationReport,
+} from './schemas/dataSources';
 import type { Role } from './schemas/common';
 import {
   adminUserDataSchema,
@@ -64,6 +83,8 @@ type Signal = AbortSignal | undefined;
  * so the client waits longer and shows the Host's status instead of its own timeout.
  */
 const PROVIDER_CALL_TIMEOUT_MS = 30_000;
+/** Data-source checks, discovery and probes reach an external database through Python. */
+const SOURCE_CALL_TIMEOUT_MS = 80_000;
 
 export interface OverviewQuery {
   readonly months?: number;
@@ -154,6 +175,18 @@ export function createApi(client: ApiClient) {
     ).data;
   const aiConfig = (configId: string, suffix = '') =>
     `/admin/ai-providers/configs/${pathParam(configId, UUID)}${suffix}`;
+  const source = (sourceId: string, suffix = '') =>
+    `/admin/data-sources/${pathParam(sourceId, UUID)}${suffix}`;
+  const mappingVersionParam = (version: number) => pathParam(String(version), /^[1-9][0-9]{0,9}$/);
+  /** POST to an endpoint that reaches an external database through Python (longer timeout). */
+  const sourcePost = async <S extends z.ZodType>(path: string, schema: S, body: object) =>
+    (
+      await client.request(path, schema, {
+        method: 'POST',
+        body,
+        timeoutMs: SOURCE_CALL_TIMEOUT_MS,
+      })
+    ).data;
 
   return {
     capabilities: (signal?: Signal): Promise<CapabilitiesData> =>
@@ -243,6 +276,78 @@ export function createApi(client: ApiClient) {
       post(aiConfig(configId, '/enable'), providerConfigSummarySchema, {}),
     removeAiProvider: async (configId: string): Promise<void> =>
       client.requestNoContent(aiConfig(configId), { method: 'DELETE' }),
+
+    // REST 1.2.0 admin.dataSources.* (ADMIN) and analytics.dataSources (all roles).
+    // The password exists only in the bodies of createDataSource and
+    // addConnectionVersion; no response carries it or the sealed credential.
+    dataSources: (signal?: Signal): Promise<DataSourceListData> =>
+      get('/admin/data-sources', ds.dataSourceListDataSchema, signal),
+    dataSource: async (sourceId: string, signal?: Signal): Promise<DataSourceDetail> =>
+      get(source(sourceId), ds.dataSourceDetailSchema, signal),
+    createDataSource: (body: DataSourceCreateBody): Promise<DataSourceDetail> =>
+      sourcePost('/admin/data-sources', ds.dataSourceDetailSchema, body),
+    addConnectionVersion: async (
+      sourceId: string,
+      body: ConnectionVersionBody,
+    ): Promise<DataSourceDetail> =>
+      sourcePost(source(sourceId, '/connection-versions'), ds.dataSourceDetailSchema, body),
+    testDataSource: async (sourceId: string): Promise<Inspection> =>
+      sourcePost(source(sourceId, '/test'), ds.inspectionSchema, {}),
+    disableDataSource: async (sourceId: string): Promise<DataSourceDetail> =>
+      post(source(sourceId, '/disable'), ds.dataSourceDetailSchema, {}),
+    enableDataSource: async (sourceId: string): Promise<DataSourceDetail> =>
+      sourcePost(source(sourceId, '/enable'), ds.dataSourceDetailSchema, {}),
+    removeDataSource: async (sourceId: string): Promise<void> =>
+      client.requestNoContent(source(sourceId), { method: 'DELETE' }),
+    setDataSourceGrants: async (sourceId: string, body: SourceGrants): Promise<SourceGrants> =>
+      (
+        await client.request(source(sourceId, '/grants'), ds.sourceGrantsSchema, {
+          method: 'PUT',
+          body,
+        })
+      ).data,
+    setDataSourceAiProcessing: async (
+      sourceId: string,
+      allow: boolean,
+    ): Promise<DataSourceDetail> =>
+      (
+        await client.request(source(sourceId, '/ai-processing'), ds.dataSourceDetailSchema, {
+          method: 'PUT',
+          body: { allow },
+        })
+      ).data,
+    discoverDataSource: async (sourceId: string): Promise<DiscoverySummary> =>
+      sourcePost(source(sourceId, '/discover'), ds.discoverySummarySchema, {}),
+    discovery: async (
+      sourceId: string,
+      discoveryId: string,
+      signal?: Signal,
+    ): Promise<DiscoverySnapshot> =>
+      get(
+        source(sourceId, `/discoveries/${pathParam(discoveryId, UUID)}`),
+        ds.discoverySnapshotSchema,
+        signal,
+      ),
+    previewDataSource: async (sourceId: string, body: PreviewBody): Promise<PreviewData> =>
+      sourcePost(source(sourceId, '/preview'), ds.previewDataSchema, body),
+    createMapping: async (sourceId: string, body: CreateMappingBody): Promise<MappingVersion> =>
+      post(source(sourceId, '/mapping-versions'), ds.mappingVersionSchema, body),
+    validateMapping: async (sourceId: string, version: number): Promise<ValidationReport> =>
+      sourcePost(
+        source(sourceId, `/mapping-versions/${mappingVersionParam(version)}/validate`),
+        ds.validationReportSchema,
+        {},
+      ),
+    testMapping: async (sourceId: string, version: number): Promise<ProbesData> =>
+      sourcePost(
+        source(sourceId, `/mapping-versions/${mappingVersionParam(version)}/test`),
+        ds.probesDataSchema,
+        {},
+      ),
+    activateDataSource: async (sourceId: string, body: ActivateBody): Promise<DataSourceDetail> =>
+      sourcePost(source(sourceId, '/activate'), ds.dataSourceDetailSchema, body),
+    selectableSources: (signal?: Signal): Promise<SelectableSourcesData> =>
+      get('/analytics/data-sources', ds.selectableSourcesDataSchema, signal),
   };
 }
 
