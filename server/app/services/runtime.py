@@ -100,12 +100,15 @@ class ToolServicesPort(Protocol):
     @property
     def prediction_available(self) -> bool: ...
 
+    # ``source``: the verified dms claim. Set only when the middleware found the
+    # bound source's Legacy_Profile available (P9-21); None = internal stores.
+
     async def get_customer_metrics(
-        self, args: GetCustomerMetricsArgs
+        self, args: GetCustomerMetricsArgs, source: SourceClaim | None = None
     ) -> CustomerMetricsOutput: ...
 
     async def search_activity_logs(
-        self, args: SearchActivityLogsArgs
+        self, args: SearchActivityLogsArgs, source: SourceClaim | None = None
     ) -> ActivityLogsOutput: ...
 
     async def predict_churn(self, args: PredictChurnArgs) -> PredictChurnOutput: ...
@@ -131,6 +134,10 @@ class ToolServicesPort(Protocol):
     ) -> AnalyzeMetricOutput: ...
 
     def source_loaded(self, source: SourceClaim) -> bool: ...
+
+    def source_legacy(self, source: SourceClaim) -> bool | None:
+        """Legacy_Profile of a loaded binding; None when it is not loaded."""
+        ...
 
 
 class MetadataReader(Protocol):
@@ -170,6 +177,9 @@ class ToolServices:
     def source_loaded(self, source: SourceClaim) -> bool:
         return self.semantic is not None and self.semantic.is_loaded(source)
 
+    def source_legacy(self, source: SourceClaim) -> bool | None:
+        return None if self.semantic is None else self.semantic.legacy(source)
+
     @property
     def model_version(self) -> str | None:
         return self.prediction.model_version if self.prediction else None
@@ -204,7 +214,7 @@ class ToolServices:
             raise ServiceError("timeout") from None
 
     async def get_customer_metrics(
-        self, args: GetCustomerMetricsArgs
+        self, args: GetCustomerMetricsArgs, source: SourceClaim | None = None
     ) -> CustomerMetricsOutput:
         given = args.model_fields_set
         filter_params: Mapping[str, object] | None = (
@@ -214,6 +224,11 @@ class ToolServices:
             args.date_range.model_dump() if "date_range" in given else None
         )
         limit = args.limit if "limit" in given else None
+        if source is not None:
+            # A bound request never falls back to the internal stores.
+            return await self._semantic().legacy_customer_metrics(
+                source, filter_params=filter_params, date_range=date_range, limit=limit
+            )
 
         def call() -> CustomerMetricsOutput:
             result = self.customers.get_customer_metrics(
@@ -225,7 +240,7 @@ class ToolServices:
         return await self._run(call)
 
     async def search_activity_logs(
-        self, args: SearchActivityLogsArgs
+        self, args: SearchActivityLogsArgs, source: SourceClaim | None = None
     ) -> ActivityLogsOutput:
         given = args.model_fields_set
         event_types = list(args.event_types) if "event_types" in given else None
@@ -233,6 +248,17 @@ class ToolServices:
             args.timestamp_range.model_dump() if "timestamp_range" in given else None
         )
         limit = args.limit if "limit" in given else None
+        if source is not None:
+            # The same arguments as the internal Activity_Service passes on.
+            arguments: dict[str, object] = {"customer_id": args.user_id}
+            for key, value in (
+                ("event_types", event_types),
+                ("timestamp_range", timestamp_range),
+                ("limit", limit),
+            ):
+                if value is not None:
+                    arguments[key] = value
+            return await self._semantic().legacy_activity_logs(source, arguments)
 
         def call() -> ActivityLogsOutput:
             return self.activity.search_activity_logs(

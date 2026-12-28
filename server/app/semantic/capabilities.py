@@ -108,11 +108,11 @@ def available_ids(states: list[CapabilityState]) -> list[str]:
 
 
 def legacy_profile(mapping: MappingDocument) -> bool:
-    """Complete enough for the four original tools (Legacy_Profile).
+    """The mapping alone names every input of the original tools' results.
 
-    The original tools require every customer field of their strict results,
-    so external sources are served through the semantic tools only in this
-    release; ``get_customer_metrics`` and ``search_activity_logs`` stay with the
-    internal stores (decision record: Legacy_Profile backends not enabled).
+    Necessary, not sufficient: Legacy_Profile also needs the data check of
+    :func:`app.semantic.legacy.legacy_report` (P9-21).
     """
-    return False
+    from app.semantic.legacy import statically_complete
+
+    return statically_complete(mapping)

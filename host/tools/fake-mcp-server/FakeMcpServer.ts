@@ -47,6 +47,7 @@ import { isAppError } from '../../src/domain/errors/AppError.js';
 import { SOURCE_NOT_LOADED_MESSAGE } from '../../src/domain/interfaces/IMcpClient.js';
 import {
   EXTERNAL_SOURCE_TOOLS,
+  LEGACY_PROFILE_TOOLS,
   MCP_TOOLS,
   canRoleExecuteTool,
   isMcpToolName,
@@ -75,6 +76,8 @@ export interface FakeBehaviour {
   injectText: string | undefined;
   /** MCP 1.3.0: `id:cv:mv` keys the server holds; any other dms is 'not loaded'. */
   loadedSources: readonly string[];
+  /** P9-21: loaded `id:cv:mv` keys whose Legacy_Profile is available. */
+  legacySources: readonly string[];
 }
 
 export const DEFAULT_BEHAVIOUR: FakeBehaviour = Object.freeze({
@@ -91,6 +94,7 @@ export const DEFAULT_BEHAVIOUR: FakeBehaviour = Object.freeze({
   advertiseOutputSchema: true,
   injectText: undefined,
   loadedSources: [],
+  legacySources: [],
 });
 
 /** One HTTP request as the server saw it (for assertions; the token itself is not kept). */
@@ -273,6 +277,10 @@ export class FakeMcpServer {
     await transport.handleRequest(req, res, body);
   }
 
+  private isLegacy(source: string): boolean {
+    return this.behaviour.loadedSources.includes(source) && this.behaviour.legacySources.includes(source);
+  }
+
   private verify(header: string | string[] | undefined): InternalTokenClaims | undefined {
     if (typeof header !== 'string' || !header.startsWith('Bearer ')) return undefined;
     try {
@@ -287,9 +295,11 @@ export class FakeMcpServer {
 
     server.setRequestHandler(ListToolsRequestSchema, async (_request, extra) => {
       // A request bound to an external source sees only the source tools (MCP 1.3.0 section 5).
-      const bound = typeof extra.authInfo?.extra?.['source'] === 'string';
+      const source = extra.authInfo?.extra?.['source'];
+      const bound = typeof source === 'string';
+      const legacy = bound && this.isLegacy(source);
       const contract = MCP_TOOLS.filter((tool) => !this.behaviour.missingTools.includes(tool))
-        .filter((tool) => !bound || EXTERNAL_SOURCE_TOOLS.includes(tool))
+        .filter((tool) => !bound || EXTERNAL_SOURCE_TOOLS.includes(tool) || (legacy && LEGACY_PROFILE_TOOLS.includes(tool)))
         .map((name) => ({
         name,
         description: MCP_TOOL_DESCRIPTIONS[name],
@@ -321,11 +331,22 @@ export class FakeMcpServer {
         record('error');
         return toolError('UNKNOWN_TOOL', `Unknown tool '${name}'`);
       }
-      if (source !== undefined && !EXTERNAL_SOURCE_TOOLS.includes(name)) {
+      // As the Python gate: a legacy tool on an unloaded binding reports
+      // not-loaded (the Host loads and retries); otherwise it needs Legacy_Profile.
+      const loaded = source !== undefined && this.behaviour.loadedSources.includes(source);
+      const legacyTool = LEGACY_PROFILE_TOOLS.includes(name);
+      const pending = source !== undefined && !loaded && legacyTool;
+      if (
+        source !== undefined &&
+        !pending &&
+        !EXTERNAL_SOURCE_TOOLS.includes(name) &&
+        !(legacyTool && this.isLegacy(source))
+      ) {
         record('denied');
-        return toolError('UNKNOWN_TOOL', `Tool '${name}' is not available for this data source`);
+        const reason = legacyTool ? ": the source's mapping does not satisfy Legacy_Profile; use analyze_metric" : '';
+        return toolError('UNKNOWN_TOOL', `Tool '${name}' is not available for this data source${reason}`);
       }
-      if (source !== undefined && !this.behaviour.loadedSources.includes(source)) {
+      if (source !== undefined && !loaded) {
         record('not_loaded');
         return toolError('TOOL_FAILED', SOURCE_NOT_LOADED_MESSAGE);
       }

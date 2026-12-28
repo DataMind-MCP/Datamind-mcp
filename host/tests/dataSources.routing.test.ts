@@ -280,6 +280,135 @@ describe('analytics.query with dataSourceId', () => {
     expect(internal.body.data.meta.dataSource).toBeUndefined();
   });
 
+  describe('Legacy_Profile (P9-21)', () => {
+    /** Calls get_customer_metrics when offered, else analyze_metric; then answers. */
+    class LegacyLlm extends ScriptedLlm {
+      override async nextStep(req: LlmStepRequest) {
+        this.seen.push(req);
+        const usage = { promptTokens: 0, completionTokens: 0 };
+        if (!req.messages.some((m) => m.role === 'tool')) {
+          const legacy = req.tools.some((t) => t.name === 'get_customer_metrics');
+          const call = legacy
+            ? { id: 'c1', name: 'get_customer_metrics' as const, arguments: { limit: 2 } }
+            : { id: 'c1', name: 'analyze_metric' as const, arguments: { metric: 'customer_count' } };
+          return { result: { type: 'tool_calls' as const, calls: [call] }, usage };
+        }
+        return { result: { type: 'final' as const, summary: 'Done.' }, usage };
+      }
+    }
+    const legacyTools = ['analyze_metric', 'describe_data_source', 'get_customer_metrics', 'retrieve_domain_context', 'search_activity_logs'];
+    const semanticTools = ['analyze_metric', 'describe_data_source', 'retrieve_domain_context'];
+
+    async function legacySource(stored: boolean, loaded: boolean) {
+      const reg = await registry();
+      const id = await reg.add('Legacy CRM', { ai: true, roles: ['DATA_ANALYST', 'VIEWER'] });
+      if (stored) {
+        // The stored flag belongs to the mapping version; a current version cannot change, so set it directly.
+        const record = await reg.repository.mappingVersion(id, 1);
+        Object.assign(record as object, { legacyProfile: true });
+      }
+      reg.gateway.legacy = loaded;
+      return { ...reg, id };
+    }
+
+    it('offers and serves the original data tools only when validation and load both report it', async () => {
+      for (const [stored, loaded, expected] of [
+        [true, true, legacyTools],
+        [true, false, semanticTools],
+        [false, true, semanticTools],
+        [false, false, semanticTools],
+      ] as const) {
+        const { routing, repository, id } = await legacySource(stored, loaded);
+        fake.configure({ loadedSources: [`${id}:1:1`], legacySources: [`${id}:1:1`] });
+        fake.calls.length = 0;
+        const llm = new LegacyLlm();
+        const { app } = liveApp(routing, repository, llm);
+        const res = await ask(app, signAccessToken('a-1', 'DATA_ANALYST'), { prompt: 'list customers', dataSourceId: id });
+        expect(res.status).toBe(200);
+        expect(llm.seen[0]?.tools.map((t) => t.name).sort()).toEqual([...expected]);
+        const tool = expected === legacyTools ? 'get_customer_metrics' : 'analyze_metric';
+        // The original tool runs bound to the external source, never on internal data.
+        expect(fake.calls.map((c) => [c.tool, c.source, c.outcome])).toEqual([[tool, `${id}:1:1`, 'ok']]);
+        expect(res.body.data.meta.dataSource).toMatchObject({ kind: 'external', id, mappingVersion: 1 });
+      }
+    });
+
+    it('a viewer on a Legacy_Profile source still gets no activity logs and never predict_churn', async () => {
+      const { routing, repository, id } = await legacySource(true, true);
+      fake.configure({ loadedSources: [`${id}:1:1`], legacySources: [`${id}:1:1`] });
+      const llm = new LegacyLlm();
+      const { app } = liveApp(routing, repository, llm);
+      const res = await ask(app, signAccessToken('v-1', 'VIEWER'), { prompt: 'list customers', dataSourceId: id });
+      expect(res.status).toBe(200);
+      expect(llm.seen[0]?.tools.map((t) => t.name).sort()).toEqual(['analyze_metric', 'describe_data_source', 'get_customer_metrics', 'retrieve_domain_context']);
+      const analyst = await ask(app, signAccessToken('a-1', 'DATA_ANALYST'), { prompt: 'x', dataSourceId: id, tools: ['predict_churn'] });
+      expect([analyst.status, analyst.body.error.code]).toEqual([403, 'FORBIDDEN_ROLE']);
+    });
+
+    it('the server decides too: a binding it did not check as Legacy_Profile never gets the tools', async () => {
+      // The Host flag says yes; the (fake) Python list does not advertise the tools, so they are not offered.
+      const { routing, repository, id } = await legacySource(true, true);
+      fake.configure({ loadedSources: [`${id}:1:1`], legacySources: [] });
+      const llm = new LegacyLlm();
+      const { app } = liveApp(routing, repository, llm);
+      const res = await ask(app, signAccessToken('a-1', 'DATA_ANALYST'), { prompt: 'list customers', dataSourceId: id });
+      expect(res.status).toBe(200);
+      expect(llm.seen[0]?.tools.map((t) => t.name).sort()).toEqual(semanticTools);
+      expect(fake.calls.map((c) => [c.tool, c.outcome])).toEqual([['analyze_metric', 'ok']]);
+      expect(fake.calls.some((c) => c.source === undefined)).toBe(false);
+    });
+
+    it('a legacy tool on an unloaded binding re-pushes the source and retries once', async () => {
+      const { routing, repository, gateway, id } = await legacySource(true, true);
+      fake.configure({ loadedSources: [`${id}:1:1`], legacySources: [`${id}:1:1`] });
+      // Python "restarts" after the tools were listed and before the call.
+      const llm = new LegacyLlm();
+      const step = llm.nextStep.bind(llm);
+      llm.nextStep = async (req) => {
+        if (llm.seen.length === 0) fake.configure({ loadedSources: [] });
+        return step(req);
+      };
+      let loads = 0;
+      const original = gateway.load.bind(gateway);
+      gateway.load = async (ref, ctx) => {
+        loads += 1;
+        if (loads === 2) fake.configure({ loadedSources: [`${id}:1:1`] });
+        return original(ref, ctx);
+      };
+      const { app } = liveApp(routing, repository, llm);
+      const res = await ask(app, signAccessToken('a-1', 'DATA_ANALYST'), { prompt: 'list customers', dataSourceId: id });
+      expect(res.status).toBe(200);
+      expect(loads).toBe(2);
+      expect(fake.calls.map((c) => [c.tool, c.outcome])).toEqual([
+        ['get_customer_metrics', 'not_loaded'],
+        ['get_customer_metrics', 'ok'],
+      ]);
+    });
+
+    it('a new mapping version without Legacy_Profile changes the tools of new runs only', async () => {
+      const { routing, repository, id } = await legacySource(true, true);
+      fake.configure({ loadedSources: [`${id}:1:1`, `${id}:1:2`], legacySources: [`${id}:1:1`] });
+      const llm = new LegacyLlm();
+      const { app } = liveApp(routing, repository, llm);
+      const first = await ask(app, signAccessToken('a-1', 'DATA_ANALYST'), { prompt: 'list customers', dataSourceId: id });
+      expect(first.status).toBe(200);
+      const discovery = await repository.addDiscovery({ id: randomUUID(), sourceId: id, connectionVersion: 1, partial: false, items: [] });
+      const v2 = await repository.addMappingVersion({ sourceId: id, connectionVersion: 1, discoveryId: discovery.id, mapping: MAPPING });
+      await repository.recordValidation(id, v2.version, { capabilities: ['customer.list'], legacyProfile: false });
+      await repository.activate(id, 1, v2.version);
+      const second = await ask(app, signAccessToken('a-1', 'DATA_ANALYST'), { prompt: 'list customers', dataSourceId: id });
+      expect(second.status).toBe(200);
+      // Two steps per run (tool call, final): five tools on version 1, three on version 2.
+      expect(llm.seen.map((r) => r.tools.length)).toEqual([5, 5, 3, 3]);
+      expect(first.body.data.meta.dataSource.mappingVersion).toBe(1);
+      expect(second.body.data.meta.dataSource.mappingVersion).toBe(2);
+      expect(fake.calls.map((c) => [c.tool, c.source])).toEqual([
+        ['get_customer_metrics', `${id}:1:1`],
+        ['analyze_metric', `${id}:1:2`],
+      ]);
+    });
+  });
+
   it('interleaved sessions of different users and sources never share a binding', async () => {
     const { routing, repository, add } = await registry();
     const a = await add('Source A', { ai: true, roles: ['DATA_ANALYST'] });

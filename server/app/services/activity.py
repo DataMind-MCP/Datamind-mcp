@@ -67,25 +67,28 @@ class ActivityService:
             page = self._activity.search(arguments)
         except (RepositoryError, RepositoryValidationError) as exc:
             raise from_repository(exc) from None
-        if isinstance(user_id, str) and any(
-            r.customer_id != user_id for r in page.events
-        ):
-            raise ServiceError("internal")
-        try:
-            events = [
-                ActivityEventDTO(
-                    user_id=r.customer_id,
-                    event_type=r.event_type,  # type: ignore[arg-type]
-                    timestamp=fmt_ts(r.timestamp),
-                    metadata={k: _wire(v) for k, v in r.metadata.items()},
-                )
-                for r in page.events
-            ]
-            return ActivityLogsOutput(
-                user_id=str(user_id),
-                returned=len(events),
-                event_counts=dict(page.event_counts),  # type: ignore[arg-type]
-                events=events,
+        return logs_output(user_id, page)
+
+
+def logs_output(user_id: object, page: ActivityPage) -> ActivityLogsOutput:
+    """Shape one repository page into the contract result (also Legacy_Profile)."""
+    if isinstance(user_id, str) and any(r.customer_id != user_id for r in page.events):
+        raise ServiceError("internal")
+    try:
+        events = [
+            ActivityEventDTO(
+                user_id=r.customer_id,
+                event_type=r.event_type,  # type: ignore[arg-type]
+                timestamp=fmt_ts(r.timestamp),
+                metadata={k: _wire(v) for k, v in r.metadata.items()},
             )
-        except ValidationError:
-            raise ServiceError("internal") from None
+            for r in page.events
+        ]
+        return ActivityLogsOutput(
+            user_id=str(user_id),
+            returned=len(events),
+            event_counts=dict(page.event_counts),  # type: ignore[arg-type]
+            events=events,
+        )
+    except ValidationError:
+        raise ServiceError("internal") from None

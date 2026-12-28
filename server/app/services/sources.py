@@ -38,8 +38,9 @@ from app.datasources.discovery import (
     preview_postgres,
 )
 from app.datasources.egress import EgressPolicy, Resolver, system_resolver
-from app.semantic.capabilities import available_ids, evaluate, legacy_profile
+from app.semantic.capabilities import available_ids, evaluate
 from app.semantic.engine import Backend, MongoBackend, PostgresBackend, SemanticSource
+from app.semantic.legacy import legacy_report, statically_complete
 from app.services.loaded_sources import LoadedSources, SourceKey
 from app.semantic.model import CAPABILITIES, CONCEPTS, MappingDocument, parse_mapping
 from app.semantic.validate import validation_report
@@ -340,29 +341,59 @@ class SourceService:
                 "the source failed its checks",
                 str(inspection["status"]),
             )
+        latency_ms = int((time.monotonic() - started) * 1000)
+        legacy = await self.legacy_check(settings, password, mapping)
         key = (body.sourceId, body.connectionVersion, body.mappingVersion)
         self.loaded.put(
-            key,
-            settings,
-            password,
-            mapping,
-            latency_ms=int((time.monotonic() - started) * 1000),
+            key, settings, password, mapping, latency_ms=latency_ms, legacy=legacy
         )
         states = evaluate(mapping, external=True)
         logger.info(
-            "Loaded data source %s (connection %d, mapping %d)",
+            "Loaded data source %s (connection %d, mapping %d, legacy profile %s)",
             body.sourceId,
             body.connectionVersion,
             body.mappingVersion,
+            "yes" if legacy else "no",
         )
         return {
             "loaded": True,
             "capabilities": available_ids(states),
-            "legacyProfile": legacy_profile(mapping),
+            "legacyProfile": legacy,
         }
+
+    async def legacy_check(
+        self,
+        settings: ConnectionSettings,
+        password: SecretStr,
+        mapping: MappingDocument,
+    ) -> bool:
+        """Legacy_Profile, freshly checked on the source's data (P9-21).
+
+        The static check runs first, so an incomplete mapping opens no second
+        connection. Any failure leaves the profile off (fail closed).
+        """
+        if not statically_complete(mapping):
+            return False
+
+        def work(backend: Backend) -> bool:
+            backends = {concept: backend for concept in CONCEPTS}
+            return legacy_report(mapping, backends).available
+
+        try:
+            return await run_blocking(
+                lambda: self.with_backend(settings, password, work), self.budget_s
+            )
+        except Exception as exc:  # never a driver message; the profile stays off
+            logger.warning("Legacy profile check failed: %s", type(exc).__name__)
+            return False
 
     def is_loaded(self, key: SourceKey) -> bool:
         return self.loaded.has(key)
+
+    def legacy(self, key: SourceKey) -> bool | None:
+        """Legacy_Profile of a loaded binding; None when ``key`` is not loaded."""
+        entry = self.loaded.get(key)
+        return None if entry is None else entry.legacy
 
     async def with_source(
         self, key: SourceKey, work: Callable[[SemanticSource], T]

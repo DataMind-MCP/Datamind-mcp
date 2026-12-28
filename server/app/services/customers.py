@@ -124,28 +124,31 @@ class CustomerService:
             )
         except (RepositoryError, RepositoryValidationError) as exc:
             raise from_repository(exc) from None
-        try:
-            s = page.summary
-            output = CustomerMetricsOutput(
-                filters=CustomerFilters.model_validate(dict(page.filters)),
-                date_range=_range(page.date_range),
-                limit=page.limit,
-                summary=SummaryDTO(
-                    customers=s.customers,
-                    total_monthly_spend=float(s.total_monthly_spend),
-                    avg_monthly_spend=(
-                        None
-                        if s.avg_monthly_spend is None
-                        else float(s.avg_monthly_spend)
-                    ),
-                    avg_usage_score=(
-                        None if s.avg_usage_score is None else float(s.avg_usage_score)
-                    ),
-                    by_status=dict(s.by_status),  # type: ignore[arg-type]
+        return metrics_result(page)
+
+
+def metrics_result(page: CustomerPage) -> CustomerMetricsResult:
+    """Shape one repository page into the contract result (also Legacy_Profile)."""
+    try:
+        s = page.summary
+        output = CustomerMetricsOutput(
+            filters=CustomerFilters.model_validate(dict(page.filters)),
+            date_range=_range(page.date_range),
+            limit=page.limit,
+            summary=SummaryDTO(
+                customers=s.customers,
+                total_monthly_spend=float(s.total_monthly_spend),
+                avg_monthly_spend=(
+                    None if s.avg_monthly_spend is None else float(s.avg_monthly_spend)
                 ),
-                customers=[to_dto(r) for r in page.customers],
-            )
-        except (MinimisationError, ValidationError):
-            raise ServiceError("internal") from None
-        sources = {r.customer_id: r.churn_risk_source for r in page.customers}
-        return CustomerMetricsResult(output, sources)
+                avg_usage_score=(
+                    None if s.avg_usage_score is None else float(s.avg_usage_score)
+                ),
+                by_status=dict(s.by_status),  # type: ignore[arg-type]
+            ),
+            customers=[to_dto(r) for r in page.customers],
+        )
+    except (MinimisationError, ValidationError):
+        raise ServiceError("internal") from None
+    sources = {r.customer_id: r.churn_risk_source for r in page.customers}
+    return CustomerMetricsResult(output, sources)

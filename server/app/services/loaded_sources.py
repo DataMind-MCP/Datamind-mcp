@@ -49,6 +49,8 @@ class LoadedSource:
     last_up_at: float | None = None
     up: bool | None = None
     latency_ms: int | None = None
+    # Legacy_Profile, checked on the data when this version was loaded (P9-21).
+    legacy: bool = False
 
     @property
     def source_id(self) -> str:
@@ -90,9 +92,11 @@ class LoadedSources:
         mapping: MappingDocument,
         *,
         latency_ms: int | None = None,
+        legacy: bool = False,
     ) -> LoadedSource:
         now = self.clock()
         entry = LoadedSource(
+            legacy=legacy,
             key=key,
             settings=settings,
             password=password,

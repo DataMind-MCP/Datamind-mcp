@@ -36,6 +36,11 @@ export interface RunDataSource {
   readonly allowAiProcessing: boolean;
   /** Re-pushes the sealed source to Python after SOURCE_NOT_LOADED (one retry). */
   readonly reload: (signal: AbortSignal) => Promise<void>;
+  /**
+   * P9-21: Legacy_Profile of the snapshotted mapping version, true only when the
+   * stored validation and this run's load both reported it. Optional: absent = false.
+   */
+  readonly legacyProfile?: boolean;
 }
 
 /**

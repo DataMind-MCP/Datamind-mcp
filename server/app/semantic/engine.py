@@ -486,6 +486,14 @@ class Backend(Protocol):
 
     def bad_keys(self, concept: ConceptMap, sample: int) -> int: ...
 
+    def fetch(
+        self,
+        concept: ConceptMap,
+        paths: Sequence[str],
+        equals: tuple[str, str] | None,
+        limit: int,
+    ) -> list[dict[str, Any]]: ...
+
 
 def _pg_col(alias: str, fm: FieldMap | str) -> sql.Composable:
     path = fm.path if isinstance(fm, FieldMap) else fm
@@ -730,6 +738,32 @@ class PostgresBackend:
         except psycopg.Error as exc:
             raise SourceError(classify_postgres(exc)) from None
         return int(row[0]) if row else 0
+
+    def fetch(
+        self,
+        concept: ConceptMap,
+        paths: Sequence[str],
+        equals: tuple[str, str] | None,
+        limit: int,
+    ) -> list[dict[str, Any]]:
+        """Raw values of ``paths`` (Legacy_Profile reads): a fixed SELECT of
+        quoted columns, an optional ``(column)::text = %s`` filter with a bound
+        value, and a row cap, in a read-only transaction with a timeout."""
+        cols = sql.SQL(", ").join(_pg_col("b", p) for p in paths)
+        where: sql.Composable = sql.SQL("")
+        params: list[Any] = []
+        if equals is not None:
+            where = sql.SQL(" WHERE ({})::text = %s").format(_pg_col("b", equals[0]))
+            params.append(equals[1])
+        query = sql.SQL("SELECT {cols} FROM {rel} AS b{where} LIMIT {n}").format(
+            cols=cols, rel=_pg_rel(concept), where=where, n=sql.Literal(limit)
+        )
+        try:
+            with self._tx() as conn:
+                rows = conn.execute(query, params).fetchall()
+        except psycopg.Error as exc:
+            raise SourceError(classify_postgres(exc)) from None
+        return [dict(zip(paths, row)) for row in rows]
 
 
 def _date_expr(path: str) -> dict[str, Any]:
@@ -998,6 +1032,50 @@ class MongoBackend:
             )
         except Exception as exc:
             raise SourceError(classify_mongo(exc)) from None
+
+    def fetch(
+        self,
+        concept: ConceptMap,
+        paths: Sequence[str],
+        equals: tuple[str, str] | None,
+        limit: int,
+    ) -> list[dict[str, Any]]:
+        """Raw values of ``paths`` (Legacy_Profile reads): a projection of
+        validated paths, an optional equality on one path with the value as
+        data (never an operator), a row cap and ``maxTimeMS``."""
+        if not self.usable():
+            raise SourceError("egress_refused")
+        query: dict[str, Any] = {}
+        if equals is not None:
+            # The value is data: a string, plus its integer form for numeric ids.
+            values: list[Any] = [equals[1]]
+            if equals[1].isdigit():
+                values.append(int(equals[1]))
+            query = {equals[0]: {"$in": values}}
+        projection = {p: 1 for p in paths}
+        if "_id" not in paths:
+            projection["_id"] = 0
+        try:
+            docs = list(
+                self.client[self.database][concept.relation.name]
+                .find(query, projection, max_time_ms=self.timeout_ms)
+                .limit(limit)
+            )
+        except Exception as exc:
+            raise SourceError(classify_mongo(exc)) from None
+        return [{p: _dotted(doc, p) for p in paths} for doc in docs]
+
+
+def _dotted(doc: Mapping[str, Any], path: str) -> Any:
+    """The value at a dotted path; BSON dates (naive, always UTC) become aware."""
+    value: Any = doc
+    for part in path.split("."):
+        if not isinstance(value, Mapping):
+            return None
+        value = value.get(part)
+    if isinstance(value, dt.datetime) and value.tzinfo is None:
+        return value.replace(tzinfo=dt.timezone.utc)
+    return value
 
 
 # --- the semantic source ------------------------------------------------------------

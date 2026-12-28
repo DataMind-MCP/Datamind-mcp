@@ -359,6 +359,9 @@ export class FakeSourceGateway implements SourceGateway {
 
   async load(ref: SealedRef & { readonly mappingVersion: number }, context: GatewayContext) {
     this.record('load', ref, context);
-    return { capabilities: this.report.capabilities.filter((c) => c.available).map((c) => c.id), legacyProfile: false };
+    return { capabilities: this.report.capabilities.filter((c) => c.available).map((c) => c.id), legacyProfile: this.legacy };
   }
+
+  /** P9-21: what Python's fresh check at load reports. */
+  legacy = false;
 }

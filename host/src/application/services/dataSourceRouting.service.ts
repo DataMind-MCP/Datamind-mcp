@@ -98,13 +98,17 @@ export class DataSourceRoutingService {
       throw new SourceUnavailableError('not_active');
     }
     const load = this.loader(source, cv, mv, principal, context.traceId);
-    await load(context.signal);
+    const loaded = await load(context.signal);
     return {
       claim: { id: source.id, cv, mv },
       label: source.name,
       asOf: this.now().toISOString(),
       allowAiProcessing: source.allowAiProcessing,
-      reload: load,
+      reload: async (signal: AbortSignal) => {
+        await load(signal);
+      },
+      // P9-21: both the stored validation and this load must report it (fail closed).
+      legacyProfile: loaded.legacyProfile,
       connectionVersion: cv,
       mappingVersion: mv,
     };
@@ -112,11 +116,11 @@ export class DataSourceRoutingService {
 
   /** Pushes exactly the snapshotted versions (never a newer activation) to Python. */
   private loader(source: SourceRecord, cv: number, mv: number, principal: Principal, traceId: string) {
-    return async (signal?: AbortSignal): Promise<void> => {
+    return async (signal?: AbortSignal): Promise<{ readonly legacyProfile: boolean }> => {
       const connection = await this.deps.repository.connectionVersion(source.id, cv);
       const mapping = await this.deps.repository.mappingVersion(source.id, mv);
       if (!connection?.sealed || !mapping) throw new SourceUnavailableError('not_active');
-      await this.deps.gateway.load(
+      const result = await this.deps.gateway.load(
         {
           sourceId: source.id,
           connectionVersion: cv,
@@ -127,7 +131,12 @@ export class DataSourceRoutingService {
         },
         { traceId, actorId: principal.userId, ...(signal ? { signal } : {}) },
       );
-      this.deps.logger?.info({ traceId, sourceId: source.id, connectionVersion: cv, mappingVersion: mv }, 'data source loaded for a run');
+      const legacyProfile = mapping.legacyProfile && result.legacyProfile === true;
+      this.deps.logger?.info(
+        { traceId, sourceId: source.id, connectionVersion: cv, mappingVersion: mv, legacyProfile },
+        'data source loaded for a run',
+      );
+      return { legacyProfile };
     };
   }
 }

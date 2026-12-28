@@ -17,21 +17,28 @@ no model-written SQL or pipeline is run.
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Final, TypeVar
 
 from app.domain.constants import HISTORY_MONTHS
 from app.models.contract import (
+    ActivityLogsOutput,
     AnalyzeMetricArgs,
     AnalyzeMetricOutput,
+    CustomerMetricsOutput,
     DescribeDataSourceOutput,
 )
 from app.repositories.connections import DatabaseConnections, run_blocking
+from app.repositories.errors import RepositoryValidationError
 from app.security.service_token import SourceClaim
 from app.semantic.engine import Backend, MongoBackend, PostgresBackend, SemanticSource
+from app.semantic.legacy import Bad
+from app.services.legacy_profile import LegacySource
 from app.semantic.model import MappingDocument, parse_mapping
-from app.services.errors import ServiceError
+from app.services.activity import logs_output
+from app.services.customers import metrics_result
+from app.services.errors import ServiceError, SourceNotLoaded
 from app.services.sources import SourceService
 
 T = TypeVar("T")
@@ -185,3 +192,55 @@ class SemanticTools:
 
     def is_loaded(self, claim: SourceClaim) -> bool:
         return self.sources.is_loaded((claim.id, claim.cv, claim.mv))
+
+    def legacy(self, claim: SourceClaim) -> bool | None:
+        """Legacy_Profile of the bound source; None when it is not loaded."""
+        return self.sources.legacy((claim.id, claim.cv, claim.mv))
+
+    # --- Legacy_Profile (P9-21): the original tools over the bound source ------
+
+    async def _legacy(self, claim: SourceClaim, work: Callable[[LegacySource], T]) -> T:
+        state = self.legacy(claim)
+        if state is None:
+            raise SourceNotLoaded()
+        if not state:
+            # The middleware refuses these calls first; never read internal data.
+            raise ServiceError("unavailable")
+
+        def run(source: SemanticSource) -> T:
+            legacy = LegacySource(source.mapping, source.backends, source.as_of)
+            try:
+                return work(legacy)
+            except Bad:
+                raise ServiceError("database_error") from None
+            except RepositoryValidationError as exc:
+                raise ServiceError("validation", exc.field) from None
+
+        return await self.sources.with_source((claim.id, claim.cv, claim.mv), run)
+
+    async def legacy_customer_metrics(
+        self,
+        claim: SourceClaim,
+        *,
+        filter_params: Mapping[str, object] | None,
+        date_range: Mapping[str, object] | None,
+        limit: int | None,
+    ) -> CustomerMetricsOutput:
+        return await self._legacy(
+            claim,
+            lambda legacy: metrics_result(
+                legacy.customer_page(
+                    filter_params=filter_params, date_range=date_range, limit=limit
+                )
+            ).output,
+        )
+
+    async def legacy_activity_logs(
+        self, claim: SourceClaim, arguments: Mapping[str, object]
+    ) -> ActivityLogsOutput:
+        return await self._legacy(
+            claim,
+            lambda legacy: logs_output(
+                arguments["customer_id"], legacy.activity_page(arguments)
+            ),
+        )

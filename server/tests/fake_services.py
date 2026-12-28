@@ -62,6 +62,8 @@ class FakeToolServices:
         # (id, cv, mv) the fake treats as loaded; the sources each call received.
         self.loaded: set[tuple[str, int, int]] = set()
         self.sources_seen: list[SourceClaim | None] = []
+        # Loaded bindings whose Legacy_Profile is available (P9-21).
+        self.legacy: set[tuple[str, int, int]] = set()
         self.context = (
             DomainContextIndex.load(model=model_context_values(model.metadata))
             if model is not None
@@ -80,16 +82,20 @@ class FakeToolServices:
             raise self.error
 
     async def get_customer_metrics(
-        self, args: GetCustomerMetricsArgs
+        self, args: GetCustomerMetricsArgs, source: SourceClaim | None = None
     ) -> CustomerMetricsOutput:
+        self.sources_seen.append(source)
+        self._check_loaded(source)
         self._record("get_customer_metrics", args)
         return CustomerMetricsOutput.model_validate(
             self.results["get_customer_metrics"]
         )
 
     async def search_activity_logs(
-        self, args: SearchActivityLogsArgs
+        self, args: SearchActivityLogsArgs, source: SourceClaim | None = None
     ) -> ActivityLogsOutput:
+        self.sources_seen.append(source)
+        self._check_loaded(source)
         self._record("search_activity_logs", args)
         return ActivityLogsOutput.model_validate(self.results["search_activity_logs"])
 
@@ -126,6 +132,12 @@ class FakeToolServices:
 
     def source_loaded(self, source: SourceClaim) -> bool:
         return (source.id, source.cv, source.mv) in self.loaded
+
+    def source_legacy(self, source: SourceClaim) -> bool | None:
+        key = (source.id, source.cv, source.mv)
+        if key not in self.loaded:
+            return None
+        return key in self.legacy
 
     def _check_loaded(self, source: SourceClaim | None) -> None:
         if source is not None and not self.source_loaded(source):

@@ -13,8 +13,9 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 from app.datasources.errors import SourceError
-from app.semantic.capabilities import evaluate, legacy_profile
+from app.semantic.capabilities import evaluate
 from app.semantic.engine import Backend
+from app.semantic.legacy import legacy_report, merge_issues, static_issues
 from app.semantic.model import CONCEPTS, ENUM_TARGETS, FieldMap, MappingDocument
 
 SAMPLE: Final = 100_000
@@ -216,6 +217,14 @@ def validation_report(
         warnings += w2
         unverified += u2
     states = evaluate(mapping, external=external)
+    # Legacy_Profile (P9-21): only on a mapping without blocking issues, with
+    # the data checked; each reason is a warning (semantic analysis unaffected).
+    if blocking:
+        legacy_ok, legacy_issues = False, static_issues(mapping)
+    else:
+        legacy = legacy_report(mapping, backends)
+        legacy_ok, legacy_issues = legacy.available, legacy.issues
+    warnings += merge_issues(warnings + blocking, legacy_issues)
     return {
         "blocking": blocking[:200],
         "warnings": warnings[:200],
@@ -228,5 +237,5 @@ def validation_report(
             }
             for s in states
         ],
-        "legacyProfile": legacy_profile(mapping),
+        "legacyProfile": legacy_ok,
     }

@@ -9,9 +9,9 @@ import {
 } from '../../domain/errors/AppError.js';
 import type { IQuerySessionRepository, QuerySessionOutcome } from '../../domain/interfaces/IQuerySessionRepository.js';
 import {
-  EXTERNAL_SOURCE_TOOLS,
   allowedToolsFor,
   assertCanInvokeTool,
+  toolsForBinding,
   type McpToolName,
 } from '../../domain/policies/rbac.policy.js';
 import type { AnalyticsQueryInput } from '../dto/analyticsQuery.dto.js';
@@ -97,9 +97,14 @@ export class AnalyticsQueryService {
     validateAnalyticsQuery(query, this.deps.limits);
     const external = query.dataSourceId !== undefined && query.dataSourceId !== 'internal';
     const roleTools = this.resolveTools(principal, query.tools);
-    // A run on an external source uses the semantic tools only (MCP 1.3.0 section 5).
-    const allowedTools = external ? roleTools.filter((tool) => EXTERNAL_SOURCE_TOOLS.includes(tool)) : roleTools;
-    if (allowedTools.length === 0) throw new ForbiddenRoleError('No tool is available for this data source');
+    // An external run uses the semantic tools, plus the original data tools only
+    // for a Legacy_Profile source (MCP 1.3.0 section 5, P9-21). Checked once
+    // before the load (no possible tool: refuse early) and again after it.
+    const forBinding = (legacy: boolean) => {
+      const tools = toolsForBinding(legacy);
+      return roleTools.filter((tool) => tools.includes(tool));
+    };
+    if (external && forBinding(true).length === 0) throw new ForbiddenRoleError('No tool is available for this data source');
     // One user cannot hold more than N agent runs (LLM + MCP work) at a time.
     this.acquire(principal.userId);
     try {
@@ -114,6 +119,8 @@ export class AnalyticsQueryService {
           ...(context.signal ? { signal: context.signal } : {}),
         });
       }
+      const allowedTools = dataSource ? forBinding(dataSource.legacyProfile === true) : roleTools;
+      if (allowedTools.length === 0) throw new ForbiddenRoleError('No tool is available for this data source');
       const deadlineAt = this.now() + this.deps.limits.agentTimeoutMs;
       // The repository masks the question; the raw text is never stored.
       const session = await this.deps.sessions?.start({
