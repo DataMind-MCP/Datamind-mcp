@@ -17,7 +17,9 @@ import {
   MAX_DOMAIN_QUERY_CHARS,
   TOOL_RESULT_SCHEMAS,
   type ActivityLogsResult,
+  type AnalyzeMetricResult,
   type CustomerMetricsResult,
+  type DescribeDataSourceResult,
   type DomainContextResult,
   type PredictChurnResult,
 } from '../../domain/analytics/analytics.schemas.js';
@@ -32,6 +34,7 @@ import {
   type RouteDecision,
 } from './BaselineKeywordRouter.js';
 import { LOCAL_RULE_MODEL } from './llmProviderPresets.js';
+import { semanticStep } from './localRuleSemantic.js';
 import {
   ACTIVITY_TREND_NOTE,
   capabilitiesAnswer,
@@ -53,6 +56,8 @@ interface ToolResults {
   search_activity_logs?: ActivityLogsResult;
   predict_churn?: PredictChurnResult;
   retrieve_domain_context?: DomainContextResult;
+  describe_data_source?: DescribeDataSourceResult;
+  analyze_metric?: AnalyzeMetricResult;
 }
 
 /** What happened since the last user message: which tools were called, and their parsed results. */
@@ -81,6 +86,11 @@ export class LocalRuleLLMAdapter implements ILLMService {
     const prompt = lastUserPrompt(request.messages);
     const offered = request.tools.map((tool) => tool.name);
     const progress = readProgress(request.messages);
+
+    // A run bound to an external source offers the semantic tools only (MCP 1.3.0).
+    if (offered.includes('analyze_metric') && !offered.includes('get_customer_metrics')) {
+      return { result: semanticStep(prompt, progress.called, progress.results, progress.failures, progress.step), usage: ZERO_USAGE };
+    }
 
     const intent = detectIntent(prompt);
     if (intent) return { result: intentStep(intent, offered.filter(isMcpToolName), progress), usage: ZERO_USAGE };

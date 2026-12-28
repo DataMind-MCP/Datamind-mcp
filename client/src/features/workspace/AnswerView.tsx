@@ -4,7 +4,7 @@ import { BarSeriesChart, DonutChart, TimeSeriesChart } from '../../components/ch
 import { DataTable, type Column } from '../../components/data/DataTable';
 import { DemoNotice } from '../../components/states/StateViews';
 import { Badge } from '../../components/ui/Badge';
-import { formatNumber } from '../../lib/format';
+import { formatNumber, formatTimestamp } from '../../lib/format';
 import { llmProviderLabel } from '../../lib/labels';
 import { answerChart, cellOf, formatAnswerCell, splitUnverified, type AnswerRow } from './answer';
 
@@ -87,6 +87,33 @@ function AnswerChartView({ result }: { readonly result: FinalResponse }) {
   );
 }
 
+/**
+ * D8 / EDS-4: where the answer came from, as the Host recorded it for the run.
+ * External answers say "External source: <name>" with the mapping version and
+ * as-of time; without `meta.dataSource` the answer is from the internal dataset.
+ */
+export function Provenance({ result }: { readonly result: FinalResponse }) {
+  const source = result.meta.dataSource;
+  if (!source || source.kind === 'internal') {
+    return (
+      <p className="text-body-sm text-fg-muted" data-testid="answer-source">
+        Source: <span className="text-fg">DataMind internal dataset</span>
+      </p>
+    );
+  }
+  return (
+    <p
+      className="flex flex-wrap items-center gap-2 text-body-sm text-fg-muted"
+      data-testid="answer-source"
+    >
+      <Badge tone="info">{`External source: ${source.label}`}</Badge>
+      <span className="font-mono text-mono-label">
+        {`mapping v${String(source.mappingVersion ?? '')} · as of ${formatTimestamp(source.asOf)}`}
+      </span>
+    </p>
+  );
+}
+
 /** The final answer: demo label, executive summary, chart and table exactly as the Host sent them. */
 export function AnswerView({ result }: { readonly result: FinalResponse }) {
   const table = result.tableData;
@@ -129,6 +156,7 @@ export function AnswerView({ result }: { readonly result: FinalResponse }) {
           clientPageSize={25}
         />
       ) : null}
+      <Provenance result={result} />
       <p className="flex flex-wrap items-center gap-2 text-body-sm text-fg-muted">
         Answered by
         <span className="text-fg">

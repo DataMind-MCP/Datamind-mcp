@@ -10,8 +10,9 @@ import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
 import { SkeletonLines } from '../../components/ui/Skeleton';
 import { formatCount, formatTimestamp } from '../../lib/format';
+import { SourcePicker } from './SourcePicker';
 import { TurnCard } from './TurnCard';
-import { useConversation } from './useConversation';
+import { INTERNAL_SOURCE, useConversation, type WorkspaceSource } from './useConversation';
 
 /** Suggested questions from the Stitch reference (static copy, not data). */
 export const SUGGESTIONS = [
@@ -56,6 +57,7 @@ function RecentSessions() {
                 </span>
                 <span className="flex items-center gap-2 text-body-sm text-fg-muted">
                   <SessionStatusBadge status={s.status} />
+                  {s.dataSource ? <Badge mono>{`External: ${s.dataSource.label}`}</Badge> : null}
                   <span className="font-mono text-mono-label">{formatTimestamp(s.createdAt)}</span>
                 </span>
               </Link>
@@ -99,12 +101,14 @@ function RoleTools() {
  * AI Analytics Workspace (Stitch `ai_analytics_workspace`, P6-12). Questions
  * go to the real Host stream; the answer card shows only what the frames and
  * the final result contain. Illustrative Stitch content (fixed KPIs, invented
- * accounts, data-source panel) is not shown (OD-P6-12).
+ * accounts) is not shown (OD-P6-12). The data source selector (External Data
+ * Sources Extension) lists only the sources the Host offers this user.
  */
 export function WorkspacePage() {
   const { turns, ask, cancel, streaming } = useConversation();
   const capabilities = useCapabilities();
   const [prompt, setPrompt] = useState('');
+  const [source, setSource] = useState<WorkspaceSource>(INTERNAL_SOURCE);
   const inputId = useId();
   const counterId = useId();
   const input = useRef<HTMLTextAreaElement>(null);
@@ -120,7 +124,7 @@ export function WorkspacePage() {
 
   const submit = (text: string) => {
     if (streaming || !text.trim() || text.length > maxChars) return;
-    void ask(text);
+    void ask(text, source);
     setPrompt('');
   };
 
@@ -154,6 +158,8 @@ export function WorkspacePage() {
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-6">
+          <SourcePicker value={source} onChange={setSource} disabled={streaming} />
+
           <form
             aria-label="Ask a question"
             onSubmit={onSubmit}

@@ -1,13 +1,28 @@
 /**
  * Schemas of the analytics answer: the JSON-mode result and the four SSE
- * frames. Mirrors `finalResponse` and `sseEvents` of the frozen MCP contract
- * (docs/contracts/mcp-tool-contract.json v1.2.0); `contract.test.ts` checks
+ * frames. Mirrors `finalResponse` and `sseEvents` of the MCP contract
+ * (docs/contracts/mcp-tool-contract.json v1.3.0); `contract.test.ts` checks
  * them against that file.
  */
 import { z } from 'zod';
-import { llmProviderSchema, modelIdSchema, traceStatusSchema } from './common';
+import { isoTimestamp, llmProviderSchema, modelIdSchema, traceStatusSchema, uuid } from './common';
 
 const step = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
+
+/** `meta.dataSource` (MCP 1.3.0, EDS-4): set by the Host from the run's source snapshot. */
+export const answerDataSourceSchema = z
+  .strictObject({
+    kind: z.enum(['internal', 'external']),
+    id: z.union([z.literal('internal'), uuid]),
+    label: z.string().min(1).max(80),
+    mappingVersion: z.number().int().min(1).max(2_147_483_647).nullable(),
+    asOf: isoTimestamp,
+  })
+  .refine((s) => (s.kind === 'internal') === (s.id === 'internal'), 'id must match kind')
+  .refine(
+    (s) => (s.kind === 'internal') === (s.mappingVersion === null),
+    'mappingVersion must match kind',
+  );
 
 export const executionTraceStepSchema = z.strictObject({
   step,
@@ -46,6 +61,8 @@ export const finalResponseSchema = z.strictObject({
     llmProvider: llmProviderSchema,
     /** The model that answered (optional since contract 1.2.0). */
     modelId: modelIdSchema.optional(),
+    /** The run's external source (optional since contract 1.3.0; absent = internal). */
+    dataSource: answerDataSourceSchema.optional(),
   }),
 });
 
@@ -93,4 +110,8 @@ export interface AnalyticsQueryBody {
   readonly dateRange?: { readonly startDate: string; readonly endDate: string };
   readonly limit?: number;
   readonly tools?: readonly string[];
+  /** REST 1.2.0: 'internal' (default) or the id of an external source. */
+  readonly dataSourceId?: string;
 }
+
+export type AnswerDataSource = z.infer<typeof answerDataSourceSchema>;

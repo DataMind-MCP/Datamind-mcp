@@ -371,3 +371,94 @@ describe('AI Analytics Workspace', () => {
     ).not.toMatch(/raw/);
   });
 });
+
+describe('data source selection and answer provenance (External Data Sources Extension)', () => {
+  const EXTERNAL = '3f2b8c1e-7a4d-4e9b-8c21-5d6e7f8a9b0c';
+  const answer = (meta: Record<string, unknown>) =>
+    finalResponseSchema.parse({
+      ...FIXTURE_ANSWER,
+      tableData: null,
+      chartConfig: null,
+      meta: { demoFallbackMode: false, llmProvider: 'local-rule', ...meta },
+    });
+
+  it('labels an external answer with its source, mapping version and as-of time', () => {
+    const { unmount } = render(
+      <AnswerView
+        result={answer({
+          dataSource: {
+            kind: 'external',
+            id: EXTERNAL,
+            label: 'Acme billing',
+            mappingVersion: 3,
+            asOf: '2026-12-28T10:00:00Z',
+          },
+        })}
+      />,
+    );
+    const source = screen.getByTestId('answer-source');
+    expect(within(source).getByText('External source: Acme billing')).toBeInTheDocument();
+    expect(source).toHaveTextContent('mapping v3');
+    unmount();
+    render(<AnswerView result={answer({})} />);
+    expect(screen.getByTestId('answer-source')).toHaveTextContent(
+      'Source: DataMind internal dataset',
+    );
+  });
+
+  it('refuses a provenance whose id does not match its kind', () => {
+    expect(
+      finalResponseSchema.safeParse({
+        ...FIXTURE_ANSWER,
+        meta: {
+          demoFallbackMode: false,
+          llmProvider: 'openai',
+          dataSource: {
+            kind: 'external',
+            id: 'internal',
+            label: 'x',
+            mappingVersion: 1,
+            asOf: '2026-12-28T10:00:00Z',
+          },
+        },
+      }).success,
+    ).toBe(false);
+  });
+
+  it('sends the selected source with each question and explains AI processing', async () => {
+    const host = new FakeHost();
+    host.overrides.set('analytics.dataSources', {
+      items: [
+        {
+          id: 'internal',
+          label: 'DataMind internal dataset',
+          kind: 'internal',
+          capabilities: [],
+          aiProcessing: true,
+        },
+        {
+          id: EXTERNAL,
+          label: 'Acme billing',
+          kind: 'external',
+          capabilities: ['customer.list'],
+          aiProcessing: false,
+        },
+      ],
+    });
+    const { user } = await openWorkspace(host);
+    const picker = await screen.findByLabelText('Data source');
+    expect(screen.getByText(/internal dataset/, { selector: 'p, span, div' })).toBeInTheDocument();
+    await ask(user, 'How many customers per tier?');
+    await screen.findByText('Answer received.');
+    await user.selectOptions(picker, EXTERNAL);
+    expect(screen.getByText(/AI processing is not allowed for this source/)).toBeInTheDocument();
+    await ask(user, 'How many customers per tier?');
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(host.queryBodies).toEqual([
+      { prompt: 'How many customers per tier?' },
+      { prompt: 'How many customers per tier?', dataSourceId: EXTERNAL },
+    ]);
+  });
+});

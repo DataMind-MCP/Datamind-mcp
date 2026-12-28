@@ -9,6 +9,7 @@
  *   predict_churn           -> prediction table (highest risk first) + bar chart (probability)
  *   search_activity_logs    -> events-per-day table + line chart (total per day)
  *   retrieve_domain_context -> matches table, no chart
+ *   analyze_metric          -> one row per group + line (periods) or bar (segments) chart
  */
 import {
   ACTIVITY_EVENT_TYPES,
@@ -17,6 +18,7 @@ import {
   timestampToEpochMs,
   type ActivityEventType,
   type ActivityLogsResult,
+  type AnalyzeMetricResult,
   type ChartConfig,
   type CustomerMetricsResult,
   type DomainContextResult,
@@ -42,6 +44,7 @@ export interface ToolOutputRecord {
 /** When several tools ran, the most specific answer provides the visuals. */
 export const VISUAL_PRIORITY: readonly McpToolName[] = [
   'predict_churn',
+  'analyze_metric',
   'get_customer_metrics',
   'search_activity_logs',
   'retrieve_domain_context',
@@ -77,6 +80,10 @@ export function buildDeterministicVisuals(toolName: string, toolOutput: unknown)
     case 'retrieve_domain_context': {
       const parsed = TOOL_RESULT_SCHEMAS.retrieve_domain_context.safeParse(toolOutput);
       return parsed.success ? domainContextVisuals(parsed.data) : NO_VISUALS;
+    }
+    case 'analyze_metric': {
+      const parsed = TOOL_RESULT_SCHEMAS.analyze_metric.safeParse(toolOutput);
+      return parsed.success ? metricVisuals(parsed.data) : NO_VISUALS;
     }
     default:
       return NO_VISUALS;
@@ -229,6 +236,26 @@ function activityVisuals(result: ActivityLogsResult): DeterministicVisuals {
       rows,
     },
     chartConfig: { type: 'line', title: 'Activity events per day', xKey: 'date', yKeys: ['total'] },
+  };
+}
+
+/** One row per group; a line chart over periods, a bar chart over segments. Unavailable: no visuals. */
+function metricVisuals(result: AnalyzeMetricResult): DeterministicVisuals {
+  if (!result.available || !result.group_by || result.rows.length === 0) return NO_VISUALS;
+  const metric = humanize(result.metric);
+  const rows: Row[] = result.rows.slice(0, MAX_TABLE_ROWS).map((row) => ({ group: row.key, value: row.value, records: row.count }));
+  const valueLabel = result.currency ? `${metric} (${result.currency})` : metric;
+  return {
+    tableData: {
+      columns: [column('group', humanize(result.group_by)), column('value', valueLabel), column('records', 'Records')],
+      rows,
+    },
+    chartConfig: {
+      type: result.group_by === 'period' ? 'line' : 'bar',
+      title: `${metric} by ${humanize(result.group_by).toLowerCase()}`,
+      xKey: 'group',
+      yKeys: ['value'],
+    },
   };
 }
 

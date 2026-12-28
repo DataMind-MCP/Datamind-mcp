@@ -262,6 +262,12 @@ describe('analytics.query with dataSourceId', () => {
     expect(hosted.seen).toHaveLength(0);
     expect(res.body.data.meta.llmProvider).toBe('local-rule');
     expect(res.body.data.meta.dataSource.id).toBe(id);
+    // Local analytics stay available: analyze_metric by plan tier, a table and a chart, figures verified.
+    expect(fake.calls.map((c) => [c.tool, c.outcome])).toEqual([['analyze_metric', 'ok']]);
+    expect(res.body.data.summary).toMatch(/^Customer count by plan tier: /);
+    expect(res.body.data.summary).not.toContain('[unverified]');
+    expect(res.body.data.tableData.columns.map((c: { key: string }) => c.key)).toEqual(['group', 'value', 'records']);
+    expect(res.body.data.chartConfig).toMatchObject({ type: 'bar', xKey: 'group', yKeys: ['value'] });
     // The internal source keeps the hosted provider.
     const internal = await ask(app, signAccessToken('a-1', 'DATA_ANALYST'), { prompt: 'customers per tier' });
     expect(internal.body.data.meta.llmProvider).toBe('openai');
