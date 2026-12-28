@@ -15,6 +15,7 @@ import {
   dataSourceListDataSchema,
   inspectionSchema,
   sourceGrantsSchema,
+  type ValidationReport,
 } from '../src/domain/rest/dataSources.schemas.js';
 import { ADMIN } from './fakes/aiProviderHarness.js';
 import { FakeSourceGateway, InMemoryDataSourceRepository } from './fakes/inMemoryDataSourceStores.js';
@@ -305,5 +306,148 @@ describe('schema discovery and preview (stage 3)', () => {
     const call = gateway.calls.find((c) => c.op === 'preview')?.body as { fields: string[]; limit: number };
     expect(call).toMatchObject({ fields: ['id', 'email'], limit: 10 });
     expect(JSON.stringify(audit.rows)).not.toContain('example.com');
+  });
+});
+
+describe('mapping, validation, capability probes and activation (stage 4)', () => {
+  const ACCOUNTS = {
+    relation: { schema: 'crm', name: 'accounts' },
+    kind: 'table' as const,
+    estimatedRows: 50,
+    fields: [
+      { path: 'ref', type: 'text', nullable: false, primaryKey: true, presence: null },
+      { path: 'tier', type: 'text', nullable: false, primaryKey: false, presence: null },
+    ],
+    foreignKeys: [],
+    indexes: [],
+  };
+  const INVOICES = {
+    relation: { schema: 'crm', name: 'invoices' },
+    kind: 'table' as const,
+    estimatedRows: 500,
+    fields: [
+      { path: 'no', type: 'text', nullable: false, primaryKey: true, presence: null },
+      { path: 'ref', type: 'text', nullable: false, primaryKey: false, presence: null },
+      { path: 'cents', type: 'bigint', nullable: false, primaryKey: false, presence: null },
+      { path: 'paid_on', type: 'timestamp with time zone', nullable: false, primaryKey: false, presence: null },
+    ],
+    foreignKeys: [],
+    indexes: [],
+  };
+  const MAPPING = {
+    mappingSchema: 1,
+    asOf: {
+      policy: 'request_time',
+      field: null,
+      timeZone: 'UTC',
+      timestampFields: ['transaction.occurred_at'],
+      history: { earliest: '2025-01-01', latest: null, maxRangeDays: 365 },
+    },
+    currency: 'USD',
+    concepts: {
+      customer: {
+        relation: { schema: 'crm', name: 'accounts' },
+        primaryKey: 'ref',
+        fields: { plan_tier: { path: 'tier', type: 'enum', valueMap: { Basic: 'starter', Pro: 'growth', Ent: 'enterprise' } } },
+      },
+      transaction: {
+        relation: { schema: 'crm', name: 'invoices' },
+        primaryKey: 'no',
+        relationships: { customer: { path: 'ref' } },
+        fields: { amount: { path: 'cents', type: 'money', scale: 100 }, occurred_at: { path: 'paid_on', type: 'timestamp' } },
+      },
+    },
+  };
+  const CAPS: ValidationReport['capabilities'] = [
+    { id: 'customer.list', available: true, missing: [] },
+    { id: 'revenue.by_period', available: true, missing: [] },
+    { id: 'subscription.mrr', available: false, missing: ['subscription.monthly_price'] },
+    { id: 'churn.prediction', available: false, missing: [] },
+  ];
+
+  async function mapped(app: App, gateway: FakeSourceGateway) {
+    gateway.discovery = { partial: false, items: [ACCOUNTS, INVOICES] };
+    const { id } = await created(app);
+    const discovery = await send(app, 'post', `/${id}/discover`, {});
+    const discoveryId = discovery.body.data.id as string;
+    const res = await send(app, 'post', `/${id}/mapping-versions`, { discoveryId, mapping: MAPPING });
+    expect(res.status).toBe(201);
+    return { id, discoveryId, version: res.body.data.version as number };
+  }
+
+  it('stores a mapping version only when it matches the discovery', async () => {
+    const { app, gateway, audit } = setup();
+    const { id, discoveryId, version } = await mapped(app, gateway);
+    expect(version).toBe(1);
+    const unknown = structuredClone(MAPPING);
+    unknown.concepts.transaction.fields.amount.path = 'no_such_column';
+    const refused = await send(app, 'post', `/${id}/mapping-versions`, { discoveryId, mapping: unknown });
+    expect(refused.status).toBe(422);
+    expect(refused.body.error).toMatchObject({ code: 'MAPPING_INVALID', details: { codes: ['unknown_field'] } });
+    const sql = { ...MAPPING, sql: 'SELECT * FROM crm.accounts' };
+    expect((await send(app, 'post', `/${id}/mapping-versions`, { discoveryId, mapping: sql })).status).toBe(400);
+    expect(audit.rows.filter((r) => r.action === 'data_source.mapping_version_created').map((r) => r.outcome)).toEqual(['success', 'refused']);
+  });
+
+  it('activation needs a passing validation, a capability test and a fresh read-only check', async () => {
+    const { app, gateway, repository, changed } = setup();
+    const { id, version } = await mapped(app, gateway);
+    const activate = () => send(app, 'post', `/${id}/activate`, { connectionVersion: 1, mappingVersion: version });
+    const early = await activate();
+    expect(early.status).toBe(422);
+    expect(early.body.error.code).toBe('SEMANTIC_VALIDATION_ERROR');
+
+    gateway.report = { blocking: [{ code: 'duplicate_keys', concept: 'customer', field: null, count: 3 }], warnings: [], unverified: [], capabilities: CAPS, legacyProfile: false };
+    const failed = await send(app, 'post', `/${id}/mapping-versions/${version}/validate`, {});
+    expect(failed.status).toBe(200);
+    expect(failed.body.data.blocking).toHaveLength(1);
+    gateway.probes = [{ capability: 'customer.list', status: 'ok', count: 50, latencyMs: 4, code: null }];
+    await send(app, 'post', `/${id}/mapping-versions/${version}/test`, {});
+    expect((await activate()).status).toBe(422);
+
+    gateway.report = { blocking: [], warnings: [{ code: 'unmapped_values', concept: 'customer', field: 'plan_tier', count: 1 }], unverified: [], capabilities: CAPS, legacyProfile: false };
+    const validated = await send(app, 'post', `/${id}/mapping-versions/${version}/validate`, {});
+    expect(validated.body.data.blocking).toEqual([]);
+    const call = gateway.calls.filter((c) => c.op === 'validate').at(-1)?.body as { mapping: unknown; discovery: unknown[]; sealed: unknown };
+    expect(call.mapping).toEqual(MAPPING);
+    expect(call.discovery).toHaveLength(2);
+    expect(JSON.stringify(call)).not.toContain(PASSWORD);
+    expect(repository.mappings.get(id)?.[0]?.capabilities).toEqual(['customer.list', 'revenue.by_period']);
+
+    gateway.inspection = { ...gateway.inspection, status: 'not_read_only', readOnly: false };
+    const unsafe = await activate();
+    expect(unsafe.status).toBe(422);
+    expect(unsafe.body.error).toMatchObject({ code: 'SOURCE_CHECK_FAILED', details: { reason: 'not_read_only' } });
+    gateway.inspection = { ...gateway.inspection, status: 'ok', readOnly: true };
+
+    const done = await activate();
+    expect(done.status).toBe(200);
+    expect(done.body.data).toMatchObject({ status: 'active', currentConnectionVersion: 1, currentMappingVersion: version });
+    expect(changed).toContain(id);
+  });
+
+  it('a failed capability probe leaves the mapping untested', async () => {
+    const { app, gateway, repository, audit } = setup();
+    const { id, version } = await mapped(app, gateway);
+    gateway.probes = [{ capability: 'revenue.by_period', status: 'failed', count: null, latencyMs: null, code: 'timeout' }];
+    const res = await send(app, 'post', `/${id}/mapping-versions/${version}/test`, {});
+    expect(res.status).toBe(200);
+    expect(res.body.data.probes[0]).toMatchObject({ status: 'failed', code: 'timeout' });
+    expect(repository.mappings.get(id)?.[0]?.testedAt).toBeNull();
+    expect(audit.rows.at(-1)).toMatchObject({ action: 'data_source.mapping_tested', outcome: 'failed' });
+  });
+
+  it('mapping routes need the ADMIN role', async () => {
+    const { app, gateway } = setup();
+    const { id, discoveryId, version } = await mapped(app, gateway);
+    for (const [method, path, body] of [
+      ['post', `/${id}/mapping-versions`, { discoveryId, mapping: MAPPING }],
+      ['post', `/${id}/mapping-versions/${version}/validate`, {}],
+      ['post', `/${id}/mapping-versions/${version}/test`, {}],
+      ['post', `/${id}/activate`, { connectionVersion: 1, mappingVersion: version }],
+    ] as const) {
+      expect((await send(app, method, path, body, null)).status).toBe(401);
+      expect((await send(app, method, path, body, 'DATA_ANALYST')).status).toBe(403);
+    }
   });
 });

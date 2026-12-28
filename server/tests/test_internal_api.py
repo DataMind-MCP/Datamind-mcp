@@ -399,8 +399,16 @@ def call(world: World, name: str, role: str) -> Any:
     return world.get(path, role)
 
 
+DATA_ENDPOINTS = {
+    name: entry
+    for name, entry in INTERNAL.items()
+    if not name.startswith("internal.sources.")
+}
+
+
 def test_calls_cover_every_internal_endpoint() -> None:
-    assert set(CALLS) == set(INTERNAL)
+    # internal.sources.* have their own router and tests (test_sources_*.py).
+    assert set(CALLS) == set(DATA_ENDPOINTS)
     for name, (method, path) in CALLS.items():
         template = INTERNAL[name]["path"].replace("{customerId}", "CUST-0003")
         assert (method, f"/internal/v1{path.split('?')[0]}") == (
@@ -897,7 +905,7 @@ def test_router_is_read_only_and_registered_before_the_mcp_mount(world: World) -
     ]
     assert {(next(iter(m - {"HEAD"})), p) for p, m in routes} == {
         (e["method"], e["path"].replace("{customerId}", "{customer_id}"))
-        for e in INTERNAL.values()
+        for e in DATA_ENDPOINTS.values()
     }
     for path, methods in routes:
         assert methods <= {"GET", "HEAD"} or path.endswith("/churn/predict")

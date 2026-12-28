@@ -58,7 +58,17 @@ def _host(host: str) -> str:
 def pg_settings(
     targets: Targets, role: str = "analytics", **over: Any
 ) -> tuple[PostgresSettings, SecretStr]:
-    url = _url(targets, role)
+    return pg_settings_from_url(_url(targets, role), **over)
+
+
+def mongo_settings(
+    targets: Targets, role: str = "mongo_reader"
+) -> tuple[MongoSettings, SecretStr]:
+    return mongo_settings_from_url(_url(targets, role))
+
+
+def pg_settings_from_url(url: str, **over: Any) -> tuple[PostgresSettings, SecretStr]:
+    """Source settings and password for one PostgreSQL login URL."""
     if url.startswith("postgresql+psycopg://"):
         url = "postgresql://" + url[len("postgresql+psycopg://") :]
     parts = urlsplit(url)
@@ -80,10 +90,8 @@ def pg_settings(
     )
 
 
-def mongo_settings(
-    targets: Targets, role: str = "mongo_reader"
-) -> tuple[MongoSettings, SecretStr]:
-    uri = _url(targets, role)
+def mongo_settings_from_url(uri: str) -> tuple[MongoSettings, SecretStr]:
+    """Source settings and password for one MongoDB login URI."""
     rest = uri.split("://", 1)[1]
     netloc, _, tail = rest.partition("/")
     userinfo, _, hosts = netloc.rpartition("@")

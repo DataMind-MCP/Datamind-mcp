@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Any, Final, Literal, TypeVar
 
@@ -35,6 +37,9 @@ from app.datasources.discovery import (
     preview_postgres,
 )
 from app.datasources.egress import EgressPolicy, Resolver, system_resolver
+from app.semantic.engine import Backend, MongoBackend, PostgresBackend, SemanticSource
+from app.semantic.model import CAPABILITIES, CONCEPTS, MappingDocument, parse_mapping
+from app.semantic.validate import validation_report
 from app.datasources.errors import SourceError
 from app.datasources.sealing import Keyring, SealedSecret
 from app.repositories.connections import run_blocking
@@ -116,6 +121,22 @@ class RelationModel(BaseModel):
 
 
 FieldPath = Annotated[str, Field(min_length=1, max_length=128)]
+
+
+class ProbeBody(SealedBody):
+    mapping: dict[str, Any]
+
+    def document(self) -> MappingDocument:
+        try:
+            return parse_mapping(self.mapping)
+        except (ValidationError, ValueError):
+            raise InternalApiError(
+                422, "MAPPING_INVALID", "the mapping is not valid", "error"
+            ) from None
+
+
+class ValidateBody(ProbeBody):
+    discovery: Annotated[list[dict[str, Any]], Field(max_length=200)]
 
 
 class PreviewBody(SealedBody):
@@ -305,6 +326,65 @@ class SourceService:
             return work_pg(conn)
         finally:
             conn.close()
+
+    def with_backend(
+        self,
+        settings: ConnectionSettings,
+        password: SecretStr,
+        work: Callable[[Backend], T],
+    ) -> T:
+        """Run ``work`` on a semantic backend over one short-lived connection."""
+
+        def pg(conn: Any) -> T:
+            return work(
+                PostgresBackend(
+                    connection=lambda: nullcontext(conn),
+                    timeout_ms=settings.queryTimeoutMs,
+                )
+            )
+
+        def mongo(client: Any) -> T:
+            return work(
+                MongoBackend(
+                    client=client,
+                    database=settings.database,
+                    timeout_ms=settings.queryTimeoutMs,
+                )
+            )
+
+        return self.with_connection(settings, password, pg, mongo)
+
+    async def validate(self, body: ValidateBody) -> dict[str, Any]:
+        mapping = body.document()
+        settings, password = self.open_secret(body)
+
+        def work(backend: Backend) -> dict[str, Any]:
+            backends = {concept: backend for concept in CONCEPTS}
+            return validation_report(mapping, body.discovery, backends)
+
+        return await self.run(lambda: self.with_backend(settings, password, work))
+
+    async def probe(self, body: ProbeBody) -> dict[str, Any]:
+        mapping = body.document()
+        settings, password = self.open_secret(body)
+
+        def work(backend: Backend) -> dict[str, Any]:
+            source = SemanticSource(
+                kind="external",
+                label="probe",
+                mapping=mapping,
+                mapping_version=None,
+                backends={concept: backend for concept in CONCEPTS},
+                as_of=lambda: datetime.now(timezone.utc),
+            )
+            probes = [
+                source.probe(cap)
+                for cap in CAPABILITIES
+                if cap not in ("churn.prediction", "data_quality")
+            ]
+            return {"probes": probes[:10]}
+
+        return await self.run(lambda: self.with_backend(settings, password, work))
 
     async def discover(self, body: SealedBody) -> dict[str, Any]:
         settings, password = self.open_secret(body)

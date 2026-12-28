@@ -17,11 +17,13 @@ from app.api.internal import ADMIN_ONLY, PREFIX, _headers, _identity, _query
 from app.services.internal_api import InternalApiError
 from app.services.sources import (
     PreviewBody,
+    ProbeBody,
     ResealBody,
     RetireBody,
     SealBody,
     SealedBody,
     SourceService,
+    ValidateBody,
     invalid_body,
     parse_body,
 )
@@ -99,6 +101,22 @@ async def preview(request: Request) -> JSONResponse:
     response = ok(request, await service(request).preview(body))
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+@router.post("/validate")
+async def validate(request: Request) -> JSONResponse:
+    _identity(request, ADMIN_ONLY)
+    _query(request, frozenset())
+    body = parse_body(ValidateBody, await json_body(request))
+    return ok(request, await service(request).validate(body))
+
+
+@router.post("/probe")
+async def probe(request: Request) -> JSONResponse:
+    _identity(request, ADMIN_ONLY)
+    _query(request, frozenset())
+    body = parse_body(ProbeBody, await json_body(request))
+    return ok(request, await service(request).probe(body))
 
 
 @router.get("/health")
