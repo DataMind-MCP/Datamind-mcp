@@ -62,11 +62,11 @@ Task ids: stages 1-8 are tasks P9-01 to P9-26 of the External Data Sources Exten
   - [x] 6.4 Stage 6 report. **Stop.**
   - _Requirements: 5, 6, 12_
 
-- [ ] 7. Stage 7: semantic analysis and AI integration (13 points; needs EDS-10, EDS-5)
-  - [ ] 7.1 (partly done: per-source tool advertising and `predict_churn` hidden for external sources in `424dff6`; the Legacy_Profile backends are not implemented, `legacy_profile()` is always false and external sources use the semantic tools only) Legacy_Profile backends for `get_customer_metrics` and `search_activity_logs` with unchanged schemas; per-source tool advertising; `predict_churn` hidden for external sources.
+- [x] 7. Stage 7: semantic analysis and AI integration (13 points; needs EDS-10, EDS-5)
+  - [x] 7.1 Legacy_Profile backends for `get_customer_metrics` and `search_activity_logs` with unchanged schemas (`54ce28f`: mapping and data checked at validation and every load, reasons as warnings, fail closed, never internal fallback; equal to the internal services on the same data); per-source tool advertising; `predict_churn` hidden for external sources (`424dff6`).
   - [x] 7.2 If EDS-10(b) is approved: MCP 1.3.0 `describe_data_source` and `analyze_metric` (Host schemas, fake server, export, Python, `contract:verify`).
   - [x] 7.3 Capability-aware system prompt, data-quality notes in answers, answer metadata with source, mapping version and as-of.
-  - [ ] 7.4 Stage 7 report. **Stop.**
+  - [x] 7.4 Stage 7 report. **Stop.**
   - _Requirements: 10, 12, 13, 14_
 
 - [x] 8. Stage 8: final security and integration testing (9 points)
@@ -77,4 +77,4 @@ Task ids: stages 1-8 are tasks P9-01 to P9-26 of the External Data Sources Exten
 
 ## Implementation record (2026-12-28)
 
-Commits on `feat/phase6-ui` (local only, W-08): `1ac3afd` (stage 1), `670fc15`, `66550ac`, `98b23b5`, `e05c0a6` (stage 2), `7d0eeb6` (stage 3), `6dcf409` (stage 4), `424dff6`, `51251cf` (stage 5 and MCP 1.3.0), `09db040` (stage 6 Supabase), `5b5bfaa`, `072ee95`, `fed8a96` (stages 7 and 8), and the records commit. P9-21 stays In Progress (Legacy_Profile backends not built). The audit hash chain is deferred: the append-only triggers stop changes through the application login, not by the database owner.
+Commits on `feat/phase6-ui` (local only, W-08): `1ac3afd` (stage 1), `670fc15`, `66550ac`, `98b23b5`, `e05c0a6` (stage 2), `7d0eeb6` (stage 3), `6dcf409` (stage 4), `424dff6`, `51251cf` (stage 5 and MCP 1.3.0), `09db040` (stage 6 Supabase), `5b5bfaa`, `072ee95`, `fed8a96` (stages 7 and 8), and the records commit `665f5c8`. Final completion: `54ce28f` (P9-21 Legacy_Profile), `672e628` (deterministic timing tests), `48f15dd` (per-login connection bound, lifecycle tests), `2740f37` (live browser acceptance), and the final records commit. The audit hash chain is deferred: the append-only triggers stop changes through the application login, not by the database owner.

@@ -108,6 +108,7 @@ Other Phase 6 commits: `30aec31` readiness report and `944b9a1` spec (Stage 1); 
 - The Host logs a request abandoned by the browser (client disconnected on `/api/v1/analytics/overview`) as an error-level 500 `INTERNAL_SERVER_ERROR`. This is pre-existing and cosmetic and was not changed, because the Host was not changed in this cycle. A follow-up is recommended.
 - Redis was not running locally, so the Host used its in-memory rate-limit fallback and logged warnings.
 - The `E2E_TOOL_TIMEOUT` run needs a warm Python server; on a cold start, tool discovery took about 1.2 s and the run failed before any tool call.
+- Note (2026-12-28, External Data Sources Extension final acceptance, `2740f37`): the live specs were brought up to date with later changes. `screens.spec.ts` now checks the Data sources page as built in P9-01 and P9-06 and the current Settings audit wording; `acceptance.spec.ts` uses a multi-tool question without a trend word, because since `dc32068` local-rule explains trend questions without calling tools. Three screen fixes came out of it: long dialogs scroll, long external-source labels truncate at 375 px, and the automatic `/traces` redirect keeps the keyboard focus. With these, the three role runs and the outage run pass. The `E2E_TOOL_TIMEOUT` run could no longer be executed: warm, the real call finishes inside the 100 ms minimum budget; cold, discovery times out first. The live suites are run with one Playwright worker, because four simultaneous argon2id sign-ins exceeded the client's request timeout on this machine.
 
 ## 6. Security
 

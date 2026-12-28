@@ -186,7 +186,7 @@ Approved by the Project Owner on 2026-12-27 (EDS-12); Stage 0 decisions final on
 | P9-18 | PostgreSQL semantic query compiler | 5 | Python | P9-15 | Completed (local, W-08: 6dcf409, 424dff6; fixed-template parameterized PostgreSQL compiler, live external PostgreSQL test store) |
 | P9-19 | MongoDB semantic query compiler | 5 | Python | P9-15 | Completed (local, W-08: 6dcf409, 072ee95; allowlisted MongoDB pipelines, live external MongoDB test store) |
 | P9-20 | Supabase presets and transaction-pooler mode | 3 | Python | P9-18 | Completed (local, W-08: 09db040; Supabase direct, session, transaction and dedicated pooler presets; unit-verified only, no Supabase project supplied) |
-| P9-21 | Legacy_Profile backends for the existing tools; per-source tool advertising | 5 | Python | P9-18, P9-19 | In Progress (per-source tool advertising done in 424dff6; Legacy_Profile backends for the four original tools not implemented: legacy_profile() is always false and external sources use the semantic tools only) |
+| P9-21 | Legacy_Profile backends for the existing tools; per-source tool advertising | 5 | Python | P9-18, P9-19 | Completed (local, W-08: 424dff6, 54ce28f; Legacy_Profile backends for get_customer_metrics and search_activity_logs with unchanged 1.2.0 schemas, mapping and data checked at validation and every load, never internal fallback; per-source tool advertising; predict_churn never external) |
 | P9-22 | MCP 1.3.0 `describe_data_source` and `analyze_metric` | 5 | Integration | P9-21 | Completed (local, W-08: 424dff6, 5b5bfaa; MCP 1.3.0 describe_data_source and analyze_metric, four 1.2.0 tools byte-identical) |
 | P9-23 | Capability-aware prompt, data-quality notes, answer source metadata | 3 | Host | P9-22 | Completed (local, W-08: 51251cf; capability-aware prompt, unavailable reasons, meta.dataSource, local-rule semantic answers) |
 | P9-24 | Multi-source isolation and lifecycle suite | 5 | Integration | P9-23 | Completed (local, W-08: 424dff6, 072ee95; isolation on one shared MCP session across a separate PostgreSQL and MongoDB test source and internal) |
@@ -205,10 +205,10 @@ Approved by the Project Owner on 2026-12-27 (EDS-12); Stage 0 decisions final on
 | 6 Host APIs and eight screens | 18 | 68 | 62 | 91.2% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| External Data Sources Extension (task ids P9) | 26 | 90 | 85 | 94.4% |
-| **Complete project** | **114** | **396** | **330** | **83.3%** |
+| External Data Sources Extension (task ids P9) | 26 | 90 | 90 | 100.0% |
+| **Complete project** | **114** | **396** | **335** | **84.6%** |
 
-Status counts: 92 Completed, 1 In Progress, 1 Blocked, 20 Not Started.
+Status counts: 93 Completed, 0 In Progress, 1 Blocked, 20 Not Started.
 
 ---
 ## 5. Acceptance checks

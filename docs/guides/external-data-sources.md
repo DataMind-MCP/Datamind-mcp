@@ -12,7 +12,7 @@ Related guides: [credentials](external-source-credentials.md), [mapping](externa
 
 What to expect on an external source:
 
-- Answers are aggregates (counts, sums, monthly series, segment comparisons). Individual customer records are not listed.
+- Answers are aggregates (counts, sums, monthly series, segment comparisons). Individual customer records (masked emails, shortened contact names) and one account's activity are listed only when the source's mapping is a validated Legacy_Profile ([mapping guide](external-source-mapping.md#legacy_profile-the-customer-and-activity-tools-on-your-source)); those answers come from that source, never from the internal dataset.
 - When the source does not hold the data a question needs, the answer says so and names what is missing; nothing is estimated. A period outside the source's history is refused the same way.
 - Churn prediction is not available for external sources (the model was trained on the internal dataset only).
 - If the administrator has not allowed AI processing for the source, answers come from the offline rule engine and no value is sent to a hosted AI provider. The source list says which applies.
@@ -25,7 +25,7 @@ Settings live under **Data Sources** (ADMIN only). The internal databases stay a
 1. **Add source**: choose the type, enter the structured connection settings and the password of a dedicated read-only login ([credentials guide](external-source-credentials.md)). The password is sent once, sealed by the Python server and never shown again. The connection is inspected first: a login that can write, or a connection that fails TLS or the egress policy, is refused and nothing is stored.
 2. **Discover**: reads the catalogue (PostgreSQL) or samples field names and types (MongoDB). Values are never stored. **Preview** shows at most 10 masked rows of one relation and is not stored.
 3. **Map**: link business concepts (customer, subscription, transaction, payment, activity event) and their fields to tables or collections ([mapping guide](external-source-mapping.md)).
-4. **Validate** and **Test**: validation lists blocking issues, warnings and the capabilities the mapping supports; the test runs one bounded read per capability.
+4. **Validate** and **Test**: validation lists blocking issues, warnings, the capabilities the mapping supports and whether it is a **Legacy_Profile** (the customer and activity tools can answer from it; set **Latest supported date** and map every required field, or derive the churn band with Rule_V1); the test runs one bounded read per capability.
 5. **Activate** the connection and mapping versions that passed. Running questions keep the versions they started with.
 6. **Grants**: choose the roles or users who may select the source (ADMIN always may).
 7. **AI processing**: off by default. Before turning it on, read the notice: it names the active AI provider and states that aggregated values from this source will be sent to it.
