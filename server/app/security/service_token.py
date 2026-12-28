@@ -6,7 +6,10 @@ The Host signs a fresh token for every HTTP request it sends to ``/mcp``
 * compact JWS, header ``{"alg":"HS256","typ":"JWT"}``, HMAC-SHA256 over the UTF-8
   bytes of ``INTERNAL_SERVICE_SECRET``;
 * claims ``sub``, ``role``, ``iat``, ``exp``, ``iss="datamind-host"``,
-  ``aud="datamind-mcp"``, ``jti``; ``exp - iat`` is at most 60 seconds.
+  ``aud="datamind-mcp"``, ``jti``; ``exp - iat`` is at most 60 seconds;
+* optional ``dms`` ``{id, cv, mv}`` (External Data Sources Extension, D1): the
+  external source the session selected. Absent means the internal stores; any
+  other shape is refused with ``bad_claims`` (401).
 
 This module mirrors the Host's own verifier exactly (signature first, then the
 header, the claim types, issuer, audience, lifetime and a 5-second clock skew),
@@ -50,6 +53,42 @@ class InvalidServiceToken(Exception):
         self.reason = reason
 
 
+_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+_MAX_VERSION = 2_147_483_647
+
+
+@dataclass(frozen=True)
+class SourceClaim:
+    """The ``dms`` claim: the external source the Host selected for this call.
+
+    Set only by the Host from an authorised, persisted session selection (D1).
+    ``cv`` is the connection version and ``mv`` the mapping version.
+    """
+
+    id: str
+    cv: int
+    mv: int
+
+
+def _source_claim(value: Any) -> SourceClaim | None:
+    """Absent means internal; anything but exactly ``{id, cv, mv}`` is refused."""
+    if value is None:
+        return None
+    if not isinstance(value, dict) or set(value) != {"id", "cv", "mv"}:
+        raise InvalidServiceToken("bad_claims")
+    source_id, cv, mv = value["id"], value["cv"], value["mv"]
+    if not isinstance(source_id, str) or not _UUID.fullmatch(source_id):
+        raise InvalidServiceToken("bad_claims")
+    for version in (cv, mv):
+        if (
+            not isinstance(version, int)
+            or isinstance(version, bool)
+            or not 1 <= version <= _MAX_VERSION
+        ):
+            raise InvalidServiceToken("bad_claims")
+    return SourceClaim(id=source_id, cv=cv, mv=mv)
+
+
 @dataclass(frozen=True)
 class ServiceIdentity:
     """Who the Host is calling on behalf of, for this one HTTP request."""
@@ -59,6 +98,7 @@ class ServiceIdentity:
     jti: str
     iat: int
     exp: int
+    dms: SourceClaim | None = None
 
     @property
     def is_host_connection(self) -> bool:
@@ -161,6 +201,7 @@ class ServiceTokenVerifier:
         ):
             raise InvalidServiceToken("bad_claims")
         iat, exp = float(raw_iat), float(raw_exp)
+        dms = _source_claim(claims.get("dms"))
         if claims.get("iss") != TOKEN_ISSUER:
             raise InvalidServiceToken("bad_issuer")
         if claims.get("aud") != TOKEN_AUDIENCE:
@@ -179,5 +220,10 @@ class ServiceTokenVerifier:
             raise InvalidServiceToken("replayed")
 
         return ServiceIdentity(
-            sub=sub, role=cast(Role, role), jti=jti, iat=int(iat), exp=int(exp)
+            sub=sub,
+            role=cast(Role, role),
+            jti=jti,
+            iat=int(iat),
+            exp=int(exp),
+            dms=dms,
         )

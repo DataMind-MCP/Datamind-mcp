@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 from app.api.internal import ADMIN_ONLY, PREFIX, _headers, _identity, _query
 from app.services.internal_api import InternalApiError
 from app.services.sources import (
+    LoadBody,
     PreviewBody,
     ProbeBody,
     ResealBody,
@@ -117,6 +118,14 @@ async def probe(request: Request) -> JSONResponse:
     _query(request, frozenset())
     body = parse_body(ProbeBody, await json_body(request))
     return ok(request, await service(request).probe(body))
+
+
+@router.post("/load")
+async def load(request: Request) -> JSONResponse:
+    _identity(request, ADMIN_ONLY)
+    _query(request, frozenset())
+    body = parse_body(LoadBody, await json_body(request))
+    return ok(request, await service(request).load(body))
 
 
 @router.get("/health")

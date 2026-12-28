@@ -36,7 +36,8 @@ from pymongo import MongoClient
 from app.datasources.connection import PinnedPostgres, mongo_client
 from app.datasources.discovery import discover_mongo, discover_postgres
 from app.semantic.engine import MongoBackend, PostgresBackend, SemanticSource
-from app.semantic.model import AnalyzeMetricArgs, parse_mapping
+from app.models.contract import AnalyzeMetricArgs
+from app.semantic.model import parse_mapping
 from app.semantic.validate import validation_report
 from tests.integration.conftest import Targets, connect_owner
 from tests.integration.test_it_sources import (
@@ -679,3 +680,46 @@ def test_mongo_discovery_sees_the_nested_fields(stores: Stores) -> None:
         assert report["blocking"] == [], report["blocking"]
     finally:
         client.close()
+
+
+def test_the_internal_source_uses_the_built_in_mapping(
+    runtime: Any, stores: Stores
+) -> None:
+    """No dms: the internal stores, as of the dataset date, with the same answers."""
+    import asyncio
+
+    from app.repositories.metadata import MetadataRepository
+    from app.services.semantic_tools import SemanticTools
+    from app.services.sources import SourceService
+    from app.datasources.egress import EgressPolicy
+
+    metadata = MetadataRepository(runtime)
+    tools = SemanticTools(
+        connections=runtime,
+        as_of_date=lambda: metadata.get_dataset_info().as_of_date,
+        sources=SourceService(policy=EgressPolicy(), keyring=None),
+        budget_s=30,
+        query_timeout_ms=10_000,
+    )
+    described = asyncio.run(tools.describe(None))
+    assert described.source.kind == "internal"
+    assert described.source.as_of_policy == "dataset"
+    caps = {c.id: c.available for c in described.capabilities}
+    assert caps["revenue.by_period"] and caps["activity.trend"]
+    assert not caps["churn.prediction"]
+    truth = truth_revenue(stores.targets)
+    revenue = asyncio.run(tools.analyze(args(**REVENUE_Q4), None))
+    assert revenue.available, revenue.unavailable_reason
+    got = {r.key: r.value for r in revenue.rows}
+    for key, value in truth.items():
+        assert got[key] == pytest.approx(value, abs=0.01)
+    events = asyncio.run(
+        tools.analyze(args(metric="event_count", group_by="event_type"), None)
+    )
+    assert events.available and events.total is not None and events.total.value > 0
+    mixed = asyncio.run(
+        tools.analyze(
+            args(metric="event_count", filters={"plan_tier": "enterprise"}), None
+        )
+    )
+    assert mixed.available is False  # no join across PostgreSQL and MongoDB

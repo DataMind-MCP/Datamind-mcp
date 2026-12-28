@@ -35,6 +35,8 @@ const SAMPLE_ARGS: { readonly [T in McpToolName]: McpToolArguments[T] } = {
   search_activity_logs: { user_id: 'CUST-0003' },
   predict_churn: { customer_ids: ['CUST-0002', 'CUST-0011', 'CUST-9999'] },
   retrieve_domain_context: { query: 'what does high churn risk mean', topic: 'churn' },
+  describe_data_source: {},
+  analyze_metric: { metric: 'customer_count', group_by: 'plan_tier' },
 };
 
 /** Execute with arguments the type system would refuse, as an LLM might produce them. */
@@ -293,17 +295,45 @@ describe('shared contract file', () => {
     expect(readFileSync(file, 'utf8').replace(/\r\n/g, '\n')).toBe(renderMcpContract());
   });
 
-  // 1.2.0 changed only the answer metadata. The tool-facing sections are frozen:
-  // SHA-256 of JSON.stringify({ tools, constants, rules }) of contract 1.1.0.
-  it('keeps tools, constants and rules identical to contract 1.1.0', () => {
-    const { tools, constants, rules } = buildMcpContractDocument();
+  // 1.3.0 adds two tools, constants and rules; the 1.1.0/1.2.0 sections stay frozen:
+  // SHA-256 of JSON.stringify({ tools, constants, rules }) of contract 1.1.0, over
+  // the four original tools and the original constants and rules.
+  it('keeps the four original tools, constants and rules identical to contract 1.1.0', () => {
+    const doc = buildMcpContractDocument() as { tools: Record<string, unknown>; constants: Record<string, unknown>; rules: string[] };
+    const original = ['get_customer_metrics', 'search_activity_logs', 'predict_churn', 'retrieve_domain_context'];
+    const tools = Object.fromEntries(original.map((name) => [name, doc.tools[name]]));
+    const constants = Object.fromEntries(
+      [
+        'CUSTOMER_FILTER_VALUES',
+        'ACTIVITY_EVENT_TYPES',
+        'DOMAIN_TOPICS',
+        'CHURN_FEATURE_RANGES',
+        'ENTITY_ID_PATTERN',
+        'MAX_TOOL_LIMIT',
+        'DEFAULT_CUSTOMER_LIMIT',
+        'MAX_CHURN_BATCH_SIZE',
+        'MAX_DATE_RANGE_DAYS',
+        'MAX_DOMAIN_MATCHES',
+      ].map((name) => [name, doc.constants[name]]),
+    );
+    const rules = doc.rules.slice(0, 7);
     const digest = createHash('sha256').update(JSON.stringify({ tools, constants, rules })).digest('hex');
     expect(digest).toBe('4db3a4ccb82a995057dd892b105f9aa55ba1a171e97e17f5be44cad2427b589a');
-    expect(Object.keys(tools as object)).toEqual(['get_customer_metrics', 'search_activity_logs', 'predict_churn', 'retrieve_domain_context']);
+    expect(Object.keys(doc.tools)).toEqual([...original, 'describe_data_source', 'analyze_metric']);
   });
 
-  it('1.2.0 meta: provider identities xai and anthropic, optional modelId, still strict', () => {
-    expect(MCP_CONTRACT_VERSION).toBe('1.2.0');
+  it('1.3.0 meta: provider identities, optional modelId and optional dataSource, still strict', () => {
+    expect(MCP_CONTRACT_VERSION).toBe('1.3.0');
+    const external = { kind: 'external', id: '3f2b8c1e-7a4d-4e9b-8c21-5d6e7f8a9b0c', label: 'Acme', mappingVersion: 2, asOf: '2026-12-28T10:00:00Z' };
+    expect(analyticsResponseMetaSchema.safeParse({ demoFallbackMode: false, llmProvider: 'openai', dataSource: external }).success).toBe(true);
+    for (const bad of [
+      { ...external, id: 'internal' },
+      { ...external, mappingVersion: null },
+      { ...external, kind: 'internal' },
+      { ...external, host: 'db.example.com' },
+    ]) {
+      expect(analyticsResponseMetaSchema.safeParse({ demoFallbackMode: false, llmProvider: 'openai', dataSource: bad }).success).toBe(false);
+    }
     for (const llmProvider of ['xai', 'anthropic', 'local-rule'] as const) {
       expect(analyticsResponseMetaSchema.safeParse({ demoFallbackMode: false, llmProvider }).success).toBe(true);
     }

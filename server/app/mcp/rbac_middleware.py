@@ -29,7 +29,7 @@ from fastmcp.exceptions import AuthorizationError, NotFoundError, ToolError
 from fastmcp.exceptions import ValidationError as ArgumentValidationError
 from fastmcp.resources.base import Resource
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
-from fastmcp.tools.base import ToolResult
+from fastmcp.tools.base import Tool, ToolResult
 
 from app.mcp.errors import (
     TOOL_FAILED_MESSAGE,
@@ -38,7 +38,12 @@ from app.mcp.errors import (
     validation_message,
 )
 from app.mcp.identity import current_correlation_id, current_identity
-from app.security.rbac import can_call_tool, can_read_resource, is_contract_tool
+from app.security.rbac import (
+    allowed_for_binding,
+    can_call_tool,
+    can_read_resource,
+    is_contract_tool,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +67,18 @@ class ContractMiddleware(Middleware):
             )
             raise tool_error(
                 "FORBIDDEN_ROLE", f"Role {identity.role} may not call '{tool}'"
+            )
+        if not allowed_for_binding(tool, identity.dms is not None):
+            # The original tools read the internal stores only: a request bound
+            # to an external source never reaches them (MCP 1.3.0 section 5).
+            logger.warning(
+                "Refused tool %s for a request bound to an external source "
+                "(correlation %s)",
+                tool,
+                current_correlation_id(),
+            )
+            raise tool_error(
+                "UNKNOWN_TOOL", f"Tool '{tool}' is not available for this data source"
             )
         try:
             return await call_next(context)
@@ -96,6 +113,23 @@ class ContractMiddleware(Middleware):
                 current_correlation_id(),
             )
             raise tool_error("TOOL_FAILED", TOOL_FAILED_MESSAGE) from None
+
+    async def on_list_tools(
+        self,
+        context: MiddlewareContext[mt.ListToolsRequest],
+        call_next: CallNext[mt.ListToolsRequest, Sequence[Tool]],
+    ) -> Sequence[Tool]:
+        """A request bound to an external source sees only its tools.
+
+        Without an HTTP request (in-process clients in tests) nothing is bound
+        and the full list is returned; ``tools/call`` still needs an identity.
+        """
+        tools = await call_next(context)
+        try:
+            bound = current_identity().dms is not None
+        except ToolError:
+            return tools
+        return [t for t in tools if allowed_for_binding(t.name, bound)]
 
     async def check_resource_access(
         self, context: MiddlewareContext[mt.ReadResourceRequestParams]

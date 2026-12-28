@@ -52,6 +52,7 @@ import { AI_PROVIDER_CHECK_TIMEOUT_MS, type AiProviderAdminService } from './app
 import { createAiProvidersController } from './presentation/controllers/aiProviders.controller.js';
 import { AI_PROVIDERS_PATH, aiProvidersRoutes } from './presentation/routes/v1/aiProviders.routes.js';
 import type { DataSourceAdminService } from './application/services/dataSourceAdmin.service.js';
+import type { DataSourceRoutingService } from './application/services/dataSourceRouting.service.js';
 import { createDataSourcesController } from './presentation/controllers/dataSources.controller.js';
 import { DATA_SOURCES_PATH, dataSourcesRoutes } from './presentation/routes/v1/dataSources.routes.js';
 
@@ -87,6 +88,8 @@ export interface AppDependencies {
   readonly aiProvidersService: AiProviderAdminService;
   /** REST 1.2.0 Data Sources (ADMIN only); absent in tests that do not need it. */
   readonly dataSourcesService?: DataSourceAdminService;
+  /** REST 1.2.0 analytics.dataSources: selectable sources (absent: internal only). */
+  readonly dataSourceRouting?: Pick<DataSourceRoutingService, 'selectable'>;
   readonly auth: {
     readonly login: LoginUseCase;
     readonly refresh: RefreshTokenUseCase;
@@ -199,6 +202,7 @@ export function createApp(deps: AppDependencies): Express {
       service: deps.analyticsQueryService,
       info: deps.analyticsInfoService,
       streams: deps.streams,
+      ...(deps.dataSourceRouting ? { sources: deps.dataSourceRouting } : {}),
     }),
   );
 

@@ -56,9 +56,16 @@ const ctx = (principal: { userId: string; role: 'VIEWER' | 'DATA_ANALYST' | 'ADM
 const failure = (promise: Promise<unknown>): Promise<unknown> => promise.then(() => 'resolved', (error: unknown) => error);
 
 describe('StreamableHttpMcpClient against the fake MCP server', () => {
-  it('discovers the 4 contract tools and gives the LLM the canonical schemas', async () => {
+  it('discovers the 6 contract tools and gives the LLM the canonical schemas', async () => {
     const tools = await makeClient().discoverTools(ctx());
-    expect(tools.map((tool) => tool.name)).toEqual(['get_customer_metrics', 'search_activity_logs', 'predict_churn', 'retrieve_domain_context']);
+    expect(tools.map((tool) => tool.name)).toEqual([
+      'get_customer_metrics',
+      'search_activity_logs',
+      'predict_churn',
+      'retrieve_domain_context',
+      'describe_data_source',
+      'analyze_metric',
+    ]);
     for (const tool of tools) expect(tool.inputSchema).toEqual(toolArgumentsJsonSchema(tool.name));
   });
 
@@ -115,8 +122,9 @@ describe('StreamableHttpMcpClient against the fake MCP server', () => {
     fake.configure({ missingTools: ['predict_churn'], extraTools: ['drop_everything'] });
     const client = makeClient();
     const tools = await client.discoverTools(ctx());
-    expect(tools.map((tool) => tool.name)).toEqual(['get_customer_metrics', 'search_activity_logs', 'retrieve_domain_context']);
-    expect(client.toolAvailability).toEqual({ available: ['get_customer_metrics', 'search_activity_logs', 'retrieve_domain_context'], unavailable: ['predict_churn'], ignored: ['drop_everything'] });
+    const offered = ['get_customer_metrics', 'search_activity_logs', 'retrieve_domain_context', 'describe_data_source', 'analyze_metric'];
+    expect(tools.map((tool) => tool.name)).toEqual(offered);
+    expect(client.toolAvailability).toEqual({ available: offered, unavailable: ['predict_churn'], ignored: ['drop_everything'] });
   });
 
   it('a rejected Host token is 503 MCP_UNAVAILABLE (auth_rejected) and is not retried', async () => {

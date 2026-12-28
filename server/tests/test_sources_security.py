@@ -589,10 +589,6 @@ def test_inspection_maps_failures_to_fixed_statuses() -> None:
     assert blocked["status"] == "egress_refused"
 
 
-# Stage 5 adds /sources/load; every other contract endpoint is routed now.
-PENDING_SOURCE_ENDPOINTS = {"internal.sources.load"}
-
-
 def test_sources_router_matches_the_contract() -> None:
     from app.api.sources import router
     from tests.test_rest_contract import INTERNAL
@@ -604,6 +600,6 @@ def test_sources_router_matches_the_contract() -> None:
     expected = {
         (e["method"], e["path"])
         for name, e in INTERNAL.items()
-        if name.startswith("internal.sources.") and name not in PENDING_SOURCE_ENDPOINTS
+        if name.startswith("internal.sources.")
     }
     assert routed == expected

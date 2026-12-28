@@ -27,21 +27,23 @@ from pymongo import MongoClient
 
 from app.datasources.errors import SourceError, classify_mongo, classify_postgres
 from app.semantic.capabilities import METRIC_CAPABILITY, evaluate
+from app.models.contract import (
+    AnalyzeMetricArgs,
+    AnalyzeMetricOutput,
+    CapabilityOut,
+    ConceptOut,
+    DescribeDataSourceOutput,
+    HistoryOut,
+    QualityOut,
+    SourceOut,
+)
 from app.semantic.model import (
     CONCEPT_FIELDS,
     CONCEPTS,
     MAX_GROUPS,
-    AnalyzeMetricArgs,
-    AnalyzeMetricOutput,
     ConceptMap,
-    ConceptOut,
-    CapabilityOut,
-    DescribeDataSourceOutput,
     FieldMap,
-    HistoryOut,
     MappingDocument,
-    QualityOut,
-    SourceOut,
 )
 
 UNIT: Final[dict[str, Literal["count", "currency", "events"]]] = {
@@ -400,7 +402,7 @@ def shape(
     rows = [
         {"key": k, "value": round(merged[k][0], 4), "count": int(merged[k][1])}
         for k in keys
-    ][: min(args.limit, MAX_GROUPS)]
+    ][: min(args.groups, MAX_GROUPS)]
     total_value = round(raw.total_value / scale, 4)
     date_range = None
     if plan_.start and plan_.end:

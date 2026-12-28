@@ -14,22 +14,30 @@ export const MCP_TOOLS = [
   'search_activity_logs',
   'predict_churn',
   'retrieve_domain_context',
+  'describe_data_source',
+  'analyze_metric',
 ] as const;
 export type McpToolName = (typeof MCP_TOOLS)[number];
+
+/** The tools of MCP 1.2.0, whose schemas stay byte-identical in 1.3.0. */
+export const LEGACY_MCP_TOOLS = MCP_TOOLS.slice(0, 4) as readonly McpToolName[];
+
+/**
+ * Tools a run bound to an external source may use (MCP 1.3.0 section 5): the
+ * semantic tools and the curated definitions. The four original tools read the
+ * internal stores only (no Legacy_Profile backends in this release) and
+ * predict_churn never scores external data (D3 amendment).
+ */
+export const EXTERNAL_SOURCE_TOOLS: readonly McpToolName[] = ['describe_data_source', 'analyze_metric', 'retrieve_domain_context'];
 
 const TOOL_PERMISSIONS: Readonly<Record<Role, ReadonlySet<McpToolName>>> = Object.freeze({
   // Full analytical access; admin-only operations (user management, etc.) live elsewhere.
   ADMIN: new Set<McpToolName>(MCP_TOOLS),
   // Analysts need raw activity and predictions to investigate churn.
-  DATA_ANALYST: new Set<McpToolName>([
-    'get_customer_metrics',
-    'search_activity_logs',
-    'predict_churn',
-    'retrieve_domain_context',
-  ]),
+  DATA_ANALYST: new Set<McpToolName>(MCP_TOOLS),
   // Viewers see aggregated, PII-masked metrics and documentation only:
   // no per-user behavioural logs, no model inference.
-  VIEWER: new Set<McpToolName>(['get_customer_metrics', 'retrieve_domain_context']),
+  VIEWER: new Set<McpToolName>(['get_customer_metrics', 'retrieve_domain_context', 'describe_data_source', 'analyze_metric']),
 });
 
 export const isRole = (value: unknown): value is Role =>

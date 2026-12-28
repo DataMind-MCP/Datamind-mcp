@@ -9,6 +9,8 @@
  *   server can re-check RBAC; connection-level requests (initialize, the SSE
  *   GET stream, ping, session delete) carry the Host's own identity
  *   (sub = "datamind-host", role = VIEWER, the least privilege).
+ * - MCP 1.3.0: a user call of a run bound to an external source also carries
+ *   the `dms` claim {id, cv, mv} in that token; Host-identity requests never do.
  * - `X-Correlation-ID: <traceId>` when the call belongs to a request.
  *
  * Results are untrusted: every tool result is parsed against the canonical
@@ -44,8 +46,10 @@ import {
 } from '../../domain/errors/AppError.js';
 import {
   MCP_RESOURCE_URIS,
+  SOURCE_NOT_LOADED_MESSAGE,
   type IMcpClient,
   type McpCallContext,
+  type McpSourceClaim,
   type McpResourceContent,
   type McpResourceUri,
   type McpToolDescriptor,
@@ -61,7 +65,7 @@ export const HOST_SERVICE_ROLE: Role = 'VIEWER';
 export const CORRELATION_HEADER = 'x-correlation-id';
 
 /** Mints the internal service token (InternalTokenService.generateInternalMcpToken). */
-export type InternalTokenIssuer = (subject: string, role: Role) => string;
+export type InternalTokenIssuer = (subject: string, role: Role, dms?: McpSourceClaim) => string;
 
 export interface ToolAvailability {
   /** Contract tools the server advertises. */
@@ -95,6 +99,8 @@ export interface StreamableHttpMcpClientOptions {
 interface CallScope {
   readonly principal?: Principal;
   readonly traceId?: string;
+  /** Only with a principal, only on this call's requests (MCP 1.3.0 dms). */
+  readonly dataSource?: McpSourceClaim;
 }
 
 interface Connection {
@@ -153,6 +159,17 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
     signal.addEventListener('abort', onAbort, { once: true });
   });
 }
+/** The MCP 1.3.0 error body `{code: TOOL_FAILED, message: 'The data source is not loaded'}`. */
+function isSourceNotLoaded(text: string | undefined): boolean {
+  if (!text) return false;
+  try {
+    const body = JSON.parse(text) as { code?: unknown; message?: unknown };
+    return body.code === 'TOOL_FAILED' && body.message === SOURCE_NOT_LOADED_MESSAGE;
+  } catch {
+    return false;
+  }
+}
+
 export class StreamableHttpMcpClient implements IMcpClient {
   readonly demoFallbackMode = false;
 
@@ -181,7 +198,9 @@ export class StreamableHttpMcpClient implements IMcpClient {
   // -------------------------------------------------------------------------
 
   async discoverTools(context: McpCallContext): Promise<readonly McpToolDescriptor[]> {
-    const key = context.principal?.role ?? 'host';
+    // Per role and per bound source version: a bound request sees a smaller tool list.
+    const source = context.principal && context.dataSource ? context.dataSource : undefined;
+    const key = `${context.principal?.role ?? 'host'}|${source ? `${source.id}:${source.cv}:${source.mv}` : 'internal'}`;
     const cached = this.discovery.get(key);
     if (cached && Date.now() - cached.at < (this.options.discoveryCacheMs ?? 30_000)) return cached.tools;
 
@@ -295,8 +314,12 @@ export class StreamableHttpMcpClient implements IMcpClient {
     const current = this.scope.getStore();
     const headers = new Headers(init?.headers);
     const principal = current?.principal;
+    // dms travels with the user's per-call token only; the Host identity
+    // (connection-level requests, the shared session) never carries a source.
     const token = principal
-      ? this.options.issueToken(principal.userId, principal.role)
+      ? current?.dataSource
+        ? this.options.issueToken(principal.userId, principal.role, current.dataSource)
+        : this.options.issueToken(principal.userId, principal.role)
       : this.options.issueToken(HOST_SERVICE_SUBJECT, HOST_SERVICE_ROLE);
     headers.set('authorization', `Bearer ${token}`);
     if (current?.traceId) headers.set(CORRELATION_HEADER, current.traceId);
@@ -352,6 +375,7 @@ export class StreamableHttpMcpClient implements IMcpClient {
     const scope: CallScope = {
       ...(context.principal ? { principal: context.principal } : {}),
       ...(context.traceId ? { traceId: context.traceId } : {}),
+      ...(context.principal && context.dataSource ? { dataSource: context.dataSource } : {}),
     };
 
     for (let attempt = 0; ; attempt += 1) {
@@ -441,7 +465,10 @@ export class StreamableHttpMcpClient implements IMcpClient {
     const text = blocks.find((block) => block.type === 'text' && typeof block.text === 'string')?.text as string | undefined;
 
     if (result.isError === true) {
-      throw new McpToolExecutionError(tool, { reason: 'tool_reported_error', upstreamMessage: upstreamText(text ?? 'no message') });
+      throw new McpToolExecutionError(tool, {
+        reason: isSourceNotLoaded(text) ? 'source_not_loaded' : 'tool_reported_error',
+        upstreamMessage: upstreamText(text ?? 'no message'),
+      });
     }
     if (result.structuredContent !== undefined) return result.structuredContent;
     if (text === undefined) throw new InvalidToolResultError(tool, { reason: 'no_structured_or_text_content' });

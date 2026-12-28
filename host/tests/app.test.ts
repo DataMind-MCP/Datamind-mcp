@@ -246,7 +246,7 @@ describe('authentication, RBAC, semantic and security validation', () => {
       .send({ prompt: 'monthly spend by region' });
 
     expect(res.status).toBe(200);
-    expect(res.body.data.summary).toBe('tools: get_customer_metrics,retrieve_domain_context');
+    expect(res.body.data.summary).toBe('tools: get_customer_metrics,retrieve_domain_context,describe_data_source,analyze_metric');
     expect(res.body.data.meta).toEqual({ demoFallbackMode: true, llmProvider: 'local-rule' });
     const call = (agent.run as jest.Mock).mock.calls[0][0];
     expect(call.signal).toBeInstanceOf(AbortSignal);

@@ -7,13 +7,14 @@
  *
  * Checks, each reported as PASS / WARN / FAIL with the offending field:
  *   connect      initialize over Streamable HTTP with a valid token
- *   auth.*       missing, wrongly signed and expired tokens are refused (401/403)
- *   tools.*      the 4 contract tools are advertised; input schemas match the contract
+ *   auth.*       missing, wrongly signed, expired and malformed-dms tokens are refused (401/403)
+ *   tools.*      the 6 contract tools are advertised; input schemas match the contract
  *   <tool>.valid valid call; result validates against the contract result schema
  *   <tool>.reject.*  out-of-contract arguments are refused, with a { code, message } error
  *   <tool>.rbac  a VIEWER token cannot call analyst-only tools
  *   host_client  the Host's production client can discover and call the server
  */
+import { createHmac, randomUUID } from 'node:crypto';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js';
@@ -70,6 +71,17 @@ const INVALID_ARGUMENTS: Readonly<Record<McpToolName, readonly (readonly [string
     ['empty_query', { query: '' }],
     ['unknown_topic', { query: 'churn', topic: 'secrets' }],
   ],
+  describe_data_source: [
+    ['source_argument', { source_id: 'internal' }],
+    ['sql_argument', { sql: 'SELECT 1' }],
+  ],
+  analyze_metric: [
+    ['unknown_metric', { metric: 'passwords' }],
+    ['period_without_group_by_period', { metric: 'revenue', period: 'month' }],
+    ['group_by_period_without_period', { metric: 'revenue', group_by: 'period' }],
+    ['range_over_365_days', { metric: 'revenue', date_range: { start: '2025-01-01', end: '2026-06-30' } }],
+    ['query_argument', { metric: 'revenue', query: 'SELECT * FROM customers' }],
+  ],
 };
 
 /** Tools a VIEWER must not be able to call (rbac.policy.ts). */
@@ -120,6 +132,15 @@ export function compareInputSchema(tool: McpToolName, advertised: unknown): stri
   return problems;
 }
 const SILENT = { info: () => undefined, warn: () => undefined, error: () => undefined };
+
+/** A correctly signed token with arbitrary claims, for the negative dms checks. */
+function signedWithClaims(secret: string, claims: Record<string, unknown>): string {
+  const iat = Math.floor(Date.now() / 1000);
+  const b64 = (value: object): string => Buffer.from(JSON.stringify(value), 'utf8').toString('base64url');
+  const payload = { iat, exp: iat + 60, iss: 'datamind-host', aud: 'datamind-mcp', jti: randomUUID(), ...claims };
+  const input = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64(payload)}`;
+  return `${input}.${createHmac('sha256', secret).update(input, 'utf8').digest('base64url')}`;
+}
 const UNKNOWN_CUSTOMER = 'CUST-DOES-NOT-EXIST';
 
 /** Valid arguments per tool; ids come from the server's own get_customer_metrics answer. */
@@ -133,6 +154,10 @@ function sampleArgs(tool: McpToolName, customerIds: readonly string[]): Record<s
       return customerIds.length ? { customer_ids: [...customerIds.slice(0, 3), UNKNOWN_CUSTOMER] } : undefined;
     case 'retrieve_domain_context':
       return { query: 'what does high churn risk mean', topic: 'churn' };
+    case 'describe_data_source':
+      return {};
+    case 'analyze_metric':
+      return { metric: 'customer_count', group_by: 'plan_tier' };
   }
 }
 
@@ -171,6 +196,8 @@ export async function verifyMcpContract(options: VerifyOptions): Promise<Contrac
     ['auth.no_token', undefined, 'no Authorization header'],
     ['auth.wrong_secret', `Bearer ${new InternalTokenService('wrong-secret-'.padEnd(40, 'x')).generateInternalMcpToken(analyst.sub, analyst.role)}`, 'token signed with another key'],
     ['auth.expired', `Bearer ${new InternalTokenService(secret, () => Date.now() - 120_000).generateInternalMcpToken(analyst.sub, analyst.role)}`, 'token expired 60 s ago'],
+    ['auth.malformed_dms', `Bearer ${signedWithClaims(secret, { sub: analyst.sub, role: analyst.role, dms: { id: 'NOT-A-UUID', cv: 1, mv: 1 } })}`, 'valid signature, malformed dms claim'],
+    ['auth.dms_extra_key', `Bearer ${signedWithClaims(secret, { sub: analyst.sub, role: analyst.role, dms: { id: '3f2b8c1e-7a4d-4e9b-8c21-5d6e7f8a9b0c', cv: 1, mv: 1, url: 'x' } })}`, 'valid signature, dms with an extra key'],
   ];
   for (const [id, authorization, label] of badTokens) {
     try {
@@ -273,6 +300,20 @@ export async function verifyMcpContract(options: VerifyOptions): Promise<Contrac
         } catch (error) {
           add(id, 'pass', `refused with a JSON-RPC error (${describe(error).slice(0, 80)})`);
         }
+      }
+    }
+
+    // ---- analyze_metric refuses what the source cannot support with a result, not an estimate ----
+    if (available.includes('analyze_metric')) {
+      try {
+        const args = { metric: 'revenue', date_range: { start: '2000-01-01', end: '2000-01-31' } };
+        const result = await rawCall(client, 'analyze_metric', args, timeoutMs);
+        const { payload } = payloadOf(result);
+        const body = payload as { available?: unknown; unavailable_reason?: unknown; rows?: unknown[] } | undefined;
+        const ok = !result.isError && toolResultIssues('analyze_metric', payload).length === 0 && body?.available === false && body.unavailable_reason === 'outside_history';
+        add('analyze_metric.outside_history', ok ? 'pass' : 'fail', ok ? 'a range before the history is available=false, outside_history' : 'expected available=false with outside_history');
+      } catch (error) {
+        add('analyze_metric.outside_history', 'fail', describe(error));
       }
     }
 

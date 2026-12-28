@@ -11,6 +11,7 @@ returned (except the sealed form to the Host from ``seal`` and ``reseal``).
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Callable
 from contextlib import nullcontext
 from dataclasses import dataclass, field
@@ -37,12 +38,15 @@ from app.datasources.discovery import (
     preview_postgres,
 )
 from app.datasources.egress import EgressPolicy, Resolver, system_resolver
+from app.semantic.capabilities import available_ids, evaluate, legacy_profile
 from app.semantic.engine import Backend, MongoBackend, PostgresBackend, SemanticSource
+from app.services.loaded_sources import LoadedSources, SourceKey
 from app.semantic.model import CAPABILITIES, CONCEPTS, MappingDocument, parse_mapping
 from app.semantic.validate import validation_report
 from app.datasources.errors import SourceError
 from app.datasources.sealing import Keyring, SealedSecret
 from app.repositories.connections import run_blocking
+from app.services.errors import SourceNotLoaded
 from app.services.internal_api import InternalApiError
 
 logger = logging.getLogger(__name__)
@@ -139,6 +143,14 @@ class ValidateBody(ProbeBody):
     discovery: Annotated[list[dict[str, Any]], Field(max_length=200)]
 
 
+class LoadBody(ProbeBody):
+    mappingVersion: Version
+
+
+# The LLM never sees a source's name, id or host (EDS-4): the Host labels answers.
+EXTERNAL_LABEL: Final = "External source"
+
+
 class PreviewBody(SealedBody):
     relation: RelationModel
     fields: Annotated[list[FieldPath], Field(max_length=200)]
@@ -185,6 +197,7 @@ class SourceService:
     retire_hook: Callable[[str], None] | None = None
     health_hook: Callable[[], list[dict[str, Any]]] | None = None
     extras: dict[str, Any] = field(default_factory=dict)
+    loaded: LoadedSources = field(default_factory=LoadedSources)
 
     # --- helpers ------------------------------------------------------------
 
@@ -291,13 +304,106 @@ class SourceService:
         return {"items": items, "unknownKeyVersions": unknown}
 
     def retire(self, body: RetireBody) -> dict[str, Any]:
+        self.loaded.retire(body.sourceId)
         if self.retire_hook is not None:
             self.retire_hook(body.sourceId)
         return {"retired": True}
 
     def health(self) -> dict[str, Any]:
-        items = self.health_hook() if self.health_hook is not None else []
+        items = (
+            self.health_hook()
+            if self.health_hook is not None
+            else self.loaded.health_items()
+        )
         return {"items": items, "egress": self.policy.describe()}
+
+    # --- stage 5: loading and per-request binding ------------------------------
+
+    async def load(self, body: LoadBody) -> dict[str, Any]:
+        """Unseal, re-check the read-only login, register ``(id, cv, mv)``."""
+        mapping = body.document()
+        settings, password = self.open_secret(body)
+        started = time.monotonic()
+        inspection = await self.run(
+            lambda: inspect_settings(
+                settings,
+                password,
+                self.policy,
+                ca_dir=self.ca_dir,
+                resolver=self.resolver,
+            )
+        )
+        if inspection["status"] != "ok":
+            raise InternalApiError(
+                422,
+                "SOURCE_CHECK_FAILED",
+                "the source failed its checks",
+                str(inspection["status"]),
+            )
+        key = (body.sourceId, body.connectionVersion, body.mappingVersion)
+        self.loaded.put(
+            key,
+            settings,
+            password,
+            mapping,
+            latency_ms=int((time.monotonic() - started) * 1000),
+        )
+        states = evaluate(mapping, external=True)
+        logger.info(
+            "Loaded data source %s (connection %d, mapping %d)",
+            body.sourceId,
+            body.connectionVersion,
+            body.mappingVersion,
+        )
+        return {
+            "loaded": True,
+            "capabilities": available_ids(states),
+            "legacyProfile": legacy_profile(mapping),
+        }
+
+    def is_loaded(self, key: SourceKey) -> bool:
+        return self.loaded.has(key)
+
+    async def with_source(
+        self, key: SourceKey, work: Callable[[SemanticSource], T]
+    ) -> T:
+        """Run ``work`` on the loaded source ``key`` over one fresh connection.
+
+        Raises :class:`SourceNotLoaded` when ``key`` is not registered: an
+        unknown binding is never answered from the internal stores.
+        """
+        entry = self.loaded.get(key)
+        if entry is None:
+            raise SourceNotLoaded()
+
+        def call(backend: Backend) -> T:
+            return work(
+                SemanticSource(
+                    kind="external",
+                    label=EXTERNAL_LABEL,
+                    mapping=entry.mapping,
+                    mapping_version=key[2],
+                    backends={concept: backend for concept in CONCEPTS},
+                    as_of=lambda: datetime.now(timezone.utc),
+                    as_of_policy=(
+                        "mapped_field"
+                        if entry.mapping.asOf.policy == "mapped_field"
+                        else "request_time"
+                    ),
+                )
+            )
+
+        started = time.monotonic()
+        try:
+            result = await run_blocking(
+                lambda: self.with_backend(entry.settings, entry.password, call),
+                self.budget_s,
+            )
+        except BaseException:
+            self.loaded.record(key, False, None)
+            raise
+        self.loaded.record(key, True, int((time.monotonic() - started) * 1000))
+        return result
 
     # --- stage 3: discovery and preview ---------------------------------------
 

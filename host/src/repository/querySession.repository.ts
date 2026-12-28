@@ -6,6 +6,7 @@ import {
   type QuerySessionPage,
   type QuerySessionRecord,
   type QuerySessionStatus,
+  type SessionSourceSnapshot,
 } from '../domain/interfaces/IQuerySessionRepository.js';
 import { maskUserQuestion } from '../infrastructure/security/security.utils.js';
 import type { QuerySessionStatus as DbStatus } from './generated/prisma/enums.js';
@@ -38,6 +39,10 @@ const toDomain = (row: PrismaQuerySession): QuerySessionRecord => ({
   errorCode: row.errorCode,
   createdAt: row.createdAt,
   finishedAt: row.finishedAt,
+  dataSource:
+    row.dataSourceId && row.connectionVersion !== null && row.mappingVersion !== null && row.dataSourceAsOf
+      ? { id: row.dataSourceId, connectionVersion: row.connectionVersion, mappingVersion: row.mappingVersion, asOf: row.dataSourceAsOf }
+      : null,
 });
 
 export class PrismaQuerySessionRepository implements IQuerySessionRepository {
@@ -46,9 +51,27 @@ export class PrismaQuerySessionRepository implements IQuerySessionRepository {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  async start(input: { readonly userId: string; readonly title: string }): Promise<QuerySessionRecord> {
+  async start(input: {
+    readonly userId: string;
+    readonly title: string;
+    readonly dataSource?: SessionSourceSnapshot;
+  }): Promise<QuerySessionRecord> {
+    const source = input.dataSource;
     const row = await this.prisma.querySession.create({
-      data: { userId: input.userId, title: toSessionTitle(input.title), status: 'RUNNING' },
+      data: {
+        userId: input.userId,
+        title: toSessionTitle(input.title),
+        status: 'RUNNING',
+        // Provenance is written once, here; the guard trigger refuses later changes.
+        ...(source
+          ? {
+              dataSourceId: source.id,
+              connectionVersion: source.connectionVersion,
+              mappingVersion: source.mappingVersion,
+              dataSourceAsOf: source.asOf,
+            }
+          : {}),
+      },
     });
     return toDomain(row);
   }

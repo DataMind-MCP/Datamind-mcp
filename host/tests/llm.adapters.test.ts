@@ -475,6 +475,8 @@ describe('BaselineKeywordRouter (standalone, for Phase D comparisons)', () => {
       search_activity_logs: [],
       predict_churn: ['flight risk'],
       retrieve_domain_context: [],
+      describe_data_source: [],
+      analyze_metric: [],
     });
     expect(custom.route('flight risk for CUST-0004').tools).toEqual(['predict_churn']);
   });

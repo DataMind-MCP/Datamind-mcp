@@ -35,3 +35,11 @@ def from_repository(exc: Exception) -> ServiceError:
     if isinstance(exc, RepositoryError):
         return ServiceError(exc.kind)
     return ServiceError("internal")
+
+
+class SourceNotLoaded(Exception):
+    """A verified ``dms`` names ``(id, cv, mv)`` this process has not loaded.
+
+    Internal API: 503 ``SOURCE_NOT_LOADED``; MCP: ``TOOL_FAILED`` with the fixed
+    message "The data source is not loaded" (MCP 1.3.0). Nothing is read.
+    """

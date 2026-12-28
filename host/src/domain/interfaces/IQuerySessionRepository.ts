@@ -14,6 +14,16 @@ export interface QuerySessionRecord {
   readonly errorCode: string | null;
   readonly createdAt: Date;
   readonly finishedAt: Date | null;
+  /** External source provenance, set at insert and never changed (null = internal). */
+  readonly dataSource?: SessionSourceSnapshot | null;
+}
+
+/** The run's source versions and as-of time (immutable on the row, EDS section 5.2). */
+export interface SessionSourceSnapshot {
+  readonly id: string;
+  readonly connectionVersion: number;
+  readonly mappingVersion: number;
+  readonly asOf: Date;
 }
 
 export interface QuerySessionOutcome {
@@ -35,7 +45,11 @@ export interface IQuerySessionRepository {
   /** One user's sessions, newest first. `cursor` is the id of the last item of the previous page. */
   listForUser(userId: string, page: { readonly limit: number; readonly cursor?: string }): Promise<QuerySessionPage>;
   /** Creates a 'running' session. Implementations mask the title and cut it to 255 characters. */
-  start(input: { readonly userId: string; readonly title: string }): Promise<QuerySessionRecord>;
+  start(input: {
+    readonly userId: string;
+    readonly title: string;
+    readonly dataSource?: SessionSourceSnapshot;
+  }): Promise<QuerySessionRecord>;
   /** Moves a running session to its terminal status. A session that already finished is left unchanged. */
   finish(id: string, outcome: QuerySessionOutcome): Promise<void>;
   /** The session when it exists and belongs to `userId`; otherwise null (no cross-user probing). */

@@ -126,6 +126,12 @@ def _identity(request: Request, roles: frozenset[str]) -> ServiceIdentity:
         raise InternalApiError(401, "UNAUTHORIZED", "invalid service token") from None
     if identity.role not in roles:
         raise forbidden()
+    if identity.dms is not None:
+        # The internal REST endpoints read the internal stores only (D10): a
+        # source binding here is refused rather than answered with internal data.
+        raise InternalApiError(
+            503, "SOURCE_NOT_LOADED", "the data source is not loaded"
+        )
     return identity
 
 

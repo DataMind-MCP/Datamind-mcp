@@ -4,12 +4,19 @@ import {
   AgentDeadlineExceededError,
   ConcurrentQueryLimitError,
   ForbiddenRoleError,
+  SourceUnavailableError,
   isAppError,
 } from '../../domain/errors/AppError.js';
 import type { IQuerySessionRepository, QuerySessionOutcome } from '../../domain/interfaces/IQuerySessionRepository.js';
-import { allowedToolsFor, assertCanInvokeTool, type McpToolName } from '../../domain/policies/rbac.policy.js';
+import {
+  EXTERNAL_SOURCE_TOOLS,
+  allowedToolsFor,
+  assertCanInvokeTool,
+  type McpToolName,
+} from '../../domain/policies/rbac.policy.js';
 import type { AnalyticsQueryInput } from '../dto/analyticsQuery.dto.js';
-import type { AgentRunResult, AnalyticsAgent } from '../ports/agent.port.js';
+import type { AgentRunResult, AnalyticsAgent, RunDataSource } from '../ports/agent.port.js';
+import type { BoundSource, DataSourceRoutingService } from './dataSourceRouting.service.js';
 import type { LoggerPort } from '../ports/logger.port.js';
 import type { SessionTraceRecorder } from './sessionTrace.js';
 import { validateAnalyticsQuery, type SemanticLimits } from '../validators/semantic.validator.js';
@@ -31,6 +38,8 @@ export interface AnalyticsQueryServiceDependencies {
   readonly traces?: SessionTraceRecorder;
   readonly logger?: LoggerPort;
   readonly now?: () => number;
+  /** External Data Sources Extension: grant checks and loading (absent = internal only). */
+  readonly sources?: Pick<DataSourceRoutingService, 'bind'>;
 }
 
 /** Everything checked and recorded before any response byte is sent. */
@@ -42,6 +51,8 @@ export interface PreparedAnalyticsQuery {
   readonly sessionId?: string;
   /** Overall deadline (epoch ms), fixed when the request was accepted. */
   readonly deadlineAt: number;
+  /** The external source of this run (absent = internal). */
+  readonly dataSource?: RunDataSource;
 }
 
 export interface RunContext {
@@ -84,15 +95,41 @@ export class AnalyticsQueryService {
     context: { readonly traceId: string; readonly signal?: AbortSignal },
   ): Promise<PreparedAnalyticsQuery> {
     validateAnalyticsQuery(query, this.deps.limits);
-    const allowedTools = this.resolveTools(principal, query.tools);
+    const external = query.dataSourceId !== undefined && query.dataSourceId !== 'internal';
+    const roleTools = this.resolveTools(principal, query.tools);
+    // A run on an external source uses the semantic tools only (MCP 1.3.0 section 5).
+    const allowedTools = external ? roleTools.filter((tool) => EXTERNAL_SOURCE_TOOLS.includes(tool)) : roleTools;
+    if (allowedTools.length === 0) throw new ForbiddenRoleError('No tool is available for this data source');
     // One user cannot hold more than N agent runs (LLM + MCP work) at a time.
     this.acquire(principal.userId);
     try {
       // Live mode: an unhealthy MCP server is a JSON 503 here, before the stream opens.
       await this.deps.agent.assertReady?.(context.signal ?? new AbortController().signal);
+      // Authorise and load the source before any LLM or tool call (D1).
+      let dataSource: BoundSource | undefined;
+      if (external) {
+        if (!this.deps.sources) throw new SourceUnavailableError('not_configured');
+        dataSource = await this.deps.sources.bind(principal, query.dataSourceId as string, {
+          traceId: context.traceId,
+          ...(context.signal ? { signal: context.signal } : {}),
+        });
+      }
       const deadlineAt = this.now() + this.deps.limits.agentTimeoutMs;
       // The repository masks the question; the raw text is never stored.
-      const session = await this.deps.sessions?.start({ userId: principal.userId, title: query.prompt });
+      const session = await this.deps.sessions?.start({
+        userId: principal.userId,
+        title: query.prompt,
+        ...(dataSource
+          ? {
+              dataSource: {
+                id: dataSource.claim.id,
+                connectionVersion: dataSource.connectionVersion,
+                mappingVersion: dataSource.mappingVersion,
+                asOf: new Date(dataSource.asOf),
+              },
+            }
+          : {}),
+      });
       return {
         principal,
         query,
@@ -100,6 +137,7 @@ export class AnalyticsQueryService {
         traceId: context.traceId,
         deadlineAt,
         ...(session ? { sessionId: session.id } : {}),
+        ...(dataSource ? { dataSource } : {}),
       };
     } catch (error) {
       this.release(principal.userId);

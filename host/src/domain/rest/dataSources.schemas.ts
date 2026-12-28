@@ -6,7 +6,7 @@
  * (the internal `SealedSecret` travels between Python and the Host only).
  */
 import { z } from 'zod';
-import { isoDate, isoTimestamp, uuid } from './restContract.schemas.js';
+import { dataSourceProvenanceSchema, isoDate, isoTimestamp, uuid } from './restContract.schemas.js';
 
 const count = z.number().int().min(0);
 const version = z.number().int().min(1).max(2147483647);
@@ -388,14 +388,8 @@ export const selectableSourceSchema = z.strictObject({
   aiProcessing: z.boolean(),
 });
 export const selectableSourcesDataSchema = z.strictObject({ items: z.array(selectableSourceSchema).max(101) });
-export const dataSourceProvenanceSchema = z.strictObject({
-  id: sourceIdSchema,
-  label: sourceNameSchema,
-  kind: z.enum(['internal', 'external']),
-  connectionVersion: version.nullable(),
-  mappingVersion: version.nullable(),
-  asOf: isoTimestamp.nullable(),
-});
+/** Defined beside SessionSummary (restContract.schemas.ts), which carries it. */
+export { dataSourceProvenanceSchema };
 
 // --- request bodies ---------------------------------------------------------
 export const dataSourceCreateBodySchema = z.strictObject({

@@ -33,6 +33,30 @@ export interface InternalTokenClaims {
   readonly aud: typeof INTERNAL_TOKEN_AUDIENCE;
   /** Unique id: lets the MCP server reject replays within the 60s window if it wants to. */
   readonly jti: string;
+  /** MCP 1.3.0: the external source of this request (absent = internal stores). */
+  readonly dms?: SourceClaim;
+}
+
+/** `dms`: data source id, connection version and mapping version, set only by the Host. */
+export interface SourceClaim {
+  readonly id: string;
+  readonly cv: number;
+  readonly mv: number;
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const MAX_VERSION = 2_147_483_647;
+
+const isVersion = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_VERSION;
+
+/** Exactly `{id, cv, mv}` with a lowercase UUID and versions >= 1; anything else is refused. */
+export function isSourceClaim(value: unknown): value is SourceClaim {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const keys = Object.keys(value).sort();
+  if (keys.join(',') !== 'cv,id,mv') return false;
+  const { id, cv, mv } = value as Record<string, unknown>;
+  return typeof id === 'string' && UUID_RE.test(id) && isVersion(cv) && isVersion(mv);
 }
 
 const encode = (value: object): string => Buffer.from(JSON.stringify(value), 'utf8').toString('base64url');
@@ -48,11 +72,12 @@ export class InternalTokenService {
     this.key = Buffer.from(secret, 'utf8');
   }
 
-  generateInternalMcpToken(userId: string, role: string): string {
+  generateInternalMcpToken(userId: string, role: string, dms?: SourceClaim): string {
     if (typeof userId !== 'string' || userId.length === 0 || userId.length > 128) {
       throw new RangeError('userId must be a non-empty string');
     }
     if (!isRole(role)) throw new RangeError(`Unknown role '${role}'`);
+    if (dms !== undefined && !isSourceClaim(dms)) throw new RangeError('dms must be {id, cv, mv}');
 
     const iat = Math.floor(this.now() / 1000);
     const claims: InternalTokenClaims = {
@@ -63,6 +88,7 @@ export class InternalTokenService {
       iss: INTERNAL_TOKEN_ISSUER,
       aud: INTERNAL_TOKEN_AUDIENCE,
       jti: randomUUID(),
+      ...(dms ? { dms: { id: dms.id, cv: dms.cv, mv: dms.mv } } : {}),
     };
     const signingInput = `${encode(HEADER)}.${encode(claims)}`;
     return `${signingInput}.${this.sign(signingInput).toString('base64url')}`;
@@ -97,7 +123,8 @@ export class InternalTokenService {
     if (typeof payload !== 'object' || payload === null) return invalid();
 
     const claims = payload as Record<string, unknown>;
-    const { sub, role, iat, exp, iss, aud, jti } = claims;
+    const { sub, role, iat, exp, iss, aud, jti, dms } = claims;
+    if (dms !== undefined && !isSourceClaim(dms)) return invalid();
     const nowSeconds = Math.floor(this.now() / 1000);
     if (
       typeof sub !== 'string' ||
@@ -115,7 +142,16 @@ export class InternalTokenService {
     if (iat > nowSeconds + CLOCK_SKEW_SECONDS) return invalid();
     if (exp + CLOCK_SKEW_SECONDS <= nowSeconds) throw new UnauthorizedError('Internal service token expired');
 
-    return { sub, role, iat, exp, iss: INTERNAL_TOKEN_ISSUER, aud: INTERNAL_TOKEN_AUDIENCE, jti };
+    return {
+      sub,
+      role,
+      iat,
+      exp,
+      iss: INTERNAL_TOKEN_ISSUER,
+      aud: INTERNAL_TOKEN_AUDIENCE,
+      jti,
+      ...(dms === undefined ? {} : { dms: { id: dms.id, cv: dms.cv, mv: dms.mv } }),
+    };
   }
 
   private sign(input: string): Buffer {

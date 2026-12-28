@@ -27,7 +27,8 @@ from app.semantic.engine import (
     check_pipeline,
     plan,
 )
-from app.semantic.model import AnalyzeMetricArgs, parse_mapping
+from app.models.contract import AnalyzeMetricArgs
+from app.semantic.model import parse_mapping
 from tests.test_sources_security import KEY1, PG, SOURCE, post
 
 AS_OF = dt.datetime(2026, 12, 23, 12, 0, tzinfo=dt.timezone.utc)

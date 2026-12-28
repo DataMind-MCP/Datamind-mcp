@@ -36,7 +36,10 @@ from app.config.settings import Settings
 from app.ml.artifact import LoadedModel, ModelLoadError, load_model, public_metadata
 from app.models.contract import (
     ActivityLogsOutput,
+    AnalyzeMetricArgs,
+    AnalyzeMetricOutput,
     CustomerMetricsOutput,
+    DescribeDataSourceOutput,
     DomainContextOutput,
     GetCustomerMetricsArgs,
     PredictChurnArgs,
@@ -44,6 +47,9 @@ from app.models.contract import (
     RetrieveDomainContextArgs,
     SearchActivityLogsArgs,
 )
+from app.security.service_token import SourceClaim
+from app.services.semantic_tools import SemanticTools
+from app.services.sources import SourceService
 from app.repositories.activity import ActivityRepository
 from app.repositories.connections import DatabaseConnections, run_blocking
 from app.repositories.customers import CustomerRepository
@@ -69,6 +75,8 @@ logger = logging.getLogger(__name__)
 STATEMENTS_PER_CALL = 3
 # predict_churn: dataset_metadata, customers, subscriptions, transactions, events.
 PREDICTION_STATEMENTS = 5
+# analyze_metric on the internal stores: dataset_metadata and one aggregate.
+SEMANTIC_STATEMENTS = 2
 
 
 def call_budget_s(settings: Settings, statements: int = STATEMENTS_PER_CALL) -> float:
@@ -112,6 +120,18 @@ class ToolServicesPort(Protocol):
 
     async def read_model_metadata(self) -> str: ...
 
+    # MCP 1.3.0: the source is the request's verified dms claim (None = internal).
+
+    async def describe_data_source(
+        self, source: SourceClaim | None
+    ) -> DescribeDataSourceOutput: ...
+
+    async def analyze_metric(
+        self, args: AnalyzeMetricArgs, source: SourceClaim | None
+    ) -> AnalyzeMetricOutput: ...
+
+    def source_loaded(self, source: SourceClaim) -> bool: ...
+
 
 class MetadataReader(Protocol):
     def get_dataset_info(self) -> DatasetInfo: ...
@@ -126,10 +146,29 @@ class ToolServices:
     budget_s: float
     prediction: PredictionService | None = None
     prediction_budget_s: float = 0.0
+    semantic: SemanticTools | None = None
 
     @property
     def prediction_available(self) -> bool:
         return self.prediction is not None
+
+    def _semantic(self) -> SemanticTools:
+        if self.semantic is None:
+            raise ServiceError("not_configured")
+        return self.semantic
+
+    async def describe_data_source(
+        self, source: SourceClaim | None
+    ) -> DescribeDataSourceOutput:
+        return await self._semantic().describe(source)
+
+    async def analyze_metric(
+        self, args: AnalyzeMetricArgs, source: SourceClaim | None
+    ) -> AnalyzeMetricOutput:
+        return await self._semantic().analyze(args, source)
+
+    def source_loaded(self, source: SourceClaim) -> bool:
+        return self.semantic is not None and self.semantic.is_loaded(source)
 
     @property
     def model_version(self) -> str | None:
@@ -235,8 +274,20 @@ def build_tool_services(
     connections: DatabaseConnections,
     settings: Settings,
     model: LoadedModel | None = None,
+    sources: SourceService | None = None,
 ) -> ToolServices:
     metadata = MetadataRepository(connections)
+    semantic = (
+        SemanticTools(
+            connections=connections,
+            as_of_date=lambda: metadata.get_dataset_info().as_of_date,
+            sources=sources,
+            budget_s=call_budget_s(settings, SEMANTIC_STATEMENTS),
+            query_timeout_ms=settings.db_query_timeout_ms,
+        )
+        if sources is not None
+        else None
+    )
     model = model if model is not None else load_active_model(settings)
     prediction = (
         PredictionService(
@@ -268,4 +319,5 @@ def build_tool_services(
         budget_s=call_budget_s(settings),
         prediction=prediction,
         prediction_budget_s=call_budget_s(settings, PREDICTION_STATEMENTS),
+        semantic=semantic,
     )

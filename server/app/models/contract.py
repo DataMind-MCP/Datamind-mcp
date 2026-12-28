@@ -49,6 +49,21 @@ from app.domain.constants import (
     METADATA_STRING_MAX,
     TIMESTAMP_PATTERN,
 )
+from app.domain.semantic import (
+    CAPABILITIES,
+    CONCEPT_FIELD,
+    CONCEPTS,
+    DEFAULT_GROUPS,
+    MAX_GROUPS,
+    TIME_ZONE,
+    Capability,
+    Concept,
+    GroupBy,
+    Metric,
+    Period,
+    QualityCode,
+    UnavailableReason,
+)
 
 STRICT = ConfigDict(extra="forbid", frozen=True, strict=True)
 
@@ -354,6 +369,179 @@ class DomainContextOutput(BaseModel):
     matches: list[DomainMatchDTO] = Field(max_length=MAX_DOMAIN_MATCHES)
 
 
+# --- describe_data_source and analyze_metric (MCP 1.3.0) -----------------------------
+
+MAX_VERSION = 2_147_483_647
+SourceLabel = Annotated[
+    str, Field(min_length=1, max_length=80, pattern=r"^[^\u0000-\u001f]+$")
+]
+ConceptFieldRef = Annotated[str, Field(pattern=CONCEPT_FIELD)]
+BusinessName = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,47}$")]
+MappingVersionNumber = Annotated[int, Field(ge=1, le=MAX_VERSION)]
+
+
+class DescribeDataSourceArgs(BaseModel):
+    """No arguments: the Host fixes the source for the conversation (D1 ``dms``)."""
+
+    model_config = STRICT
+
+
+class HistoryOut(BaseModel):
+    model_config = STRICT
+
+    earliest: IsoDate | None
+    latest: IsoDate | None
+    max_range_days: int = Field(ge=1, le=MAX_DATE_RANGE_DAYS)
+
+
+class SourceOut(BaseModel):
+    model_config = STRICT
+
+    kind: Literal["internal", "external"]
+    label: SourceLabel
+    as_of: IsoTimestamp
+    as_of_policy: Literal["dataset", "request_time", "mapped_field"]
+    time_zone: str = Field(min_length=1, max_length=64, pattern=TIME_ZONE)
+    history: HistoryOut
+    mapping_version: MappingVersionNumber | None
+
+
+class CapabilityOut(BaseModel):
+    model_config = STRICT
+
+    id: Capability
+    available: bool
+    missing: list[ConceptFieldRef] = Field(max_length=20)
+
+
+class ConceptOut(BaseModel):
+    model_config = STRICT
+
+    concept: Concept
+    mapped: bool
+    missing_optional: list[BusinessName] = Field(max_length=30)
+
+
+class QualityOut(BaseModel):
+    model_config = STRICT
+
+    code: QualityCode
+    concept: Concept
+    field: BusinessName | None
+    count: SafeCount | None
+    share: Annotated[float, Field(ge=0, le=1)] | None
+
+
+class DescribeDataSourceOutput(BaseModel):
+    model_config = STRICT
+
+    source: SourceOut
+    capabilities: list[CapabilityOut] = Field(
+        min_length=len(CAPABILITIES), max_length=len(CAPABILITIES)
+    )
+    concepts: list[ConceptOut] = Field(max_length=len(CONCEPTS))
+    data_quality: list[QualityOut] = Field(max_length=50)
+
+
+class AnalyzeMetricArgs(BaseModel):
+    model_config = STRICT
+
+    metric: Metric = Field(description="The aggregate to compute")
+    group_by: GroupBy = omittable(
+        "Group the metric by period or by a customer attribute"
+    )
+    period: Period = omittable(
+        "Bucket size; required when group_by is period, refused otherwise"
+    )
+    date_range: DateRange = omittable(
+        "Metric window (inclusive dates), at most 365 days"
+    )
+    filters: CustomerFilters = omittable(
+        "Exact-match customer filters; whitelisted values only"
+    )
+    limit: int = omittable("Groups returned, 1-50 (default 24)", ge=1, le=MAX_GROUPS)
+
+    @model_validator(mode="after")
+    def _period(self) -> AnalyzeMetricArgs:
+        if (self.group_by == "period") != (self.period is not None):
+            raise ValueError(
+                "period is required with group_by period and refused otherwise"
+            )
+        return self
+
+    @property
+    def groups(self) -> int:
+        """Groups to return (``limit`` or the default)."""
+        return self.limit if self.limit is not None else DEFAULT_GROUPS
+
+
+class RowOut(BaseModel):
+    model_config = STRICT
+
+    key: str = Field(min_length=1, max_length=64)
+    value: float
+    count: SafeCount
+
+
+class TotalOut(BaseModel):
+    model_config = STRICT
+
+    value: float
+    count: SafeCount
+
+
+class ReasonOut(BaseModel):
+    model_config = STRICT
+
+    code: QualityCode
+    count: SafeCount
+
+
+class CoverageOut(BaseModel):
+    model_config = STRICT
+
+    considered: SafeCount
+    excluded: SafeCount
+    reasons: list[ReasonOut] = Field(max_length=8)
+
+
+class RangeOut(BaseModel):
+    model_config = STRICT
+
+    start: IsoDate
+    end: IsoDate
+
+
+class AnalyzeMetricOutput(BaseModel):
+    model_config = STRICT
+
+    metric: Metric
+    unit: Literal["count", "currency", "events"]
+    currency: Annotated[str, Field(pattern=r"^[A-Z]{3}$")] | None
+    group_by: GroupBy | None
+    period: Period | None
+    date_range: RangeOut | None
+    available: bool
+    unavailable_reason: UnavailableReason | None
+    missing: list[ConceptFieldRef] = Field(max_length=20)
+    rows: list[RowOut] = Field(max_length=MAX_GROUPS)
+    total: TotalOut | None
+    coverage: CoverageOut
+    as_of: IsoTimestamp
+    capability: Capability | None
+
+    @model_validator(mode="after")
+    def _availability(self) -> AnalyzeMetricOutput:
+        if not self.available:
+            if self.rows or self.total is not None or self.unavailable_reason is None:
+                raise ValueError(
+                    "an unavailable result has a reason, no rows, no total"
+                )
+        elif self.unavailable_reason is not None or self.total is None or self.missing:
+            raise ValueError("an available result has a total and no reason")
+        return self
+
+
 # --- errors ---------------------------------------------------------------------------
 
 
@@ -395,10 +583,14 @@ ARGUMENT_MODELS: dict[str, type[BaseModel]] = {
     "search_activity_logs": SearchActivityLogsArgs,
     "predict_churn": PredictChurnArgs,
     "retrieve_domain_context": RetrieveDomainContextArgs,
+    "describe_data_source": DescribeDataSourceArgs,
+    "analyze_metric": AnalyzeMetricArgs,
 }
 RESULT_MODELS: dict[str, type[BaseModel]] = {
     "get_customer_metrics": CustomerMetricsOutput,
     "search_activity_logs": ActivityLogsOutput,
     "predict_churn": PredictChurnOutput,
     "retrieve_domain_context": DomainContextOutput,
+    "describe_data_source": DescribeDataSourceOutput,
+    "analyze_metric": AnalyzeMetricOutput,
 }

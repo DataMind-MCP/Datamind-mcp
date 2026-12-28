@@ -29,6 +29,16 @@ export const llmProviderSchema = z.enum(LLM_PROVIDERS);
 export const sessionStatusSchema = z.enum(['running', 'completed', 'failed', 'aborted']);
 export const traceStatusSchema = z.enum(['success', 'error', 'timeout', 'denied', 'invalid']);
 
+const sourceVersion = z.number().int().min(1).max(2_147_483_647);
+/** `$defs.DataSourceProvenance` (REST 1.2.0): where a session's answer came from. */
+export const dataSourceProvenanceSchema = z.strictObject({
+  id: z.union([z.literal('internal'), uuid]),
+  label: z.string().min(1).max(80).regex(/^[^\u0000-\u001f]+$/),
+  kind: z.enum(['internal', 'external']),
+  connectionVersion: sourceVersion.nullable(),
+  mappingVersion: sourceVersion.nullable(),
+  asOf: isoTimestamp.nullable(),
+});
 const sessionSummaryShape = {
   id: uuid,
   question: z.string().max(255),
@@ -36,6 +46,7 @@ const sessionSummaryShape = {
   errorCode: z.string().max(64).nullable(),
   createdAt: isoTimestamp,
   finishedAt: isoTimestamp.nullable(),
+  dataSource: dataSourceProvenanceSchema.nullable().optional(),
 };
 
 export const sessionSummarySchema = z.strictObject(sessionSummaryShape);

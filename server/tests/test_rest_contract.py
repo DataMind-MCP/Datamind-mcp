@@ -25,8 +25,10 @@ from jsonschema import Draft202012Validator
 REPO = Path(__file__).resolve().parents[2]
 CONTRACT_PATH = REPO / "docs" / "contracts" / "rest-api-contract.json"
 MCP_CONTRACT = REPO / "docs" / "contracts" / "mcp-tool-contract.json"
-# MCP contract 1.2.0 (approved 2026-12-26), LF line endings as stored in git.
-MCP_SHA256 = "bd5881b590aab2f1252e4e6c9f5ae84303e13e74a0ebcfaa1a381eb78e7f88d7"
+# MCP contract 1.3.0 (External Data Sources Extension, approved in direction at
+# Stage 0, 2026-12-27), LF line endings as stored in git. 1.2.0 is archived.
+MCP_SHA256 = "cd9e0fcc7ff4f90dd20868aaf9599f954f58410253c3a1e567371dab8e74df91"
+MCP_1_2_0 = REPO / "docs" / "contracts" / "archive" / "mcp-tool-contract-1.2.0.json"
 METADATA = REPO / "server" / "models" / "churn" / "churn-rf-ds-6f4f387c9517-v1.json"
 
 DOC: dict[str, Any] = json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))
@@ -571,3 +573,22 @@ def test_ai_provider_keys_are_write_only_request_fields() -> None:
 @pytest.mark.parametrize("path", [MCP_CONTRACT])
 def test_frozen_mcp_contract_is_unchanged(path: Path) -> None:
     assert hashlib.sha256(path.read_bytes()).hexdigest() == MCP_SHA256
+
+
+def test_the_four_original_tools_are_byte_identical_to_1_2_0() -> None:
+    old = json.loads(MCP_1_2_0.read_text(encoding="utf-8"))
+    new = json.loads(MCP_CONTRACT.read_text(encoding="utf-8"))
+    assert new["version"] == "1.3.0" and old["version"] == "1.2.0"
+    for tool in (
+        "get_customer_metrics",
+        "search_activity_logs",
+        "predict_churn",
+        "retrieve_domain_context",
+    ):
+        assert json.dumps(new["tools"][tool]) == json.dumps(old["tools"][tool]), tool
+    assert set(new["tools"]) - set(old["tools"]) == {
+        "describe_data_source",
+        "analyze_metric",
+    }
+    assert new["rules"][: len(old["rules"])] == old["rules"]
+    assert all(new["constants"][k] == v for k, v in old["constants"].items())

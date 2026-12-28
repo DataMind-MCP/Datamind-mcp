@@ -1,0 +1,179 @@
+"""``describe_data_source`` and ``analyze_metric`` for one request (MCP 1.3.0).
+
+The source comes from the verified ``dms`` claim of the request, never from a
+tool argument (D1):
+
+* no claim: the internal stores through the built-in internal mapping
+  (``customers``, ``subscriptions`` and ``transactions`` in the business
+  database, ``activity_events`` in MongoDB), as of the dataset's as-of date;
+* a claim: the loaded external source ``(id, cv, mv)`` over one fresh,
+  egress-checked connection (:meth:`SourceService.with_source`); an unknown
+  claim raises :class:`SourceNotLoaded` and nothing is read.
+
+Every query is a fixed template compiled from the mapping (``app.semantic``);
+no model-written SQL or pipeline is run.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any, Final, TypeVar
+
+from app.models.contract import (
+    AnalyzeMetricArgs,
+    AnalyzeMetricOutput,
+    DescribeDataSourceOutput,
+)
+from app.repositories.connections import DatabaseConnections, run_blocking
+from app.security.service_token import SourceClaim
+from app.semantic.engine import Backend, MongoBackend, PostgresBackend, SemanticSource
+from app.semantic.model import MappingDocument, parse_mapping
+from app.services.errors import ServiceError
+from app.services.sources import SourceService
+
+T = TypeVar("T")
+
+INTERNAL_LABEL: Final = "DataMind internal dataset"
+
+INTERNAL_MAPPING: Final[dict[str, Any]] = {
+    "mappingSchema": 1,
+    "asOf": {
+        "policy": "request_time",
+        "field": None,
+        "timeZone": "UTC",
+        "timestampFields": ["transaction.occurred_at", "activity_event.occurred_at"],
+        "history": {"earliest": None, "latest": None, "maxRangeDays": 365},
+    },
+    "currency": "USD",
+    "concepts": {
+        "customer": {
+            "relation": {"schema": "public", "name": "customers"},
+            "primaryKey": "id",
+            "fields": {
+                "company_name": {"path": "name", "type": "text"},
+                "plan_tier": {"path": "segment", "type": "enum"},
+                "industry": {"path": "industry", "type": "enum"},
+                "region": {"path": "region", "type": "enum"},
+                "status": {"path": "status", "type": "enum"},
+                "signup_at": {"path": "created_at", "type": "date"},
+                "seats": {"path": "seats", "type": "integer"},
+                "churned_at": {"path": "churned_at", "type": "date", "optional": True},
+            },
+        },
+        "subscription": {
+            "relation": {"schema": "public", "name": "subscriptions"},
+            "primaryKey": "id",
+            "relationships": {"customer": {"path": "customer_id"}},
+            "fields": {
+                "monthly_price": {"path": "monthly_price", "type": "money"},
+                "start_at": {"path": "start_date", "type": "date"},
+                "end_at": {"path": "end_date", "type": "date", "optional": True},
+                "status": {"path": "status", "type": "enum"},
+                "term_months": {"path": "term_months", "type": "integer"},
+                "subscription_type": {"path": "subscription_type", "type": "enum"},
+            },
+        },
+        "transaction": {
+            "relation": {"schema": "public", "name": "transactions"},
+            "primaryKey": "id",
+            "relationships": {"customer": {"path": "customer_id"}},
+            "fields": {
+                "amount": {"path": "amount", "type": "money"},
+                "occurred_at": {"path": "transaction_date", "type": "timestamp"},
+                "status": {"path": "transaction_status", "type": "enum"},
+                "subscription_id": {"path": "subscription_id", "type": "id"},
+            },
+        },
+        "activity_event": {
+            "relation": {"schema": None, "name": "activity_events"},
+            "primaryKey": "event_id",
+            "relationships": {"customer": {"path": "user_id"}},
+            "fields": {
+                "event_type": {"path": "event_type", "type": "enum"},
+                "occurred_at": {"path": "timestamp", "type": "timestamp"},
+            },
+        },
+    },
+}
+
+
+def internal_mapping(as_of_date: dt.date) -> MappingDocument:
+    """The built-in mapping, with the dataset's as-of day as the last history day."""
+    data = {
+        **INTERNAL_MAPPING,
+        "asOf": {
+            **INTERNAL_MAPPING["asOf"],
+            "history": {
+                **INTERNAL_MAPPING["asOf"]["history"],
+                "latest": as_of_date.isoformat(),
+            },
+        },
+    }
+    return parse_mapping(data)
+
+
+def end_of_day(day: dt.date) -> dt.datetime:
+    return dt.datetime.combine(day, dt.time(23, 59, 59), tzinfo=dt.timezone.utc)
+
+
+@dataclass(frozen=True)
+class SemanticTools:
+    connections: DatabaseConnections
+    as_of_date: Callable[[], dt.date]
+    sources: SourceService
+    budget_s: float
+    query_timeout_ms: int
+
+    def _internal(self, work: Callable[[SemanticSource], T]) -> T:
+        pool = self.connections.postgres
+        mongo = self.connections.mongo
+        if pool is None or mongo is None:
+            raise ServiceError("unavailable")
+        as_of_date = self.as_of_date()
+        pg = PostgresBackend(
+            connection=pool.connection, timeout_ms=self.query_timeout_ms
+        )
+        activity = MongoBackend(
+            client=mongo,
+            database=self.connections.mongo_db_name,
+            timeout_ms=self.query_timeout_ms,
+        )
+        backends: dict[str, Backend] = {
+            "customer": pg,
+            "subscription": pg,
+            "transaction": pg,
+            "activity_event": activity,
+        }
+        source = SemanticSource(
+            kind="internal",
+            label=INTERNAL_LABEL,
+            mapping=internal_mapping(as_of_date),
+            mapping_version=None,
+            backends=backends,
+            as_of=lambda: end_of_day(as_of_date),
+            as_of_policy="dataset",
+        )
+        return work(source)
+
+    async def _run(
+        self, claim: SourceClaim | None, work: Callable[[SemanticSource], T]
+    ) -> T:
+        if claim is not None:
+            return await self.sources.with_source((claim.id, claim.cv, claim.mv), work)
+        try:
+            return await run_blocking(lambda: self._internal(work), self.budget_s)
+        except TimeoutError:
+            raise ServiceError("timeout") from None
+
+    async def describe(self, claim: SourceClaim | None) -> DescribeDataSourceOutput:
+        return await self._run(claim, lambda source: source.describe())
+
+    async def analyze(
+        self, args: AnalyzeMetricArgs, claim: SourceClaim | None
+    ) -> AnalyzeMetricOutput:
+        return await self._run(claim, lambda source: source.analyze(args))
+
+    def is_loaded(self, claim: SourceClaim) -> bool:
+        return self.sources.is_loaded((claim.id, claim.cv, claim.mv))

@@ -20,6 +20,7 @@ from app.security.guard import ServiceTokenGuard
 from app.security.service_token import ReplayGuard, ServiceTokenVerifier
 from app.services.internal_api import build_internal_service
 from app.services.runtime import build_tool_services, call_budget_s
+from app.services.loaded_sources import LoadedSources
 from app.services.sources import SourceService
 
 
@@ -28,6 +29,7 @@ def build_source_service(settings: Settings) -> SourceService:
         policy=settings.egress_policy,
         keyring=settings.source_keyring(),
         ca_dir=settings.data_source_ca_bundle_dir,
+        loaded=LoadedSources(max_loaded=settings.data_source_max_loaded),
     )
 
 
@@ -56,7 +58,12 @@ def create_app(
     # One set of connections for the process (P3-08); the tools read through the
     # services composed on it (Phase 4, design 4.2).
     connections = DatabaseConnections(settings)
-    tool_services = build_tool_services(connections, settings)
+    # External Data Sources Extension: source operations for the Host registry
+    # and the loaded-source registry the semantic tools read per request.
+    # Python alone holds DATA_SOURCE_MASTER_KEYS; without them sealing and
+    # opening fail closed with SOURCE_STORAGE_UNAVAILABLE.
+    source_service = build_source_service(settings)
+    tool_services = build_tool_services(connections, settings, sources=source_service)
 
     mcp_server = mcp_server or build_contract_server(tool_services)
     mcp_app = build_mcp_http_app(mcp_server)
@@ -123,10 +130,6 @@ def create_app(
         ),
         verifier,
     )
-    # External Data Sources Extension: source operations for the Host registry.
-    # Python alone holds DATA_SOURCE_MASTER_KEYS; without them sealing and
-    # opening fail closed with SOURCE_STORAGE_UNAVAILABLE.
-    source_service = build_source_service(settings)
     install_source_api(application, source_service)
     application.mount("/", ServiceTokenGuard(mcp_app, verifier, MCP_PATH))
 

@@ -250,7 +250,7 @@ describe('Test 6: dual-gatekeeper RBAC', () => {
       .post('/api/v1/analytics/query')
       .auth(signAccessToken('viewer-x', 'VIEWER'), { type: 'bearer' })
       .send({ prompt: 'summarise the customer base' });
-    expect(res.body.data.summary).toBe('get_customer_metrics,retrieve_domain_context');
+    expect(res.body.data.summary).toBe('get_customer_metrics,retrieve_domain_context,describe_data_source,analyze_metric');
   });
 
   it('requireRole rejects roles outside the allow-list', async () => {

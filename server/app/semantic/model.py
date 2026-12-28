@@ -1,6 +1,7 @@
-"""Mapping documents, capabilities and the two semantic tool contracts
-(MCP 1.3.0 ``describe_data_source`` and ``analyze_metric``; REST 1.2.0
-``MappingDocument``).
+"""Mapping documents (REST 1.2.0 ``MappingDocument``) and the semantic constants.
+
+The two tool contracts (MCP 1.3.0 ``describe_data_source`` and
+``analyze_metric``) are in :mod:`app.models.contract` with the other tools.
 
 A mapping says where each DataMind business field lives in a source. Nothing
 here touches a database. Physical names stay inside the mapping and the query
@@ -16,20 +17,24 @@ from typing import Annotated, Any, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.models.contract import STRICT, CustomerFilters, DateRange
+
+from app.domain.semantic import CAPABILITIES as CAPABILITIES  # noqa: F401
+from app.domain.semantic import CONCEPT_FIELD as CONCEPT_FIELD  # noqa: F401
+from app.domain.semantic import CONCEPTS as CONCEPTS  # noqa: F401
+from app.domain.semantic import DEFAULT_GROUPS as DEFAULT_GROUPS  # noqa: F401
+from app.domain.semantic import MAX_GROUPS as MAX_GROUPS  # noqa: F401
+from app.domain.semantic import METRICS as METRICS  # noqa: F401
+from app.domain.semantic import TIME_ZONE as TIME_ZONE  # noqa: F401
+from app.domain.semantic import Capability as Capability  # noqa: F401
+from app.domain.semantic import Concept as Concept  # noqa: F401
+from app.domain.semantic import GroupBy as GroupBy  # noqa: F401
+from app.domain.semantic import Metric as Metric  # noqa: F401
+from app.domain.semantic import Period as Period  # noqa: F401
+from app.domain.semantic import QualityCode as QualityCode  # noqa: F401
+from app.domain.semantic import UnavailableReason as UnavailableReason  # noqa: F401
 
 LOOSE: Final = ConfigDict(extra="forbid", frozen=True, populate_by_name=True)
 
-CONCEPTS: Final = (
-    "customer",
-    "subscription",
-    "transaction",
-    "payment",
-    "activity_event",
-)
-Concept = Literal[
-    "customer", "subscription", "transaction", "payment", "activity_event"
-]
 CONCEPT_FIELDS: Final[dict[str, tuple[str, ...]]] = {
     "customer": (
         "company_name",
@@ -59,75 +64,6 @@ CONCEPT_FIELDS: Final[dict[str, tuple[str, ...]]] = {
     "payment": ("amount", "paid_at", "status", "method"),
     "activity_event": ("event_type", "occurred_at"),
 }
-CAPABILITIES: Final = (
-    "customer.list",
-    "customer.segment_compare",
-    "revenue.by_period",
-    "transaction.analysis",
-    "subscription.mrr",
-    "activity.trend",
-    "support.trend",
-    "churn.rule_bands",
-    "churn.prediction",
-    "data_quality",
-)
-Capability = Literal[
-    "customer.list",
-    "customer.segment_compare",
-    "revenue.by_period",
-    "transaction.analysis",
-    "subscription.mrr",
-    "activity.trend",
-    "support.trend",
-    "churn.rule_bands",
-    "churn.prediction",
-    "data_quality",
-]
-METRICS: Final = (
-    "customer_count",
-    "active_customers",
-    "churned_customers",
-    "revenue",
-    "transaction_count",
-    "transaction_amount",
-    "mrr",
-    "event_count",
-    "active_accounts",
-    "support_tickets",
-)
-Metric = Literal[
-    "customer_count",
-    "active_customers",
-    "churned_customers",
-    "revenue",
-    "transaction_count",
-    "transaction_amount",
-    "mrr",
-    "event_count",
-    "active_accounts",
-    "support_tickets",
-]
-GroupBy = Literal["period", "plan_tier", "region", "industry", "status", "event_type"]
-Period = Literal["day", "week", "month", "quarter"]
-QualityCode = Literal[
-    "unmapped_values",
-    "null_values",
-    "orphan_rows",
-    "excluded_rows",
-    "duplicate_keys",
-    "unverified_check",
-    "partial_discovery",
-    "outside_history",
-]
-UnavailableReason = Literal[
-    "capability_unavailable",
-    "unsupported_grouping",
-    "unsupported_filter",
-    "outside_history",
-]
-MAX_GROUPS: Final = 50
-DEFAULT_GROUPS: Final = 24
-
 SEMANTIC_TYPES = Literal[
     "id",
     "text",
@@ -141,11 +77,6 @@ SEMANTIC_TYPES = Literal[
     "enum",
 ]
 FIELD_PATH: Final = r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*){0,7}$"
-CONCEPT_FIELD: Final = (
-    r"^(customer|subscription|transaction|payment|activity_event)"
-    r"\.[a-z][a-z0-9_]{0,47}$"
-)
-TIME_ZONE: Final = r"^(UTC|[A-Za-z]+(/[A-Za-z0-9_+-]+){1,2})$"
 VALUE: Final = re.compile(r"^[a-z][a-z0-9_]{0,47}$")
 Path = Annotated[str, Field(min_length=1, max_length=128, pattern=FIELD_PATH)]
 
@@ -333,127 +264,3 @@ class MappingDocument(BaseModel):
 
 def parse_mapping(data: Any) -> MappingDocument:
     return MappingDocument.model_validate(data)
-
-
-# --- tool contracts (MCP 1.3.0) ------------------------------------------------
-
-
-# The whitelisted customer filters: the same model as get_customer_metrics.
-AnalyzeFilters = CustomerFilters
-
-
-class AnalyzeMetricArgs(BaseModel):
-    model_config = STRICT
-    metric: Metric
-    group_by: GroupBy | None = None
-    period: Period | None = None
-    date_range: DateRange | None = None
-    filters: AnalyzeFilters | None = None
-    limit: Annotated[int, Field(ge=1, le=MAX_GROUPS)] = DEFAULT_GROUPS
-
-    @model_validator(mode="after")
-    def _period(self) -> AnalyzeMetricArgs:
-        if (self.group_by == "period") != (self.period is not None):
-            raise ValueError(
-                "period is required with group_by period and refused otherwise"
-            )
-        return self
-
-
-class HistoryOut(BaseModel):
-    model_config = STRICT
-    earliest: str | None
-    latest: str | None
-    max_range_days: int
-
-
-class SourceOut(BaseModel):
-    model_config = STRICT
-    kind: Literal["internal", "external"]
-    label: str
-    as_of: str
-    as_of_policy: Literal["dataset", "request_time", "mapped_field"]
-    time_zone: str
-    history: HistoryOut
-    mapping_version: int | None
-
-
-class CapabilityOut(BaseModel):
-    model_config = STRICT
-    id: Capability
-    available: bool
-    missing: list[str]
-
-
-class ConceptOut(BaseModel):
-    model_config = STRICT
-    concept: Concept
-    mapped: bool
-    missing_optional: list[str]
-
-
-class QualityOut(BaseModel):
-    model_config = STRICT
-    code: QualityCode
-    concept: Concept
-    field: str | None
-    count: int | None
-    share: float | None
-
-
-class DescribeDataSourceOutput(BaseModel):
-    model_config = STRICT
-    source: SourceOut
-    capabilities: list[CapabilityOut]
-    concepts: list[ConceptOut]
-    data_quality: list[QualityOut]
-
-
-class RowOut(BaseModel):
-    model_config = STRICT
-    key: str
-    value: float
-    count: int
-
-
-class TotalOut(BaseModel):
-    model_config = STRICT
-    value: float
-    count: int
-
-
-class ReasonOut(BaseModel):
-    model_config = STRICT
-    code: QualityCode
-    count: int
-
-
-class CoverageOut(BaseModel):
-    model_config = STRICT
-    considered: int
-    excluded: int
-    reasons: list[ReasonOut]
-
-
-class RangeOut(BaseModel):
-    model_config = STRICT
-    start: str
-    end: str
-
-
-class AnalyzeMetricOutput(BaseModel):
-    model_config = STRICT
-    metric: Metric
-    unit: Literal["count", "currency", "events"]
-    currency: str | None
-    group_by: GroupBy | None
-    period: Period | None
-    date_range: RangeOut | None
-    available: bool
-    unavailable_reason: UnavailableReason | None
-    missing: list[str]
-    rows: list[RowOut]
-    total: TotalOut | None
-    coverage: CoverageOut
-    as_of: str
-    capability: Capability | None

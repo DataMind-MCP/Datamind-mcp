@@ -114,6 +114,9 @@ export interface TestAppOptions {
   readonly dataSource?: DashboardDataSource;
   /** External Data Sources Extension admin service (in-memory fakes in tests). */
   readonly dataSources?: import('../src/application/services/dataSourceAdmin.service.js').DataSourceAdminService;
+  /** External Data Sources Extension: per-session routing and source names. */
+  readonly routing?: import('../src/application/services/dataSourceRouting.service.js').DataSourceRoutingService;
+  readonly sourceName?: (id: string) => Promise<string | null>;
   readonly hasher?: Argon2PasswordHasher;
   readonly clock?: AuthClock;
   readonly logger?: Logger;
@@ -182,6 +185,7 @@ export function buildTestApp(options: TestAppOptions = {}) {
     sessions,
     traces: new SessionTraceRecorder(traces, logger),
     logger,
+    ...(options.routing ? { sources: options.routing } : {}),
   });
   const app = createApp({
     config,
@@ -202,6 +206,7 @@ export function buildTestApp(options: TestAppOptions = {}) {
       },
       sessions,
       { audit, traces },
+      options.sourceName,
     ),
     adminUsersService: new AdminUsersService({ users, tokens, hasher, logger }),
     dashboardService: new DashboardService({
@@ -213,6 +218,7 @@ export function buildTestApp(options: TestAppOptions = {}) {
     }),
     aiProvidersService,
     ...(options.dataSources ? { dataSourcesService: options.dataSources } : {}),
+    ...(options.routing ? { dataSourceRouting: options.routing } : {}),
     auth: {
       login: new LoginUseCase({ users, tokens, hasher, tokenService, hashToken, logger }),
       refresh: new RefreshTokenUseCase({

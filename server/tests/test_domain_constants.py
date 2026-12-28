@@ -1,4 +1,4 @@
-"""Domain constants against contract v1.2.0 and the data dictionary (task 5.2)."""
+"""Domain constants against contract v1.3.0 and the data dictionary (task 5.2)."""
 
 from __future__ import annotations
 
@@ -21,9 +21,20 @@ def _contract() -> dict[str, Any]:
     return data
 
 
-def test_contract_version_is_1_2_0() -> None:
-    # 1.2.0 changed only the Host answer metadata; the tool constants are unchanged.
-    assert _contract()["version"] == "1.2.0"
+def test_contract_version_is_1_3_0() -> None:
+    # 1.3.0 added the semantic tools; the 1.2.0 constants are unchanged.
+    assert _contract()["version"] == "1.3.0"
+
+
+def test_semantic_constants_equal_the_contract() -> None:
+    from app.semantic import model as s
+
+    constants = _contract()["constants"]
+    assert list(s.CAPABILITIES) == constants["CAPABILITIES"]
+    assert list(s.CONCEPTS) == constants["CONCEPTS"]
+    assert list(s.METRICS) == constants["METRICS"]
+    assert s.MAX_GROUPS == constants["MAX_GROUPS"]
+    assert s.DEFAULT_GROUPS == constants["DEFAULT_GROUPS"]
 
 
 def test_filter_values_equal_the_contract() -> None:
