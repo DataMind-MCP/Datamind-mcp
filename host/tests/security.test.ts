@@ -32,16 +32,30 @@ describe('Argon2PasswordHasher (OWASP params)', () => {
 
   it('unknown users cost the same as real verifications (anti-enumeration)', async () => {
     await hasher.warmUp();
-    const time = async (fn: () => Promise<boolean>): Promise<number> => {
+    const once = async (fn: () => Promise<boolean>): Promise<number> => {
       const start = performance.now();
-      for (let i = 0; i < 3; i += 1) await fn();
+      await fn();
       return performance.now() - start;
     };
-    const known = await time(() => hasher.verify(stored, 'wrong password'));
-    const unknown = await time(() => hasher.verify(undefined, 'wrong password'));
+    // Interleaved pairs, alternating which path goes first, compared by median:
+    // two back-to-back loops measured different load (other Jest workers hash
+    // too), which made the ratio drift although both paths do the same work.
+    const known: number[] = [];
+    const unknown: number[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      const pair = [
+        async () => known.push(await once(() => hasher.verify(stored, 'wrong password'))),
+        async () => unknown.push(await once(() => hasher.verify(undefined, 'wrong password'))),
+      ];
+      if (i % 2 === 1) pair.reverse();
+      for (const step of pair) await step();
+    }
+    const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
+    const k = median(known);
+    const u = median(unknown);
     expect(await hasher.verify(undefined, 'anything')).toBe(false);
     // A skipped hash would be ~1000x faster; both paths do a full argon2 verify.
-    expect(Math.max(known, unknown) / Math.min(known, unknown)).toBeLessThan(2);
+    expect(Math.max(k, u) / Math.min(k, u)).toBeLessThan(2);
   });
 
   it('flags hashes made with weaker parameters for rehash', async () => {
