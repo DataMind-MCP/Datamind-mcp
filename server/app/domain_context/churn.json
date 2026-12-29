@@ -1,0 +1,41 @@
+{
+  "version": "1.0.0",
+  "topic": "churn",
+  "entries": [
+    {
+      "id": "CTX-CHURN-01",
+      "title": "Churn risk today: Rule_V1 operational business rule",
+      "content": "The churn_risk field (low, medium or high) is currently set by Rule_V1 (rule-v1), an operational business rule. It is a business classification, not a trained machine-learning prediction, not a probability and not a model-derived risk band. Rule_V1 at the as-of date: high : last_login_days > 30 OR support_tickets_90d >= 8. medium : last_login_days > 14 OR support_tickets_90d >= 4 OR usage_score < 40. low : otherwise. high is tested first, then medium. The source of churn_risk in this version is always rule.",
+      "keywords": ["churn", "risk", "churn_risk", "rule", "rule_v1", "rule-v1", "band", "bands", "threshold", "thresholds", "high", "medium", "low", "classification", "business"],
+      "source": "docs/data/data-dictionary.md 11.2; CONTRACT_DECISIONS.md D7 9.3; OD-4; UI-5"
+    },
+    {
+      "id": "CTX-CHURN-02",
+      "title": "No trained churn model is available in this version",
+      "content": "No trained churn model is available in this version. There are therefore no churn probabilities, no model version, no model-derived risk bands and no model decision threshold. The churn prediction tool is not offered until a trained, evaluated model exists. The churn_risk value of a customer comes from Rule_V1, an operational business rule. Do not describe it as a machine-learning prediction or as a probability.",
+      "keywords": ["churn", "model", "trained", "prediction", "predict", "predictions", "probability", "probabilities", "machine", "learning", "ml", "available", "not_trained"],
+      "source": "CONTRACT_DECISIONS.md D3, D4; OD-4; UI-5"
+    },
+    {
+      "id": "CTX-CHURN-03",
+      "title": "Churn label definition",
+      "content": "The churn label used for model training is defined at a snapshot date T, which is the as-of date minus 90 days, with a 90-day horizon. A customer is eligible when they signed up at least 30 days before T and have a subscription active on T. The label churned_within_90d is 1 when the customer churned after T and on or before T plus 90 days, otherwise 0. Customers who churned on or before T are excluded. This defines training data; it is not a prediction for any customer.",
+      "keywords": ["churn", "label", "definition", "snapshot", "horizon", "eligible", "eligibility", "training", "churned_within_90d", "90"],
+      "source": "docs/data/dataset.md 7; CONTRACT_DECISIONS.md D8"
+    },
+    {
+      "id": "CTX-CHURN-04",
+      "title": "Meaning of not_found in churn prediction",
+      "content": "When churn prediction becomes available, customer ids are reported in not_found when the id does not exist or when the customer had already churned at the as-of date, because no meaningful prediction exists for them. Ids are never dropped silently. Predictions from a trained model will be probabilities, not guarantees.",
+      "keywords": ["churn", "not_found", "found", "unknown", "missing", "ids", "prediction", "guarantee", "guarantees", "probabilities", "scorable"],
+      "source": "CONTRACT_DECISIONS.md D3, D4"
+    },
+    {
+      "id": "CTX-CHURN-05",
+      "title": "Customer status churned versus churn risk",
+      "content": "status churned is a fact at the as-of date: the customer has no active subscription. churn_risk is a Rule_V1 business classification of how at risk an account looks, from recent logins, support tickets and usage. A churned customer is not the same as a customer with high churn_risk.",
+      "keywords": ["churn", "churned", "status", "risk", "churn_risk", "difference", "versus", "subscription"],
+      "source": "docs/data/data-dictionary.md 11.1, 11.2; CONTRACT_DECISIONS.md D7 9.3"
+    }
+  ]
+}

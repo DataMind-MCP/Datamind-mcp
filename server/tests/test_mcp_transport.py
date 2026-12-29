@@ -14,6 +14,8 @@ from app import __version__
 from app.config.settings import load_settings
 from app.main import create_app
 from app.mcp.server import SERVER_NAME
+from app.resources import REGISTERED_RESOURCES
+from app.tools import REGISTERED_TOOLS
 from tests.live_server import serve
 from tests.tokens import HostTokenAuth
 
@@ -89,9 +91,11 @@ def test_initialize_negotiates_the_host_protocol(
     assert "tools" in result["capabilities"]
 
 
-def test_session_bearing_post_ping_and_empty_lists(
+def test_session_bearing_post_ping_and_exact_lists(
     base_url: str, client: httpx.Client
 ) -> None:
+    # Phase 4 (UI-8): the lists were empty in Phase 2. They now hold exactly
+    # the registered contract tools and resources; predict_churn is absent (D3).
     url = f"{base_url}/mcp"
     session_id, _ = initialize(client, url)
     headers = session_headers(session_id)
@@ -104,14 +108,18 @@ def test_session_bearing_post_ping_and_empty_lists(
     tools = client.post(
         url, headers=headers, json={"jsonrpc": "2.0", "id": 3, "method": "tools/list"}
     )
-    assert jsonrpc(tools)["result"]["tools"] == []
+    names = [tool["name"] for tool in jsonrpc(tools)["result"]["tools"]]
+    assert sorted(names) == sorted(REGISTERED_TOOLS)
+    assert "predict_churn" not in names
 
     resources = client.post(
         url,
         headers=headers,
         json={"jsonrpc": "2.0", "id": 4, "method": "resources/list"},
     )
-    assert jsonrpc(resources)["result"]["resources"] == []
+    listed = jsonrpc(resources)["result"]["resources"]
+    assert sorted(r["uri"] for r in listed) == sorted(REGISTERED_RESOURCES)
+    assert "datamind://business/rules" not in [r["uri"] for r in listed]
 
 
 def test_get_event_stream_opens_for_a_session(

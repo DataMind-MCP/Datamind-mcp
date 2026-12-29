@@ -6,16 +6,21 @@ MCP TypeScript SDK. It initializes once, keeps one stateful session, sends ``pin
 for readiness, may open the GET event stream, and ends the session with DELETE.
 The transport here therefore runs in stateful mode at exactly ``/mcp``.
 
-Tools and resources are registered in later tasks (Phase 4). Nothing is
-registered here, so ``tools/list`` is empty and ``predict_churn`` is never
-advertised before a trained model exists (CONTRACT_DECISIONS D3).
+:func:`build_mcp_server` creates the bare server (middleware, masking, strict
+argument validation, nothing registered); Phase 2 tests register their own
+contract-named test tools on it. :func:`build_contract_server` adds the Phase 4
+tools and resources. ``predict_churn`` is never registered before a trained
+model exists (CONTRACT_DECISIONS D3).
 """
 
 from fastmcp import FastMCP
 from fastmcp.server.http import StarletteWithLifespan
 
 from app import __version__
-from app.mcp.rbac_middleware import RoleGateMiddleware
+from app.mcp.rbac_middleware import ContractMiddleware
+from app.resources import register_resources
+from app.services.runtime import ToolServicesPort
+from app.tools import register_tools
 
 SERVER_NAME = "DataMind MCP"
 MCP_PATH = "/mcp"
@@ -27,21 +32,26 @@ INSTRUCTIONS = (
 
 
 def build_mcp_server() -> FastMCP:
-    """Create the FastMCP server with the server-side RBAC gate.
-
-    Tools and resources are registered by later tasks.
-    """
+    """Create the FastMCP server with the server-side RBAC gate and no components."""
     return FastMCP(
         SERVER_NAME,
         instructions=INSTRUCTIONS,
         version=__version__,
-        # Every tools/call re-checks the caller's role (D1, P2-06).
-        middleware=[RoleGateMiddleware()],
+        # Every tools/call re-checks the caller's role and shapes errors (D1, P4-06).
+        middleware=[ContractMiddleware()],
         # Never return Python exception text to the client (safe errors, D1).
         mask_error_details=True,
         # Reject arguments that do not match a tool's schema instead of coercing them.
         strict_input_validation=True,
     )
+
+
+def build_contract_server(services: ToolServicesPort) -> FastMCP:
+    """The production server: the Phase 4 tools and resources on ``services``."""
+    server = build_mcp_server()
+    register_tools(server, services)
+    register_resources(server, services)
+    return server
 
 
 def build_mcp_http_app(server: FastMCP) -> StarletteWithLifespan:

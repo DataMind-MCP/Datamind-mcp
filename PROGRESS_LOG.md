@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 112 | 306 | **36.6%** |
+| Complete project | 142 | 306 | **46.4%** |
 
-There are 88 tasks: 32 Completed, 0 In Progress, 0 Blocked, 56 Not Started. The completed points are:
+There are 88 tasks: 40 Completed, 0 In Progress, 1 Blocked, 47 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -40,7 +40,7 @@ There are 88 tasks: 32 Completed, 0 In Progress, 0 Blocked, 56 Not Started. The 
 
 | Task | Owner / dependency | Evidence | Unblocks when |
 |---|---|---|---|
-| None | n/a | The Project Owner approved D1 to D10 on 2026-12-23 and contract v1.1.0 is frozen from 2026-12-23 (`CONTRACT_DECISIONS.md` D2). Phase 3 tasks now wait only on their own task dependencies. | n/a |
+| P4-08 Full `contract:verify` (all four tools) | P5-09 (trained churn model and `predict_churn`), Phase 5 | Checkpoint C (2026-12-24): 19 passed, 1 failed; the only failure is `predict_churn.advertised` (D3: not advertised before a trained model exists, OD-3) | P5-09 registers `predict_churn` with a loaded model artifact and the verifier exits 0 |
 
 ## 2. Verified branch state (after `git fetch origin --prune`, 2026-12-22)
 
@@ -114,6 +114,404 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-24: Phase 4 final gate and completion (spec task 12)
+
+- Branch/ref: `feat/phase4-mcp-tools`, local only (W-08), 14 commits on `577cc8d` before this entry.
+  - Commits: `d4e621a` (report), `fe2a52e` (spec), `781bb02`, `710fc02`, `af69e37` (P4-01), `3232dbd` (P4-02), `3207ede` (P4-03), `0538d88` (Checkpoint B), `b77f291` (P4-04), `5dc0e35` (P4-05), `f81c714` (P4-06), `e1e6aec` (P4-07), `86f2918` (Checkpoint C, P4-08 Blocked), `31c1eea` (P4-09).
+- Task matrix:
+  - P4-01 to P4-07 and P4-09 Completed (30 points).
+  - P4-08 **Blocked by P5-09** (5 points, not counted). No `predict_churn` tool or placeholder exists, and the verifier was not changed.
+  - Phase 4: 30/35. Project: 142/306 (46.4%); 40 Completed, 1 Blocked, 47 Not Started.
+- Code quality (`server/`): `black --check --diff .` exit 0 (146 files unchanged); `flake8 .` exit 0; `mypy` strict exit 0 (146 source files); `pytest` exit 0, `900 passed, 287 skipped`. The skips are the opt-in destructive, health, cross-interpreter and development smoke tests.
+- Destructive integration on the Test_Targets with `DATAMIND_FINAL_GATE=1`: `280 passed in 336.12s`, no skip. This includes the two full 2,000-customer test resets and the new open-ended date-range test.
+- Development smoke over `/mcp` (`DATAMIND_DEV_SMOKE=1`): 7 passed. All three tools and all three resources ran on the real development data with read-only logins.
+- Database and service checks:
+  - `verify_dataset --profile dev` exit 0, 5 PASS (export checksum equals `dataset_metadata`; all four files equal the regenerated ones). The business and activity data are unchanged.
+  - `check_consistency --profile dev` exit 0, all seven checks 0.
+  - `status.ps1 -Verify` 31 passed, 0 failed.
+  - Python `GET /health/ready` 200 `ready`, postgres up (4 ms), mongodb up (27 ms).
+- MCP checks:
+  - Exactly three advertised tools (`get_customer_metrics`, `search_activity_logs`, `retrieve_domain_context`) and exactly three resources with the D4 MIME types. `predict_churn` is absent.
+  - Schemas match the contract recursively, and the Host SDK accepts every advertised `outputSchema` (Checkpoint C).
+  - The role matrix, error mapping and correlation-id logging are covered by tests.
+  - Checkpoint C `contract:verify`: 19 passed, 1 failed (`predict_churn.advertised` only).
+- Host checks (P4-09):
+  - The live question as DATA_ANALYST used both data tools, each with status `success`; `demoFallbackMode: false`; `llmProvider: local-rule`.
+  - Sessions and audit rows were persisted. No credential or unmasked email appeared in any recorded output.
+- Host database changes (OD-5): rows only.
+  - `users` 0 → 3 (seed), `refresh_tokens` 0 → 5, `query_sessions` 0 → 5, `mcp_tool_audit_logs` 0 → 9.
+  - Structure is unchanged (5 tables, 43 columns, 9 constraints, 20 indexes, 2 migrations). Fingerprint `7b0bf736...91441` became `b7336738...5d47d41` because of the row counts only.
+- Preservation:
+  - Contract SHA-256 `df6b40b03e8e38a5a1219d6620bf8b7ea0c310bd96fc209a77935f6c1fe4fdf0`; diff against `d981059` exit 0.
+  - `CONTRACT_DECISIONS.md` (D1 to D10, FC-01 to FC-05) and `docs/contracts/README.md` unchanged since `577cc8d`.
+  - No `churn_risk_source` in any wire model, tool or resource.
+  - No tracked `.env`, `.env.scripts` or `server/data/` file. 0 Host files changed.
+  - `main` `1922ef6` unchanged. Remote-tracking refs equal the recorded snapshot (last reflog entries: `origin/feat/phase3-data` and `origin/develop` 2026-12-23, `origin/main` 2026-12-22). `feat/phase3-data` is still `577cc8d`.
+  - The Coding Agent ran no fetch, pull, push, sync, publish, PR, merge or GitHub Actions run.
+- Approved Phase 3 changes:
+  - UI-1: `CustomerRepository.validate_date_range` and its SQL (open-ended ranges).
+  - UI-2: `ActivityRepository.validate` (`{}` means no range).
+  - UI-3: `services/dto.py` re-exports and a typed `filters`.
+  - Their tests were updated, and the data dictionary section 8 records the rules.
+- Dependency change: `jsonschema==4.26.0` in `requirements-dev.txt` only (UI-4). No runtime pin changed.
+- Documentation: spec `tasks.md` ticked with implementation notes; `TASK_BREAKDOWN.md`; `IMPLEMENTATION_PLAN.md` Phase 4 status; `ARCHITECTURE.md` components and MCP surface; `server/README.md`; `docs/data/data-dictionary.md` section 8; the readiness report outcome.
+- Known limitations:
+  1. P4-08 is Blocked by P5-09.
+  2. The P4-09 console logs were not captured for a credential scan.
+  3. The P4-09 run count is higher than one (five sessions; see the P4-09 entry).
+  4. The start-up summary log prints database host and port without credentials (Phase 2 behaviour).
+  5. Redis is not installed (Host degraded, not unready).
+  6. Python 3.11 is not verified locally; CI runs after Phase 6.
+  7. IDE `git.autofetch` is still `true`.
+- Phase 4 is complete except P4-08. Phase 5 has not been started.
+- Progress after entry: complete project 46.4% (142/306 points).
+
+### 2026-12-24: P4-09 live Host multi-tool run on PostgreSQL and MongoDB (spec task 11)
+
+- Branch/ref: `feat/phase4-mcp-tools`, local only (W-08). Checkpoint C commit: `86f2918`.
+- Pre-inspection (read-only):
+  - `datamind_host`: 5 tables, 43 columns, 9 constraints, 20 indexes, 2 Prisma migrations; rows `_prisma_migrations` 2, every other table 0 (no users, no valuable data); fingerprint `7b0bf736...91441`.
+  - `npx prisma migrate status`: "2 migrations found", "Database schema is up to date!".
+  - `host/prisma/seed.ts` creates three accounts only when absent, never changes an existing one, and prints a generated password only when `SEED_*_PASSWORD` is unset.
+- UI-6 credentials:
+  - `E:\MCP-FYP\.devtools\secrets\host-seed.env` (outside the repository) was created with three `secrets.token_urlsafe(24)` values. Its ACL was reduced to the current Windows user (`icacls /inheritance:r /grant:r`; 1 entry).
+  - No value was printed, and none was put on a command line: a wrapper placed them only in the seed's child-process environment.
+- Seed (OD-5, minimum writes):
+  - `npx prisma db seed` from `host/` created `admin@datamind.com` (ADMIN), `analyst@datamind.com` (DATA_ANALYST) and `viewer@datamind.com` (VIEWER).
+  - The first run's captured output could not be decoded by the wrapper (cp1252), so it was neither shown nor scanned. A second, idempotent run (UTF-8) printed "already exists (unchanged)" for all three and "password in output: False".
+  - No migrate, reset, push or SQL write was run. `datamind_business` and `datamind_activity` were not written.
+- Run, with `host/.env` unchanged (`DEMO_FALLBACK_MODE=false`, `LLM_PROVIDER=local-rule`, no paid key):
+  - Python: `.venv\Scripts\python.exe main.py` in `server/`. Host: `npx tsx src/server.ts` in `host/`; no build output was created.
+  - `GET /api/v1/health/ready`: HTTP 200 `ready`, with postgres up (critical), `mcp_server` up (critical), `mcpMode` `live`, and redis down (non-critical, not installed).
+  - Analyst login HTTP 200. Capabilities: `mode` `live`, `demoFallbackMode` false, `llmProvider` `local-rule`, `contractVersion` `1.1.0`.
+- Question as DATA_ANALYST (`POST /api/v1/analytics/query`, JSON mode): "Show enterprise customers and their recent login activity".
+  - HTTP 200, `meta` `{"demoFallbackMode": false, "llmProvider": "local-rule"}`.
+  - Trace step 1: `get_customer_metrics` success, "10 customers returned". Step 2: `search_activity_logs` success, "22 events returned".
+  - Summary: "Found 230 customers (enterprise) with total monthly spend of 172,064.65 (average 748.11). CUST-0009 has 22 recent activity events; the latest is page view at 2026-12-23T12:38:36.246Z."
+  - Host-built table (9 columns, 10 rows) and bar chart.
+  - No email in the answer (the Host masks before the model; any email would be masked). No `"event_id"`, `churn_risk_source`, `"_id"` or connection URL.
+- The same question as VIEWER: HTTP 200 live. Only `get_customer_metrics` ran ("Not available for your role: search activity logs"). The Host withholds the analyst-only tool, as the Python gate would.
+- Run count, recorded as observed: the live script ran four times.
+  - Two early runs printed nothing to the tool console and stopped at an over-broad `_id` check (it matched inside `customer_id`) after their analyst question.
+  - One run printed and stopped at the same check.
+  - The fixed run completed both roles.
+- Host rows after the run (read-only aggregates, no parameters):
+  - `users` 3;
+  - `refresh_tokens` 5 (five logins);
+  - `query_sessions` 5, all `COMPLETED` (analyst 4, viewer 1);
+  - `mcp_tool_audit_logs` 9, all `SUCCESS` and all linked to a session (analyst 4 × `get_customer_metrics`, 4 × `search_activity_logs`; viewer 1 × `get_customer_metrics`), with 5 distinct trace ids;
+  - the latest analyst session has exactly the two tool rows in order;
+  - no audit parameter holds an `@`.
+- After:
+  - `datamind_host` structure unchanged (5 tables, 43 columns, 9 constraints, 20 indexes, 2 migrations). Rows `users` 3, `refresh_tokens` 5, `query_sessions` 5, `mcp_tool_audit_logs` 9. The new fingerprint `b73367387a38bc6fc404e0debb2d47af17134e6cf30fddbe918e4535b5d47d41` differs only by these row counts.
+  - `check_consistency --profile dev` exit 0, all seven checks 0.
+  - `status.ps1 -Verify` 31 passed, 0 failed.
+  - 0 Host files changed.
+- Limitation: the Python and Host console logs of this run were not captured to a file and were not scanned for credentials before the processes were stopped. The P2-08 run and the Python unit tests (`test_mcp_boundary.py`) cover the redaction. All recorded output above was scanned by the scripts (passwords replaced, JWTs masked) before display.
+- Progress after entry: complete project 46.4% (142/306 points).
+
+### 2026-12-24: Checkpoint C (spec task 10): conformance and Host compatibility; P4-08 Blocked
+
+- Branch/ref: `feat/phase4-mcp-tools`, local only (W-08). P4-07 work commit: `e1e6aec`.
+- Server from `server/` (`main.py`, runtime read-only logins, development stores). `GET /health/ready`: 200.
+- `npm run contract:verify -- --url http://localhost:8000/mcp` (from `host/`): exit 1, `19 passed, 1 failed, 0 warnings`.
+  - The only FAIL is `predict_churn.advertised` ("not in tools/list"), expected under D3 and OD-3.
+  - PASS:
+    - `auth.no_token`, `auth.wrong_secret`, `auth.expired` (401);
+    - `connect`;
+    - `input_schema` of all three tools;
+    - `valid_call` of all three tools;
+    - `get_customer_metrics.reject.limit_over_cap`, `.value_outside_whitelist`, `.unknown_key`;
+    - `search_activity_logs.reject.missing_user_id`, `.bad_identifier`;
+    - `retrieve_domain_context.reject.empty_query`, `.unknown_topic` (all "refused with isError { code, message }");
+    - `search_activity_logs.rbac`;
+    - `host_client` ("Host client discovered 3 tools and read 3 customers").
+  - No WARN.
+- Host SDK `outputSchema` check (OD-7, design 10): a throw-away ES module in `%TEMP%` used the Host's installed `@modelcontextprotocol/sdk` 1.32.1 `Client.callTool`, which validates `structuredContent` against the advertised `outputSchema`. The service secret was read from `host/.env` inside the script and never printed. Result, exit 0:
+  - all three tools advertise `outputSchema`;
+  - accepted: `get_customer_metrics` (start-only date range), `search_activity_logs` (`timestamp_range: {}`), `retrieve_domain_context` (churn topic), and an empty-match `get_customer_metrics`;
+  - all three resources read with their D4 MIME types (3196, 1498 and 24 characters).
+  - No schema was refused. Requirement 10.4 was not triggered.
+- P4-08: recorded as **Blocked by P5-09** in `TASK_BREAKDOWN.md`, not Completed. No `predict_churn` tool, placeholder or verifier change was made.
+- Invariants:
+  - `check_consistency --profile dev` exit 0, all seven checks 0;
+  - development smoke (`DATAMIND_DEV_SMOKE=1`) 7 passed;
+  - `status.ps1 -Verify` 31 passed, 0 failed;
+  - `datamind_host` fingerprint `7b0bf736...91441`, unchanged;
+  - contract diff against `d981059` exit 0;
+  - 0 files under `host/` changed since `577cc8d`.
+- Next: P4-09, the only task that writes to `datamind_host` (OD-5).
+- Progress after entry: 137/306 (44.8%). P4-08 Blocked (5 points, not counted).
+
+### 2026-12-24: P4-07 Python tool, resource, schema and RBAC tests (spec task 9)
+
+- Branch/ref: `feat/phase4-mcp-tools`, local only (W-08). P4-06 work commit: `f81c714`.
+- New cross-cutting tests (the per-task tests of P4-01 to P4-06 stay):
+  - `tests/test_tool_schemas.py` (10): the production server (in-memory FastMCP client) advertises exactly the three Phase 4 tools, with no `predict_churn`. Each has `readOnlyHint`, draft 2020-12 valid input and output schemas without `$ref` or `$defs`, an input schema equal to the contract arguments and an output schema equal to the contract result (recursive comparison). Sample results, including empty and open-ended ones, validate against both the advertised `outputSchema` and the contract. A `churn_risk_source` key is refused by both.
+  - `tests/test_mcp_rbac_matrix.py` (4): 3 roles × 4 contract tools, twice, interleaved on one Host session with a different user token per call. Outcomes are stable and equal the design 9 matrix. Refused calls never reach the services. Every role reads all three resources on the same session. A token with an unknown role gets 401 for tools, resource read and list. `tools/list` is identical for all roles.
+  - `tests/test_mcp_properties.py` (3): 60 seeded argument sets per tool (`tests/prop.py`), mixing valid values, wrong types, `null`, operator objects, unknown keys and marker strings. Every response is either a contract-valid result (the model accepts the arguments) or `INVALID_TOOL_ARGUMENTS` (the model refuses them) with no marker in the message, and never plain text. Results hold no `churn_risk_source`, `event_id` or unmasked email. Both branches occur for each tool.
+  - `tests/test_mcp_layering.py` (3): `app/tools`, `app/resources`, `app/mcp` and `app/models` import no database driver and nothing under `app.repositories`. `app/models` depends only on `app.domain`. Tools hold no `execute(`, `.find(` or `connections`. `tests/test_import_boundary.py` is unchanged and green.
+- Coverage of the P4-07 list:
+  - Already covered: exact tool and resource lists (`test_mcp_transport.py`, `test_resources.py`, `test_tool_schemas.py`); explicit `null` and extra-property refusal (`test_contract_models.py` and the three tool files); authentication (Phase 2 `test_mcp_auth.py`, 401 for resources); UI-7 (`test_mcp_boundary.py`); sanitised errors and timeouts (`test_mcp_errors.py`, `test_tool_services.py`, `test_mcp_boundary.py`); correlation ids (`test_mcp_boundary.py`); data minimisation (contract email pattern in every result check; development smoke).
+  - New in this task: the role matrix and the property and layering tests.
+- Destructive integration suite on the Test_Targets (`tests/integration`, variables loaded by the masked helper): `279 passed, 1 skipped in 158.57s`. The skip is the opt-in final-gate test (`DATAMIND_FINAL_GATE=1`); it runs in the Phase 4 final gate.
+- Quality_Gate: `black --check` 0; `flake8` 0 (one over-long docstring line fixed after the first run); `mypy` 0; `pytest` exit 0, `900 passed, 287 skipped`.
+- Contract JSON unchanged.
+- Progress after entry: complete project 44.8% (137/306 points).
+
+### 2026-12-24: P4-06 boundary validation, limits and safe error mapping (spec task 8)
+
+- Branch/ref: `feat/phase4-mcp-tools`, local only (W-08). P4-05 work commit: `5dc0e35`.
+- Implementation: the error layer was built during P4-02 (`ContractMiddleware`, `app/mcp/errors.py`, `app/tools/_common.py`) and applied to every tool and resource since. This task closes the remaining paths and proves them:
+  - Unknown and unregistered tools (UI-7): a non-contract name gives `UNKNOWN_TOOL` for every role. `predict_churn` gives `UNKNOWN_TOOL` for ADMIN and DATA_ANALYST and `FORBIDDEN_ROLE` for VIEWER, whatever the arguments. The role comes from the verified token only (a `role` argument is refused as an unknown key). No placeholder tool is registered.
+  - FastMCP's own outcomes: a plain-text `ToolError` and a masked crash both give `TOOL_FAILED` "The tool failed"; a contract-shaped `ToolError` passes unchanged. The exception text never reaches the client.
+  - Limits at the boundary: `limit` 1 and 50 accepted, 0 and 51 refused; `user_id` 64 characters accepted, 65 refused; `query` 500 accepted, 501 refused; a 365-day range accepted, 366 refused. The repositories re-check the same rules.
+  - Logs: one record per refusal or failure with tool, role and `X-Correlation-ID`; no arguments, values or exception text.
+  - Store outage with the real Tool_Services (unreachable PostgreSQL and MongoDB): both data tools return `TOOL_FAILED` with a fixed store message; the PostgreSQL schema resource returns "Resource unavailable"; the static MongoDB resource still works. No URL, host or password appears in any result or log line.
+  - Cancellation: the middleware and tool wrapper catch `Exception` only, so cancellation propagates (tested in `test_tool_services.py`).
+- Known, pre-existing behaviour (recorded, not changed): the Phase 2 start-up summary log line prints database host and port without credentials (`settings.safe_summary()`).
+- Tests: `tests/test_mcp_boundary.py` (31):
+  - UI-7 for three roles × three argument sets;
+  - role from the token, not the arguments;
+  - 3 roles × 4 non-contract names;
+  - plain-text, masked and shaped error normalisation;
+  - 12 limit cases;
+  - correlation ids and no arguments in logs (`capfd`);
+  - the real outage case.
+- Results: Quality_Gate `black --check` 0; `flake8` 0 (after shortening two comment rules); `mypy` 0; `pytest` exit 0, `880 passed, 287 skipped`.
+- Contract JSON unchanged.
+- Progress after entry: complete project 43.8% (134/306 points).
+
+### 2026-12-24: P4-05 three MCP resources (spec task 7)
+
+- Branch/ref: `feat/phase4-mcp-tools`, local only (W-08). P4-04 work commit: `b77f291`.
+- `server/app/resources/catalog.py` registers exactly three resources: `datamind://schema/postgresql` (`text/markdown`), `datamind://schema/mongodb` (`text/markdown`) and `datamind://models/churn/metadata` (`application/json`). `datamind://business/rules` is not exposed (FC-02). A failure gives a fixed "Resource unavailable" protocol error and no partial content; logs carry the URI, category and correlation id only.
+- `server/app/services/resources.py`:
+  - **PostgreSQL text:** the 17 customer fields with source column and rule (data dictionary 6.1, D7), the filter values, the ordering, limit, summary, date-range, status and Rule_V1 rules, plus live `dataset_metadata` values (as-of date, dataset version, customer count). It states "Active `churn_risk` source: `rule` (Rule_V1, an operational business rule). No trained churn model is active."
+  - **MongoDB text:** the event fields, the nine event types with metadata keys, the channel, priority and billing values, timestamp rules (UTC `Z`, `{}` means no range), the `user_id` = `customer_id` mapping, and the statement that no internal event id is returned.
+  - **Model metadata:** exactly `{"status":"not_trained"}`.
+- `ToolServices` gained `metadata` and `read_postgres_schema` (metadata read through the worker-thread bridge; repository errors become `ServiceError`), plus `read_mongo_schema` and `read_model_metadata`.
+- Access (OD-8):
+  - No valid token gives 401 from the service-token guard before MCP.
+  - `ContractMiddleware.check_resource_access` (FastMCP's documented resource authorization hook) and `on_list_resources` require a verified identity whose role is in `RESOURCE_ROLES` (ADMIN, DATA_ANALYST, VIEWER). The Host's connection identity (`datamind-host`/VIEWER) may read.
+- UI-8: `tests/test_mcp_transport.py` asserts that `resources/list` holds exactly `REGISTERED_RESOURCES` and no `datamind://business/rules`.
+- Tests:
+  - `tests/test_resources.py` (19):
+    - every source column named in the PostgreSQL text exists in `0001_business_schema.sql`;
+    - the event types and metadata keys of the MongoDB text match `activity_events.validator.json`;
+    - no role names, credentials, hosts, `event_id` or `churn_risk_source`;
+    - the exact `not_trained` JSON;
+    - the metadata bridge (no dataset gives `no_dataset`, slow gives `timeout`);
+    - exactly three resources with D4 MIME types;
+    - 3 roles × 3 resources allowed;
+    - the Host identity may read;
+    - list and read without a token give 401;
+    - unknown or unapproved URIs refused;
+    - a failing read returns no content and no secret.
+  - `tests/test_dev_smoke.py` `test_mcp_resources`, on the development stores: as-of `2026-12-23`, `ds-6f4f387c9517`, 2000 customers, MIME types, `not_trained`, the verifier's domain question, and exactly three tools.
+- Results:
+  - Quality_Gate: `black --check` 0; `flake8` 0; `mypy` 0; `pytest` exit 0, `849 passed, 287 skipped`.
+  - Development smoke (`DATAMIND_DEV_SMOKE=1`): 7 passed in 4.36 s.
+- Contract JSON unchanged. No database write.
+- Progress after entry: complete project 42.8% (131/306 points).
+
+### 2026-12-24: P4-04 `retrieve_domain_context` and curated business rules (spec task 6)
+
+- Branch/ref: `feat/phase4-mcp-tools`, local only (W-08). Checkpoint B commit: `0538d88`.
+- Curated content: `server/app/domain_context/churn.json` (5 entries), `metrics.json` (8), `schema.json` (6) and `guardrails.json` (7), version `1.0.0` each.
+  - Ids follow `CTX-<TOPIC>-NN`.
+  - Every entry records its source (data dictionary sections, `dataset.md` 7, D1 to D9, the contract, OD-4, OD-8, UI-1, UI-2, UI-5).
+  - Nothing was invented: text is copied or paraphrased from those documents only.
+- OD-4 and UI-5:
+  - `CTX-CHURN-01` states the Rule_V1 thresholds exactly as in data dictionary 11.2 and labels Rule_V1 an operational business rule: "not a trained machine-learning prediction, not a probability and not a model-derived risk band".
+  - `CTX-CHURN-02` says "No trained churn model is available in this version." and that there are no probabilities, no model version, no model bands and no model threshold.
+  - `CTX-CHURN-03` gives the D8 label definition (training data, not a prediction). `CTX-CHURN-04` gives the D3 `not_found` meaning, framed as "when churn prediction becomes available". `CTX-CHURN-05` explains churned status versus churn risk.
+- `server/app/services/domain_context.py`:
+  - Loads exactly the four file names from the package directory and validates them with strict models (ids, topic and file name agree, lengths, semver, no extra keys, unique ids).
+  - A broken or missing file raises `ConfigurationError` naming the file and field, never its content, so `main.py` refuses to start.
+  - Deterministic matcher: NFKC and casefold, `[a-z0-9_]` tokens, stop words; score 3 per keyword, 2 per title token, 1 per content token; score 0 dropped; order by score then id; at most 5.
+- `ToolServices` gained `domain_context` and `retrieve_domain_context` (pure, no worker thread). The tool is `server/app/tools/retrieve_domain_context.py`:
+  - contract description, `readOnlyHint`;
+  - `query` 1 to 500 and optional `topic` (no `null`);
+  - `outputSchema` from `DomainContextOutput`;
+  - echoes `query`, and `topic` as `null` when none was given;
+  - every role may call it.
+- `REGISTERED_TOOLS` now holds all three Phase 4 tools.
+- Tests: `tests/test_domain_context.py` (34):
+  - four topics, versions, ids and lengths;
+  - every cited source file exists;
+  - Rule_V1 equality with the data dictionary;
+  - the business rule kept separate from ML, with no percentages or probability-like numbers in the churn topic;
+  - no credentials, internal role names or emails (only the masked example);
+  - eight broken-file cases and missing or unreadable files;
+  - the verifier question returns `CTX-CHURN-01` first;
+  - topic filter, five-match cap, empty result, normalised tokens;
+  - 200 seeded queries give identical results from two independent loads;
+  - advertised schemas vs the contract, all three roles, nine invalid argument sets.
+- Quality_Gate: `black --check` 0; `flake8` 0; `mypy` 0; `pytest` exit 0, `830 passed, 286 skipped`.
+- Contract JSON unchanged.
+- Progress after entry: complete project 41.8% (128/306 points).
+
+### 2026-12-24: Checkpoint B (spec task 5): early verifier run on the development stores
+
+- Branch/ref: `feat/phase4-mcp-tools`, local only (W-08). P4-03 work commit: `3207ede`.
+- Server started from `server/` with `.venv\Scripts\python.exe main.py` (runtime read-only logins from `server/.env`). `GET /health/ready`: 200.
+- `npm run contract:verify -- --url http://localhost:8000/mcp`, run from `host/`: exit 1, `15 passed, 2 failed, 0 warnings`.
+  - PASS: `auth.no_token`, `auth.wrong_secret`, `auth.expired` (all 401); `connect`; `get_customer_metrics.input_schema`, `search_activity_logs.input_schema`; both `valid_call` checks; `get_customer_metrics.reject.limit_over_cap`, `.reject.value_outside_whitelist`, `.reject.unknown_key`; `search_activity_logs.reject.missing_user_id`, `.reject.bad_identifier` (all "refused with isError { code, message }"); `search_activity_logs.rbac` (VIEWER refused); `host_client` ("Host client discovered 2 tools and read 3 customers"). The Host SDK validates `structuredContent` against the advertised `outputSchema` there.
+  - FAIL, as expected at this point: `retrieve_domain_context.advertised` (built in P4-04) and `predict_churn.advertised` (D3; Blocked by P5-09).
+- Both data tools were also exercised on the real data by the development smoke test (P4-02 and P4-03 entries).
+- `predict_churn`: not in `tools/list`.
+- Data and invariants:
+  - `check_consistency --profile dev` exit 0, all seven checks 0.
+  - The smoke test `test_dataset_metadata` still sees checksum `6f4f387c...bbae5`.
+  - `status.ps1 -Verify` 31 passed, 0 failed.
+  - `datamind_host` fingerprint `7b0bf736...91441` (unchanged).
+  - Contract diff against `d981059` exit 0.
+  - No file under `host/` changed since `577cc8d`.
+- Progress unchanged: 125/306 (40.8%).
+
+### 2026-12-24: P4-03 `search_activity_logs` (spec task 4)
+
+- Branch/ref: `feat/phase4-mcp-tools`, local only (W-08). P4-02 work commit: `3232dbd`.
+- `server/app/tools/search_activity_logs.py`:
+  - Contract description verbatim and `readOnlyHint: true`.
+  - Required `user_id` (contract id pattern); optional `event_types` (1 to 9 contract values), `timestamp_range` (each bound optional, offset-aware order check) and `limit` (1 to 50). None of them may be `null`.
+  - Explicit `outputSchema` from `ActivityLogsOutput`.
+  - Calls the Phase 3 Activity_Service through Tool_Services; VIEWER is refused by the middleware before the call.
+  - `REGISTERED_TOOLS` is now `get_customer_metrics`, `search_activity_logs`.
+- UI-2 (repository part done in P4-01): `timestamp_range: {}` is no range (full history up to the As_Of_Date). A start or end alone is honoured. An explicit `null` is refused at the boundary.
+- Unknown customer: the Activity_Service returns `returned: 0`, `event_counts: {}`, `events: []`. Seen in `tests/test_services_unit.py` and on the development stores (`CUST-99999`).
+- Tests:
+  - `tests/test_tool_search_activity_logs.py` (44):
+    - advertised schemas vs the contract (`required == ["user_id"]`);
+    - ADMIN and DATA_ANALYST results validated against the contract;
+    - VIEWER gets `FORBIDDEN_ROLE` with no service call;
+    - the token `sub` is never the data filter;
+    - nine argument combinations reach the service unchanged;
+    - unknown customer gives an empty valid result;
+    - 23 invalid argument sets refused safely (including `customer_id` and `sub` as extra keys, operator objects, 10 event types, reversed ranges, explicit `null` values);
+    - six `ServiceError` categories.
+  - `tests/test_dev_smoke.py` `test_mcp_search_activity_logs` (development stores over `/mcp`):
+    - `returned == min(50, total)`;
+    - newest first with `Z` timestamps and no `event_id`;
+    - `{}` gives the same result as no range;
+    - start-only plus end-only counts add up to the full total;
+    - unknown customer empty;
+    - VIEWER refused.
+- Results:
+  - Quality_Gate: `black --check` 0; `flake8` 0; `mypy` 0; `pytest` exit 0, `798 passed, 286 skipped` (smoke tests skipped without the opt-in).
+  - Development smoke with `DATAMIND_DEV_SMOKE=1`: 6 passed in 4.67 s.
+- Contract JSON unchanged. No database write.
+- Progress after entry: complete project 40.8% (125/306 points).
+
+### 2026-12-24: P4-02 service wiring and `get_customer_metrics` (spec task 3)
+
+- Branch/ref: `feat/phase4-mcp-tools`, local only (W-08). P4-01 work commit: `af69e37`.
+- Service wiring:
+  - `server/app/services/runtime.py` (new) holds `ToolServices`, `ToolServicesPort` (the protocol the tools use) and `build_tool_services(connections, settings)`. It composes MetadataRepository, CustomerRepository and ActivityRepository (query timeout from settings), CustomerService and ActivityService on the application's single `DatabaseConnections`.
+  - Every call runs through `run_blocking` in a worker thread with budget `(max(pool, connect, server-selection timeout) + 3 × query timeout) / 1000 + 1` s (21 s with the defaults). Expiry gives `ServiceError("timeout")`. The worker is not killed; the driver timeouts end it.
+  - Cancellation propagates.
+  - `churn_risk_sources` is dropped (FC-01).
+- `server/app/main.py`: connections and Tool_Services are built first. The default MCP server is `build_contract_server(tool_services)`. `app.state.tool_services` is set. The lifespan is unchanged (open once, close once).
+- `server/app/mcp/server.py`: `build_mcp_server()` is unchanged in behaviour (bare, for Phase 2 tests); `build_contract_server(services)` registers the tools.
+- `server/app/mcp/rbac_middleware.py`: `ContractMiddleware` (`RoleGateMiddleware` kept as an alias) keeps the Phase 2 role gate and adds error shaping:
+  - FastMCP argument validation gives `INVALID_TOOL_ARGUMENTS` with a safe message (FastMCP's own text repeats the input value, probe F1).
+  - `NotFoundError` gives `UNKNOWN_TOOL`.
+  - A non-contract `ToolError` text gives `TOOL_FAILED`.
+  - Any other exception gives `TOOL_FAILED`.
+  - It also adds the resource access check used in P4-05.
+  - Logs carry the tool, role and correlation id only.
+- `server/app/mcp/errors.py`:
+  - The `ServiceError` → code table with fixed messages (`validation` → `INVALID_TOOL_ARGUMENTS` "Invalid value for '<field>'"; every other category → `TOOL_FAILED` with a fixed text).
+  - `validation_message` builds `<path>: <rule>` from Pydantic `errors(include_input=False)`. Path segments are shown only if plain identifiers, and unknown keys always become `<field>`.
+  - `is_contract_error`, and a 300-character cap.
+- `server/app/mcp/identity.py`: `current_correlation_id()`. `server/app/security/guard.py`: public `correlation_id(scope)`. `server/app/security/rbac.py`: `RESOURCE_ROLES` and `can_read_resource` (OD-8).
+- `server/app/tools/_common.py` (`invoke`, `supplied`, `READ_ONLY`) and `server/app/tools/get_customer_metrics.py`:
+  - The contract description is used verbatim, with `readOnlyHint: true`.
+  - Parameters are the contract properties, typed with the strict models (optional, no `null`).
+  - The explicit `outputSchema` comes from `CustomerMetricsOutput` via `app.models.contract.json_schema` (dereferenced).
+  - The result is `structuredContent` plus the same JSON as text.
+- Defect found and fixed during the task: a caller-supplied unknown argument name was echoed in the validation message (`zz-marker...: unknown argument`). Unknown keys are now always shown as `<field>`. A test covers it.
+- UI-8: `tests/test_mcp_transport.py` now asserts that `tools/list` holds exactly `REGISTERED_TOOLS` and no `predict_churn` (was `== []`). `resources/list` is still `[]` until P4-05.
+- New tests:
+  - `tests/mcp_client.py`: a live MCP client with a Host session and a fresh token per request.
+  - `tests/fake_services.py`.
+  - `tests/test_tool_get_customer_metrics.py` (43 tests):
+    - advertised schemas vs the contract, with no `$ref`;
+    - a valid call validated against the contract and the advertised `outputSchema`;
+    - all three roles;
+    - supplied arguments reach the service unchanged, including every allowed filter value and open-ended date ranges;
+    - 21 invalid argument sets refused with no service call and no marker or input in the message;
+    - all seven `ServiceError` categories;
+    - an unexpected exception leaks no SQL or URL;
+    - caller field names sanitised.
+  - `tests/test_tool_services.py` (10): budget formula, argument passing, timeout without killing the worker, error propagation, cancellation, composition on the given connections, `create_app` wiring, no store configured.
+  - `tests/test_mcp_errors.py` (18): mapping table, path sanitising, no input echo, placeholder, contract-error detection, cap.
+  - `tests/test_dev_smoke.py`: an MCP-level `get_customer_metrics` call over `/mcp` on the development stores.
+- Results:
+  - Quality_Gate: `black --check` 0; `flake8` 0; `mypy` 0 (133 source files); `pytest` exit 0, `759 passed, 280 skipped`. The shell still had `DATAMIND_DEV_SMOKE=1` set, so the 5 development smoke tests ran and passed inside this run.
+  - Separate development smoke run: 5 passed in 4.12 s, including the MCP call. Results: 20 customers, summary 2000, emails masked, numeric id order, start-only plus end-only counts add to 2000, the `at_risk` filter count equals `by_status.at_risk`.
+- Contract JSON unchanged. No database write, credential or Host change.
+- Progress after entry: complete project 39.2% (120/306 points).
+
+### 2026-12-24: P4-01 strict contract models (spec task 2)
+
+- Branch/ref: `feat/phase4-mcp-tools`, local only (W-08). Base: `710fc02`.
+- `server/app/models/contract.py` (new) is the single definition of every contract v1.1.0 shape:
+  - Argument models for the four tools: `GetCustomerMetricsArgs`, `SearchActivityLogsArgs`, `PredictChurnArgs`, `RetrieveDomainContextArgs`.
+  - Result models for the four tools, plus the nested `CustomerFilters`, `DateRange`, `TimestampRange`, `SummaryDTO`, `CustomerDTO`, `ActivityEventDTO`, `ChurnPredictionDTO`, `DomainMatchDTO` and the error body `ContractErrorBody`.
+  - All models are strict, frozen and `extra="forbid"`.
+  - Optional properties use `omittable()`: they may be absent, an explicit `null` is refused, and the schema has no `null` branch and no default.
+  - The all-optional objects drop unset keys when dumped.
+  - Semantic validators: `date_range` start ≤ end and at most 365 days when both bounds are present; `timestamp_range` start ≤ end with offset-aware ordering; `returned == len(events)`.
+  - The `predict_churn` models exist for P5-09 and are not registered.
+- UI-3: `server/app/services/dto.py` now re-exports these classes (same objects; Phase 3 import paths unchanged). `CustomerMetricsOutput.filters` is the typed `CustomerFilters` (was `dict[str, str]`), and the Customer_Service builds it with `model_validate`. Contract bounds were added where the old DTOs had none (event metadata string ≤ 200 and key ≤ 64; counts ≤ 2**53-1). Event `metadata` is optional as in the contract, and the service always sets it.
+- UI-1 (Phase 3 change, approved): `CustomerRepository.validate_date_range` accepts `start` only, `end` only and `{}`. Each bound is bound on its own (`signup_date >= start`, `signup_date <= end`), the 365-day cap applies only when both are given, and an explicit `null` bound is refused. `CustomerPage.date_range` is `(start | None, end | None)`, and the service echoes exactly the supplied bounds (`null` when no range was given).
+- UI-2 (Phase 3 change, approved): `ActivityRepository.validate` treats `timestamp_range: {}` like no range (D6 as-of cap). A supplied bound is honoured on its own, as before.
+- UI-4: `jsonschema==4.26.0` added to `server/requirements-dev.txt` only (already installed at that version as a dependency of `mcp`; no runtime change). `mypy.ini` gains `[mypy-jsonschema.*] ignore_missing_imports = True`, because the package has no type information and the stub package would be an unapproved dependency.
+- Tests:
+  - `tests/contract_schema.py` (new helper) compares any schema with the contract recursively: properties, required, `additionalProperties`, nullability, types, enum, pattern, numeric, length and item bounds.
+  - `tests/test_contract_models.py` (38 tests): every argument and result model vs the contract; a mutation test proving the comparison reports drift; strictness; draft 2020-12 validity; forbidden field names; no `null` or default on optional arguments; re-export identity; valid samples accepted by both model and contract schema; invalid samples refused by the model (and by the contract schema where it can express the rule); exclude-unset dumps; offset ordering; sample results round-trip and validate against both schemas; unmasked email, `churn_risk_source`, `event_id` and over-long metadata refused; open-ended echo and required `null` values.
+  - `tests/test_customer_repository_unit.py`: the old "start only is refused" case was replaced by explicit-`null` and non-mapping cases; accepted open-ended windows and their bound parameters were added.
+  - `tests/test_activity_repository_unit.py`: the empty range, end only and both bounds with offsets.
+  - `tests/integration/test_it_customer_repository.py`: start only, end only and `{}` counts checked against the owner's own SQL counts.
+- Results:
+  - `black --check` exit 0; `flake8` exit 0; `mypy` exit 0 (125 source files).
+  - `pytest` unit run: 680 passed, 284 skipped (before the last lint fixes); the model and repository unit files 101 passed.
+  - Destructive integration on the Test_Targets: `test_it_customer_repository.py` 34 passed, `test_it_activity_repository.py` 9 passed (output masked, 0 secret hits).
+- Contract JSON unchanged. No database, credential or Host change.
+- Progress after entry: complete project 37.6% (115/306 points).
+
+### 2026-12-24: Phase 4 start, baseline and spec (Checkpoint A, spec tasks 1.1 to 1.5)
+
+- Authorisation: the Project Owner approved the Phase 4 readiness report decisions OD-1 to OD-10 (OD-4, OD-5 with limits and safeguards) and asked for Checkpoint A only: branch, baseline, report commit, spec. No Phase 4 task is implemented.
+- Branch: `git switch -c feat/phase4-mcp-tools 577cc8d` from `feat/phase3-data` at `577cc8d` (clean apart from the untracked report). Afterwards `feat/phase3-data` `577cc8d`, `main` `1922ef6`, both unchanged.
+- Baseline on `feat/phase4-mcp-tools` at `577cc8d`:
+  - Quality_Gate (`server/`): `black --check --diff .` exit 0 (122 files unchanged); `flake8 .` exit 0; `mypy` exit 0 (122 source files); `pytest` exit 0 (`635 passed, 283 skipped`).
+  - `status.ps1 -Verify`: `verify: 31 passed, 0 failed`.
+  - `datamind_host`: 5 tables, 43 columns, 9 constraints, 20 indexes, 2 Prisma migrations; rows `_prisma_migrations` 2, `mcp_tool_audit_logs` 0, `query_sessions` 0, `refresh_tokens` 0, `users` 0; fingerprint `7b0bf736da78c24c3658cf864cc03e49707108a45111590bb65acaf248f91441`.
+  - Contract: SHA-256 `df6b40b03e8e38a5a1219d6620bf8b7ea0c310bd96fc209a77935f6c1fe4fdf0`; `git diff --exit-code --quiet d981059 -- docs/contracts/mcp-tool-contract.json` exit 0.
+  - Working tree: only `docs/phase4/` untracked.
+- Readiness report committed: `d4e621a` (`Phase 4: readiness report (W-08, local)`), staged-diff secret scan 0 hits.
+- Dependency verification (OD-9, read-only, no change):
+  - Installed `fastmcp 4.2.7`, `mcp 2.3.0`, `pydantic 2.14.4`; `jsonschema 4.26.0` is installed only as a dependency of `mcp`.
+  - PyPI JSON API: newest `fastmcp 4.2.11` (2026-12-22) and `mcp 2.4.1` (2026-12-23); no advisory listed for the pinned versions. No pin change is proposed.
+- FastMCP 4.2.7 behaviour, observed with two throw-away scripts in `%TEMP%` (not committed; design 1.4, F1 to F12):
+  - Strict input validation returns plain Pydantic text that repeats the input value, not `{code, message}`.
+  - A tool exception is masked into plain text before middleware.
+  - An unregistered tool gives plain `Unknown tool`.
+  - `X | None = None` accepts an explicit `null`.
+  - Middleware can catch `ValidationError` and `NotFoundError`.
+  - Resource MIME types and the `on_read_resource` and `on_list_resources` hooks work.
+  - The spec designs around each of these.
+- Seed inspection for P4-09 (read-only): `host/prisma/seed.ts` creates three accounts only when absent and never changes an existing one, but prints a generated password when `SEED_*_PASSWORD` is unset. The spec therefore requires the variables from a protected file.
+- Gap found: the contract (and the Host schema) allow a half-open or empty `date_range`, but the Phase 3 `CustomerRepository.validate_date_range` requires both bounds. Recorded as UI-1 for a Project Owner decision. No code was changed.
+- Spec: `.kiro/specs/phase4-mcp-tools/` (`requirements.md` with 18 requirements, `design.md`, `tasks.md` with 12 tasks, `.config.kiro`). Open items UI-1 to UI-10 are in design section 13.
+- Not changed: application code, tests, Host files, contract, decisions, databases, credentials, dependencies. No fetch, pull, push, PR or merge.
+- Commits: `d4e621a` (readiness report), `fe2a52e` (spec files only), `781bb02` (this entry), plus a follow-up that records these SHAs and ticks spec task 1.5.
+- Next: Project Owner review of the spec (task 1.6). Implementation of P4-01 waits for that approval.
+- Progress after entry: complete project 36.6% (112/306 points), unchanged.
 
 ### 2026-12-24: Authorised development reset and smoke checks (spec tasks 10.7 and 12.7)
 

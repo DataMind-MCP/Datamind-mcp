@@ -205,6 +205,7 @@ A dependent phase starts only after its prerequisites pass their acceptance chec
 - **Acceptance:** P4-01 to P4-09 checks pass. Before Phase 5, `predict_churn.advertised` is the only expected verifier failure.
 - **Verification:** pytest; Host `contract:verify`; live SSE run; inspection of the session and audit rows.
 - **Dependencies:** P4-08 also waits for P5-09.
+- **Status (2026-12-24, local, W-08):** P4-01 to P4-07 and P4-09 are Completed on `feat/phase4-mcp-tools`. P4-08 is Blocked by P5-09. `contract:verify` gives 19 passed and 1 failed; the only failure is `predict_churn.advertised`. The live Host run used `get_customer_metrics` then `search_activity_logs` with `demoFallbackMode=false`. Evidence is in `PROGRESS_LOG.md`.
 
 ### Phase 5: Churn ML pipeline and prediction integration (P5-01 to P5-10)
 
@@ -402,7 +403,7 @@ By the Project Owner's direction (2026-12-23), GitHub integration is postponed u
 - Progress = completed points ÷ total points × 100, over the complete project only.
 - S = 1, M = 3, L = 5. Partial, unmerged or unreviewed work counts as 0.
 - The existing Host is counted once (P1-01 to P1-11). Documentation counts only as P2-01, now merged.
-- **Current: 112 of 306 points = 36.6%** (88 tasks: 32 Completed, 0 In Progress, 0 Blocked, 56 Not Started).
+- **Current: 142 of 306 points = 46.4%** (88 tasks: 40 Completed, 0 In Progress, 1 Blocked, 47 Not Started).
 - Changes in this update (logged in `PROGRESS_LOG.md`):
   - P2-01 Completed: PR #9 is merged (+3).
   - P2-03 Completed: `feat/python-mcp-server` exists on `origin` at `f911736` (+1).

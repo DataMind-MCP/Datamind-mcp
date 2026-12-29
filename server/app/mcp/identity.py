@@ -3,7 +3,7 @@
 from fastmcp.server.dependencies import get_http_request
 
 from app.mcp.errors import tool_error
-from app.security.guard import IDENTITY_STATE_KEY
+from app.security.guard import IDENTITY_STATE_KEY, correlation_id
 from app.security.service_token import ServiceIdentity
 
 
@@ -21,3 +21,11 @@ def current_identity() -> ServiceIdentity:
     if not isinstance(identity, ServiceIdentity):
         raise tool_error("UNAUTHORIZED", "No authenticated request")
     return identity
+
+
+def current_correlation_id() -> str:
+    """``X-Correlation-ID`` of the current HTTP request, or ``-`` (logging only)."""
+    try:
+        return correlation_id(get_http_request().scope)
+    except RuntimeError:
+        return "-"

@@ -1,0 +1,48 @@
+{
+  "version": "1.0.0",
+  "topic": "schema",
+  "entries": [
+    {
+      "id": "CTX-SCHEMA-01",
+      "title": "Customer fields",
+      "content": "Each customer returned by get_customer_metrics has: customer_id (for example CUST-0001), company_name, contact_name (given name and last initial), contact_email (masked), industry, plan_tier (starter, growth, enterprise), region, status, churn_risk, signup_date, seats, tenure_months, monthly_spend, support_tickets_90d, last_login_days, contract_months (1, 12, 24 or 36) and usage_score. Time-relative fields are computed at the dataset as-of date, not today's date.",
+      "keywords": ["customer", "customers", "fields", "columns", "schema", "customer_id", "company_name", "contact_name", "plan_tier", "industry", "region", "seats", "contract_months", "signup_date"],
+      "source": "docs/data/data-dictionary.md 6.1; CONTRACT_DECISIONS.md D7 9.1"
+    },
+    {
+      "id": "CTX-SCHEMA-02",
+      "title": "Activity event fields",
+      "content": "Each event returned by search_activity_logs has user_id, event_type, timestamp and metadata. Events are ordered newest first. returned is the number of events in the answer; event_counts counts every matching event by type, not only the returned page.",
+      "keywords": ["activity", "event", "events", "fields", "schema", "event_type", "timestamp", "metadata", "returned", "event_counts", "logs"],
+      "source": "docs/data/data-dictionary.md 6.2; CONTRACT_DECISIONS.md D5, D6"
+    },
+    {
+      "id": "CTX-SCHEMA-03",
+      "title": "Event types and their metadata",
+      "content": "The nine event types are login, logout, page_view, report_export, dashboard_view, api_call, support_ticket, billing_update and feature_usage. Behaviour events carry channel (web, api, mobile); feature_usage also carries feature. support_ticket carries ticket_category and priority (low, medium, high). billing_update carries billing_action: purchase (with transaction_id and amount) or subscription_started, renewed, upgraded, downgraded, cancelled.",
+      "keywords": ["event", "types", "event_type", "login", "logout", "page_view", "report_export", "dashboard_view", "api_call", "support_ticket", "billing_update", "feature_usage", "billing_action", "purchase", "channel", "priority"],
+      "source": "docs/data/data-dictionary.md 12.2; CONTRACT_DECISIONS.md D6"
+    },
+    {
+      "id": "CTX-SCHEMA-04",
+      "title": "user_id means the customer account",
+      "content": "In search_activity_logs, user_id is the business customer id, the same value as customer_id in get_customer_metrics (for example CUST-0001). It is not the id of the person using DataMind.",
+      "keywords": ["user_id", "user", "customer_id", "account", "mapping", "id", "identifier"],
+      "source": "CONTRACT_DECISIONS.md D5; docs/data/data-dictionary.md 6.2"
+    },
+    {
+      "id": "CTX-SCHEMA-05",
+      "title": "As-of date and timestamps",
+      "content": "All figures are computed at the dataset as-of date, which the schema resource reports. Timestamps are UTC and end in Z. A timestamp without an offset is read as UTC. Without a timestamp_range, activity history runs up to the end of the as-of date.",
+      "keywords": ["as-of", "as_of", "date", "timestamp", "timestamps", "utc", "time", "timezone", "history"],
+      "source": "CONTRACT_DECISIONS.md D6, D7; docs/data/data-dictionary.md 8"
+    },
+    {
+      "id": "CTX-SCHEMA-06",
+      "title": "Synthetic data",
+      "content": "All business and activity data in this system is synthetic. It contains no real personal data, and figures computed on it do not describe real customers.",
+      "keywords": ["synthetic", "data", "real", "personal", "dataset", "generated"],
+      "source": "docs/data/dataset.md 1; CONTRACT_DECISIONS.md D8"
+    }
+  ]
+}

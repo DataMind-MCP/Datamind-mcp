@@ -21,12 +21,17 @@ from dotenv import dotenv_values
 
 from app.config.settings import load_settings
 from app.domain.constants import DEFAULT_ACTIVITY_LIMIT, DEFAULT_CUSTOMER_LIMIT
+from app.main import create_app
 from app.repositories.activity import ActivityRepository
 from app.repositories.connections import DatabaseConnections
 from app.repositories.customers import CustomerRepository
 from app.repositories.metadata import MetadataRepository
 from app.services.activity import ActivityService
 from app.services.customers import CustomerService
+from tests.conftest import TEST_SECRET
+from tests.contract_schema import contract_errors, contract_result
+from tests.live_server import serve
+from tests.mcp_client import McpTestClient
 from tests.report_redaction import register_secrets
 
 pytestmark = pytest.mark.skipif(
@@ -110,6 +115,133 @@ def test_customer_service(connections: DatabaseConnections) -> None:
     assert len(filtered.customers) == 5
     assert {c.status for c in filtered.customers} == {"active"}
     assert filtered.summary.customers == out.summary.by_status.get("active")
+
+
+@pytest.fixture(scope="module")
+def mcp() -> Iterator[McpTestClient]:
+    """The real application (contract server) on the development stores."""
+    values = dotenv_values(ENV_FILE)
+    pg = values.get("BUSINESS_DB_URL") or ""
+    mongo = values.get("MONGODB_URI") or ""
+    if not pg or not mongo:
+        pytest.fail("server/.env must set BUSINESS_DB_URL and MONGODB_URI")
+    register_secrets([pg, mongo])
+    settings = load_settings(
+        _env_file=None,
+        internal_service_secret=TEST_SECRET,  # local test server only
+        business_db_url=pg,
+        mongodb_uri=mongo,
+        mongodb_db=values.get("MONGODB_DB") or "datamind_activity",
+    )
+    with serve(create_app(settings)) as url:
+        client = McpTestClient(url)
+        try:
+            yield client
+        finally:
+            client.close()
+
+
+def test_mcp_get_customer_metrics(mcp: McpTestClient) -> None:
+    result = mcp.call("get_customer_metrics", {}, role="VIEWER")
+    data = result["structuredContent"]
+    assert contract_errors(contract_result("get_customer_metrics"), data) == []
+    assert len(data["customers"]) == DEFAULT_CUSTOMER_LIMIT
+    assert data["summary"]["customers"] == EXPECTED_CUSTOMERS
+    assert data["filters"] == {} and data["date_range"] is None and data["limit"] == 20
+    ids = [c["customer_id"] for c in data["customers"]]
+    assert ids == sorted(ids, key=lambda i: int(i.split("-")[1]))
+    assert all("***@" in c["contact_email"] for c in data["customers"])
+    assert "churn_risk_source" not in json.dumps(result)
+    start_only = mcp.call(
+        "get_customer_metrics", {"date_range": {"start": "2026-01-01"}, "limit": 1}
+    )["structuredContent"]
+    end_only = mcp.call(
+        "get_customer_metrics", {"date_range": {"end": "2025-12-31"}, "limit": 1}
+    )["structuredContent"]
+    assert start_only["date_range"] == {"start": "2026-01-01"}
+    assert (
+        start_only["summary"]["customers"] + end_only["summary"]["customers"]
+        == EXPECTED_CUSTOMERS
+    )
+    at_risk = mcp.call(
+        "get_customer_metrics", {"filter_params": {"status": "at_risk"}, "limit": 50}
+    )["structuredContent"]
+    assert {c["status"] for c in at_risk["customers"]} <= {"at_risk"}
+    assert at_risk["summary"]["customers"] == data["summary"]["by_status"]["at_risk"]
+
+
+def test_mcp_search_activity_logs(mcp: McpTestClient) -> None:
+    first = mcp.call("get_customer_metrics", {"limit": 1})["structuredContent"]
+    user_id = first["customers"][0]["customer_id"]
+    full = mcp.call("search_activity_logs", {"user_id": user_id})["structuredContent"]
+    assert contract_errors(contract_result("search_activity_logs"), full) == []
+    total = sum(full["event_counts"].values())
+    assert total > 0 and full["returned"] == min(DEFAULT_ACTIVITY_LIMIT, total)
+    stamps = [e["timestamp"] for e in full["events"]]
+    assert stamps == sorted(stamps, reverse=True) and all(
+        s.endswith("Z") for s in stamps
+    )
+    assert "event_id" not in json.dumps(full)
+    empty_range = mcp.call(
+        "search_activity_logs", {"user_id": user_id, "timestamp_range": {}}
+    )["structuredContent"]
+    assert empty_range == full  # UI-2: {} is no range
+    later = mcp.call(
+        "search_activity_logs",
+        {"user_id": user_id, "timestamp_range": {"start": "2026-12-01T00:00:00Z"}},
+    )["structuredContent"]
+    earlier = mcp.call(
+        "search_activity_logs",
+        {"user_id": user_id, "timestamp_range": {"end": "2026-11-30T23:59:59.999Z"}},
+    )["structuredContent"]
+    assert (
+        sum(later["event_counts"].values()) + sum(earlier["event_counts"].values())
+        == total
+    )
+    unknown = mcp.call("search_activity_logs", {"user_id": "CUST-99999"})
+    assert unknown["structuredContent"] == {
+        "user_id": "CUST-99999",
+        "returned": 0,
+        "event_counts": {},
+        "events": [],
+    }
+    denied = mcp.call("search_activity_logs", {"user_id": user_id}, role="VIEWER")
+    assert json.loads(denied["content"][0]["text"])["code"] == "FORBIDDEN_ROLE"
+
+
+def test_mcp_resources(mcp: McpTestClient) -> None:
+    listed = mcp.resources(role="VIEWER")["result"]["resources"]
+    assert sorted(r["uri"] for r in listed) == [
+        "datamind://models/churn/metadata",
+        "datamind://schema/mongodb",
+        "datamind://schema/postgresql",
+    ]
+    pg = mcp.read("datamind://schema/postgresql", role="VIEWER")["result"]["contents"]
+    assert pg[0]["mimeType"] == "text/markdown"
+    assert "As-of date: `2026-12-23`" in pg[0]["text"]
+    assert "Dataset version: `ds-" + EXPECTED_CHECKSUM[:12] + "`" in pg[0]["text"]
+    assert "Customers: 2000" in pg[0]["text"]
+    mongo = mcp.read("datamind://schema/mongodb")["result"]["contents"]
+    assert (
+        mongo[0]["mimeType"] == "text/markdown"
+        and "activity_events" in mongo[0]["text"]
+    )
+    model = mcp.read("datamind://models/churn/metadata", role="ADMIN")["result"]
+    assert model["contents"][0]["mimeType"] == "application/json"
+    assert json.loads(model["contents"][0]["text"]) == {"status": "not_trained"}
+    domain = mcp.call(
+        "retrieve_domain_context",
+        {"query": "what does high churn risk mean", "topic": "churn"},
+        role="VIEWER",
+    )["structuredContent"]
+    assert domain["matches"][0]["id"] == "CTX-CHURN-01"
+    assert contract_errors(contract_result("retrieve_domain_context"), domain) == []
+    names = sorted(t["name"] for t in mcp.tools())
+    assert names == [
+        "get_customer_metrics",
+        "retrieve_domain_context",
+        "search_activity_logs",
+    ]
 
 
 def test_activity_service(connections: DatabaseConnections) -> None:

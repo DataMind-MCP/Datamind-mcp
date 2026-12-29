@@ -1,6 +1,13 @@
 # DataMind MCP Python service (`server/`)
 
-FastAPI application that will host the FastMCP server (contract v1.1.0). Status: package layout and validated settings (P2-04); MCP Streamable HTTP transport at `/mcp` (P2-05); per-request Host service-token verification and the server-side RBAC gate (P2-06); business data stores, migrations, synthetic dataset, repositories and services (Phase 3). MCP tools and resources are added in Phase 4 (see `TASK_BREAKDOWN.md`).
+FastAPI application hosting the FastMCP server (contract v1.1.0). Status:
+- package layout and validated settings (P2-04);
+- MCP Streamable HTTP transport at `/mcp` (P2-05);
+- per-request Host service-token verification and the server-side RBAC gate (P2-06);
+- business data stores, migrations, synthetic dataset, repositories and services (Phase 3);
+- Phase 4: the tools `get_customer_metrics`, `search_activity_logs` and `retrieve_domain_context`, and the three D4 resources, on the real data.
+
+`predict_churn` is not registered until a trained model exists (P5-09); see `TASK_BREAKDOWN.md`.
 
 ## Layout
 
@@ -11,12 +18,13 @@ FastAPI application that will host the FastMCP server (contract v1.1.0). Status:
 | `app/config/` | `settings.py` (validated settings), `log_config.py` (redacting logging) |
 | `app/api/` | HTTP routes: `GET /health` (liveness) and `GET /health/ready` (database readiness, P3-08) |
 | `app/security/` | `redaction.py` (log redaction), `service_token.py` (Host token verifier), `guard.py` (ASGI guard on `/mcp`), `rbac.py` (role to tool permissions) |
-| `app/mcp/` | `server.py`: FastMCP server and its stateful Streamable HTTP app at `/mcp` (no tools registered yet) |
-| `app/tools/`, `app/resources/` | MCP tools and resources (Phase 4). No tool exists yet |
+| `app/mcp/` | `server.py`: `build_mcp_server()` (bare) and `build_contract_server(services)` (Phase 4 tools and resources), stateful Streamable HTTP app at `/mcp`. `rbac_middleware.py`: `ContractMiddleware` (role gate, contract errors, resource access). `errors.py`: `{code, message}` errors with safe messages |
+| `app/tools/`, `app/resources/` | One module per MCP tool (`get_customer_metrics`, `search_activity_logs`, `retrieve_domain_context`) and `resources/catalog.py` (the three D4 resources). They reach data only through `app.services.runtime.ToolServices` |
 | `app/domain/` | Standard-library business rules and formats (Phase 3): constants, ids, canonical formats and the numeric policy, `status_rules.py` (Active_Predicate, windows, `usage_score`, Rule_V1, status), `sql_fragments.py` (the one SQL Active_Predicate), `dataset_files.py` |
 | `app/repositories/` | PostgreSQL and MongoDB access. `connections.py` (P3-08); `metadata.py`, `customers.py` (P3-09) and `activity.py` (P3-10): validated, parameterised, read-only queries returning Raw_Records |
-| `app/services/` | `customers.py` and `activity.py` (Customer_Service, Activity_Service): masking, contract v1.1.0 DTOs (`dto.py`), service errors. The only importers of the query repositories. No MCP tool or REST route uses them yet (Phase 4 and 6) |
-| `app/models/`, `app/domain_context/` | Contract models and curated business rules (later phases) |
+| `app/services/` | `customers.py` and `activity.py` (Customer_Service, Activity_Service): masking, service errors; `dto.py` re-exports the contract models. `runtime.py`: Tool_Services (composition on one `DatabaseConnections`, worker-thread bridge with a time budget). `domain_context.py`: curated-content loader and deterministic matcher. `resources.py`: resource texts. The only importers of the query repositories |
+| `app/models/` | `contract.py`: the single strict Pydantic definition of every contract v1.1.0 argument, result and error shape (P4-01) |
+| `app/domain_context/` | Versioned curated business rules per topic (`churn`, `metrics`, `schema`, `guardrails`), each entry citing its approved source (P4-04) |
 | `migrations/postgresql/` | `0001_business_schema.sql`, `0002_table_privileges.sql` (forward-only, checksummed) |
 | `migrations/mongodb/` | `activity_events` validator and index definitions |
 | `scripts/` | Maintenance commands run as `python -m scripts.<name>` (below). Script-only credentials come from `server/.env.scripts`, never from the server's settings |
@@ -90,5 +98,9 @@ Run from `server/`. `--profile dev` (default) uses the development script variab
 - The legacy HTTP+SSE transport (`/sse`) is not served.
 - Every request to `/mcp` needs `Authorization: Bearer <Host service token>` (HS256, `iss=datamind-host`, `aud=datamind-mcp`, at most 60 s, fresh `jti`). Anything else gets 401 before MCP handling. The caller identity is read from each request, so the Host can share one session between users.
 - `tools/call` re-checks the role: VIEWER may call `get_customer_metrics` and `retrieve_domain_context` only.
+- Tools (Phase 4): `get_customer_metrics`, `search_activity_logs` and `retrieve_domain_context`, with contract input schemas, `outputSchema` and `readOnlyHint`. `predict_churn` is not registered: ADMIN and DATA_ANALYST get `UNKNOWN_TOOL`, VIEWER gets `FORBIDDEN_ROLE`.
+- Resources: `datamind://schema/postgresql`, `datamind://schema/mongodb` (both `text/markdown`) and `datamind://models/churn/metadata` (`application/json`, `{"status":"not_trained"}`). Every role may read them with a valid token.
+- Every refusal or failure is an `isError` result with JSON `{code, message}` (`INVALID_TOOL_ARGUMENTS`, `FORBIDDEN_ROLE`, `UNKNOWN_TOOL`, `TOOL_FAILED`). Messages never repeat input values, SQL, URLs or credentials.
+- Development smoke over `/mcp` on the loaded development stores: `DATAMIND_DEV_SMOKE=1 pytest tests/test_dev_smoke.py` (runtime read-only logins from `server/.env`).
 - Library versions are pinned in `requirements.txt` (fastmcp 4.2.7, mcp 2.3.0); every pin was at least 14 days old when chosen.
 - Check a running server against the Host contract from `host/`: `npm run contract:verify -- --url http://127.0.0.1:8000/mcp` (needs the same `INTERNAL_SERVICE_SECRET`).

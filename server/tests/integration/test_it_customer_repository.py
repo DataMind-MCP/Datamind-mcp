@@ -114,6 +114,26 @@ def test_date_range_rules(repo: CustomerRepository, owner: Any) -> None:
             repo.list_customers(as_of_date=A, date_range=bad)
 
 
+def test_open_ended_date_ranges(repo: CustomerRepository, owner: Any) -> None:
+    """Phase 4 UI-1: each bound alone, and ``{}`` as no filter."""
+    day = date(2025, 6, 1)
+    start_only = repo.list_customers(as_of_date=A, date_range={"start": "2025-06-01"})
+    assert start_only.summary.customers == _count(owner, "c.created_at >= %s", (day,))
+    assert start_only.date_range == (day, None)
+    end_only = repo.list_customers(as_of_date=A, date_range={"end": "2025-06-01"})
+    assert end_only.summary.customers == _count(owner, "c.created_at <= %s", (day,))
+    everything = repo.list_customers(as_of_date=A, date_range={})
+    assert everything.summary.customers == _count(owner, "true", ())
+    assert everything.date_range == (None, None)
+    assert (
+        start_only.summary.customers + end_only.summary.customers
+        == everything.summary.customers + _count(owner, "c.created_at = %s", (day,))
+    )
+    # Far apart bounds are only refused when both are given (365-day cap).
+    wide = repo.list_customers(as_of_date=A, date_range={"start": "2000-01-01"})
+    assert wide.summary.customers == everything.summary.customers
+
+
 def test_no_match_gives_an_empty_summary(repo: CustomerRepository) -> None:
     page = repo.list_customers(
         as_of_date=A, date_range={"start": "2001-01-01", "end": "2001-12-31"}

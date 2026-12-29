@@ -1,6 +1,6 @@
 # DataMind MCP: Architecture
 
-Last updated: 2026-12-22
+Last updated: 2026-12-24 (Phase 4 MCP surface)
 Ownership: one Project Owner (the sole developer) directs the work; the Coding Agent (Kiro) implements and verifies it. The "Area" column names a part of the repository, not a person.
 Status: the Host architecture exists on `develop`. The Python, data, ML and frontend blocks follow `CONTRACT_DECISIONS.md` (D1 to D10) and are planned.
 
@@ -12,9 +12,9 @@ Status: the Host architecture exists on `develop`. The Python, data, ML and fron
 | `StreamableHttpMcpClient` | **Implemented** | Host | MCP session, per-request service token, discovery, call/read/ping, result validation, bounded retry | Fall back silently to mock data in live mode |
 | Host PostgreSQL | **Implemented** | Host | `users`, `refresh_tokens`, `query_sessions`, `mcp_tool_audit_logs`; planned `query_session_events` (D10) | Hold business data |
 | React client (`client/`) | `develop` has a placeholder; a foundation exists on the unmerged `feat/fe-foundation` and is reused selectively (P6-08) | Frontend | The eight Stitch screens, auth state, POST SSE consumer | Call MCP, the LLM or databases; show unlabelled sample data |
-| Python service (`server/`) | Package layout, validated settings and public `/health` on `develop` (P2-04); no MCP transport yet | Python | FastAPI + FastMCP at `/mcp`; internal REST at `/internal/v1/*` (D10) | Accept a request without a valid service token (except `/health`) |
-| Business PostgreSQL `datamind_business` | Planned | Data | Accounts, subscriptions, transactions, materialised metrics, predictions, dataset metadata | Be written by the runtime server (read-only role) |
-| MongoDB `datamind_activity` | Planned | Data | Validated `activity_events` | Accept writes from the runtime server |
+| Python service (`server/`) | **Implemented locally (W-08) through Phase 4** on `feat/phase4-mcp-tools`: transport, service-token guard, RBAC (Phase 2); repositories and services (Phase 3); three MCP tools and three resources (Phase 4). `predict_churn` waits for P5-09 | Python | FastAPI + FastMCP at `/mcp`; internal REST at `/internal/v1/*` (D10, Phase 6) | Accept a request without a valid service token (except `/health`) |
+| Business PostgreSQL `datamind_business` | **Implemented locally** (Phase 3, loaded `ds-6f4f387c9517`) | Data | Accounts, subscriptions, transactions, materialised metrics, predictions, dataset metadata | Be written by the runtime server (read-only role) |
+| MongoDB `datamind_activity` | **Implemented locally** (Phase 3) | Data | Validated `activity_events` | Accept writes from the runtime server |
 | ML pipeline (`ml/`, `server/app/ml/`) | Planned | ML | Training, evaluation, artifact, serving features, `predict_churn`, batch scoring | Accept caller-supplied features (D3) |
 
 ## 2. Runtime view
@@ -168,6 +168,12 @@ Identity is per request, never per MCP session.
 | `datamind://models/churn/metadata` | `application/json` | Model metadata JSON, or `{"status":"not_trained"}` |
 
 `datamind://business/rules` is deferred to proposal FC-02.
+
+Phase 4 implementation (2026-12-24, local):
+- **Tools.** `server/app/tools/` holds one module per tool. Each validates its arguments with the strict models of `server/app/models/contract.py` (also the source of the advertised `outputSchema`). It then calls `ToolServices` (`server/app/services/runtime.py`), which runs the synchronous Phase 3 services in a worker thread with a time budget.
+- **Errors and access.** `ContractMiddleware` re-checks the role on every call and turns every refusal or failure into `{code, message}`. It also allows resource reads for the three roles.
+- **Not yet present.** `predict_churn` is not registered, and `contract:verify` reports `predict_churn.advertised` as its only failure until P5-09.
+- **Domain context.** The `churn` topic describes `churn_risk` as the Rule_V1 operational business rule and states that no trained churn model is available.
 
 ## 7. Data architecture (D7 to D9)
 

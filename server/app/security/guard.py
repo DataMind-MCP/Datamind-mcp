@@ -34,6 +34,11 @@ def _correlation_id(scope: Scope) -> str:
     return value if len(value) <= 128 and value.isprintable() else "-"
 
 
+def correlation_id(scope: Scope) -> str:
+    """The request's ``X-Correlation-ID`` if it is short and printable, else ``-``."""
+    return _correlation_id(scope)
+
+
 class ServiceTokenGuard:
     """Wraps an ASGI app; only paths under ``protected_path`` are guarded."""
 

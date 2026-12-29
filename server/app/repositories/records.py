@@ -50,12 +50,16 @@ class CustomerSummaryRecord:
     by_status: Mapping[str, int]
 
 
+# (start, end); either bound may be None (open-ended signup window).
+DateWindow = tuple[date | None, date | None]
+
+
 @dataclass(frozen=True, slots=True, repr=False)
 class CustomerPage:
     customers: tuple[CustomerRecord, ...]
     summary: CustomerSummaryRecord
     filters: Mapping[str, str]
-    date_range: tuple[date, date] | None
+    date_range: DateWindow | None
     limit: int
 
     def __repr__(self) -> str:

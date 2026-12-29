@@ -110,13 +110,13 @@ def validate(arguments: object) -> dict[str, Any]:
             if item not in event_types:
                 event_types.append(item)
     start = end = None
-    has_range = (
-        "timestamp_range" in arguments and arguments["timestamp_range"] is not None
-    )
-    if has_range:
-        window = arguments["timestamp_range"]
-        if not isinstance(window, Mapping):
-            raise RepositoryValidationError("timestamp_range")
+    window = arguments.get("timestamp_range")
+    if window is not None and not isinstance(window, Mapping):
+        raise RepositoryValidationError("timestamp_range")
+    # ``{}`` has no bound, so it is the same as no range: full history up to the
+    # As_Of_Date (D6, Phase 4 UI-2). A supplied bound is honoured on its own.
+    has_range = isinstance(window, Mapping) and len(window) > 0
+    if isinstance(window, Mapping) and has_range:
         for key in window:
             if key not in RANGE_KEYS:
                 raise RepositoryValidationError("timestamp_range")

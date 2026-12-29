@@ -36,7 +36,12 @@ from app.domain.sql_fragments import (
 from app.domain.status_rules import last_login_days, tenure_months
 from app.repositories.connections import DatabaseConnections
 from app.repositories.errors import RepositoryError, RepositoryValidationError, pg_error
-from app.repositories.records import CustomerPage, CustomerRecord, CustomerSummaryRecord
+from app.repositories.records import (
+    CustomerPage,
+    CustomerRecord,
+    CustomerSummaryRecord,
+    DateWindow,
+)
 
 FILTER_KEYS: Final = tuple(CUSTOMER_FILTER_VALUES)
 _DATE = re.compile(DATE_PATTERN.replace("^", r"\A", 1).replace("$", r"\Z"))
@@ -76,8 +81,8 @@ WHERE_SQL: Final = (
     " AND (%(region)s::text IS NULL OR region = %(region)s::text)"
     " AND (%(status)s::text IS NULL OR status = %(status)s::text)"
     " AND (%(churn_risk)s::text IS NULL OR churn_risk = %(churn_risk)s::text)"
-    " AND (%(date_start)s::date IS NULL"
-    " OR signup_date BETWEEN %(date_start)s::date AND %(date_end)s::date)"
+    " AND (%(date_start)s::date IS NULL OR signup_date >= %(date_start)s::date)"
+    " AND (%(date_end)s::date IS NULL OR signup_date <= %(date_end)s::date)"
 )
 PAGE_SQL: Final = (
     BASE_CTE
@@ -125,14 +130,28 @@ def _date(value: object, field: str) -> date:
         raise RepositoryValidationError(field) from None
 
 
-def validate_date_range(date_range: object) -> tuple[date, date] | None:
+def validate_date_range(date_range: object) -> DateWindow | None:
+    """Signup window; each bound is optional (contract v1.1.0, Phase 4 UI-1).
+
+    ``None`` means no ``date_range`` was supplied. ``{}`` gives ``(None, None)``
+    (no date filter). A start alone keeps signups on or after it, an end alone
+    those on or before it. The 365-day cap applies when both bounds are given.
+    """
     if date_range is None:
         return None
-    if not isinstance(date_range, Mapping) or set(date_range) != {"start", "end"}:
+    if not isinstance(date_range, Mapping) or not set(date_range) <= {"start", "end"}:
         raise RepositoryValidationError("date_range")
-    start = _date(date_range["start"], "date_range.start")
-    end = _date(date_range["end"], "date_range.end")
-    if start > end or (end - start).days > MAX_DATE_RANGE_DAYS:
+    start = (
+        _date(date_range["start"], "date_range.start")
+        if "start" in date_range
+        else None
+    )
+    end = _date(date_range["end"], "date_range.end") if "end" in date_range else None
+    if (
+        start is not None
+        and end is not None
+        and (start > end or (end - start).days > MAX_DATE_RANGE_DAYS)
+    ):
         raise RepositoryValidationError("date_range")
     return start, end
 
