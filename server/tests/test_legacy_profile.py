@@ -16,7 +16,7 @@ from app.datasources.errors import SourceError
 from app.mcp.server import build_contract_server
 from app.repositories.errors import RepositoryValidationError
 from app.security.rbac import LEGACY_PROFILE_TOOLS, allowed_for_binding
-from app.semantic.engine import ConceptMap
+from app.semantic.model import ConceptMap
 from app.semantic.legacy import (
     Bad,
     key_order,
@@ -363,9 +363,12 @@ def test_a_source_error_during_the_check_fails_closed() -> None:
             raise SourceError("timeout")
 
     broken = Broken(tables())
+    concepts: dict[str, Any] = {
+        c: broken for c in ("customer", "subscription", "activity_event")
+    }
     report = legacy_report(
         parse_mapping(MAPPING),
-        {c: broken for c in ("customer", "subscription", "activity_event")},
+        concepts,
         NOW,
     )
     assert report.available is False
@@ -486,9 +489,12 @@ def test_too_many_rows_fail_closed() -> None:
 
 def test_activity_reads_only_the_requested_account() -> None:
     backend = MemoryBackend(tables())
+    concepts: dict[str, Any] = {
+        c: backend for c in ("customer", "subscription", "activity_event")
+    }
     legacy = LegacySource(
         parse_mapping(MAPPING),
-        {c: backend for c in ("customer", "subscription", "activity_event")},
+        concepts,
         lambda: NOW,
     )
     legacy.activity_page({"customer_id": "CUST-9"})
