@@ -1,0 +1,91 @@
+/**
+ * Schemas of the analytics answer: the JSON-mode result and the four SSE
+ * frames. Mirrors `finalResponse` and `sseEvents` of the frozen MCP contract
+ * (docs/contracts/mcp-tool-contract.json v1.1.0); `contract.test.ts` checks
+ * them against that file.
+ */
+import { z } from 'zod';
+import { llmProviderSchema, traceStatusSchema } from './common';
+
+const step = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
+
+export const executionTraceStepSchema = z.strictObject({
+  step,
+  tool: z.string().min(1).max(100),
+  status: traceStatusSchema,
+  durationMs: z.number().min(0),
+  summary: z.string().max(200),
+});
+
+export const finalResponseSchema = z.strictObject({
+  summary: z.string().min(1).max(4000),
+  tableData: z
+    .strictObject({
+      columns: z
+        .array(
+          z.strictObject({ key: z.string().min(1).max(64), label: z.string().min(1).max(120) }),
+        )
+        .min(1)
+        .max(20),
+      rows: z
+        .array(z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])))
+        .max(100),
+    })
+    .nullable(),
+  chartConfig: z
+    .strictObject({
+      type: z.enum(['bar', 'line', 'pie', 'area', 'scatter']),
+      title: z.string().min(1).max(120),
+      xKey: z.string().min(1).max(64),
+      yKeys: z.array(z.string().min(1).max(64)).min(1).max(5),
+    })
+    .nullable(),
+  executionTrace: z.array(executionTraceStepSchema).max(50),
+  meta: z.strictObject({ demoFallbackMode: z.boolean(), llmProvider: llmProviderSchema }),
+});
+
+export const progressFrameSchema = z.strictObject({
+  stage: z.enum(['started', 'tools_discovered', 'thinking', 'answering']),
+  step: step.optional(),
+  tools: z.array(z.string().max(100)).max(20).optional(),
+});
+
+export const toolFrameSchema = executionTraceStepSchema;
+
+export const errorFrameSchema = z.strictObject({
+  status: z.number().int().min(400).max(599),
+  error: z.strictObject({ code: z.string(), message: z.string(), details: z.unknown().optional() }),
+  meta: z.strictObject({
+    traceId: z.string(),
+    instanceId: z.string().optional(),
+    timestamp: z.string(),
+  }),
+});
+
+export const STREAM_FRAME_SCHEMAS = {
+  progress: progressFrameSchema,
+  tool: toolFrameSchema,
+  result: finalResponseSchema,
+  error: errorFrameSchema,
+} as const;
+
+export type StreamEventName = keyof typeof STREAM_FRAME_SCHEMAS;
+export type FinalResponse = z.infer<typeof finalResponseSchema>;
+export type ProgressFrame = z.infer<typeof progressFrameSchema>;
+export type ToolFrame = z.infer<typeof toolFrameSchema>;
+export type ErrorFrame = z.infer<typeof errorFrameSchema>;
+
+/** A validated frame, as handed to the caller. */
+export type StreamFrame =
+  | { readonly event: 'progress'; readonly data: ProgressFrame }
+  | { readonly event: 'tool'; readonly data: ToolFrame }
+  | { readonly event: 'result'; readonly data: FinalResponse }
+  | { readonly event: 'error'; readonly data: ErrorFrame };
+
+/** Body of POST /analytics/query (REST contract `analytics.query.body`). */
+export interface AnalyticsQueryBody {
+  readonly prompt: string;
+  readonly dateRange?: { readonly startDate: string; readonly endDate: string };
+  readonly limit?: number;
+  readonly tools?: readonly string[];
+}

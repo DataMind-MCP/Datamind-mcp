@@ -1,6 +1,6 @@
 # DataMind MCP: Architecture
 
-Last updated: 2026-12-24 (Phase 4 MCP surface)
+Last updated: 2026-12-25 (Phase 6 Stage 2 backend: internal REST, dashboard APIs, stored trace, user administration)
 Ownership: one Project Owner (the sole developer) directs the work; the Coding Agent (Kiro) implements and verifies it. The "Area" column names a part of the repository, not a person.
 Status: the Host architecture exists on `develop`. The Python, data, ML and frontend blocks follow `CONTRACT_DECISIONS.md` (D1 to D10) and are planned.
 
@@ -10,9 +10,9 @@ Status: the Host architecture exists on `develop`. The Python, data, ML and fron
 |---|---|---|---|---|
 | Node.js Host (`host/`) | **Implemented on `develop`** | Host | REST API, login, JWT, refresh rotation, RBAC, rate limits, validation, LLM orchestration, SSE/JSON, sessions, audit | Read business databases (D9) |
 | `StreamableHttpMcpClient` | **Implemented** | Host | MCP session, per-request service token, discovery, call/read/ping, result validation, bounded retry | Fall back silently to mock data in live mode |
-| Host PostgreSQL | **Implemented** | Host | `users`, `refresh_tokens`, `query_sessions`, `mcp_tool_audit_logs`; planned `query_session_events` (D10) | Hold business data |
+| Host PostgreSQL | **Implemented** | Host | `users`, `refresh_tokens`, `query_sessions`, `mcp_tool_audit_logs`, `query_session_events` (P6-06, additive migration `20261225120000_p6_query_session_events`) | Hold business data |
 | React client (`client/`) | `develop` has a placeholder; a foundation exists on the unmerged `feat/fe-foundation` and is reused selectively (P6-08) | Frontend | The eight Stitch screens, auth state, POST SSE consumer | Call MCP, the LLM or databases; show unlabelled sample data |
-| Python service (`server/`) | **Implemented locally (W-08) through Phase 5** on `feat/phase5-ml`: transport, service-token guard, RBAC (Phase 2); repositories and services (Phase 3); MCP tools and three resources (Phase 4); `predict_churn` when a verified model is active (Phase 5) | Python | FastAPI + FastMCP at `/mcp`; internal REST at `/internal/v1/*` (D10, Phase 6) | Accept a request without a valid service token (except `/health`) |
+| Python service (`server/`) | **Implemented locally (W-08) through Phase 5** on `feat/phase5-ml`: transport, service-token guard, RBAC (Phase 2); repositories and services (Phase 3); MCP tools and three resources (Phase 4); `predict_churn` when a verified model is active (Phase 5) | Python | FastAPI + FastMCP at `/mcp`; internal REST at `/internal/v1/*` (D10, implemented in P6-04) | Accept a request without a valid service token (except `/health`) |
 | Business PostgreSQL `datamind_business` | **Implemented locally** (Phase 3, loaded `ds-6f4f387c9517`) | Data | Accounts, subscriptions, transactions, materialised metrics, predictions, dataset metadata | Be written by the runtime server (read-only role) |
 | MongoDB `datamind_activity` | **Implemented locally** (Phase 3) | Data | Validated `activity_events` | Accept writes from the runtime server |
 | ML pipeline (`server/ml/` training, `server/app/ml/` runtime) | **Implemented locally (W-08), Phase 5**: model `churn-rf-ds-6f4f387c9517-v1` | ML | Training, evaluation, artifact, serving features, `predict_churn`, batch scoring (`scripts/score_batch.py`) | Accept caller-supplied features (D3); import pandas or matplotlib at runtime |
@@ -28,7 +28,7 @@ flowchart LR
         H[Express API: auth, RBAC, validation, rate limits]
         O[Agent orchestrator: LLM loop, deadline, trace]
         MC[StreamableHttpMcpClient]
-        RC[Internal REST client - planned, D10]
+        RC[Internal REST client - P6-05]
         HP[(Host PostgreSQL: users, tokens, sessions, audit, trace events)]
         H --> O --> MC
         H --> RC
@@ -40,7 +40,7 @@ flowchart LR
     MC -- "MCP Streamable HTTP /mcp, Bearer service JWT per request" --> PY
     RC -- "GET/POST /internal/v1/*, same service JWT" --> PY
 
-    subgraph Python[Python service - planned]
+    subgraph Python[Python service]
         PY[FastAPI + FastMCP]
         A[Token verification + Python RBAC]
         T[MCP tools and resources v1.1.0]
@@ -111,9 +111,9 @@ sequenceDiagram
     H->>H: session COMPLETED / FAILED / ABORTED
 ```
 
-Errors before the stream opens are JSON. After the stream opens, exactly one `error` frame is sent. Planned (D10): every `progress` and `tool` payload, plus a terminal marker, is appended to `query_session_events` for the Execution Traces screen.
+Errors before the stream opens are JSON. After the stream opens, exactly one `error` frame is sent. Implemented (P6-06): every `progress` and `tool` payload, plus a terminal `completed` or `error` marker (status and code only), is appended to `query_session_events` (at most 100 per session) for the Execution Traces screen, in both response modes. A trace write failure never fails the question.
 
-## 4. Deterministic screen-data flow (planned, D10)
+## 4. Deterministic screen-data flow (D10, implemented in P6-04 and P6-05)
 
 ```mermaid
 sequenceDiagram
@@ -136,7 +136,11 @@ sequenceDiagram
     H-->>C: { success, data, meta, error }
 ```
 
-MCP v1.1.0 is unchanged. The LLM never sees these endpoints. The tools and the internal endpoints share the same service functions, so each query has one implementation.
+MCP v1.1.0 is unchanged. The LLM never sees these endpoints. The internal endpoints reuse the Phase 3 repositories, the Phase 5 Prediction_Service and the read-only logins; search, sort, paging and aggregates live in one Dashboard_Repository (allowlisted, parameterised SQL from the shared fragments).
+
+As built: the Host chooses one data source at start-up. Live (`DEMO_FALLBACK_MODE=false`): `InternalRestClient` calls `/internal/v1` at the origin of `FAST_MCP_SERVER_URL`, a fresh service token per attempt, `MCP_TIMEOUT_MS`, one retry on a network error or transient 5xx, strict Zod validation of every answer (`502 INVALID_UPSTREAM_RESPONSE` otherwise). Demo (`DEMO_FALLBACK_MODE=true`): deterministic fixtures from the demo dataset, `dataMode: 'demo'`, no network and no writes. There is no fallback between the two. Roles and the VIEWER field rules are enforced by the Host route, the Host service and Python. `GET /system/status` (ADMIN) combines the Host health checks with `/internal/v1/status`; `/health/ready` is unchanged.
+
+User administration (P6-07): ADMIN-only `/api/v1/admin/users` routes; no delete; self-change and last-active-ADMIN protections in one locked transaction; deactivation revokes refresh tokens; structured audit log events. `POST /auth/refresh` has its own rate-limit bucket (`RATE_LIMIT_REFRESH_*`).
 
 ## 5. Service authentication
 
@@ -291,13 +295,11 @@ flowchart LR
 
 ## 9. Frontend architecture
 
-The foundation (on `origin/feat/fe-foundation`, not yet in `develop`):
-- Built: React 19, strict TypeScript, Vite, React Router, TanStack Query, Zod, Tailwind 4 with CSS-variable tokens, a strict production CSP, an app shell with Ask and History placeholder routes, and a Playwright + axe-core skeleton.
-- Decided but not built yet: access token in memory, refresh cookie `dm_rt`, single-flight refresh, Zod validation of every response and SSE frame, fetch-based SSE reader.
-
-The final client implements all eight Stitch screens (Login, Overview Dashboard, AI Analytics Workspace, Customer Analytics, Churn Prediction, Execution Traces, Query History, Settings) on the D10 endpoints.
-
-Open design item for the Project Owner: the foundation branch's tokens use light and dark themes with system fonts, while the Stitch `DESIGN.md` is dark-first with Inter and JetBrains Mono. The Stitch HTML also loads Google Fonts and the Tailwind CDN, which the foundation's strict CSP forbids, so the final client self-hosts the fonts and builds Tailwind locally. The reuse decision is in `IMPLEMENTATION_PLAN.md` section 1.5.
+As built in Phase 6 (`client/` on `feat/phase6-ui`, local, W-08; details in `docs/frontend/ARCHITECTURE.md`):
+- Foundation: the reviewable parts of `origin/feat/fe-foundation` were copied and re-verified in P6-08 (the branch itself was never edited or merged). React 19, strict TypeScript, Vite, React Router, TanStack Query, Zod, Tailwind 4 with dark-only Stitch tokens, self-hosted Inter and JetBrains Mono, and a strict production CSP.
+- API access: same-origin `/api/v1` only; strict Zod envelopes for every response and SSE frame; access token in memory, refresh through the Host's HttpOnly `dm_rt` cookie with a single-flight refresh; a fetch-based reader for the POST SSE stream.
+- Screens: all eight Stitch screens (Login, Overview Dashboard, AI Analytics Workspace, Customer Analytics, Churn Prediction, Execution Traces, Query History, Settings) on the D10 endpoints, with role-aware UI and labelled demo mode. Mapping and omissions: `docs/frontend/SCREENS.md`.
+- Tests: Vitest with MSW (test-only), Playwright with axe-core against the real Host for three roles and against a demo Host. Final results: `docs/phase6/PHASE6_FINAL_REPORT.md`.
 
 Illustrative Stitch values must be replaced by API data. Examples: "14 tools", three separate MCP servers, other tool names, full email addresses, fixed provider names, invented runtime versions, and the "LIVE STREAM" panel (real-time streaming is outside the PRD MVP).
 

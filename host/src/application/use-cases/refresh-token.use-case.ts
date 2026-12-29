@@ -93,6 +93,10 @@ export class RefreshTokenUseCase {
       familyId: record.familyId,
       expiresAt: refresh.expiresAt,
     });
+    // P6-07: an admin may have deactivated the user while this rotation ran
+    // (after loadActiveUser, before saveToken). Re-read after the write, so the
+    // new token never outlives the deactivation's revokeAllUserTokens.
+    await this.loadActiveUser(record);
     return this.session(user, { token: refresh.token, expiresAt: refresh.expiresAt });
   }
 

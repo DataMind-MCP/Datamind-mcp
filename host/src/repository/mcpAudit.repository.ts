@@ -1,5 +1,11 @@
 import type { TraceStatus } from '../domain/analytics/analytics.schemas.js';
-import type { IMcpAuditRepository, McpToolExecutionLog } from '../domain/interfaces/IMcpAuditRepository.js';
+import {
+  MAX_SESSION_TOOL_CALLS,
+  type IMcpAuditReader,
+  type IMcpAuditRepository,
+  type McpToolExecutionLog,
+  type SessionToolCall,
+} from '../domain/interfaces/IMcpAuditRepository.js';
 import { maskPII } from '../infrastructure/security/security.utils.js';
 import type { McpCallStatus } from './generated/prisma/enums.js';
 import type { PrismaClient } from './prisma.service.js';
@@ -19,6 +25,14 @@ const STATUS_TO_DB: Readonly<Record<TraceStatus, McpCallStatus>> = {
   timeout: 'TIMEOUT',
   denied: 'DENIED',
   invalid: 'INVALID',
+};
+
+const STATUS_FROM_DB: Readonly<Record<McpCallStatus, TraceStatus>> = {
+  SUCCESS: 'success',
+  ERROR: 'error',
+  TIMEOUT: 'timeout',
+  DENIED: 'denied',
+  INVALID: 'invalid',
 };
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
@@ -43,7 +57,7 @@ export function toAuditParameters(parameters: unknown): JsonValue {
 
 const truncate = (value: string, max: number): string => (value.length > max ? `${value.slice(0, max - 1)}…` : value);
 
-export class PrismaMcpAuditRepository implements IMcpAuditRepository {
+export class PrismaMcpAuditRepository implements IMcpAuditRepository, IMcpAuditReader {
   constructor(private readonly prisma: PrismaClient) {}
 
   async logExecution(data: McpToolExecutionLog): Promise<void> {
@@ -66,5 +80,21 @@ export class PrismaMcpAuditRepository implements IMcpAuditRepository {
         ...(data.sessionId === undefined ? {} : { sessionId: data.sessionId }),
       },
     });
+  }
+
+  async listForSession(sessionId: string): Promise<readonly SessionToolCall[]> {
+    const rows = await this.prisma.mcpToolAuditLog.findMany({
+      where: { sessionId },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: MAX_SESSION_TOOL_CALLS,
+      // Never the parameters or the error text.
+      select: { toolName: true, status: true, executionDurationMs: true, createdAt: true },
+    });
+    return rows.map((row) => ({
+      tool: row.toolName,
+      status: STATUS_FROM_DB[row.status],
+      durationMs: Math.max(0, row.executionDurationMs),
+      at: row.createdAt,
+    }));
   }
 }

@@ -1,0 +1,202 @@
+/**
+ * TanStack Query hooks over the typed endpoints. Rules:
+ * - every key starts with `dm` and holds only filter values (no tokens, no
+ *   emails); the whole cache is cleared when the session ends (services.ts);
+ * - the query's AbortSignal is passed to fetch, so leaving a screen cancels
+ *   its requests;
+ * - retries follow `retryOnce` (queryClient.ts): one retry for transient
+ *   failures only.
+ * Screens (P6-12..P6-18) use these hooks; nothing here fabricates data.
+ */
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { Role } from './schemas/common';
+import { useApi } from '../app/ServicesProvider';
+import type {
+  AdminUserListQuery,
+  CursorQuery,
+  CustomerActivityQuery,
+  CustomerListQuery,
+  OverviewQuery,
+} from './endpoints';
+
+export const queryKeys = {
+  all: ['dm'] as const,
+  capabilities: () => ['dm', 'capabilities'] as const,
+  overview: (query: OverviewQuery) => ['dm', 'overview', query] as const,
+  customers: (query: CustomerListQuery) => ['dm', 'customers', 'list', query] as const,
+  customer: (customerId: string) => ['dm', 'customers', 'detail', customerId] as const,
+  customerActivity: (customerId: string, query: CustomerActivityQuery) =>
+    ['dm', 'customers', 'activity', customerId, query] as const,
+  churnOverview: (top: number | undefined) => ['dm', 'churn', 'overview', top ?? null] as const,
+  modelMetrics: () => ['dm', 'churn', 'model-metrics'] as const,
+  sessions: (query: CursorQuery) => ['dm', 'sessions', 'list', query] as const,
+  session: (sessionId: string) => ['dm', 'sessions', 'detail', sessionId] as const,
+  sessionTrace: (sessionId: string) => ['dm', 'sessions', 'trace', sessionId] as const,
+  systemStatus: () => ['dm', 'system', 'status'] as const,
+  adminUsers: (query: AdminUserListQuery) => ['dm', 'admin', 'users', query] as const,
+};
+
+/**
+ * A session the Host still reports as running is read again every 2 s until
+ * it ends. After a cancel, the workspace refreshes the list before the Host has
+ * closed the run, so without this Query History kept showing "Running" (P6-18).
+ */
+export const RUNNING_POLL_MS = 2_000;
+const pollWhileRunning = (running: boolean) => (running ? RUNNING_POLL_MS : false);
+
+interface Enabled {
+  /** False for roles that may not call the endpoint (the Host would answer 403). */
+  readonly enabled?: boolean;
+}
+
+export function useCapabilities() {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.capabilities(),
+    queryFn: ({ signal }) => api.capabilities(signal),
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useOverview(query: OverviewQuery = {}) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.overview(query),
+    queryFn: ({ signal }) => api.overview(query, signal),
+  });
+}
+
+export function useCustomers(query: CustomerListQuery = {}) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.customers(query),
+    queryFn: ({ signal }) => api.customers(query, signal),
+    // Keep the current page on screen while the next one loads.
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useCustomer(customerId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.customer(customerId),
+    queryFn: ({ signal }) => api.customer(customerId, signal),
+  });
+}
+
+export function useCustomerActivity(
+  customerId: string,
+  query: CustomerActivityQuery = {},
+  { enabled = true }: Enabled = {},
+) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.customerActivity(customerId, query),
+    queryFn: ({ signal }) => api.customerActivity(customerId, query, signal),
+    enabled,
+  });
+}
+
+export function useChurnOverview(top?: number) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.churnOverview(top),
+    queryFn: ({ signal }) => api.churnOverview(top === undefined ? {} : { top }, signal),
+  });
+}
+
+export function useModelMetrics() {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.modelMetrics(),
+    queryFn: ({ signal }) => api.modelMetrics(signal),
+  });
+}
+
+export function useSessions(query: CursorQuery = {}) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.sessions(query),
+    queryFn: ({ signal }) => api.sessions(query, signal),
+    placeholderData: keepPreviousData,
+    refetchInterval: (q) =>
+      pollWhileRunning(q.state.data?.items.some((s) => s.status === 'running') ?? false),
+  });
+}
+
+export function useQuerySession(sessionId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.session(sessionId),
+    queryFn: ({ signal }) => api.session(sessionId, signal),
+    refetchInterval: (q) => pollWhileRunning(q.state.data?.status === 'running'),
+  });
+}
+
+export function useSessionTrace(sessionId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.sessionTrace(sessionId),
+    queryFn: ({ signal }) => api.sessionTrace(sessionId, signal),
+    refetchInterval: (q) => pollWhileRunning(q.state.data?.status === 'running'),
+  });
+}
+
+/** `POST /churn/predict` (ADMIN, DATA_ANALYST): scores on request; nothing is stored, so no cache entry. */
+export function usePredictChurn() {
+  const api = useApi();
+  return useMutation({
+    mutationFn: (customerIds: readonly string[]) => api.predictChurn(customerIds),
+  });
+}
+
+/**
+ * User administration mutations (ADMIN; the Host checks the role again).
+ * Each success refetches the user lists, so the table shows the Host's state.
+ */
+export function useAdminUserMutations() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['dm', 'admin', 'users'] });
+  return {
+    create: useMutation({
+      mutationFn: (body: {
+        readonly email: string;
+        readonly password: string;
+        readonly role: Role;
+      }) => api.createUser(body),
+      onSuccess: refresh,
+    }),
+    setRole: useMutation({
+      mutationFn: ({ userId, role }: { readonly userId: string; readonly role: Role }) =>
+        api.setUserRole(userId, role),
+      onSuccess: refresh,
+    }),
+    deactivate: useMutation({
+      mutationFn: (userId: string) => api.deactivateUser(userId),
+      onSuccess: refresh,
+    }),
+    reactivate: useMutation({
+      mutationFn: (userId: string) => api.reactivateUser(userId),
+      onSuccess: refresh,
+    }),
+  };
+}
+
+export function useSystemStatus({ enabled = true }: Enabled = {}) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.systemStatus(),
+    queryFn: ({ signal }) => api.systemStatus(signal),
+    enabled,
+  });
+}
+
+export function useAdminUsers(query: AdminUserListQuery = {}, { enabled = true }: Enabled = {}) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.adminUsers(query),
+    queryFn: ({ signal }) => api.adminUsers(query, signal),
+    enabled,
+  });
+}

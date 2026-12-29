@@ -94,12 +94,46 @@ model QuerySession {
   createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   auditLogs McpToolAuditLog[]
+  events    QuerySessionEvent[]
 
   @@index([userId, createdAt(sort: Desc)])
   @@index([status, createdAt])
   @@map("query_sessions")
+}
+
+/// P6-06: the observable trace of one session, in emission order, at most 100
+/// events. Only what was already sent over SSE (stages, tool names, status,
+/// timing, the tool summary) plus one terminal marker. Never the question, the
+/// result, model text, tool arguments or an error message.
+model QuerySessionEvent {
+  sessionId  String   @map("session_id") @db.Uuid
+  /// 1-based emission order within the session.
+  seq        Int
+  at         DateTime @db.Timestamptz(3)
+  /// progress | tool | completed | error
+  type       String   @db.VarChar(16)
+  /// progress: started | tools_discovered | thinking | answering
+  stage      String?  @db.VarChar(32)
+  step       Int?
+  /// progress tools_discovered: the tool names offered to the model.
+  tools      String[] @default([]) @db.VarChar(100)
+  tool       String?  @db.VarChar(100)
+  /// tool: success | error | timeout | denied | invalid
+  status     String?  @db.VarChar(16)
+  durationMs Int?     @map("duration_ms")
+  summary    String?  @db.VarChar(200)
+  /// error: the HTTP status and code of the failure (no message).
+  httpStatus Int?     @map("http_status")
+  code       String?  @db.VarChar(64)
+  /// Set on the terminal marker when events beyond the cap were dropped.
+  truncated  Boolean  @default(false)
+
+  session QuerySession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@id([sessionId, seq])
+  @@map("query_session_events")
 }
 
 model McpToolAuditLog {

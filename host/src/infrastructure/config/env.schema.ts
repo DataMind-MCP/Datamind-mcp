@@ -78,6 +78,10 @@ export const envSchema = z
     RATE_LIMIT_GLOBAL_WINDOW_MS: intFromEnv(1_000, 3_600_000).default(60_000),
     RATE_LIMIT_AUTH_MAX: intFromEnv(1, 1_000).default(5),
     RATE_LIMIT_AUTH_WINDOW_MS: intFromEnv(1_000, 86_400_000).default(900_000),
+    // Refresh has its own bucket (REST contract tier 'refresh'), so a refresh loop
+    // cannot lock a user out of logging in and vice versa.
+    RATE_LIMIT_REFRESH_MAX: intFromEnv(1, 10_000).default(30),
+    RATE_LIMIT_REFRESH_WINDOW_MS: intFromEnv(1_000, 86_400_000).default(900_000),
     RATE_LIMIT_USER_WINDOW_MS: intFromEnv(1_000, 3_600_000).default(60_000),
     RATE_LIMIT_USER_ADMIN_MAX: intFromEnv(1, 10_000).default(30),
     RATE_LIMIT_USER_ANALYST_MAX: intFromEnv(1, 10_000).default(10),

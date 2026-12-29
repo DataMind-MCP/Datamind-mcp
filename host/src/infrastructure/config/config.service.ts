@@ -49,6 +49,7 @@ const toConfig = (env: RawEnv) => {
     rateLimit: {
       global: { max: env.RATE_LIMIT_GLOBAL_MAX, windowMs: env.RATE_LIMIT_GLOBAL_WINDOW_MS },
       auth: { max: env.RATE_LIMIT_AUTH_MAX, windowMs: env.RATE_LIMIT_AUTH_WINDOW_MS },
+      refresh: { max: env.RATE_LIMIT_REFRESH_MAX, windowMs: env.RATE_LIMIT_REFRESH_WINDOW_MS },
       user: {
         windowMs: env.RATE_LIMIT_USER_WINDOW_MS,
         maxByRole: {

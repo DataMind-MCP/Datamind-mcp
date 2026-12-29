@@ -112,24 +112,24 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 
 | ID | Task | Pts | Area | Depends on | Status |
 |---|---|---:|---|---|---|
-| P6-01 | Hosted LLM smoke run and prompt/tool-description tuning with the real Python server | 3 | Integration | P4-09 | Not Started |
-| P6-02 | Real-Python and resource conformance in CI | 3 | Integration | P4-08 | Not Started |
-| P6-03 | Finalise the deterministic REST contract from D10 in `docs/api/` and `docs/contracts/` | 3 | Integration | P2-02 | Not Started |
-| P6-04 | Python internal read-only REST endpoints (`/internal/v1/*`, D10) | 5 | Python | P6-03, P3-09, P3-10 (churn routes also P5-09) | Not Started |
-| P6-05 | Host overview, customer, churn and system-status APIs | 5 | Host | P6-03, P6-04 | Not Started |
-| P6-06 | Session detail and persisted observable trace (Host migration) | 3 | Host | P6-03 | Not Started |
-| P6-07 | Admin user management (API and Settings section) | 3 | Host | P6-03 | Not Started |
-| P6-08 | Selectively reuse the existing frontend foundation (`origin/feat/fe-foundation`) on a new branch from `develop`; re-verify before adopting | 3 | Frontend | P2-09, IMPLEMENTATION_PLAN section 1.5 | Not Started |
-| P6-09 | Align tokens with the Stitch `DESIGN.md`; app shell and routes for the eight screens | 3 | Frontend | P6-08, `design-preference/` in `develop` | Not Started |
-| P6-10 | API client, single-flight refresh, protected routes, Login screen | 5 | Frontend | P6-08, P1-03 | Not Started |
-| P6-11 | Reusable UI and chart components | 5 | Frontend | P6-09 | Not Started |
-| P6-12 | Fetch-based POST SSE client and AI Analytics Workspace screen | 5 | Frontend | P6-10, P1-05 | Not Started |
-| P6-13 | Query History and Execution Traces screens | 5 | Frontend | P6-06, P6-11 | Not Started |
-| P6-14 | Overview Dashboard screen | 3 | Frontend | P6-05, P6-11 | Not Started |
-| P6-15 | Customer Analytics screen | 3 | Frontend | P6-05, P6-11 | Not Started |
-| P6-16 | Churn Prediction screen | 3 | Frontend | P5-09, P6-05, P6-11 | Not Started |
-| P6-17 | Settings screen | 3 | Frontend | P6-05, P6-07, P6-11 | Not Started |
-| P6-18 | Responsive and accessibility pass; frontend tests | 5 | Frontend | P6-10 to P6-17 | Not Started |
+| P6-01 | Hosted LLM smoke run and prompt/tool-description tuning with the real Python server | 3 | Integration | P4-09 | Blocked Pending Provider Configuration (OD-P6-5: the Project Owner selected xAI on 2026-12-26; no XAI_API_KEY is present in host/.env, so the xAI adapter is not implemented or verified; host/.env was changed during the run to LLM_PROVIDER=groq, whose two bounded test questions failed with 502 LLM_UPSTREAM_ERROR, so the Host runs with a process-level LLM_PROVIDER=local-rule; 0 points until a rotated xAI key is in host/.env and a real Host smoke run with an MCP tool call passes) |
+| P6-02 | Real-Python and resource conformance in CI | 3 | Integration | P4-08 | Not Verified — Blocked Pending GitHub Authorization (W-08: job python-conformance-ci prepared in .github/workflows/ci.yml; local equivalent on Python 3.12 passed: test-profile dataset, training compare 0 failures, contract:verify 26 passed, destructive tests 297 passed; Python 3.11 is not installed locally (3.12, 3.14, 3.15 only), so 3.11 compatibility is unverified; 0 points until a GitHub Actions run passes) |
+| P6-03 | Finalise the deterministic REST contract from D10 in `docs/api/` and `docs/contracts/` | 3 | Integration | P2-02 | Completed (local, W-08: REST contract 1.0.0 approved by the Project Owner in the Stage 2 prompt; OD-P6-11 adopted per customer; 14 contract tests pass) |
+| P6-04 | Python internal read-only REST endpoints (`/internal/v1/*`, D10) | 5 | Python | P6-03, P3-09, P3-10 (churn routes also P5-09) | Completed (local, W-08: 8 /internal/v1 endpoints with service-token auth, role and VIEWER field rules, strict parsing and fixed errors; 134 unit and 8 destructive tests pass; live check on the development stores) |
+| P6-05 | Host overview, customer, churn and system-status APIs | 5 | Host | P6-03, P6-04 | Completed (local, W-08: 8 Host data and status routes over the Python internal REST client or deterministic labelled demo fixtures, never mixed; role and VIEWER rules in three layers; 672 Host tests; live and demo checks) |
+| P6-06 | Session detail and persisted observable trace (Host migration) | 3 | Host | P6-03 | Completed (local, W-08: additive query_session_events migration applied with migrate deploy, Host rows preserved; trace recorder; owner-only session detail and trace routes; 23 unit and 7 DB tests pass) |
+| P6-07 | Admin user management (API and Settings section) | 3 | Host | P6-03 | Completed (local, W-08: ADMIN-only user administration API with self and last-admin protections, refresh revocation, audit events; separate refresh rate-limit bucket; 602 Host tests and 9 DB tests pass; Settings UI section in Stage 4) |
+| P6-08 | Selectively reuse the existing frontend foundation (`origin/feat/fe-foundation`) on a new branch from `develop`; re-verify before adopting | 3 | Frontend | P2-09, IMPLEMENTATION_PLAN section 1.5 | Completed (local, W-08: fe-foundation re-verified and 45 files copied byte-identical from the local ref; dark-only Stitch tokens, same-origin only, responsive shell, primitives, state views, toasts; CI job reconciled; 108 client tests, build, Playwright 3 passed) |
+| P6-09 | Align tokens with the Stitch `DESIGN.md`; app shell and routes for the eight screens | 3 | Frontend | P6-08, `design-preference/` in `develop` | Completed (local, W-08: self-hosted Inter and JetBrains Mono, seven sidebar entries and eight routes as labelled placeholders, formatters, metric card, badges, tool-call pill, chart foundation; 153 client tests, build, Playwright 4 passed) |
+| P6-10 | API client, single-flight refresh, protected routes, Login screen | 5 | Frontend | P6-08, P1-03 | Completed (local, W-08: same-origin API client with strict Zod envelopes, in-memory session with single-flight refresh and one retry, guards, Login per Stitch against the real Host, SSE fetch reader; MSW 3 tests only; 315 client tests, Playwright 9 passed, real-Host e2e 3 passed) |
+| P6-11 | Reusable UI and chart components | 5 | Frontend | P6-09 | Completed (local, W-08: DataTable with aria-sort, server or client sort and pages, skeleton, empty and safe error states; Recharts wrappers with summary, legend and data table fed by validated API data; 341 client tests, chart harness under the production CSP 6 passed) |
+| P6-12 | Fetch-based POST SSE client and AI Analytics Workspace screen | 5 | Frontend | P6-10, P1-05 | Completed (local, W-08: workspace on the real Host stream with live tool trace, cancel, retry, copy, answer chart and table, session link; 359 client tests; real-Host e2e for three roles at 375/768/1280 px) |
+| P6-13 | Query History and Execution Traces screens | 5 | Frontend | P6-06, P6-11 | Completed (local, W-08: Query History with cursor pages and labelled loaded-page filters; Execution Traces from the stored P6-06 trace and session detail, 404 as not found; real-Host e2e for three roles incl. cross-user 404) |
+| P6-14 | Overview Dashboard screen | 3 | Frontend | P6-05, P6-11 | Completed (local, W-08: KPIs, revenue, segmentation, activity and churn-risk charts from validated overview data, model card, recent questions, ADMIN-only system status; real-Host e2e values equal the API response) |
+| P6-15 | Customer Analytics screen | 3 | Frontend | P6-05, P6-11 | Completed (local, W-08: server-side search, filters, sort and pages; per-customer model or Rule_V1 source; detail with subscription, churn and analyst-only activity; masked CSV export; real-Host e2e for three roles) |
+| P6-16 | Churn Prediction screen | 3 | Frontend | P5-09, P6-05, P6-11 | Completed (local, W-08: risk bands, stored-prediction histogram, real model metrics labelled synthetic and uncalibrated, candidates, ranked features without values, analyst-only ranked list and on-demand scoring; real-Host e2e for three roles, 50 stored predictions unchanged) |
+| P6-17 | Settings screen | 3 | Frontend | P6-05, P6-07, P6-11 | Completed (local, W-08: account, capabilities, ADMIN connectivity and user administration with confirmations and issue-code messages, no deletion, audit limitation stated; real-Host e2e incl. reversible admin changes) |
+| P6-18 | Responsive and accessibility pass; frontend tests | 5 | Frontend | P6-10 to P6-17 | Completed (local, W-08: visible keyboard focus on inputs, 375/768/1024/1280 px, axe WCAG 2.2 AA 0 on every screen and role live and demo, keyboard and focus traps, three-role live acceptance with stored traces and CSV, outage and timeout fault runs, demo run; vitest 437 passed) |
 
 ### Phase 7: Full-system integration, security and evaluation (9 tasks, 29 points)
 
@@ -169,12 +169,12 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | 3 Business data | 12 | 42 | 42 | 100.0% |
 | 4 MCP tools and integration | 9 | 35 | 35 | 100.0% |
 | 5 Churn ML | 10 | 36 | 36 | 100.0% |
-| 6 Host APIs and eight screens | 18 | 68 | 0 | 0.0% |
+| 6 Host APIs and eight screens | 18 | 68 | 62 | 91.2% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **183** | **59.8%** |
+| **Complete project** | **88** | **306** | **245** | **80.1%** |
 
-Status counts: 51 Completed, 0 In Progress, 0 Blocked, 37 Not Started.
+Status counts: 67 Completed, 0 In Progress, 1 Blocked, 20 Not Started.
 
 ---
 ## 5. Acceptance checks

@@ -1,0 +1,58 @@
+/*
+ * DataMind MCP design tokens (dark only): the single source for colour.
+ *
+ * Palette: the prose palette of design-preference/datamind_mcp/DESIGN.md
+ * (Phase 6 spec, design section 5), mapped onto Tailwind utilities in
+ * index.css with `@theme inline`, e.g. `bg-surface text-fg border-line`.
+ *
+ *   canvas #0B0D12   navigation #111520   card #161B26   hairline #232A3B
+ *   text #F3F4F6 / #94A3B8   accent blue #3B82F6   AI violet #8B5CF6
+ *   data: blue, violet, emerald, amber, rose
+ *
+ * Where a DESIGN.md colour fails WCAG 2.2 AA in a given role, a nearby shade
+ * is used for that role only (checked by tokens.test.ts):
+ *   - solid buttons use #2563EB (white-ish text on #3B82F6 is 3.5:1);
+ *   - blue and violet text use #60A5FA / #A78BFA (the base shades are < 4.5:1 on cards);
+ *   - input and control borders use line-strong #64748B (the #232A3B hairline is
+ *     decorative only: < 3:1, so it never identifies a control on its own).
+ * Status surfaces are the status colour at 10% over the card, precomputed.
+ */
+:root {
+  color-scheme: dark;
+
+  --dm-color-canvas: #0b0d12;
+  --dm-color-nav: #111520;
+  --dm-color-surface: #161b26;
+  --dm-color-surface-raised: #1c2230;
+  --dm-color-line: #232a3b;
+  --dm-color-line-strong: #64748b;
+
+  --dm-color-fg: #f3f4f6;
+  --dm-color-fg-muted: #94a3b8;
+
+  --dm-color-accent: #3b82f6;
+  --dm-color-primary: #60a5fa;
+  --dm-color-primary-solid: #2563eb;
+  --dm-color-primary-solid-hover: #1d4ed8;
+  --dm-color-on-primary: #f3f4f6;
+  --dm-color-focus: #3b82f6;
+
+  --dm-color-ai: #8b5cf6;
+  --dm-color-ai-text: #a78bfa;
+  --dm-color-ai-surface: #22223b;
+
+  --dm-color-success: #34d399;
+  --dm-color-success-surface: #152b2f;
+  --dm-color-warning: #fbbf24;
+  --dm-color-warning-surface: #2c2823;
+  --dm-color-danger: #fb7185;
+  --dm-color-danger-surface: #2c1f2c;
+  --dm-color-info: #60a5fa;
+  --dm-color-info-surface: #1a253b;
+
+  --dm-color-chart-1: #3b82f6;
+  --dm-color-chart-2: #8b5cf6;
+  --dm-color-chart-3: #10b981;
+  --dm-color-chart-4: #f59e0b;
+  --dm-color-chart-5: #f43f5e;
+}

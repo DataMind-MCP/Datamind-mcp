@@ -75,6 +75,11 @@ export class PrismaQuerySessionRepository implements IQuerySessionRepository {
     return rows.length > limit && last ? { items, nextCursor: last.id } : { items };
   }
 
+  async findForUser(id: string, userId: string): Promise<QuerySessionRecord | null> {
+    const row = await this.prisma.querySession.findFirst({ where: { id, userId } });
+    return row ? toDomain(row) : null;
+  }
+
   async finish(id: string, outcome: QuerySessionOutcome): Promise<void> {
     // Conditional update: only a running session can finish, and only once.
     await this.prisma.querySession.updateMany({

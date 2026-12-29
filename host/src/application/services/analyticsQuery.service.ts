@@ -11,6 +11,7 @@ import { allowedToolsFor, assertCanInvokeTool, type McpToolName } from '../../do
 import type { AnalyticsQueryInput } from '../dto/analyticsQuery.dto.js';
 import type { AgentRunResult, AnalyticsAgent } from '../ports/agent.port.js';
 import type { LoggerPort } from '../ports/logger.port.js';
+import type { SessionTraceRecorder } from './sessionTrace.js';
 import { validateAnalyticsQuery, type SemanticLimits } from '../validators/semantic.validator.js';
 
 export interface AnalyticsQueryLimits extends SemanticLimits {
@@ -26,6 +27,8 @@ export interface AnalyticsQueryServiceDependencies {
   readonly agent: AnalyticsAgent;
   /** Session tracking (running -> completed/failed/aborted). Optional in tests. */
   readonly sessions?: IQuerySessionRepository;
+  /** P6-06: stores the observable trace of each session. Optional in tests. */
+  readonly traces?: SessionTraceRecorder;
   readonly logger?: LoggerPort;
   readonly now?: () => number;
 }
@@ -132,16 +135,36 @@ export class AnalyticsQueryService {
     );
     timer.unref();
 
+    // One observer for both response modes: the stored trace sees exactly the
+    // events the SSE stream sends (JSON mode has no stream, the trace still records).
+    const trace =
+      prepared.sessionId && this.deps.traces ? this.deps.traces.open(prepared.sessionId, prepared.traceId) : undefined;
+    const listener = context.onEvent;
+    const onEvent =
+      trace || listener
+        ? (event: AgentEvent) => {
+            trace?.record(event);
+            listener?.(event);
+          }
+        : undefined;
+
     try {
       const result = await agent.run({
         ...prepared,
         signal: AbortSignal.any([context.signal, deadline.signal]),
-        ...(context.onEvent ? { onEvent: context.onEvent } : {}),
+        ...(onEvent ? { onEvent } : {}),
       });
+      await trace?.end({ type: 'completed' });
       await this.finish(prepared, { status: 'completed' });
       return result;
     } catch (error) {
-      await this.finish(prepared, classifyFailure(error, context.signal));
+      const outcome = classifyFailure(error, context.signal);
+      await trace?.end({
+        type: 'error',
+        status: failureHttpStatus(error, context.signal),
+        code: outcome.errorCode ?? 'INTERNAL_SERVER_ERROR',
+      });
+      await this.finish(prepared, outcome);
       throw error;
     } finally {
       clearTimeout(timer);
@@ -166,6 +189,19 @@ export class AnalyticsQueryService {
       this.deps.logger?.error({ err: error, traceId: prepared.traceId, outcome }, 'query session update failed');
     }
   }
+}
+
+/**
+ * HTTP status recorded on the trace's error marker: the AppError's status;
+ * 499 when the caller went away without an AppError reason; otherwise 500.
+ */
+export function failureHttpStatus(error: unknown, callerSignal: AbortSignal): number {
+  if (error instanceof AgentDeadlineExceededError) return error.statusCode;
+  if (callerSignal.aborted) {
+    const reason: unknown = callerSignal.reason;
+    return isAppError(reason) ? reason.statusCode : 499;
+  }
+  return isAppError(error) ? error.statusCode : 500;
 }
 
 /** Deadline -> failed; caller went away (disconnect, shutdown) -> aborted; anything else -> failed. */

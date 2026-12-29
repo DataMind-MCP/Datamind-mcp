@@ -8,8 +8,10 @@ is ever built from a metadata key. Reads only, as the activity reader.
 
 from __future__ import annotations
 
+import base64
+import json
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Final
@@ -179,6 +181,125 @@ def _utc(value: object) -> datetime:
     )
 
 
+PAGE_KEYS: Final = frozenset(
+    {"customer_id", "event_types", "from", "to", "limit", "cursor", "as_of_date"}
+)
+PAGE_PROJECTION: Final = {**PROJECTION, "event_id": 1}
+MAX_PAGE_LIMIT: Final = 100
+DEFAULT_PAGE_LIMIT: Final = 50
+MAX_CURSOR: Final = 200
+MAX_LAST_ACTIVITY_IDS: Final = 100
+MAX_DAILY_DAYS: Final = 90
+_CURSOR_EVENT: Final = re.compile(r"[A-Za-z0-9_-]{1,64}")
+
+
+def end_of_day(day: date) -> datetime:
+    """The last stored millisecond of the UTC date ``day``."""
+    return datetime(
+        day.year, day.month, day.day, 23, 59, 59, 999000, tzinfo=timezone.utc
+    )
+
+
+def encode_cursor(timestamp: datetime, event_id: str) -> str:
+    """Opaque keyset cursor: the sort key of the last returned event."""
+    ms = int(_utc(timestamp).timestamp() * 1000)
+    raw = json.dumps({"t": ms, "e": event_id}, separators=(",", ":"))
+    return base64.urlsafe_b64encode(raw.encode("ascii")).decode("ascii").rstrip("=")
+
+
+def decode_cursor(value: object) -> tuple[datetime, str]:
+    if type(value) is not str or not 1 <= len(str(value)) <= MAX_CURSOR:
+        raise RepositoryValidationError("cursor")
+    text = str(value)
+    try:
+        raw = base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+        data = json.loads(raw.decode("ascii"))
+    except (ValueError, UnicodeDecodeError):
+        raise RepositoryValidationError("cursor") from None
+    if not isinstance(data, dict) or set(data) != {"t", "e"}:
+        raise RepositoryValidationError("cursor")
+    ms, event_id = data["t"], data["e"]
+    if (
+        isinstance(ms, bool)
+        or not isinstance(ms, int)
+        or not 0 <= ms <= 253402300799999
+        or type(event_id) is not str
+        or not _CURSOR_EVENT.fullmatch(event_id)
+    ):
+        raise RepositoryValidationError("cursor")
+    stamp = datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(milliseconds=ms)
+    return stamp, event_id
+
+
+def validate_page(arguments: Mapping[str, object]) -> dict[str, Any]:
+    """Arguments of one activity page for the REST screens (P6-04)."""
+    if not set(arguments) <= PAGE_KEYS:
+        raise RepositoryValidationError("query")
+    customer_id = arguments.get("customer_id")
+    if type(customer_id) is not str or not _ENTITY.fullmatch(str(customer_id)):
+        raise RepositoryValidationError("customerId")
+    as_of = arguments.get("as_of_date")
+    if isinstance(as_of, datetime) or not isinstance(as_of, date):
+        raise RepositoryValidationError("as_of_date")
+    event_types: list[str] | None = None
+    raw = arguments.get("event_types")
+    if raw is not None:
+        if not isinstance(raw, (list, tuple)) or not 1 <= len(raw) <= len(EVENT_TYPES):
+            raise RepositoryValidationError("eventTypes")
+        if any(type(t) is not str or t not in EVENT_TYPES for t in raw):
+            raise RepositoryValidationError("eventTypes")
+        if len(set(raw)) != len(raw):
+            raise RepositoryValidationError("eventTypes")
+        event_types = list(raw)
+    start = end = None
+    if arguments.get("from") is not None:
+        start = parse_bound(arguments["from"], "from", is_start=True)
+    if arguments.get("to") is not None:
+        end = parse_bound(arguments["to"], "to", is_start=False)
+    if start is not None and end is not None and start > end:
+        raise RepositoryValidationError("from")
+    if end is None:
+        end = end_of_day(as_of)
+    limit = arguments.get("limit", DEFAULT_PAGE_LIMIT)
+    if limit is None:
+        limit = DEFAULT_PAGE_LIMIT
+    if type(limit) is not int or not 1 <= limit <= MAX_PAGE_LIMIT:
+        raise RepositoryValidationError("limit")
+    after = (
+        decode_cursor(arguments["cursor"])
+        if arguments.get("cursor") is not None
+        else None
+    )
+    return {
+        "customer_id": customer_id,
+        "event_types": event_types,
+        "start": start,
+        "end": end,
+        "limit": limit,
+        "after": after,
+    }
+
+
+def page_filter(v: Mapping[str, Any]) -> dict[str, Any]:
+    flt: dict[str, Any] = {"customer_id": v["customer_id"]}
+    if v["event_types"] is not None:
+        flt["event_type"] = {"$in": list(v["event_types"])}
+    ts: dict[str, datetime] = {"$lte": v["end"]}
+    if v["start"] is not None:
+        ts["$gte"] = v["start"]
+    flt["timestamp"] = ts
+    return flt
+
+
+def _record(d: Mapping[str, Any]) -> ActivityRecord:
+    return ActivityRecord(
+        customer_id=str(d["customer_id"]),
+        event_type=str(d["event_type"]),
+        timestamp=_utc(d["timestamp"]),
+        metadata={str(k): _plain(val) for k, val in (d.get("metadata") or {}).items()},
+    )
+
+
 class ActivityRepository:
     def __init__(
         self,
@@ -214,15 +335,146 @@ class ActivityRepository:
             }
         except PyMongoError as exc:
             raise mongo_error(exc) from None
-        events = tuple(
-            ActivityRecord(
-                customer_id=str(d["customer_id"]),
-                event_type=str(d["event_type"]),
-                timestamp=_utc(d["timestamp"]),
-                metadata={
-                    str(k): _plain(val) for k, val in (d.get("metadata") or {}).items()
-                },
-            )
-            for d in docs
-        )
+        events = tuple(_record(d) for d in docs)
         return ActivityPage(events, counts, v["limit"])
+
+    def _collection(self) -> Any:
+        client = self._connections.mongo
+        if client is None:
+            raise RepositoryError("not_configured")
+        return client[self._connections.mongo_db_name][COLLECTION]
+
+    def page(
+        self, arguments: Mapping[str, object]
+    ) -> tuple[tuple[ActivityRecord, ...], dict[str, int], str | None]:
+        """One keyset page, newest first, with counts over the whole filter.
+
+        Sorted by timestamp descending, then event id ascending (the same order
+        as ``search``). The next cursor is the sort key of the last returned
+        event; the event id itself never leaves this module.
+        """
+        v = validate_page(arguments)
+        flt = page_filter(v)
+        query = dict(flt)
+        if v["after"] is not None:
+            stamp, event_id = v["after"]
+            query = {
+                "$and": [
+                    flt,
+                    {
+                        "$or": [
+                            {"timestamp": {"$lt": stamp}},
+                            {"timestamp": stamp, "event_id": {"$gt": event_id}},
+                        ]
+                    },
+                ]
+            }
+        try:
+            coll = self._collection()
+            docs = list(
+                coll.find(query, PAGE_PROJECTION, max_time_ms=self._timeout_ms)
+                .sort([("timestamp", -1), ("event_id", 1)])
+                .limit(v["limit"] + 1)
+            )
+            counts = {
+                str(d["_id"]): int(d["n"])
+                for d in coll.aggregate(
+                    [
+                        {"$match": flt},
+                        {"$group": {"_id": "$event_type", "n": {"$sum": 1}}},
+                    ],
+                    maxTimeMS=self._timeout_ms,
+                )
+            }
+        except PyMongoError as exc:
+            raise mongo_error(exc) from None
+        more = len(docs) > v["limit"]
+        docs = docs[: v["limit"]]
+        cursor = None
+        if more and docs:
+            last = docs[-1]
+            if type(last.get("event_id")) is not str:
+                raise RepositoryError("database_error")
+            cursor = encode_cursor(_utc(last["timestamp"]), str(last["event_id"]))
+        return tuple(_record(d) for d in docs), counts, cursor
+
+    def last_activity(
+        self, customer_ids: Sequence[str], as_of: date
+    ) -> dict[str, datetime]:
+        """Latest event time per customer, up to the end of the As_Of_Date."""
+        if not isinstance(customer_ids, (list, tuple)) or len(customer_ids) > (
+            MAX_LAST_ACTIVITY_IDS
+        ):
+            raise RepositoryValidationError("customer_ids")
+        if any(type(i) is not str or not _ENTITY.fullmatch(i) for i in customer_ids):
+            raise RepositoryValidationError("customer_ids")
+        if isinstance(as_of, datetime) or not isinstance(as_of, date):
+            raise RepositoryValidationError("as_of_date")
+        if not customer_ids:
+            return {}
+        try:
+            rows = list(
+                self._collection().aggregate(
+                    [
+                        {
+                            "$match": {
+                                "customer_id": {"$in": list(customer_ids)},
+                                "timestamp": {"$lte": end_of_day(as_of)},
+                            }
+                        },
+                        {
+                            "$group": {
+                                "_id": "$customer_id",
+                                "t": {"$max": "$timestamp"},
+                            }
+                        },
+                    ],
+                    maxTimeMS=self._timeout_ms,
+                )
+            )
+        except PyMongoError as exc:
+            raise mongo_error(exc) from None
+        return {str(r["_id"]): _utc(r["t"]) for r in rows}
+
+    def daily_counts(self, as_of: date, days: int) -> list[tuple[str, str, int]]:
+        """``(YYYY-MM-DD, event_type, n)`` for the ``days`` UTC days ending at A."""
+        if isinstance(as_of, datetime) or not isinstance(as_of, date):
+            raise RepositoryValidationError("as_of_date")
+        if type(days) is not int or not 1 <= days <= MAX_DAILY_DAYS:
+            raise RepositoryValidationError("activityDays")
+        first = as_of - timedelta(days=days - 1)
+        start = datetime(first.year, first.month, first.day, tzinfo=timezone.utc)
+        try:
+            rows = list(
+                self._collection().aggregate(
+                    [
+                        {
+                            "$match": {
+                                "timestamp": {
+                                    "$gte": start,
+                                    "$lte": end_of_day(as_of),
+                                }
+                            }
+                        },
+                        {
+                            "$group": {
+                                "_id": {
+                                    "d": {
+                                        "$dateToString": {
+                                            "format": "%Y-%m-%d",
+                                            "date": "$timestamp",
+                                            "timezone": "UTC",
+                                        }
+                                    },
+                                    "t": "$event_type",
+                                },
+                                "n": {"$sum": 1},
+                            }
+                        },
+                    ],
+                    maxTimeMS=self._timeout_ms,
+                )
+            )
+        except PyMongoError as exc:
+            raise mongo_error(exc) from None
+        return [(str(r["_id"]["d"]), str(r["_id"]["t"]), int(r["n"])) for r in rows]
