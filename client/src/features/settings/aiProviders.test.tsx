@@ -201,6 +201,41 @@ describe('Settings → AI providers', () => {
     await expectNoKey(services);
   });
 
+  it('anthropic through a gateway: the base URL and Bearer scheme go to the check and the save', async () => {
+    const host = new FakeHost();
+    const { card, user } = await openAdmin(host);
+    await user.click(within(card).getByRole('button', { name: 'Add provider' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add AI provider' });
+    expect(within(dialog).getByLabelText('Provider')).toHaveValue('anthropic');
+    expect(within(dialog).queryByLabelText('Gateway base URL')).not.toBeInTheDocument();
+    await user.click(within(dialog).getByLabelText(/Use an Anthropic-compatible gateway/));
+    await user.type(
+      within(dialog).getByLabelText('Gateway base URL'),
+      'https://api.fableaiapi.com',
+    );
+    expect(within(dialog).getByLabelText('Authentication header')).toHaveValue('bearer');
+    await user.type(within(dialog).getByLabelText('API key'), KEY);
+    await user.click(within(dialog).getByRole('button', { name: 'Check key and load models' }));
+    await user.selectOptions(await within(dialog).findByLabelText('Model'), 'anthropic-example-1');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Add AI provider' })).not.toBeInTheDocument();
+    });
+    const endpoint = { baseUrl: 'https://api.fableaiapi.com', authScheme: 'bearer' };
+    expect(bodiesOf(host, 'test')).toEqual([
+      { route: 'test', provider: 'anthropic', apiKey: KEY, endpoint },
+    ]);
+    expect(bodiesOf(host, 'create')).toEqual([
+      {
+        route: 'create',
+        provider: 'anthropic',
+        apiKey: KEY,
+        modelId: 'anthropic-example-1',
+        endpoint,
+      },
+    ]);
+  });
+
   it('a rejected key shows "Key rejected" and saves nothing', async () => {
     const host = new FakeHost();
     host.aiChecks.set('anthropic', 'auth_failed');

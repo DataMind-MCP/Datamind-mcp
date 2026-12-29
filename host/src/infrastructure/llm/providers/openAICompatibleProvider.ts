@@ -18,6 +18,7 @@ import {
   DEFAULT_MANAGED_MAX_RETRIES,
   INFERENCE_PROBE_MAX_TOKENS,
   INFERENCE_PROBE_PROMPT,
+  INFERENCE_PROBE_TOOL,
   MANAGED_RETRYABLE_STATUSES,
   type ModelInfo,
   type ProviderServiceOptions,
@@ -99,6 +100,9 @@ export abstract class OpenAICompatibleProvider extends KeyedProviderBase {
       body: JSON.stringify({
         model: modelId,
         messages: [{ role: 'user', content: INFERENCE_PROBE_PROMPT }],
+        // The same tool shape as a question: a model that rejects tools fails the test.
+        tools: [{ type: 'function', function: INFERENCE_PROBE_TOOL }],
+        tool_choice: 'auto',
         [profile.maxTokensField]: INFERENCE_PROBE_MAX_TOKENS,
         ...(profile.temperature === undefined ? {} : { temperature: profile.temperature }),
         ...profile.extraBody,

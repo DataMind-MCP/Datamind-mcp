@@ -8,6 +8,7 @@ import {
   MANAGED_LLM_PROVIDERS,
   type ManagedLlmProviderName,
   type ProviderCheckStatus,
+  type ProviderEndpoint,
 } from '../../src/domain/analytics/llmProviders.js';
 import { LlmUpstreamError } from '../../src/domain/errors/AppError.js';
 import type { ILLMService, LlmStepOutput, LlmStepRequest } from '../../src/domain/interfaces/ILLMService.js';
@@ -84,6 +85,8 @@ export class FakeProviderAdapter implements AiProviderAdapterPort {
   failQuestionsWith: ProviderCheckStatus | undefined;
   readonly listModelsKeys: (string | undefined)[] = [];
   readonly inferenceKeys: (string | undefined)[] = [];
+  /** The endpoint each call received (listModels, testInference, createService), in order. */
+  readonly endpoints: { readonly op: string; readonly endpoint: ProviderEndpoint | undefined }[] = [];
   readonly services: FakeLlmService[] = [];
 
   constructor(readonly id: ManagedLlmProviderName, models: string[] = [`${id}-model-1`, `${id}-model-2`]) {
@@ -99,6 +102,7 @@ export class FakeProviderAdapter implements AiProviderAdapterPort {
   async listModels(apiKey: string | undefined, opts: ProviderCallOptions): Promise<ProviderCheck> {
     if (opts.signal.aborted) throw opts.signal.reason;
     this.listModelsKeys.push(apiKey);
+    this.endpoints.push({ op: 'listModels', endpoint: opts.endpoint });
     const status = this.status(apiKey);
     return status === 'ok'
       ? { status, models: this.models.map((id) => ({ id, label: id.toUpperCase() })) }
@@ -108,14 +112,16 @@ export class FakeProviderAdapter implements AiProviderAdapterPort {
   async testInference(apiKey: string | undefined, modelId: string, opts: ProviderCallOptions): Promise<ProviderInferenceProbe> {
     if (opts.signal.aborted) throw opts.signal.reason;
     this.inferenceKeys.push(apiKey);
+    this.endpoints.push({ op: 'testInference', endpoint: opts.endpoint });
     const status = this.status(apiKey) === 'ok' ? this.inferenceStatus : this.status(apiKey);
     return status === 'ok'
       ? { status, modelId: this.reportedModel ?? modelId, latencyMs: 12.4, usage: { inputTokens: 9, outputTokens: 1 } }
       : { status, modelId, latencyMs: 3 };
   }
 
-  createService(apiKey: string | undefined, modelId: string): ILLMService {
+  createService(apiKey: string | undefined, modelId: string, options?: { readonly endpoint?: ProviderEndpoint }): ILLMService {
     if (!apiKey) throw new Error('needs a key');
+    this.endpoints.push({ op: 'createService', endpoint: options?.endpoint });
     const service = new FakeLlmService(this.id, modelId, apiKey, this);
     this.services.push(service);
     return service;

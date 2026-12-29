@@ -1,7 +1,11 @@
 /**
- * Anthropic (Claude): Messages API at https://api.anthropic.com/v1.
+ * Anthropic (Claude): Messages API at https://api.anthropic.com/v1, or at an
+ * Anthropic-format gateway named by the configuration's endpoint (for example
+ * FableAI: base URL https://api.fableaiapi.com, calls /v1/messages and /v1/models).
  *
- * Headers: x-api-key, anthropic-version: 2023-06-01, content-type: application/json.
+ * Headers: x-api-key (Anthropic, or a gateway with authScheme x-api-key) or
+ * Authorization: Bearer (authScheme bearer); anthropic-version: 2023-06-01;
+ * content-type: application/json.
  * Credential check: GET /v1/models (data[].id, display_name), paginated with
  * after_id, at most 5 pages.
  * Chat: POST /v1/messages with
@@ -20,7 +24,7 @@
  *   anything else                          -> classifyStatus(HTTP status, text)
  */
 import { z } from 'zod';
-import type { ProviderCheckStatus } from '../../../domain/analytics/llmProviders.js';
+import type { ProviderCheckStatus, ProviderEndpoint } from '../../../domain/analytics/llmProviders.js';
 import type {
   ILLMService,
   LlmMessage,
@@ -48,6 +52,7 @@ import {
   DEFAULT_MANAGED_MAX_RETRIES,
   INFERENCE_PROBE_MAX_TOKENS,
   INFERENCE_PROBE_PROMPT,
+  INFERENCE_PROBE_TOOL,
   priorToolCallCount,
   sanitizeReportedModel,
   type ModelInfo,
@@ -55,16 +60,34 @@ import {
 } from './providerAdapter.js';
 import { JSON_HEADERS, type ClassifiedProviderError, type ProviderTransport } from './providerTransport.js';
 
-export const ANTHROPIC_BASE_URL = 'https://api.anthropic.com/v1';
+/** Anthropic's own API origin, used when a configuration names no gateway. */
+export const ANTHROPIC_API_ORIGIN = 'https://api.anthropic.com';
+export const ANTHROPIC_BASE_URL = `${ANTHROPIC_API_ORIGIN}/v1`;
 export const ANTHROPIC_VERSION = '2023-06-01';
 const MODEL_PAGE_LIMIT = 1000;
 const MAX_MODEL_PAGES = 5;
 
-const anthropicHeaders = (apiKey: string): Record<string, string> => ({
-  ...JSON_HEADERS,
-  'x-api-key': apiKey,
-  'anthropic-version': ANTHROPIC_VERSION,
-});
+/**
+ * Where and how to call: Anthropic itself (x-api-key), or the configuration's
+ * Anthropic-format gateway at {baseUrl}/v1 with its auth scheme. anthropic-version
+ * is sent either way (gateways pass it through). The gateway URL is used as
+ * stored, never swapped for Anthropic's.
+ */
+export function anthropicTarget(endpoint?: ProviderEndpoint): {
+  readonly baseUrl: string;
+  readonly headers: (apiKey: string) => Record<string, string>;
+} {
+  const origin = endpoint?.baseUrl ?? ANTHROPIC_API_ORIGIN;
+  const bearer = endpoint?.authScheme === 'bearer';
+  return {
+    baseUrl: `${origin}/v1`,
+    headers: (apiKey) => ({
+      ...JSON_HEADERS,
+      ...(bearer ? { authorization: `Bearer ${apiKey}` } : { 'x-api-key': apiKey }),
+      'anthropic-version': ANTHROPIC_VERSION,
+    }),
+  };
+}
 
 // ---- Wire format (required fields validated, unknown fields ignored) ----
 
@@ -179,6 +202,7 @@ export function toAnthropicMessages(messages: readonly LlmMessage[], limits: Pay
 export class AnthropicLLMService implements ILLMService {
   readonly provider = 'anthropic' as const;
   private readonly limits: PayloadLimits;
+  private readonly target: ReturnType<typeof anthropicTarget>;
 
   constructor(
     readonly model: string,
@@ -188,6 +212,7 @@ export class AnthropicLLMService implements ILLMService {
   ) {
     if (!Number.isFinite(options.timeoutMs) || options.timeoutMs <= 0) throw new RangeError('timeoutMs must be positive');
     this.limits = resolveLimits(options.limits);
+    this.target = anthropicTarget(options.endpoint);
   }
 
   async nextStep(request: LlmStepRequest): Promise<LlmStepOutput> {
@@ -195,8 +220,8 @@ export class AnthropicLLMService implements ILLMService {
     assertRequestBudget(body, this.limits);
     const response = await this.transport.send({
       method: 'POST',
-      url: `${ANTHROPIC_BASE_URL}/messages`,
-      headers: anthropicHeaders(this.apiKey),
+      url: `${this.target.baseUrl}/messages`,
+      headers: this.target.headers(this.apiKey),
       body,
       schema: messageResponseSchema,
       operation: 'messages',
@@ -262,7 +287,9 @@ export class AnthropicProvider extends KeyedProviderBase {
   createService(apiKey: string | undefined, modelId: string, options: ProviderServiceOptions): ILLMService {
     assertKey(this.id, apiKey);
     assertModelId(modelId);
-    const transport = this.transport(apiKey, options.fetch ?? this.fetchImpl, options.maxRetries ?? DEFAULT_MANAGED_MAX_RETRIES);
+    // A gateway configuration always goes through the guarded gateway fetch.
+    const fetchImpl = options.endpoint ? this.fetchFor(options.endpoint) : (options.fetch ?? this.fetchImpl);
+    const transport = this.transport(apiKey, fetchImpl, options.maxRetries ?? DEFAULT_MANAGED_MAX_RETRIES);
     return new AnthropicLLMService(modelId, apiKey, transport, options);
   }
 
@@ -271,14 +298,15 @@ export class AnthropicProvider extends KeyedProviderBase {
   }
 
   protected async fetchModels(context: CallContext): Promise<readonly ModelInfo[]> {
+    const target = anthropicTarget(context.endpoint);
     const models: ModelInfo[] = [];
     let afterId: string | undefined;
     for (let page = 0; page < MAX_MODEL_PAGES; page += 1) {
       const query = new URLSearchParams({ limit: String(MODEL_PAGE_LIMIT), ...(afterId ? { after_id: afterId } : {}) });
       const body = await context.transport.send({
         method: 'GET',
-        url: `${ANTHROPIC_BASE_URL}/models?${query.toString()}`,
-        headers: anthropicHeaders(context.apiKey),
+        url: `${target.baseUrl}/models?${query.toString()}`,
+        headers: target.headers(context.apiKey),
         schema: modelPageSchema,
         operation: 'models',
         signal: context.signal,
@@ -293,14 +321,24 @@ export class AnthropicProvider extends KeyedProviderBase {
   }
 
   protected async probe(context: CallContext, modelId: string): Promise<ProbeOutcome> {
+    const target = anthropicTarget(context.endpoint);
     const body = await context.transport.send({
       method: 'POST',
-      url: `${ANTHROPIC_BASE_URL}/messages`,
-      headers: anthropicHeaders(context.apiKey),
+      url: `${target.baseUrl}/messages`,
+      headers: target.headers(context.apiKey),
       body: JSON.stringify({
         model: modelId,
         max_tokens: INFERENCE_PROBE_MAX_TOKENS,
         messages: [{ role: 'user', content: INFERENCE_PROBE_PROMPT }],
+        // A question always offers tools; a model or gateway that rejects them fails here.
+        tools: [
+          {
+            name: INFERENCE_PROBE_TOOL.name,
+            description: INFERENCE_PROBE_TOOL.description,
+            input_schema: INFERENCE_PROBE_TOOL.parameters,
+          },
+        ],
+        tool_choice: { type: 'auto' },
       }),
       schema: probeSchema,
       operation: 'inference_test',

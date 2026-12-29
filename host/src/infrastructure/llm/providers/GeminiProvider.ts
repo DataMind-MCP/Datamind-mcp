@@ -53,6 +53,7 @@ import {
   DEFAULT_MANAGED_MAX_RETRIES,
   INFERENCE_PROBE_MAX_TOKENS,
   INFERENCE_PROBE_PROMPT,
+  INFERENCE_PROBE_TOOL,
   isValidModelId,
   priorToolCallCount,
   sanitizeReportedModel,
@@ -384,6 +385,9 @@ export class GeminiProvider extends KeyedProviderBase {
       headers: geminiHeaders(context.apiKey),
       body: JSON.stringify({
         contents: [{ role: 'user', parts: [{ text: INFERENCE_PROBE_PROMPT }] }],
+        // A question always offers tools; a model without function calling fails here.
+        tools: [{ functionDeclarations: [{ name: INFERENCE_PROBE_TOOL.name, description: INFERENCE_PROBE_TOOL.description }] }],
+        toolConfig: { functionCallingConfig: { mode: 'AUTO' } },
         generationConfig: { maxOutputTokens: INFERENCE_PROBE_MAX_TOKENS, temperature: 0 },
       }),
       schema: generateResponseSchema,

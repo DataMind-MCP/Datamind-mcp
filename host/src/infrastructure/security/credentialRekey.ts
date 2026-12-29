@@ -6,6 +6,7 @@
  * authentication, is left untouched and reported by id. Nothing is deleted.
  * The result carries ids and counts only.
  */
+import { endpointBinding } from '../../domain/analytics/llmProviders.js';
 import type { ILlmProviderConfigRepository } from '../../domain/interfaces/ILlmProviderConfigRepository.js';
 import { CredentialCipher, CredentialDecryptError, CredentialKeyUnknownError } from './credentialCipher.js';
 
@@ -24,7 +25,7 @@ export async function rekeyCredentials(
   const undecryptableIds: string[] = [];
   const result = await repository.resealAll((row) => {
     try {
-      return cipher.reseal(row.sealed, { configId: row.id, provider: row.provider });
+      return cipher.reseal(row.sealed, { configId: row.id, provider: row.provider, endpoint: endpointBinding(row.endpoint) });
     } catch (error) {
       if (error instanceof CredentialKeyUnknownError) unknownKeyVersionIds.push(row.id);
       else if (error instanceof CredentialDecryptError) undecryptableIds.push(row.id);

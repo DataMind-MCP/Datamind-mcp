@@ -13,6 +13,7 @@
 import dotenv from 'dotenv';
 import { hostname } from 'node:os';
 import { z } from 'zod';
+import { gatewayAllowlist } from '../../domain/analytics/llmProviders.js';
 import { resolveLlmEndpoint } from '../llm/llmProviderPresets.js';
 import { createLogger, type Logger } from '../logging/logger.js';
 import { createCredentialKeyring, parseCredentialKeys, type CredentialKeyring } from '../security/credentialKeyring.js';
@@ -94,6 +95,8 @@ const toConfig = (env: RawEnv) => {
        * safe dump masks the whole entry.
        */
       credentialKeyring: credentialKeyringFrom(env.LLM_CREDENTIALS_KEYS),
+      /** Gateway host names an anthropic configuration may name (built-ins plus LLM_GATEWAY_ALLOWED_HOSTS). */
+      gatewayAllowedHosts: gatewayAllowlist(env.LLM_GATEWAY_ALLOWED_HOSTS),
     },
   };
 };

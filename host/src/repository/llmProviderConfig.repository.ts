@@ -11,11 +11,15 @@
  * deadlocking. ON DELETE RESTRICT on active_config_id is the second line of defence.
  */
 import {
+  canonicalBaseUrl,
   isLlmProviderName,
   MANAGED_LLM_PROVIDERS,
+  PROVIDER_AUTH_SCHEMES,
   PROVIDER_CHECK_STATUSES,
   type ManagedLlmProviderName,
+  type ProviderAuthScheme,
   type ProviderCheckStatus,
+  type ProviderEndpoint,
 } from '../domain/analytics/llmProviders.js';
 import type {
   ActivateInput,
@@ -45,6 +49,8 @@ const SUMMARY_SELECT = {
   id: true,
   provider: true,
   modelId: true,
+  baseUrl: true,
+  authScheme: true,
   enabled: true,
   lastValidatedAt: true,
   lastValidationStatus: true,
@@ -57,6 +63,8 @@ const SUMMARY_SELECT = {
 const SEALED_SELECT = {
   id: true,
   provider: true,
+  baseUrl: true,
+  authScheme: true,
   keyCiphertext: true,
   keyNonce: true,
   keyTag: true,
@@ -83,6 +91,7 @@ const toSummary = (row: SummaryRow, activeConfigId: string | null): LlmProviderC
     id: row.id,
     provider,
     modelId: row.modelId,
+    endpoint: endpointOf(row),
     // llm_key_parts: every provider except local-rule stores all four key parts.
     keyConfigured: provider !== 'local-rule',
     enabled: row.enabled,
@@ -101,9 +110,27 @@ const toSealed = (row: SealedRow): StoredSealedKey | undefined => {
   return {
     id: row.id,
     provider: managedProvider(row.provider),
+    endpoint: endpointOf(row),
     sealed: { ciphertext: row.keyCiphertext, nonce: row.keyNonce, tag: row.keyTag, keyVersion: row.keyVersion },
   };
 };
+
+const isAuthScheme = (value: string): value is ProviderAuthScheme => (PROVIDER_AUTH_SCHEMES as readonly string[]).includes(value);
+
+/** The llm_endpoint_parts check keeps both columns set or both NULL; anything else is a corrupt row. */
+const endpointOf = (row: { readonly baseUrl: string | null; readonly authScheme: string | null }): ProviderEndpoint | null => {
+  if (row.baseUrl === null && row.authScheme === null) return null;
+  const baseUrl = canonicalBaseUrl(row.baseUrl);
+  if (!baseUrl || row.authScheme === null || !isAuthScheme(row.authScheme)) {
+    throw new Error('llm_provider_configs row has an invalid endpoint');
+  }
+  return { baseUrl, authScheme: row.authScheme };
+};
+
+const endpointColumns = (endpoint: ProviderEndpoint | null) => ({
+  baseUrl: endpoint?.baseUrl ?? null,
+  authScheme: endpoint?.authScheme ?? null,
+});
 
 /** Prisma accepts Uint8Array<ArrayBuffer>; copy so callers cannot mutate what is written. */
 const bytes = (value: Uint8Array): Uint8Array<ArrayBuffer> => new Uint8Array(value);
@@ -168,6 +195,7 @@ export class PrismaLlmProviderConfigRepository implements ILlmProviderConfigRepo
           id: input.id,
           provider: input.provider,
           modelId: input.modelId,
+          ...endpointColumns(input.endpoint ?? null),
           ...(input.sealedKey ? keyColumns(input.sealedKey) : {}),
           createdById: input.actorId,
           updatedById: input.actorId,
@@ -192,8 +220,18 @@ export class PrismaLlmProviderConfigRepository implements ILlmProviderConfigRepo
     return this.updateSummary(id, { modelId, updatedById: actorId });
   }
 
-  replaceSealedKey(id: string, sealedKey: SealedKey, actorId: string | null): Promise<LlmProviderConfigSummary | undefined> {
-    return this.updateSummary(id, { ...keyColumns(sealedKey), updatedById: actorId });
+  replaceSealedKey(
+    id: string,
+    sealedKey: SealedKey,
+    actorId: string | null,
+    endpoint?: ProviderEndpoint | null,
+  ): Promise<LlmProviderConfigSummary | undefined> {
+    // One UPDATE: the key and the endpoint in its AAD never disagree on disk.
+    return this.updateSummary(id, {
+      ...keyColumns(sealedKey),
+      ...(endpoint === undefined ? {} : endpointColumns(endpoint)),
+      updatedById: actorId,
+    });
   }
 
   async recordValidation(id: string, status: ProviderCheckStatus, at: Date): Promise<void> {

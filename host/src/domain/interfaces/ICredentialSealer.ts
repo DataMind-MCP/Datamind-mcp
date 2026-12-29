@@ -7,10 +7,16 @@
  */
 import type { SealedKey } from './ILlmProviderConfigRepository.js';
 
-/** Binds a sealed key to one configuration row and its provider. */
+/**
+ * Binds a sealed key to one configuration row and its provider, and to its
+ * custom endpoint when it has one (llmProviders.endpointBinding): a changed
+ * base URL or auth scheme makes the key unreadable instead of sending it to
+ * another server. Without an endpoint the AAD is exactly as before.
+ */
 export interface CredentialBinding {
   readonly configId: string;
   readonly provider: string;
+  readonly endpoint?: string | undefined;
 }
 
 export type CredentialOpenFailure = 'key_unknown' | 'decrypt_failed';

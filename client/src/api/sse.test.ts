@@ -201,6 +201,26 @@ describe('readStream', () => {
     expect(error.message).toBe('The question took too long to answer. Try narrowing it.');
   });
 
+  it('keeps details.reason of an error frame, so an LLM failure names its cause (not the provider text)', async () => {
+    const text = frame('error', {
+      status: 502,
+      error: {
+        code: 'LLM_UPSTREAM_ERROR',
+        message: '`tool calling` is not supported with this model',
+        details: { provider: 'groq', reason: 'model' },
+      },
+      meta: { traceId: 'trace-stream-2', timestamp: '2026-12-29T10:00:00.000Z' },
+    });
+    const error = await caught(readStream(streamOf([enc(text)])));
+    expect(error).toMatchObject({
+      code: 'LLM_UPSTREAM_ERROR',
+      reason: 'model',
+      traceId: 'trace-stream-2',
+    });
+    expect(error.message).toMatch(/does not support tool calling/);
+    expect(error.message).not.toContain('`tool calling`');
+  });
+
   it('reports a stream that ends without result or error as interrupted', async () => {
     const error = await caught(
       readStream(streamOf([enc(frame('progress', { stage: 'started' }))])),

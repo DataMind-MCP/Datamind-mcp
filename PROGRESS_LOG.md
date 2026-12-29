@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 335 | 396 | **84.6%** |
+| Complete project | 338 | 396 | **85.4%** |
 
-There are 114 tasks: 93 Completed, 0 In Progress, 1 Blocked, 20 Not Started. The completed points are:
+There are 114 tasks: 94 Completed, 0 In Progress, 0 Blocked, 20 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -65,7 +65,7 @@ There are 114 tasks: 93 Completed, 0 In Progress, 1 Blocked, 20 Not Started. The
 
 ### Current blockers
 
-- P6-01 Blocked Pending Provider Configuration (OD-P6-5): xAI is the selected provider, but no rotated `XAI_API_KEY` is in `host/.env`; the xAI adapter is not implemented yet. `local-rule` stays active. P7-04 and P7-05 depend on it.
+- P6-01 was completed on 2026-12-29 (see the entry of that date); P7-04 and P7-05 no longer wait for it.
 - P6-02 Not Verified, Blocked Pending GitHub Authorization (W-08): the `python-conformance-ci` job is prepared and its commands pass locally on Python 3.12; Python 3.11 is not installed locally; it earns its points only after a GitHub Actions run passes.
 - P4-08 (blocked by P5-09 since Phase 4 Checkpoint C) was completed on 2026-12-25: `contract:verify` exit 0, 26 passed, 0 failed.
 
@@ -141,6 +141,51 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+### 2026-12-29: Phase 6 closeout: P6-01 Completed, gateway SSRF policy, provider tool-argument repair, acceptance (local)
+- Branch/ref: `feat/phase6-ui`, local only (W-08); started at `a738a76`. No fetch, pull, push, pull request, merge or Actions run. No Phase 7 or Phase 8 work.
+- Tasks and new status: P6-01 Completed (+3). P6-02 unchanged: Not Verified, Blocked Pending GitHub Authorization.
+- Providers, as configured by the Project Owner in Settings:
+  - Groq `openai/gpt-oss-120b`;
+  - Anthropic `claude-sonnet-5-5` through FableAI (`https://api.fableaiapi.com`, Bearer), active at the end of the run.
+- Live evidence (bounded, `LLM_PROVIDER_DESIGN.md` section 5, real browser → Host → Python):
+  - Model lists: FableAI returned 18 models through the new gateway policy.
+  - Tool-probe inference tests: Groq 181 ms; FableAI 1,264 ms.
+  - "Hi" and "What can you do?": Groq 818 ms and 719 ms; FableAI 2.09 s.
+  - Churn-risk question with `get_customer_metrics`: Groq 1.89 s; FableAI 4.07 s. Figures verified, the session stored, the trace stored.
+  - FableAI multi-tool comparison: 13 MCP tool calls, 7.78 s.
+  - FableAI `get_customer_metrics` then `predict_churn`: 5.76 s.
+  - Timeout (`LLM_TIMEOUT_MS=1000`, a separate Host on port 4010): 504 `LLM_UPSTREAM_TIMEOUT`.
+  - Cancel: the session is stored as `aborted` with `CLIENT_DISCONNECTED`.
+  - Switching local-rule ↔ Groq ↔ FableAI takes effect on the next question.
+  - Groq multi-step questions: the tools run, then the account limit of 8,000 tokens per minute returns 429, shown as the rate-limit message. A three-step question needs about 13,000 tokens.
+- Fixes:
+  - **Gateway SSRF policy** (`host/src/infrastructure/llm/gatewayEgress.ts`). Exact host allowlist: built in `api.anthropic.com` and `api.fableaiapi.com`, others only through the new operator setting `LLM_GATEWAY_ALLOWED_HOSTS`. https on port 443 with DNS names only (no IP literals). Every request resolves the name again and every address must be public unicast: loopback, private, link-local and metadata, reserved, multicast, NAT64 and mapped forms are refused. The socket is pinned to a checked address and the peer is checked before any byte is written. Redirects are refused; 10 s connect and 30 s idle timeouts; an 8 MB response cap. Refusals are final and name no host. The admin service refuses a host that is not on the allowlist (422 `INVALID_BASE_URL`).
+  - **Provider-rejected tool arguments** (Groq 400 `tool_use_failed`): retried once with a fixed note, inside the same deadline; the provider's text is never sent back.
+  - **mypy in `server/tests/test_legacy_profile.py`**: a typing-only fix. The three errors had been there since `54ce28f`.
+- Tests:
+  - Host jest 1350 passed, 1 skipped (new: `llm.gatewayEgress.test.ts`, `llm.toolArgumentRepair.test.ts`, allowlist cases in `aiProviders.endpoint.test.ts`); Host DB tests 35 passed; Host typecheck clean.
+  - Client vitest 523 passed; lint, typecheck, Prettier and build clean.
+  - Python 3.12.10: unit 1566 passed, 18 skipped; integration 355 passed, 1 skipped; flake8, black and mypy clean; `test_rest_contract.py` 16 passed.
+  - `contract:verify` 40 passed.
+  - Playwright: live 9 passed, 2 skipped (fault runs); offline 17 passed, 15 skipped. `external.spec.ts` was not re-run, because every run adds two E2E sources.
+- Data sources:
+  - Internal databases are up: `datamind_host` 5 ms, `datamind_business` 10 ms, `datamind_activity` 8 ms.
+  - External: discovery and masked preview on both showcase sources (ADMIN only, 403 otherwise); answers with provenance; Legacy_Profile without `predict_churn`; `aiProcessing` false on every source; the viewer sees only the internal dataset.
+  - 14 registered sources inventoried read-only; a cleanup proposal is waiting for approval and nothing was deleted.
+- Security:
+  - The `dm_ext_mongo_reader` rotation holds: reads work, insert, update and delete are refused (code 13), the only role is `read`, and a wrong password is refused. The five MongoDB sources are on connection version 2, with the version-1 secrets purged and settings identical. No audit row names a secret.
+  - The revoked old value is still in the live Kiro session transcript, which was left untouched while in use.
+  - Secret scan of 25,556 files against 49 exact values plus patterns: no real secret in a tracked file. One untracked P6-18 Playwright trace in `%TEMP%` contains the seeded viewer password.
+- Progress after entry: 338/396 points = 85.4% (114 tasks: 94 Completed, 0 In Progress, 0 Blocked, 20 Not Started).
+### 2026-12-29: AI provider runtime repair: Groq tool-calling models, Anthropic-compatible gateways (local)
+- Branch/ref: `feat/phase6-ui`, local only (W-08). No GitHub operation, no Phase 7 or Phase 8 work, no task status or points change.
+- Groq root cause: the active model `allam-2-7b` does not support tool calling. Every analytics question sends tools, so Groq returned 400 "`tool calling` is not supported with this model" and the answer showed the generic `LLM_UPSTREAM_ERROR` text. The credential check (`GET /models`) and the inference test (no tools) both passed, so activation succeeded. The reported reference `6cc8af6f-…` was not found (trace ids are kept only in the Host log of that run); a reproduction (trace `bfadd304-…`) showed the same upstream error.
+- Groq fixes: the inference test of every adapter now sends one tool (`datamind_probe`), so a model without tool calling fails with `model_unavailable` (live: `allam-2-7b` now fails). The Groq configuration was switched to `openai/gpt-oss-120b` (listed by `/models`) through the audited admin API and activated (live inference test ok, 178 ms). The client now shows reason-specific texts for `LLM_UPSTREAM_ERROR` (`auth`, `model`, `rate_limited`), also on SSE error frames; provider text is never shown.
+- Anthropic root cause: the adapter hard-coded `https://api.anthropic.com/v1` and the `x-api-key` header, and a configuration had no base-URL field, so a FableAI key could not be used. Fix: an optional per-configuration `endpoint { baseUrl, authScheme: x-api-key | bearer }` for `anthropic` only (https origin, no path, query or credentials; never replaced by the official URL), bound into the sealed key's AAD (existing rows unchanged), migration `20261229100000_llm_provider_endpoint` (two nullable columns, CHECK `llm_endpoint_parts`; backup taken, applied to `datamind_host_test` and `datamind_host`), REST contract additive `ProviderEndpoint`, and an "Endpoint" fieldset in the Anthropic add dialog. Not tested live: no Anthropic or FableAI key exists on this machine.
+- Number verification: identifiers joined by U+2010/U+2011 hyphens (`CUST‑0259`) were flagged as unverified figures; such hyphens now join identifiers.
+- Evidence: Host jest 1249 passed, 1 skipped; Host DB tests 35 passed; Host typecheck clean; client vitest 523 passed, lint, typecheck, Prettier and build clean; Python `test_rest_contract.py` 16 passed. Browser on Groq `openai/gpt-oss-120b`: "Hi" answered (0 tools, "Answered by Groq · openai/gpt-oss-120b"); a churn question answered with `get_customer_metrics` and verified figures; on `allam-2-7b` the browser shows the model-specific message with a reference id. Switching local-rule ↔ Groq takes effect on the next question.
+- Next steps: an ADMIN adds the FableAI key in Settings → AI providers (Anthropic, gateway `https://api.fableaiapi.com`, Bearer), picks a model from the gateway's list, runs the inference test, activates, and asks in AI Analytics.
+- Progress after entry: 335/396 points = 84.6% (unchanged).
 
 ### 2026-12-28: Exposed MongoDB test-reader credential rotated (local)
 - Branch/ref: `feat/phase6-ui`, local only (W-08). No GitHub operation, no Phase 7 work, no task status or points change.

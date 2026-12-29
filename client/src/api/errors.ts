@@ -42,7 +42,7 @@ export class ApiError extends Error {
     readonly reason?: string | undefined;
   }) {
     // The message is the safe user text: never a server message, token or URL.
-    super(userMessage(options.code, options.kind));
+    super(userMessage(options.code, options.kind, options.reason));
     this.name = 'ApiError';
     this.kind = options.kind;
     this.status = options.status ?? 0;
@@ -166,9 +166,23 @@ const BY_KIND = table<ApiErrorKind, string>({
   interrupted: 'The connection was interrupted before the answer was complete. Try again.',
 });
 
-export function userMessage(code: string, kind: ApiErrorKind = 'http'): string {
+/**
+ * LLM_UPSTREAM_ERROR `details.reason` (the Host's fixed LlmFailureReason). The
+ * provider's own text is never shown; the reason says what an administrator
+ * can fix. Unlisted reasons keep the generic code message.
+ */
+const LLM_UPSTREAM_BY_REASON = table<string, string>({
+  auth: 'The AI provider rejected the configured API key. An administrator can replace it in Settings → AI providers.',
+  model:
+    'The active AI model cannot answer analytics questions (it is not available or does not support tool calling). An administrator can choose another model in Settings → AI providers.',
+  rate_limited: 'The AI provider is limiting requests right now. Wait a moment and try again.',
+});
+
+export function userMessage(code: string, kind: ApiErrorKind = 'http', reason?: string): string {
   if (kind !== 'http') return BY_KIND.get(kind) ?? 'Something went wrong.';
-  return BY_CODE.get(code) ?? BY_KIND.get('http') ?? 'Something went wrong.';
+  const specific =
+    code === 'LLM_UPSTREAM_ERROR' && reason ? LLM_UPSTREAM_BY_REASON.get(reason) : undefined;
+  return specific ?? BY_CODE.get(code) ?? BY_KIND.get('http') ?? 'Something went wrong.';
 }
 
 /** `Retry-After` in seconds (delta-seconds or HTTP date); undefined when absent or invalid. */

@@ -13,6 +13,9 @@ import {
   MAX_MODEL_ID_CHARS,
   MODEL_ID_PATTERN,
   PROVIDER_CHECK_STATUSES,
+  canonicalBaseUrl,
+  MAX_BASE_URL_CHARS,
+  PROVIDER_AUTH_SCHEMES,
 } from '../analytics/llmProviders.js';
 
 export const isoTimestamp = z
@@ -137,6 +140,20 @@ export const modelIdSchema = z.string().min(1).max(MAX_MODEL_ID_CHARS).regex(MOD
 /** Write-only. Never logged, never returned, never stored in clear. */
 export const providerApiKeySchema = z.string().min(1).max(512);
 
+/**
+ * REST 1.2.0 $defs.ProviderEndpoint: an Anthropic-format gateway for the
+ * anthropic provider (for example FableAI). baseUrl is an https origin without
+ * a path; the Host appends /v1/messages and /v1/models. Not secret.
+ */
+export const providerEndpointSchema = z.strictObject({
+  baseUrl: z
+    .string()
+    .min(1)
+    .max(MAX_BASE_URL_CHARS)
+    .refine((value) => canonicalBaseUrl(value) !== undefined, 'an https origin without a path, query or credentials'),
+  authScheme: z.enum(PROVIDER_AUTH_SCHEMES),
+});
+
 export const modelInfoSchema = z.strictObject({
   id: modelIdSchema,
   label: z.string().min(1).max(200).optional(),
@@ -147,6 +164,8 @@ export const providerConfigSummarySchema = z.strictObject({
   provider: managedProviderSchema,
   label: z.string().min(1).max(100),
   modelId: modelIdSchema,
+  /** Present only when the configuration uses a custom gateway. */
+  endpoint: providerEndpointSchema.optional(),
   keyConfigured: z.boolean(),
   enabled: z.boolean(),
   active: z.boolean(),
@@ -199,20 +218,27 @@ export const aiProviderConfigPathSchema = z.strictObject({ configId: uuid });
 export const aiProviderTestBodySchema = z.strictObject({
   provider: keyedManagedProviderSchema,
   apiKey: providerApiKeySchema,
+  endpoint: providerEndpointSchema.optional(),
 });
 
 export const aiProviderCreateBodySchema = z.strictObject({
   provider: managedProviderSchema,
   apiKey: providerApiKeySchema.optional(),
   modelId: modelIdSchema,
+  endpoint: providerEndpointSchema.optional(),
 });
 
 export const aiProviderUpdateBodySchema = z
   .strictObject({
     modelId: modelIdSchema.optional(),
     apiKey: providerApiKeySchema.optional(),
+    /** null = back to the provider's own API. */
+    endpoint: providerEndpointSchema.nullable().optional(),
   })
-  .refine((body) => body.modelId !== undefined || body.apiKey !== undefined, 'modelId or apiKey is required');
+  .refine(
+    (body) => body.modelId !== undefined || body.apiKey !== undefined || body.endpoint !== undefined,
+    'modelId, apiKey or endpoint is required',
+  );
 
 export const aiProviderInferenceTestBodySchema = z.strictObject({ confirmUsage: z.literal(true) });
 

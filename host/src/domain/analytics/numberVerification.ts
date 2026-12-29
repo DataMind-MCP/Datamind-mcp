@@ -41,7 +41,11 @@ export interface NumberVerificationResult {
 export const UNVERIFIED_FLAG = ' [unverified]';
 export const STRIPPED_FIGURE = '[unverified figure]';
 
-const FIGURE_RE = /(?<![\w.,-])([$€£]\s?)?(\d+(?:,\d{3})*(?:\.\d+)?)(\s?%|(?:bn|k|m|b)(?![a-z]))?(?![\w-]|[.,]\d)/gi;
+// Identifier joiners: '-' and the Unicode hyphens U+2010 / U+2011 (some models
+// write "CUST‑0259" with a non-breaking hyphen). En and em dashes are
+// punctuation ("–$998.75"), so a figure after them is still checked.
+const FIGURE_RE =
+  /(?<![\w.,\-\u2010\u2011])([$€£]\s?)?(\d+(?:,\d{3})*(?:\.\d+)?)(\s?%|(?:bn|k|m|b)(?![a-z]))?(?![\w\-\u2010\u2011]|[.,]\d)/gi;
 /** Spans that contain digits but are not figures; blanked out before scanning. */
 const EXCLUDED_SPANS: readonly RegExp[] = [
   /\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?(?![\w-])/gi,

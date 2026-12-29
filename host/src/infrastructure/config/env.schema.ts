@@ -5,7 +5,7 @@
  * report can be logged without leaking secrets.
  */
 import { z } from 'zod';
-import { ENV_LLM_PROVIDERS, requiresApiKey } from '../../domain/analytics/llmProviders.js';
+import { ENV_LLM_PROVIDERS, gatewayAllowlist, requiresApiKey } from '../../domain/analytics/llmProviders.js';
 import { CREDENTIAL_KEYS_ENV, parseCredentialKeys, reusesOtherSecret } from '../security/credentialKeyring.js';
 
 const DURATION_RE = /^\d+(ms|s|m|h|d)$/;
@@ -136,6 +136,20 @@ export const envSchema = z
       .superRefine((value, ctx) => {
         const parsed = parseCredentialKeys(value);
         if (!parsed.ok) ctx.addIssue({ code: 'custom', message: parsed.message });
+      })
+      .optional(),
+    // Extra Anthropic-format gateway host names an ADMIN may configure: comma-separated,
+    // exact match, operator-managed only (built in: api.anthropic.com, api.fableaiapi.com).
+    LLM_GATEWAY_ALLOWED_HOSTS: z
+      .string()
+      .trim()
+      .max(2_000)
+      .superRefine((value, ctx) => {
+        try {
+          gatewayAllowlist(value);
+        } catch (error) {
+          ctx.addIssue({ code: 'custom', message: error instanceof Error ? error.message : 'invalid host list' });
+        }
       })
       .optional(),
   })

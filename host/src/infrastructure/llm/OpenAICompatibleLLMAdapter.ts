@@ -152,6 +152,19 @@ export function extractErrorText(body: string): string {
   }
 }
 
+/** Fixed text added once after a provider rejected the model's tool arguments. */
+export const TOOL_ARGUMENT_REPAIR_NOTE =
+  'Your previous tool call was rejected because its arguments did not match the tool input schema. ' +
+  'Call a tool again using only the property names, types and enum values its schema lists ' +
+  '(a single string where a string is expected, never a list), or answer without a tool.';
+
+/** Provider-side rejection of the model's tool arguments (HTTP 400, code tool_use_failed). */
+export function isRejectedToolCall(error: unknown): boolean {
+  return (
+    error instanceof LlmUpstreamError && error.upstreamStatus === 400 && error.meta?.['upstreamCode'] === 'tool_use_failed'
+  );
+}
+
 export class OpenAICompatibleLLMAdapter implements ILLMService {
   readonly provider: OpenAICompatibleProvider;
   readonly model: string;
@@ -178,7 +191,27 @@ export class OpenAICompatibleLLMAdapter implements ILLMService {
     this.now = options.now ?? Date.now;
   }
 
+  /**
+   * One model step. Some providers (Groq) validate the model's tool arguments
+   * themselves and answer 400 `tool_use_failed` instead of returning the call,
+   * so the Host guard never sees it and the model gets no chance to correct
+   * it. That case is asked once more, inside the same deadline, with a fixed
+   * correction note (the provider's text is never fed back).
+   */
   async nextStep(request: LlmStepRequest): Promise<LlmStepOutput> {
+    try {
+      return await this.completeStep(request);
+    } catch (error) {
+      if (!isRejectedToolCall(error) || request.tools.length === 0 || request.signal.aborted) throw error;
+      if (request.deadlineAt !== undefined && request.deadlineAt - this.now() < MIN_ATTEMPT_BUDGET_MS) throw error;
+      return this.completeStep({
+        ...request,
+        messages: [...request.messages, { role: 'user', content: TOOL_ARGUMENT_REPAIR_NOTE }],
+      });
+    }
+  }
+
+  private async completeStep(request: LlmStepRequest): Promise<LlmStepOutput> {
     const body = JSON.stringify(this.buildBody(request));
     if (body.length > this.limits.maxRequestChars) {
       throw new SemanticValidationError([

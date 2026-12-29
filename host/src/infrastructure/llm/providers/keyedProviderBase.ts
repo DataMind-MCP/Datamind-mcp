@@ -4,8 +4,9 @@
  * network call), timing, and the classification of failures. Subclasses only
  * describe their wire format.
  */
-import type { KeyedManagedLlmProviderName } from '../../../domain/analytics/llmProviders.js';
+import type { KeyedManagedLlmProviderName, ProviderEndpoint } from '../../../domain/analytics/llmProviders.js';
 import type { ILLMService } from '../../../domain/interfaces/ILLMService.js';
+import { BUILT_IN_GATEWAY_FETCH } from '../gatewayEgress.js';
 import { extractErrorCode, extractErrorText } from '../OpenAICompatibleLLMAdapter.js';
 import {
   checkStatusOfError,
@@ -38,6 +39,8 @@ export interface CallContext {
   readonly timeoutMs: number;
   /** One deadline for the whole operation (all pages, all retries). */
   readonly deadlineAt: number;
+  /** Custom gateway of the configuration (anthropic only). */
+  readonly endpoint?: ProviderEndpoint;
 }
 
 export abstract class KeyedProviderBase implements ProviderAdapter {
@@ -56,7 +59,7 @@ export abstract class KeyedProviderBase implements ProviderAdapter {
   async listModels(apiKey: string | undefined, opts: ProviderCallOptions): Promise<ProviderCheckResult> {
     throwIfCallerAborted(opts.signal);
     if (!apiKey) return { status: 'auth_failed', models: [], diagnostic: { reason: 'missing_key' } };
-    const context = this.context(apiKey, opts, this.fetchImpl);
+    const context = this.context(apiKey, opts, this.fetchFor(opts.endpoint));
     try {
       const models = await this.fetchModels(context);
       return { status: 'ok', models: sortModels(models) };
@@ -74,7 +77,7 @@ export abstract class KeyedProviderBase implements ProviderAdapter {
     if (!this.acceptsModelId(modelId)) {
       return { status: 'model_unavailable', modelId, latencyMs: 0, diagnostic: { reason: 'invalid_model_id' } };
     }
-    const context = this.context(apiKey, opts, this.fetchImpl);
+    const context = this.context(apiKey, opts, this.fetchFor(opts.endpoint));
     try {
       const outcome = await this.probe(context, modelId);
       const reported = isValidModelId(outcome.reportedModel) ? outcome.reportedModel : modelId;
@@ -86,6 +89,15 @@ export abstract class KeyedProviderBase implements ProviderAdapter {
   }
 
   abstract createService(apiKey: string | undefined, modelId: string, options: ProviderServiceOptions): ILLMService;
+
+  /**
+   * A custom gateway is reached only through the guarded gateway fetch
+   * (allowlist, DNS and peer checks, no redirects); constant provider URLs use
+   * the plain fetch.
+   */
+  protected fetchFor(endpoint: ProviderEndpoint | undefined): typeof fetch {
+    return endpoint ? (this.deps.gatewayFetch ?? BUILT_IN_GATEWAY_FETCH) : this.fetchImpl;
+  }
 
   /** Model ids this provider can address safely (Gemini puts the id in the URL path). */
   protected acceptsModelId(modelId: string): boolean {
@@ -123,6 +135,7 @@ export abstract class KeyedProviderBase implements ProviderAdapter {
       signal: opts.signal,
       timeoutMs: opts.timeoutMs,
       deadlineAt: this.now() + opts.timeoutMs,
+      ...(opts.endpoint ? { endpoint: opts.endpoint } : {}),
     };
   }
 }

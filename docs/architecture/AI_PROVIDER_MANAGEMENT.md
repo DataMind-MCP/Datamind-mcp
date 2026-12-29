@@ -17,7 +17,7 @@ Non-goals: per-user keys; arbitrary base URLs; browser-to-provider calls; silent
 | Id | Label | Protocol | Credential check (no inference) | Inference | Key header |
 |---|---|---|---|---|---|
 | `xai` | xAI (Grok) | OpenAI-compatible Chat Completions, `https://api.x.ai/v1` | `GET /v1/models` | `POST /v1/chat/completions` | `Authorization: Bearer` |
-| `anthropic` | Anthropic (Claude) | Messages API, `https://api.anthropic.com/v1`, `anthropic-version: 2023-06-01` | `GET /v1/models` | `POST /v1/messages` (`tools[].input_schema`, `tool_use` / `tool_result` blocks) | `x-api-key` |
+| `anthropic` | Anthropic (Claude) | Messages API, `https://api.anthropic.com/v1` or a configured gateway origin (section 10), `anthropic-version: 2023-06-01` | `GET /v1/models` | `POST /v1/messages` (`tools[].input_schema`, `tool_use` / `tool_result` blocks) | `x-api-key`, or `Authorization: Bearer` for a gateway |
 | `openai` | OpenAI | Chat Completions, `https://api.openai.com/v1` | `GET /v1/models` | `POST /v1/chat/completions` (`max_completion_tokens`) | `Authorization: Bearer` |
 | `gemini` | Google Gemini | Gemini API `generateContent`, `https://generativelanguage.googleapis.com/v1beta` | `GET /v1beta/models` (keeps models whose `supportedGenerationMethods` include `generateContent`) | `POST /v1beta/models/{model}:generateContent` (`functionDeclarations`, `functionCall` / `functionResponse` parts) | `x-goog-api-key` |
 | `groq` | Groq | OpenAI-compatible, `https://api.groq.com/openai/v1` | `GET /openai/v1/models` | `POST /openai/v1/chat/completions` | `Authorization: Bearer` |
@@ -158,7 +158,7 @@ Review notes:
 
 ## 5. Encryption
 
-- AES-256-GCM (Node `crypto`), a random 12-byte nonce per encryption, a 16-byte tag, additional authenticated data `datamind-llm-key:v1|<configId>|<provider>`, so a ciphertext cannot be moved to another row or provider.
+- AES-256-GCM (Node `crypto`), a random 12-byte nonce per encryption, a 16-byte tag, additional authenticated data `datamind-llm-key:v1|<configId>|<provider>`, so a ciphertext cannot be moved to another row or provider. A configuration with a gateway endpoint appends `|<baseUrl>|<authScheme>`, so a stored key cannot be redirected to another origin without re-entering it; rows without an endpoint keep the original AAD.
 - Keys: `LLM_CREDENTIALS_KEYS` in the git-ignored `host/.env` (or a secret manager): comma-separated `<keyVersion>:<base64 of 32 random bytes>`, the first entry is current. It is distinct from every other secret (the env schema refuses equality with the JWT, internal-service and any datasource key) and never sent to Python.
 - Rotation: add a new key in front, run `npm run llm:rekey` (re-encrypts every row with the current key in one transaction, preserving the configuration), then remove the old key. Rows encrypted with an unknown key version are reported, never deleted.
 - No master key: the admin screen shows `storage: not_configured` and refuses to save keyed providers (503 `PROVIDER_STORAGE_UNAVAILABLE`); the environment provider keeps working.
@@ -176,6 +176,8 @@ Review notes:
 ### 7.1 Credential check versus inference test
 
 Opening the screen calls only `GET /admin/ai-providers`, which reads the database and makes no provider call. The credential check calls the provider's model-list endpoint, which runs no inference. The inference test is a separate button with the text "Sends one short prompt to <provider>. Your provider may charge for it." and the body `{ "confirmUsage": true }`.
+
+The inference test sends one tool definition (`datamind_probe`) with the prompt. Analytics answers always send tools, so a model that rejects tool calling (for example Groq `allam-2-7b`) fails the test with `model_unavailable` instead of passing and then failing every question.
 
 ### 7.2 Errors
 
@@ -209,7 +211,7 @@ Not implemented in this change. It would need a request field in `analytics.quer
 | Key exposure in the browser | Password-type input, held in form state until the request completes, cleared after save, never in storage, URL or query cache; GET responses carry no key material |
 | Key exposure on the server | AES-256-GCM at rest with a Host-only key; pino redaction; fixed error messages; audit rows without values; tests scan responses and logs for the test key |
 | Unauthorised management | `requireRole('ADMIN')` on the routes and in the service; 403 for DATA_ANALYST and VIEWER |
-| SSRF through provider URLs | No URL input; base URLs are constants |
+| SSRF through provider URLs | Base URLs are constants, except the optional Anthropic gateway origin: ADMIN-only, exact host allowlist managed by the operator, DNS and peer address checks on every request, no redirects (section 10.1) |
 | LLM reaching data or credentials | The LLM sees only tool descriptors, the masked question and masked tool results; tools run through the Host guard and RBAC; it never receives keys, database URLs or SQL |
 | Mid-flight switch | Per-run snapshot |
 | Lost configuration after key rotation | `llm:rekey`, unknown key versions reported, not deleted |
@@ -219,3 +221,44 @@ Not implemented in this change. It would need a request field in `analytics.quer
 Mocked fetch for every provider (no network): credential check success and failure for 401, 403, 404, 429, timeout, 5xx and malformed bodies; model list parsing and filtering; text answer; tool calls and continuation in each provider's format (OpenAI-style `tool_calls`, Anthropic `tool_use`/`tool_result`, Gemini `functionCall`/`functionResponse`); final synthesis through the orchestrator; key never in errors or logs. Encryption round trip, wrong AAD, wrong key, rotation with `llm:rekey`. Service and routes: ADMIN-only, non-admin 403, one configuration per provider, activation only after a passing check, the previous provider kept on failure, refusal to disable or remove the active configuration, atomic switch with concurrent runs (runs started before the switch report the old provider, runs after it the new one), restart with a persisted active configuration, `storage: not_configured`. DB tests on `datamind_host_test` for the migration and the repository. Client tests for the screen (states, no key shown, form cleared, inference disclosure, 403 for other roles). Contract tests: 1.2.0 export current, tool sections byte-identical, REST 1.1.0 examples validate.
 
 Real provider calls happen only in a separate, explicitly authorised smoke test.
+
+## 10. Anthropic-compatible gateways
+
+An `anthropic` configuration may carry `endpoint: { baseUrl, authScheme }` (REST `ProviderEndpoint`). Other providers reject it with 422 `ENDPOINT_NOT_ALLOWED`.
+
+- `baseUrl` is an `https` origin such as `https://api.fableaiapi.com`, at most 200 characters, with no path, query, fragment or credentials; a trailing slash is removed. Anything else is 422 `INVALID_BASE_URL`. The Host appends `/v1/models` and `/v1/messages`. A configured gateway is never replaced by `api.anthropic.com`.
+- `authScheme` is `x-api-key` (Anthropic's header) or `bearer` (`Authorization: Bearer <key>`). `anthropic-version: 2023-06-01` is always sent.
+- The model is chosen from the gateway's `GET /v1/models` list; ids are used exactly as listed.
+- Changing or removing the endpoint requires the key again (`API_KEY_REQUIRED`), because the endpoint is part of the key's AAD.
+- Storage: migration `20261229100000_llm_provider_endpoint` adds nullable `base_url` and `auth_scheme` columns with CHECK `llm_endpoint_parts` (both set or both null).
+
+### 10.1 Outbound policy for gateways (SSRF)
+
+The gateway origin is the only LLM URL an ADMIN chooses, so it gets the external-source egress rules (`server/app/datasources/egress.py`), stricter: an LLM gateway is always a public service, so there is no private-network allowlist and no loopback mode. Code: `host/src/infrastructure/llm/gatewayEgress.ts`; tests `host/tests/llm.gatewayEgress.test.ts`.
+
+- Allowlist: exact host names. Built in: `api.anthropic.com`, `api.fableaiapi.com`. Others only through the operator setting `LLM_GATEWAY_ALLOWED_HOSTS` (comma-separated, at most 20, plain lower-case DNS names, validated at start-up). The admin screen cannot widen it; a host removed from it fails the next call of a stored configuration.
+- URL: `https`, default port 443, a DNS host name (IP literals in any notation, single-label names and trailing dots are refused), no credentials, path, query or fragment in the base URL.
+- Every request resolves the name again (no cache) and every returned address must be public unicast. Refused: loopback, RFC 1918, `100.64.0.0/10` (including `100.100.100.200`), `198.18.0.0/15`, link-local and cloud metadata (`169.254.0.0/16`, `fd00:ec2::254`), unspecified, multicast, broadcast, documentation and reserved ranges, IPv6 outside `2000::/3`, `2001::/23`, `2002::/16`; IPv4-mapped and NAT64 addresses are judged by their IPv4 address. One refused address refuses the request (a mixed DNS answer is treated as rebinding).
+- The socket is opened to a checked address (pinned), TLS verifies the certificate for the host name (SNI), and the connected peer must equal the checked address before any byte, and so the key, is written.
+- Redirects are never followed (any 3xx fails). One connection per request, 10 s connect timeout, 30 s idle timeout, the caller's deadline and abort, a response cap of 8 MB.
+- A refusal is final (not retried) and reaches the admin as status `error` and users as `LLM_UPSTREAM_ERROR`; the reason code is logged, never the host name or an address.
+- Constant provider URLs (api.anthropic.com without an endpoint, Groq, OpenAI, xAI, Gemini) keep the standard fetch.
+
+## 11. Provider-side tool-argument validation
+
+Groq validates the model's tool arguments itself and answers 400 `tool_use_failed` instead of returning the call (seen live with `openai/gpt-oss-120b` on `analyze_metric`: a metric outside the enum, `group_by` as a list). The Host guard never sees such a call, so the model could not correct it. The OpenAI-compatible adapter now asks once more within the same deadline, adding one fixed note (`TOOL_ARGUMENT_REPAIR_NOTE`); the provider's error text and the failed generation are never sent back. A second rejection fails the step. Tests: `host/tests/llm.toolArgumentRepair.test.ts`.
+
+## 12. Live verification (2026-12-29, local)
+
+| Run | Provider and model | Result |
+|---|---|---|
+| Model list | Groq `/models`; FableAI `/v1/models` (18 models, through the gateway policy) | ok |
+| Inference test (one prompt with the probe tool) | Groq `openai/gpt-oss-120b`: 181 ms, 133 in / 16 out tokens; FableAI `claude-sonnet-5-5`: 1,264 ms, 376 in / 2 out | ok; Groq `allam-2-7b` fails with `model_unavailable` (no tool calling) |
+| "Hi", "What can you do?" (no tool) | Groq; FableAI | answered, 0 tool calls |
+| Churn-risk question (`get_customer_metrics`) | Groq (1.89 s); FableAI (4.07 s) | answered, figures verified |
+| "Compare Starter and Enterprise customers" (multi-tool) | FableAI | answered in 7.78 s, 13 MCP tool calls |
+| "Which high-risk customers are most likely to churn?" (`get_customer_metrics`, `predict_churn`) | FableAI | answered in 5.76 s |
+| Same two multi-step questions | Groq | tools ran; the final step hit the account's 8,000 tokens-per-minute limit (429, shown as the rate-limit message); a three-step question needs about 13,000 tokens |
+| Timeout (`LLM_TIMEOUT_MS=1000`) | FableAI | 504 `LLM_UPSTREAM_TIMEOUT` |
+| Cancel during a run | FableAI | session `aborted`, `CLIENT_DISCONNECTED`, no tool call |
+| Switch local-rule ↔ Groq ↔ FableAI | all | takes effect on the next question |

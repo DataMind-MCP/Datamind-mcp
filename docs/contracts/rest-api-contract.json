@@ -2604,6 +2604,32 @@
       "writeOnly": true,
       "description": "Request bodies only. Never returned, logged or stored in clear (AES-256-GCM at rest)."
     },
+    "ProviderEndpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "baseUrl",
+        "authScheme"
+      ],
+      "properties": {
+        "baseUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^https://[^/?#@\\s]+/?$",
+          "description": "Origin of an Anthropic-format gateway (for example https://api.fableaiapi.com), without /v1 or any other path; the Host calls {baseUrl}/v1/messages and {baseUrl}/v1/models. Used as given, never replaced."
+        },
+        "authScheme": {
+          "type": "string",
+          "enum": [
+            "x-api-key",
+            "bearer"
+          ],
+          "description": "How the key is sent: the x-api-key header, or Authorization: Bearer."
+        }
+      },
+      "description": "Custom endpoint of an anthropic configuration (added 2026-12-29, additive and optional). Not secret. Bound into the sealed key's AAD, so changing it needs the key again (422 SEMANTIC_VALIDATION_ERROR API_KEY_REQUIRED). Refused for other providers (422 ENDPOINT_NOT_ALLOWED), and with 422 INVALID_BASE_URL for a URL that is not a bare https origin on the default port with a DNS host name (no IP literal), or whose host is not on the server's gateway allowlist (built in: api.anthropic.com, api.fableaiapi.com; others only through the operator setting LLM_GATEWAY_ALLOWED_HOSTS)."
+    },
     "ModelInfo": {
       "type": "object",
       "additionalProperties": false,
@@ -2653,6 +2679,10 @@
         },
         "modelId": {
           "$ref": "#/$defs/ModelId"
+        },
+        "endpoint": {
+          "$ref": "#/$defs/ProviderEndpoint",
+          "description": "Present only when the configuration uses a custom gateway."
         },
         "keyConfigured": {
           "type": "boolean"
@@ -7349,6 +7379,9 @@
           },
           "apiKey": {
             "$ref": "#/$defs/ProviderApiKey"
+          },
+          "endpoint": {
+            "$ref": "#/$defs/ProviderEndpoint"
           }
         }
       },
@@ -7426,6 +7459,9 @@
           },
           "modelId": {
             "$ref": "#/$defs/ModelId"
+          },
+          "endpoint": {
+            "$ref": "#/$defs/ProviderEndpoint"
           }
         }
       },
@@ -7447,6 +7483,38 @@
       ],
       "semantics": "Runs the credential check first and saves only when it passes and modelId is listed (otherwise 422 PROVIDER_CHECK_FAILED). One configuration per provider (409). apiKey is required for every provider except local-rule and refused for local-rule (422 SEMANTIC_VALIDATION_ERROR); local-rule uses modelId baseline-keyword-router-v1. The new configuration is not active.",
       "examples": [
+        {
+          "name": "configure anthropic through a gateway (Bearer)",
+          "role": "ADMIN",
+          "body": {
+            "provider": "anthropic",
+            "apiKey": "example-key-not-real-000000",
+            "modelId": "claude-example-1",
+            "endpoint": {
+              "baseUrl": "https://gateway.example.com",
+              "authScheme": "bearer"
+            }
+          },
+          "data": {
+            "id": "00000000-0000-4000-8000-0000000000a3",
+            "provider": "anthropic",
+            "label": "Anthropic (Claude)",
+            "modelId": "claude-example-1",
+            "endpoint": {
+              "baseUrl": "https://gateway.example.com",
+              "authScheme": "bearer"
+            },
+            "keyConfigured": true,
+            "enabled": true,
+            "active": false,
+            "lastValidatedAt": "2026-12-29T09:00:00.000Z",
+            "lastValidationStatus": "ok",
+            "lastInferenceTestAt": null,
+            "lastInferenceStatus": null,
+            "createdAt": "2026-12-29T09:00:00.000Z",
+            "updatedAt": "2026-12-29T09:00:00.000Z"
+          }
+        },
         {
           "name": "configure xai",
           "role": "ADMIN",
@@ -7518,6 +7586,17 @@
           },
           "apiKey": {
             "$ref": "#/$defs/ProviderApiKey"
+          },
+          "endpoint": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/ProviderEndpoint"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A new gateway, or null for the provider's own API. Requires apiKey in the same request."
           }
         }
       },

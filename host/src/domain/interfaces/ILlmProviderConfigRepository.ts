@@ -5,7 +5,7 @@
  * Summaries never carry key material. The sealed key is read only through
  * getSealedKey (and the rotation path), and only ever as ciphertext.
  */
-import type { ManagedLlmProviderName, ProviderCheckStatus } from '../analytics/llmProviders.js';
+import type { ManagedLlmProviderName, ProviderCheckStatus, ProviderEndpoint } from '../analytics/llmProviders.js';
 
 /** AES-256-GCM output (12-byte nonce, 16-byte tag) and the version of the key that sealed it. */
 export interface SealedKey {
@@ -19,6 +19,8 @@ export interface LlmProviderConfigSummary {
   readonly id: string;
   readonly provider: ManagedLlmProviderName;
   readonly modelId: string;
+  /** Custom gateway (anthropic only); null = the provider's own API. Not secret. */
+  readonly endpoint: ProviderEndpoint | null;
   /** Every provider except local-rule stores a key (enforced by the llm_key_parts check). */
   readonly keyConfigured: boolean;
   readonly enabled: boolean;
@@ -46,6 +48,8 @@ export interface CreateLlmProviderConfigInput {
   readonly modelId: string;
   /** null only for local-rule. */
   readonly sealedKey: SealedKey | null;
+  /** Custom gateway, bound into the sealed key's AAD; absent = none. */
+  readonly endpoint?: ProviderEndpoint | null;
   readonly actorId: string | null;
 }
 
@@ -53,6 +57,8 @@ export interface StoredSealedKey {
   readonly id: string;
   readonly provider: ManagedLlmProviderName;
   readonly sealed: SealedKey;
+  /** Part of the AAD the key was sealed with. */
+  readonly endpoint: ProviderEndpoint | null;
 }
 
 export type CreateConfigOutcome =
@@ -94,7 +100,13 @@ export interface ILlmProviderConfigRepository {
   findByProvider(provider: ManagedLlmProviderName): Promise<LlmProviderConfigSummary | undefined>;
   create(input: CreateLlmProviderConfigInput): Promise<CreateConfigOutcome>;
   updateModel(id: string, modelId: string, actorId: string | null): Promise<LlmProviderConfigSummary | undefined>;
-  replaceSealedKey(id: string, sealedKey: SealedKey, actorId: string | null): Promise<LlmProviderConfigSummary | undefined>;
+  /** Key and endpoint change together (the endpoint is in the key's AAD); endpoint undefined = unchanged. */
+  replaceSealedKey(
+    id: string,
+    sealedKey: SealedKey,
+    actorId: string | null,
+    endpoint?: ProviderEndpoint | null,
+  ): Promise<LlmProviderConfigSummary | undefined>;
   recordValidation(id: string, status: ProviderCheckStatus, at: Date): Promise<void>;
   recordInferenceTest(id: string, status: ProviderCheckStatus, at: Date): Promise<void>;
   /** Disabling the active configuration is refused. */

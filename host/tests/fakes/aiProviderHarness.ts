@@ -56,6 +56,8 @@ export class Clock {
 }
 
 export interface HarnessOptions {
+  /** config.llm.gatewayAllowedHosts; default the built-ins. */
+  readonly gatewayAllowedHosts?: readonly string[];
   /** null: no LLM_CREDENTIALS_KEYS (storage not configured). Default: a fresh v1 keyring. */
   readonly keyring?: CredentialKeyring | null;
   readonly repository?: InMemoryLlmProviderConfigRepository;
@@ -97,6 +99,7 @@ export function harness(options: HarnessOptions = {}) {
     llmTimeoutMs: 5_000,
     auditStrict: options.auditStrict ?? false,
     checkTimeoutMs: 2_000,
+    ...(options.gatewayAllowedHosts ? { gatewayAllowedHosts: options.gatewayAllowedHosts } : {}),
   });
   const ctx = { traceId: 'trace-ai-test' };
 

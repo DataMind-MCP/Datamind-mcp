@@ -3,6 +3,7 @@ import { useState, type ReactNode, type SubmitEvent } from 'react';
 import { isApiError } from '../../api/errors';
 import { useAiProviderMutations, useAiProviders } from '../../api/queries';
 import {
+  type ProviderEndpoint,
   keyedManagedProviderSchema,
   type AiProvidersData,
   type InferenceTestData,
@@ -169,6 +170,12 @@ function AddProviderDialog({
   const [keyError, setKeyError] = useState<string | undefined>();
   const [checked, setChecked] = useState<ProviderModelsData | null>(null);
   const [modelId, setModelId] = useState('');
+  // Anthropic only: an Anthropic-format gateway (for example FableAI) instead of api.anthropic.com.
+  const [gateway, setGateway] = useState(false);
+  const [baseUrl, setBaseUrl] = useState('');
+  const [authScheme, setAuthScheme] = useState<ProviderEndpoint['authScheme']>('bearer');
+  const endpoint: ProviderEndpoint | undefined =
+    provider === 'anthropic' && gateway ? { baseUrl: baseUrl.trim(), authScheme } : undefined;
   const entry = data.registry.find((r) => r.provider === provider);
   const keyed = entry?.requiresKey ?? true;
   const blocked = keyed && data.storage !== 'ready';
@@ -198,7 +205,11 @@ function AddProviderDialog({
       return;
     }
     setKeyError(undefined);
-    const result = await check.run({ provider: id, apiKey: key });
+    const result = await check.run({
+      provider: id,
+      apiKey: key,
+      ...(endpoint ? { endpoint } : {}),
+    });
     if (!result) return;
     setChecked(result);
     setModelId(result.status === 'ok' ? (result.models[0]?.id ?? '') : '');
@@ -209,7 +220,7 @@ function AddProviderDialog({
     if (!provider || blocked) return;
     const saved = await save.run(
       keyed
-        ? { provider, apiKey: apiKey.trim(), modelId }
+        ? { provider, apiKey: apiKey.trim(), modelId, ...(endpoint ? { endpoint } : {}) }
         : { provider, modelId: LOCAL_RULE_MODEL },
     );
     // The key is cleared after every save attempt; a retry needs a new check.
@@ -255,10 +266,55 @@ function AddProviderDialog({
             setProvider(next?.provider);
             setApiKey('');
             setKeyError(undefined);
+            setGateway(false);
             resetCheck();
           }}
         />
         {blocked ? <StorageBanner /> : null}
+        {provider === 'anthropic' ? (
+          <fieldset className="flex flex-col gap-3 rounded-lg border border-line p-3">
+            <legend className="px-1 text-body-sm text-fg-muted">Endpoint</legend>
+            <label className="flex items-center gap-2 text-body-md text-fg">
+              <input
+                type="checkbox"
+                checked={gateway}
+                onChange={(e) => {
+                  setGateway(e.target.checked);
+                  resetCheck();
+                }}
+              />
+              Use an Anthropic-compatible gateway instead of api.anthropic.com
+            </label>
+            {gateway ? (
+              <>
+                <TextField
+                  label="Gateway base URL"
+                  hint="The https address without /v1, for example https://api.fableaiapi.com. DataMind calls /v1/messages and /v1/models on it."
+                  value={baseUrl}
+                  maxLength={200}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={(e) => {
+                    setBaseUrl(e.target.value);
+                    resetCheck();
+                  }}
+                />
+                <SelectField
+                  label="Authentication header"
+                  value={authScheme}
+                  options={[
+                    { value: 'bearer', label: 'Authorization: Bearer' },
+                    { value: 'x-api-key', label: 'x-api-key' },
+                  ]}
+                  onChange={(e) => {
+                    setAuthScheme(e.target.value === 'x-api-key' ? 'x-api-key' : 'bearer');
+                    resetCheck();
+                  }}
+                />
+              </>
+            ) : null}
+          </fieldset>
+        ) : null}
         {keyed ? (
           <>
             <TextField
