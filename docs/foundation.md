@@ -75,7 +75,7 @@ Runs on `ubuntu-latest` with Python 3.11 (`actions/setup-python@v6`, pip cache),
 7. The Python server on a free port with a generated, masked `INTERNAL_SERVICE_SECRET` (64 characters), the test analytics and reader logins and the freshly trained model; then `npm ci` in `host/` and `npm run contract:verify -- --url http://localhost:<port>/mcp`. The step also fails if the secret appears in the server log.
 8. `python -m pytest tests/integration` with the destructive-test variables. It runs last because the destructive suite empties and rebuilds the test stores.
 
-Python 3.11 caveat: the committed metadata was produced on Python 3.12.10. The artifact SHA-256 and library-version comparison is printed as information only, because a joblib pickle written by another Python version may differ byte for byte. Whether Python 3.11 reproduces the same holdout metrics has not been verified: Python 3.11 is not installed locally, and the job has not yet run on GitHub (W-08). The local equivalent (Python 3.12, local test targets, port 8010) is recorded in `PROGRESS_LOG.md`.
+Python 3.11 caveat: the committed metadata was produced on Python 3.12.10. The artifact SHA-256 and library-version comparison is printed as information only, because a joblib pickle written by another Python version may differ byte for byte. On GitHub Actions (2026-12-29, first pass on PR #17, https://github.com/DataMind-MCP/Datamind-mcp/actions/runs/52483768283) training on Python 3.11.18 reproduced every compared field (10 fields, 0 failures: holdout PR-AUC 0.379, ROC-AUC 0.906, F1 0.500); only the artifact SHA-256 and the recorded Python version differ, as expected. The local equivalent (Python 3.12, local test targets, port 8010) is recorded in `PROGRESS_LOG.md`.
 
 ## Local validation
 

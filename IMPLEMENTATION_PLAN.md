@@ -250,7 +250,7 @@ A dependent phase starts only after its prerequisites pass their acceptance chec
 - **Acceptance:** P6-03 to P6-18 checks; no hard-coded analytics; demo data labelled.
 - **Verification:** Host and client CI, component tests, visual comparison with the Stitch PNGs, role-based manual walkthroughs.
 - **Dependencies:** Phase 7.
-- **Status (2026-12-29, local, W-08):** 17 of 18 tasks Completed on `feat/phase6-ui` (65/68 points, 95.6%). P6-01 Completed: bounded live runs through the real browser, Host and Python server on the admin-managed providers the Project Owner configured (Groq `openai/gpt-oss-120b`; Anthropic `claude-sonnet-5-5` through the FableAI gateway), with the gateway SSRF policy and provider-side tool-argument repair (`docs/architecture/AI_PROVIDER_MANAGEMENT.md` sections 10 to 12). P6-02 Not Verified, Blocked Pending GitHub Authorization: the `python-conformance-ci` job is prepared and its steps pass locally on Python 3.12; Python 3.11 is not installed locally; it earns its points only after a GitHub Actions run passes. All eight screens run on the real Host for ADMIN, DATA_ANALYST and VIEWER and in labelled demo mode; axe WCAG 2.2 AA 0 violations at 375, 768, 1024 and 1280 px. Final record: `docs/phase6/PHASE6_FINAL_REPORT.md` (closeout addendum, section 10).
+- **Status (2026-12-29):** 18 of 18 tasks Completed (68/68 points, 100%). Merged into `develop` through PRs #17 (stages 1 to 5 and the conformance job), #18 (product audit, data-source part A, BYOK providers) and #20 (closeout). P6-01 Completed: bounded live runs on the admin-managed providers the Project Owner configured (Groq `openai/gpt-oss-120b`; Anthropic `claude-sonnet-5-5` through the FableAI gateway), with the gateway SSRF policy and provider-side tool-argument repair (`docs/architecture/AI_PROVIDER_MANAGEMENT.md` sections 10 to 12). P6-02 Completed: the `python-conformance-ci` job passed on GitHub Actions with Python 3.11.18, PostgreSQL 16 and MongoDB 8.0 (first pass on PR #17, re-confirmed on every later PR and `develop` push). All eight screens run on the real Host for ADMIN, DATA_ANALYST and VIEWER and in labelled demo mode; axe WCAG 2.2 AA 0 violations at 375, 768, 1024 and 1280 px. Final record: `docs/phase6/PHASE6_FINAL_REPORT.md` (addenda, sections 10 and 11).
 
 ### Phase 7: Full-system integration, security and evaluation (P7-01 to P7-09)
 
@@ -386,6 +386,8 @@ By the Project Owner's direction (2026-12-22), each phase is a separate developm
 
 ### 7.5 GitHub postponed until Phase 6 is complete (W-08)
 
+**Ended 2026-12-29.** The Project Owner authorised publishing. Each workstream was merged into `develop` through its own pull request with green CI: #14 Phase 3, #15 Phase 4, #16 Phase 5, #17 Phase 6 stages 1 to 5, #18 Phase 6 BYOK providers, #19 External Data Sources Extension, #20 Phase 6 closeout. `main` was not modified. The text below is kept as the record of the rule while it applied.
+
 By the Project Owner's direction (2026-12-23), GitHub integration is postponed until Phase 6 (frontend) is complete. W-08 changes only when GitHub integration happens; the W-07 phase gates stay.
 
 - No `git fetch`, `pull` or `push`, no pull requests, no merges and no other GitHub operation until Phase 6 is complete.
@@ -406,7 +408,7 @@ By the Project Owner's direction (2026-12-23), GitHub integration is postponed u
 - Progress = completed points ÷ total points × 100, over the complete project only.
 - S = 1, M = 3, L = 5. Partial, unmerged or unreviewed work counts as 0.
 - The existing Host is counted once (P1-01 to P1-11). Documentation counts only as P2-01, now merged.
-- **Current: 338 of 396 points = 85.4%** (114 tasks: 94 Completed, 0 In Progress, 0 Blocked, 20 Not Started).
+- **Current: 341 of 396 points = 86.1%** (114 tasks: 95 Completed, 0 In Progress, 0 Blocked, 19 Not Started).
 - Changes in this update (logged in `PROGRESS_LOG.md`):
   - P2-01 Completed: PR #9 is merged (+3).
   - P2-03 Completed: `feat/python-mcp-server` exists on `origin` at `f911736` (+1).

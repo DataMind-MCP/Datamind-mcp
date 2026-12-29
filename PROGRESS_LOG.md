@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 338 | 396 | **85.4%** |
+| Complete project | 341 | 396 | **86.1%** |
 
-There are 114 tasks: 94 Completed, 0 In Progress, 0 Blocked, 20 Not Started. The completed points are:
+There are 114 tasks: 95 Completed, 0 In Progress, 0 Blocked, 19 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -61,12 +61,14 @@ There are 114 tasks: 94 Completed, 0 In Progress, 0 Blocked, 20 Not Started. The
 - 3 for P6-16 (Churn Prediction; local, W-08).
 - 3 for P6-17 (Settings and administration; local, W-08).
 - 5 for P6-18 (responsive and accessibility pass, frontend tests; local, W-08).
+- 3 for P6-01 (hosted LLM smoke run and tuning on the admin-managed Groq and Anthropic/FableAI providers, 2026-12-29; this line was missing from the 2026-12-29 closeout records although the total included it).
+- 3 for P6-02 (real-Python conformance in CI: GitHub Actions, Python 3.11.18, PostgreSQL 16, MongoDB 8.0, 2026-12-29).
 - 90 for P9-01 to P9-26 (External Data Sources Extension, 2026-12-28; local, W-08).
 
 ### Current blockers
 
 - P6-01 was completed on 2026-12-29 (see the entry of that date); P7-04 and P7-05 no longer wait for it.
-- P6-02 Not Verified, Blocked Pending GitHub Authorization (W-08): the `python-conformance-ci` job is prepared and its commands pass locally on Python 3.12; Python 3.11 is not installed locally; it earns its points only after a GitHub Actions run passes.
+- P6-02 was completed on 2026-12-29 on GitHub Actions (see the entry of that date). No task is blocked.
 - P4-08 (blocked by P5-09 since Phase 4 Checkpoint C) was completed on 2026-12-25: `contract:verify` exit 0, 26 passed, 0 failed.
 
 ## 2. Verified branch state (after `git fetch origin --prune`, 2026-12-22)
@@ -141,6 +143,21 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+### 2026-12-29: Project published to `develop` phase by phase; P6-02 Completed on GitHub Actions; Phase 6 complete
+- Authorisation: the Project Owner ended W-08 and authorised fetch, push of the phase branches, pull requests into `develop`, GitHub Actions and merging green pull requests. `main` stays untouched (`1922ef6`).
+- Pull requests (each its own CI, merged with a merge commit, original commits kept):
+  - #14 Phase 3 (`feat/phase3-data`, 29 commits), #15 Phase 4 (`feat/phase4-mcp-tools`, 16), #16 Phase 5 (`feat/phase5-ml`, 14).
+  - #17 Phase 6 stages 1 to 5 (`feat/phase6-ui-core`, 25 + 1 fix commit).
+  - #18 Phase 6 product audit, data-source part A and BYOK providers (`feat/phase6-ai-providers`, 13 + 1 merge of `develop`).
+  - #19 External Data Sources Extension, P9-01 to P9-26 (`feat/external-data-sources`, 23 + 1 fix commit).
+  - #20 Phase 6 closeout, P6-01 (`feat/phase6-ui`, 2).
+- CI defects found and fixed (no test weakened):
+  - #17: the MCP 1.1.0 checksum test pinned the hash of a stale CRLF working copy (the repository stores LF), so it passed only on that Windows checkout; the pin now matches the committed bytes. The conformance job's throwaway development database had no business schema, which `test_it_reset` needs to prove the read-only runtime login is refused there; the job now migrates the development profile (schema only, no data).
+  - #19: three mypy errors in `server/tests/test_legacy_profile.py` (since `54ce28f`); typing-only fix, the same change as in `cad7b85`.
+- **P6-02 Completed (+3):** `python-conformance-ci` passed on CPython 3.11.18 with `postgres:16` and `mongo:8.0`. First pass on PR #17 (run 52483768283, commit `44338dc`): provisioning, dataset reset and checks, `ml.train` with `ci_compare_model` 10 fields, 0 failures (holdout PR-AUC 0.379, ROC-AUC 0.906, F1 0.500 reproduced on 3.11), `contract:verify` 26 passed, integration 297 passed, 1 skipped. Latest `develop` push (run 52493620575, `be9a41c`): Python unit 1570 passed, 370 skipped; `contract:verify` 40 passed (MCP 1.3.0); integration 319 passed, 37 skipped (external-store tests need live external test databases, which CI does not have); Host 1351 passed; Host DB 35 passed; client 523 passed.
+- Records: the itemised list in section 1 lacked the P6-01 line although the total counted it; added with P6-02.
+- Publication checks: all 123 published commits scanned (49 exact local secret values and key patterns): no secret; the one pattern hit is the fake test key in `host/tests/fakes/providerFetch.ts`. No `.env`, `.scratch/`, `.vscode/`, `tasks.meta.json`, dumps or model artifacts are tracked. The 14 registered external sources were not touched.
+- Progress after entry: 341/396 points = 86.1% (114 tasks: 95 Completed, 0 In Progress, 0 Blocked, 19 Not Started). Phase 6 68/68.
 ### 2026-12-29: Phase 6 closeout: P6-01 Completed, gateway SSRF policy, provider tool-argument repair, acceptance (local)
 - Branch/ref: `feat/phase6-ui`, local only (W-08); started at `a738a76`. No fetch, pull, push, pull request, merge or Actions run. No Phase 7 or Phase 8 work.
 - Tasks and new status: P6-01 Completed (+3). P6-02 unchanged: Not Verified, Blocked Pending GitHub Authorization.
