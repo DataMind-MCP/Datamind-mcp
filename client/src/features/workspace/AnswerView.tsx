@@ -5,6 +5,7 @@ import { DataTable, type Column } from '../../components/data/DataTable';
 import { DemoNotice } from '../../components/states/StateViews';
 import { Badge } from '../../components/ui/Badge';
 import { formatNumber } from '../../lib/format';
+import { llmProviderLabel } from '../../lib/labels';
 import { answerChart, cellOf, formatAnswerCell, splitUnverified, type AnswerRow } from './answer';
 
 const number = (value: number | null | undefined) => formatNumber(value);
@@ -130,7 +131,9 @@ export function AnswerView({ result }: { readonly result: FinalResponse }) {
       ) : null}
       <p className="flex flex-wrap items-center gap-2 text-body-sm text-fg-muted">
         Answered by
-        <Badge mono>{result.meta.llmProvider}</Badge>
+        <span className="text-fg">
+          {`${llmProviderLabel(result.meta.llmProvider)}${result.meta.modelId ? ` · ${result.meta.modelId}` : ''}`}
+        </span>
         {result.meta.demoFallbackMode ? (
           <Badge tone="warning" mono>
             Demo data

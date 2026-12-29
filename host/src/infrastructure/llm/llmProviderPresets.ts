@@ -11,9 +11,14 @@
  * - Gemini: gemini-4-hydrogen through Google's OpenAI-compatible endpoint.
  * - Ollama: llama3.1 (any local model with tool support works).
  */
-import type { LlmProviderName } from '../../domain/analytics/llmProviders.js';
+import type { EnvLlmProviderName } from '../../domain/analytics/llmProviders.js';
 
-export type HostedLlmProvider = Exclude<LlmProviderName, 'local-rule'>;
+/**
+ * Providers with an OpenAI-compatible environment preset. 'xai' and 'anthropic'
+ * are excluded on purpose (no preset, no default model): they are not
+ * selectable through LLM_PROVIDER (see ENV_LLM_PROVIDERS).
+ */
+export type HostedLlmProvider = Exclude<EnvLlmProviderName, 'local-rule'>;
 
 export interface LlmProviderPreset {
   /** Base URL including the API version; the adapter appends /chat/completions. */
@@ -75,7 +80,7 @@ export interface ResolvedLlmEndpoint {
 
 /** Apply LLM_MODEL / LLM_BASE_URL overrides on top of the provider preset. */
 export function resolveLlmEndpoint(
-  provider: LlmProviderName,
+  provider: EnvLlmProviderName,
   overrides: { readonly model?: string | undefined; readonly baseUrl?: string | undefined },
 ): ResolvedLlmEndpoint {
   if (provider === 'local-rule') return { model: LOCAL_RULE_MODEL, baseUrl: undefined };

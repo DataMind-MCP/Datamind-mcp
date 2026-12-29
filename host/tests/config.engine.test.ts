@@ -148,7 +148,10 @@ describe('config engine: LLM provider', () => {
   });
 
   it('rejects unknown providers, odd model ids and http base URLs that would carry the key off-host', () => {
-    expect(keysOf({ ...ENV, LLM_PROVIDER: 'anthropic' })).toContain('LLM_PROVIDER');
+    // xai and anthropic are MCP 1.2.0 provider identities, but admin-managed only (no environment preset).
+    for (const provider of ['anthropic', 'xai', 'mistral']) {
+      expect(keysOf({ ...ENV, LLM_PROVIDER: provider })).toContain('LLM_PROVIDER');
+    }
     expect(keysOf({ ...ENV, LLM_MODEL: 'gpt 6; rm -rf' })).toContain('LLM_MODEL');
     expect(keysOf({ ...ENV, LLM_BASE_URL: 'http://llm.example.com/v1' })).toContain('LLM_BASE_URL');
     expect(parseEnv({ ...ENV, LLM_BASE_URL: 'http://localhost:8080/v1' }).success).toBe(true);

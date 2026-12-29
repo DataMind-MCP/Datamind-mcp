@@ -26,6 +26,11 @@ export class ApiError extends Error {
    * code only, both allow-listed patterns. The server's message text is dropped.
    */
   readonly issues: readonly ApiIssue[];
+  /**
+   * `details.reason` (REST 1.1.0: a fixed provider check status such as
+   * `auth_failed`, or an LLM failure reason). Allow-listed pattern only.
+   */
+  readonly reason: string | undefined;
 
   constructor(options: {
     readonly kind: ApiErrorKind;
@@ -34,6 +39,7 @@ export class ApiError extends Error {
     readonly traceId?: string | undefined;
     readonly retryAfterSeconds?: number | undefined;
     readonly issues?: readonly ApiIssue[];
+    readonly reason?: string | undefined;
   }) {
     // The message is the safe user text: never a server message, token or URL.
     super(userMessage(options.code, options.kind));
@@ -44,6 +50,7 @@ export class ApiError extends Error {
     this.traceId = options.traceId;
     this.retryAfterSeconds = options.retryAfterSeconds;
     this.issues = options.issues ?? [];
+    this.reason = options.reason;
   }
 
   get userMessage(): string {
@@ -93,6 +100,15 @@ export function parseIssues(details: unknown): ApiIssue[] {
   return issues;
 }
 
+const REASON = /^[a-z][a-z_]{0,31}$/;
+
+/** `details.reason` of an error envelope when it is a short snake_case code; otherwise undefined. */
+export function parseReason(details: unknown): string | undefined {
+  if (typeof details !== 'object' || details === null || !('reason' in details)) return undefined;
+  const reason: unknown = details.reason;
+  return typeof reason === 'string' && REASON.test(reason) ? reason : undefined;
+}
+
 const BY_CODE = table<string, string>({
   UNAUTHORIZED: 'Your session has ended. Sign in again.',
   TOKEN_REUSE_DETECTED:
@@ -117,9 +133,19 @@ const BY_CODE = table<string, string>({
   SERVICE_UNAVAILABLE: 'The service is temporarily unavailable. Try again shortly.',
   LLM_UPSTREAM_ERROR: 'The language model is unavailable right now. Try again shortly.',
   LLM_UPSTREAM_TIMEOUT: 'The language model took too long to answer. Try again.',
+  LLM_NOT_AVAILABLE:
+    'The configured AI provider is not available. An administrator must fix or replace it.',
   AGENT_MAX_STEPS_EXCEEDED: 'The question needed too many steps. Try narrowing it.',
   AGENT_DEADLINE_EXCEEDED: 'The question took too long to answer. Try narrowing it.',
   INTERNAL_SERVER_ERROR: 'Something went wrong on the server. Try again later.',
+  // REST 1.1.0, admin AI providers. Fixed texts: provider responses are never shown.
+  PROVIDER_CHECK_FAILED:
+    'The AI provider did not accept the key or model. Check them and try again.',
+  PROVIDER_ACTIVE: 'This AI provider is active. Activate another provider first.',
+  PROVIDER_ALREADY_CONFIGURED:
+    'This AI provider is already configured. Edit the existing configuration.',
+  PROVIDER_STORAGE_UNAVAILABLE:
+    'AI provider keys cannot be stored or read: the key storage is not configured on the server.',
 });
 
 const BY_KIND = table<ApiErrorKind, string>({

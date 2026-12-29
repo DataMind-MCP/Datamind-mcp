@@ -1,14 +1,17 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import { useCapabilities, useSystemStatus } from '../../api/queries';
 import { roleLabel } from '../../app/SignedInShell';
 import { useCurrentUser } from '../../app/ServicesProvider';
 import { PageHeader } from '../../components/layout/PageHeader';
+import { LiveDataBadges } from '../../components/data/DataModeBadge';
 import { ApiErrorState } from '../../components/states/ApiErrorState';
 import { Badge } from '../../components/ui/Badge';
 import { Card } from '../../components/ui/Card';
 import { SkeletonLines } from '../../components/ui/Skeleton';
 import { formatCount, formatDate, formatDuration, MISSING } from '../../lib/format';
 import { ComponentList } from '../overview/SystemStatusPanel';
+import { AiProviders } from './AiProviders';
 import { UserAdmin } from './UserAdmin';
 
 function Row({ label, children }: { readonly label: string; readonly children: ReactNode }) {
@@ -55,14 +58,19 @@ function Capabilities() {
                 Demo data
               </Badge>
             ) : (
-              <Badge tone="success" mono>
-                Live data
-              </Badge>
+              <span className="flex flex-wrap justify-end gap-1.5">
+                <LiveDataBadges />
+              </span>
             )}
           </Row>
           <Row label="LLM provider">
             <Badge mono>{data.llmProvider}</Badge>
           </Row>
+          {data.llmModel ? (
+            <Row label="LLM model">
+              <span className="font-mono text-mono-code break-all">{data.llmModel}</span>
+            </Row>
+          ) : null}
           <Row label="MCP contract">
             <span className="font-mono text-mono-code">{data.contractVersion}</span>
           </Row>
@@ -94,6 +102,11 @@ function SystemStatus() {
     <Card
       title="Service connectivity"
       description="Live readiness checks. Credentials and addresses are never shown."
+      actions={
+        <Link to="/data-sources" className="text-label-md text-primary hover:underline">
+          Open Data sources
+        </Link>
+      }
     >
       {status.isPending ? <SkeletonLines label="Loading service status" lines={5} /> : null}
       {status.error ? (
@@ -118,7 +131,7 @@ function SystemStatus() {
 /**
  * Settings (Stitch `settings`, P6-17). Only what an API backs: the account
  * from the session, the analytics configuration from capabilities, service
- * connectivity and user administration for ADMIN. The Stitch profile fields,
+ * connectivity, user administration and AI providers (REST 1.1.0) for ADMIN. The Stitch profile fields,
  * notification toggles, application preferences, export format, vendor and
  * certification claims and "Save Changes" have no API and are not shown
  * (OD-P6-12): nothing here claims to persist a preference.
@@ -132,7 +145,7 @@ export function SettingsPage() {
         title="Settings"
         description={
           admin
-            ? 'Your account, the analytics configuration, service connectivity and user administration.'
+            ? 'Your account, the analytics configuration, service connectivity, user administration and AI providers.'
             : 'Your account and the analytics configuration for your role.'
         }
       />
@@ -147,6 +160,11 @@ export function SettingsPage() {
           </div>
         </div>
         {admin ? <UserAdmin currentUserId={user.id} /> : null}
+        {admin ? (
+          <div id="ai-providers" className="min-w-0 scroll-mt-6">
+            <AiProviders />
+          </div>
+        ) : null}
       </div>
     </>
   );

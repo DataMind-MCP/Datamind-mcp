@@ -114,7 +114,11 @@ export function TextField({
 }
 
 interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement>, FieldChrome {
-  readonly options: readonly { readonly value: string; readonly label: string }[];
+  readonly options: readonly {
+    readonly value: string;
+    readonly label: string;
+    readonly disabled?: boolean;
+  }[];
   readonly ref?: Ref<HTMLSelectElement>;
 }
 
@@ -143,7 +147,7 @@ export function SelectField({
           {...rest}
         >
           {options.map((option) => (
-            <option key={option.value} value={option.value}>
+            <option key={option.value} value={option.value} disabled={option.disabled}>
               {option.label}
             </option>
           ))}

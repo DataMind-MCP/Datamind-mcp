@@ -10,6 +10,11 @@
  */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Role } from './schemas/common';
+import type {
+  AiProviderCreateBody,
+  AiProviderTestBody,
+  AiProviderUpdateBody,
+} from './schemas/aiProviders';
 import { useApi } from '../app/ServicesProvider';
 import type {
   AdminUserListQuery,
@@ -34,6 +39,7 @@ export const queryKeys = {
   sessionTrace: (sessionId: string) => ['dm', 'sessions', 'trace', sessionId] as const,
   systemStatus: () => ['dm', 'system', 'status'] as const,
   adminUsers: (query: AdminUserListQuery) => ['dm', 'admin', 'users', query] as const,
+  aiProviders: () => ['dm', 'admin', 'ai-providers'] as const,
 };
 
 /**
@@ -183,12 +189,17 @@ export function useAdminUserMutations() {
   };
 }
 
-export function useSystemStatus({ enabled = true }: Enabled = {}) {
+/** Every call runs fresh checks on the Host; `refetchInterval` re-checks while the caller is mounted. */
+export function useSystemStatus({
+  enabled = true,
+  refetchInterval,
+}: Enabled & { readonly refetchInterval?: number } = {}) {
   const api = useApi();
   return useQuery({
     queryKey: queryKeys.systemStatus(),
     queryFn: ({ signal }) => api.systemStatus(signal),
     enabled,
+    ...(refetchInterval === undefined ? {} : { refetchInterval }),
   });
 }
 
@@ -199,4 +210,101 @@ export function useAdminUsers(query: AdminUserListQuery = {}, { enabled = true }
     queryFn: ({ signal }) => api.adminUsers(query, signal),
     enabled,
   });
+}
+
+/**
+ * `GET /admin/ai-providers` (ADMIN). Reads the Host database only: opening the
+ * screen never contacts a provider. Short stale time, because activation on
+ * another tab or Host instance changes it.
+ */
+export function useAiProviders({ enabled = true }: Enabled = {}) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.aiProviders(),
+    queryFn: ({ signal }) => api.aiProviders(signal),
+    enabled,
+    staleTime: 10_000,
+  });
+}
+
+/**
+ * AI provider administration (ADMIN; the Host checks the role again). Rules:
+ * - `gcTime: 0` on every mutation, so a settled mutation (whose variables may
+ *   hold an API key) leaves the mutation cache as soon as no component observes
+ *   it; callers that send a key also `reset()` after the call settles
+ *   (features/settings/AiProviders.tsx), and nothing renders `variables`;
+ * - no key is ever part of a query key or of cached query data (responses never
+ *   carry one);
+ * - every success refetches the list; activation also refetches capabilities
+ *   and the system status, which report the active provider.
+ */
+export function useAiProviderMutations() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.aiProviders() });
+  const refreshActive = () =>
+    Promise.all([
+      refresh(),
+      queryClient.invalidateQueries({ queryKey: queryKeys.capabilities() }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.systemStatus() }),
+    ]);
+  const gcTime = 0;
+  return {
+    testCandidate: useMutation({
+      mutationFn: (body: AiProviderTestBody) => api.testAiProvider(body),
+      gcTime,
+    }),
+    createConfig: useMutation({
+      mutationFn: (body: AiProviderCreateBody) => api.createAiProvider(body),
+      onSuccess: refresh,
+      gcTime,
+    }),
+    updateConfig: useMutation({
+      mutationFn: ({
+        configId,
+        body,
+      }: {
+        readonly configId: string;
+        readonly body: AiProviderUpdateBody;
+      }) => api.updateAiProvider(configId, body),
+      onSettled: refresh,
+      gcTime,
+    }),
+    refreshModels: useMutation({
+      mutationFn: (configId: string) => api.refreshAiProviderModels(configId),
+      // The Host records the check result on the configuration.
+      onSettled: refresh,
+      gcTime,
+    }),
+    inferenceTest: useMutation({
+      mutationFn: (configId: string) => api.inferenceTestAiProvider(configId),
+      onSettled: refresh,
+      gcTime,
+    }),
+    activate: useMutation({
+      mutationFn: (configId: string) => api.activateAiProvider(configId),
+      onSuccess: (data) => {
+        queryClient.setQueryData(queryKeys.aiProviders(), data);
+        return refreshActive();
+      },
+      // A failed activation records the failed check; the active provider is unchanged.
+      onError: refresh,
+      gcTime,
+    }),
+    disable: useMutation({
+      mutationFn: (configId: string) => api.disableAiProvider(configId),
+      onSettled: refresh,
+      gcTime,
+    }),
+    enable: useMutation({
+      mutationFn: (configId: string) => api.enableAiProvider(configId),
+      onSettled: refresh,
+      gcTime,
+    }),
+    remove: useMutation({
+      mutationFn: (configId: string) => api.removeAiProvider(configId),
+      onSettled: refresh,
+      gcTime,
+    }),
+  };
 }

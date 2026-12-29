@@ -118,7 +118,7 @@ describe('M2-7: vertical slice over SSE (local-rule + mock MCP, offline)', () =>
       expect(SSE_EVENT_SCHEMAS[frame.event as SseEventName].safeParse(frame.data).success).toBe(true);
     }
     const result = frames.at(-1)?.data as { meta: unknown; executionTrace: { tool: string }[]; summary: string };
-    expect(result.meta).toEqual({ demoFallbackMode: true, llmProvider: 'local-rule' });
+    expect(result.meta).toEqual({ demoFallbackMode: true, llmProvider: 'local-rule', modelId: 'baseline-keyword-router-v1' });
     expect(result.executionTrace.map((step) => step.tool)).toEqual(['get_customer_metrics', 'predict_churn']);
     expect(sessions.all()).toEqual([expect.objectContaining({ status: 'completed' })]);
   });

@@ -53,3 +53,32 @@ export const customerStatusLabel = from(STATUS);
 export const subscriptionLabel = from(SUBSCRIPTION);
 export const eventTypeLabel = from(EVENT);
 export const riskLabel = from(RISK);
+
+/** LLM providers (MCP 1.2.0 `meta.llmProvider`, REST `$defs.LlmProvider`). */
+const LLM_PROVIDER = table<string, string>({
+  xai: 'xAI (Grok)',
+  anthropic: 'Anthropic (Claude)',
+  openai: 'OpenAI',
+  gemini: 'Google Gemini',
+  groq: 'Groq',
+  openrouter: 'OpenRouter',
+  ollama: 'Ollama',
+  'local-rule': 'Offline rule engine (not a language model)',
+});
+
+/** Fixed provider check statuses (REST 1.1.0); upstream text is never shown. */
+const PROVIDER_STATUS = table<string, string>({
+  ok: 'Working',
+  auth_failed: 'Key rejected',
+  model_unavailable: 'Model not available',
+  rate_limited: 'Rate limited',
+  timeout: 'Timed out',
+  unavailable: 'Provider unavailable',
+  bad_response: 'Unexpected response',
+  error: 'Check failed',
+});
+
+export const llmProviderLabel = from(LLM_PROVIDER);
+/** Unknown statuses read as a failed check rather than as raw text. */
+export const providerStatusLabel = (value: string | null | undefined) =>
+  value === null || value === undefined ? '—' : (PROVIDER_STATUS.get(value) ?? 'Check failed');

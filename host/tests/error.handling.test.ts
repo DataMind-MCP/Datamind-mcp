@@ -131,7 +131,7 @@ describe('upstream LLM timeout', () => {
     const res = await query({ agent });
     expect(res.status).toBe(504);
     expectEnvelope(res, 'LLM_UPSTREAM_TIMEOUT');
-    expect(res.body.error.details).toEqual({ provider: 'groq', timeoutMs: 40 });
+    expect(res.body.error.details).toEqual({ provider: 'groq', timeoutMs: 40, reason: 'timeout' });
     expect(JSON.stringify(res.body)).not.toMatch(/MCP_UPSTREAM_TIMEOUT|gsk_test/);
   });
 });

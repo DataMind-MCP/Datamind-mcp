@@ -420,9 +420,9 @@ export function UserAdmin({ currentUserId }: { readonly currentUserId: string })
         </Button>
       </div>
       <p className="mt-4 rounded-md border border-line bg-canvas px-3 py-2 text-body-sm text-fg-muted">
-        Every change is written to the Host&apos;s structured logs as an audit event (who, whom,
-        what, when). There is no audit table in the database, so this screen cannot show a change
-        history.
+        Every user change is written to the Host&apos;s structured logs as an audit event (who,
+        whom, what, when). User changes are not yet stored in the audit table (it records AI
+        provider changes only), so this screen cannot show a change history.
       </p>
       {action?.kind === 'create' ? <CreateUserDialog onClose={close} /> : null}
       {action?.kind === 'role' ? <RoleDialog user={action.user} onClose={close} /> : null}

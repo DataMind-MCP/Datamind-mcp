@@ -266,7 +266,7 @@ export class FakeMcpServer {
   }
 
   private createMcpServer(): Server {
-    const server = new Server({ name: 'datamind-fake-mcp', version: '1.1.0' }, { capabilities: { tools: {}, resources: {} } });
+    const server = new Server({ name: 'datamind-fake-mcp', version: '1.2.0' }, { capabilities: { tools: {}, resources: {} } });
 
     server.setRequestHandler(ListToolsRequestSchema, async () => {
       const contract = MCP_TOOLS.filter((tool) => !this.behaviour.missingTools.includes(tool)).map((name) => ({

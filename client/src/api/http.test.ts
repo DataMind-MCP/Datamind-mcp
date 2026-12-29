@@ -287,3 +287,88 @@ describe('ApiClient 401 handling', () => {
     expect(tokens.refresh).not.toHaveBeenCalled();
   });
 });
+
+describe('ApiClient PATCH, DELETE and 204 (REST 1.1.0)', () => {
+  it('sends PATCH with a JSON body', async () => {
+    let method = '';
+    let body: unknown;
+    server.use(
+      http.patch(`${API}/thing/1`, async ({ request }) => {
+        method = request.method;
+        body = await request.json();
+        return ok({ value: 2 });
+      }),
+    );
+    const result = await client().request('/thing/1', dataSchema, {
+      method: 'PATCH',
+      body: { modelId: 'm-1' },
+    });
+    expect(result.data).toEqual({ value: 2 });
+    expect(method).toBe('PATCH');
+    expect(body).toEqual({ modelId: 'm-1' });
+  });
+
+  it('resolves a DELETE answered with 204 and no body', async () => {
+    let method = '';
+    server.use(
+      http.delete(`${API}/thing/1`, ({ request }) => {
+        method = request.method;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await expect(
+      client().requestNoContent('/thing/1', { method: 'DELETE' }),
+    ).resolves.toBeUndefined();
+    expect(method).toBe('DELETE');
+  });
+
+  it('maps an error envelope of a no-content request and refuses another 2xx', async () => {
+    server.use(http.delete(`${API}/thing/1`, () => fail(409, 'PROVIDER_ACTIVE')));
+    const error = await caught(client().requestNoContent('/thing/1', { method: 'DELETE' }));
+    expect(error.status).toBe(409);
+    expect(error.code).toBe('PROVIDER_ACTIVE');
+    expect(error.message).not.toContain('raw server text');
+    server.use(http.delete(`${API}/thing/2`, () => ok({ value: 1 })));
+    const odd = await caught(client().requestNoContent('/thing/2', { method: 'DELETE' }));
+    expect(odd.kind).toBe('invalid_response');
+  });
+
+  it('refreshes once and retries a no-content request after a 401', async () => {
+    let calls = 0;
+    server.use(
+      http.delete(`${API}/thing/1`, () => {
+        calls += 1;
+        return calls === 1 ? fail(401, 'UNAUTHORIZED') : new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const tokens = {
+      getAccessToken: () => 'token-abc-0123456789',
+      refresh: vi.fn(() => Promise.resolve(true)),
+      expire: vi.fn(),
+    };
+    await client(tokens).requestNoContent('/thing/1', { method: 'DELETE' });
+    expect(calls).toBe(2);
+    expect(tokens.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps an allow-listed details.reason and drops anything else', async () => {
+    const envelope = (reason: unknown) =>
+      HttpResponse.json(
+        {
+          success: false,
+          data: null,
+          meta: { traceId: 'trace-r', timestamp: '2026-12-26T10:00:00.000Z' },
+          error: { code: 'PROVIDER_CHECK_FAILED', message: 'raw', details: { reason } },
+        },
+        { status: 422 },
+      );
+    server.use(http.post(`${API}/r1`, () => envelope('auth_failed')));
+    expect((await caught(client().request('/r1', dataSchema, { body: {} }))).reason).toBe(
+      'auth_failed',
+    );
+    server.use(http.post(`${API}/r2`, () => envelope('Key sk-123 <b>bad</b>')));
+    expect(
+      (await caught(client().request('/r2', dataSchema, { body: {} }))).reason,
+    ).toBeUndefined();
+  });
+});

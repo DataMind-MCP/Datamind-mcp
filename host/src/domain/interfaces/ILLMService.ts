@@ -33,6 +33,12 @@ export interface LlmToolCall {
   readonly id: string;
   readonly name: string;
   readonly arguments: unknown;
+  /**
+   * Opaque provider state that must be sent back unchanged with this call in
+   * the next request (Gemini "thought signatures"). Never shown, logged or
+   * interpreted by the Host; adapters that do not need it ignore it.
+   */
+  readonly signature?: string;
 }
 
 export interface LlmStepRequest {
@@ -57,9 +63,23 @@ export interface LlmUsage {
   readonly completionTokens: number;
 }
 
+export interface LlmStepOutput {
+  readonly result: LlmStepResult;
+  readonly usage: LlmUsage;
+  /**
+   * The model id the provider says served this call (OpenAI-style
+   * `completion.model`, Anthropic `model`, Gemini `modelVersion`), when it
+   * reported one that matches MODEL_ID_PATTERN. Per call, so concurrent runs
+   * on one service never overwrite each other. Callers fall back to `model`.
+   * Intended for MCP 1.2.0 `meta.modelId`.
+   */
+  readonly reportedModel?: string;
+}
+
 export interface ILLMService {
   /** Reported as `meta.llmProvider` in every response. */
   readonly provider: LlmProviderName;
+  /** The configured model id. */
   readonly model: string;
-  nextStep(request: LlmStepRequest): Promise<{ readonly result: LlmStepResult; readonly usage: LlmUsage }>;
+  nextStep(request: LlmStepRequest): Promise<LlmStepOutput>;
 }

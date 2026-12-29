@@ -15,6 +15,7 @@ import { hostname } from 'node:os';
 import { z } from 'zod';
 import { resolveLlmEndpoint } from '../llm/llmProviderPresets.js';
 import { createLogger, type Logger } from '../logging/logger.js';
+import { createCredentialKeyring, parseCredentialKeys, type CredentialKeyring } from '../security/credentialKeyring.js';
 import { DEFAULT_FAST_MCP_SERVER_URL, envSchema, type RawEnv } from './env.schema.js';
 
 const toConfig = (env: RawEnv) => {
@@ -87,11 +88,27 @@ const toConfig = (env: RawEnv) => {
       maxAgentSteps: env.MAX_AGENT_STEPS,
       maxPromptTokens: env.MAX_PROMPT_TOKENS,
       maxConcurrentQueriesPerUser: env.MAX_CONCURRENT_QUERIES_PER_USER,
+      /**
+       * Keyring for admin-saved provider keys (LLM_CREDENTIALS_KEYS); undefined when
+       * unset (storage "not_configured"). The key bytes are not enumerable and the
+       * safe dump masks the whole entry.
+       */
+      credentialKeyring: credentialKeyringFrom(env.LLM_CREDENTIALS_KEYS),
     },
   };
 };
 
-export type DeepReadonly<T> = T extends readonly (infer U)[]
+/** The schema has already validated the value, so parsing cannot fail here. */
+const credentialKeyringFrom = (raw: string | undefined): CredentialKeyring | undefined => {
+  if (raw === undefined) return undefined;
+  const parsed = parseCredentialKeys(raw);
+  return parsed.ok ? createCredentialKeyring(parsed.entries) : undefined;
+};
+
+/** Functions (e.g. the keyring's keyFor) pass through unchanged. */
+export type DeepReadonly<T> = T extends (...args: never[]) => unknown
+  ? T
+  : T extends readonly (infer U)[]
   ? readonly DeepReadonly<U>[]
   : T extends object
     ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
@@ -196,6 +213,9 @@ export function maskConnectionUrl(value: string): string {
 }
 
 const maskValue = (key: string, value: unknown): unknown => {
+  // A secret-named object (the credential keyring) is masked whole, never walked.
+  if (value !== null && typeof value === 'object' && SECRET_KEY_RE.test(key)) return MASK;
+  if (typeof value === 'function') return undefined;
   if (typeof value === 'string') {
     if (SECRET_KEY_RE.test(key)) return value.length === 0 ? '' : MASK;
     if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) return maskConnectionUrl(value);

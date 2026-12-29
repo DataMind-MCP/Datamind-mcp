@@ -1,8 +1,8 @@
 # DataMind REST contract (P6-03): Host `/api/v1` and Python `/internal/v1`
 
-**Status: 1.0.0, approved by the Project Owner in the Phase 6 Stage 2 prompt (with OD-P6-11 adopted as a per-customer churn source). Implementation in progress: the Python `/internal/v1` endpoints are implemented (P6-04); the Host routes follow in P6-05 to P6-07.** The machine-readable version is [`docs/contracts/rest-api-contract.json`](../contracts/rest-api-contract.json) (JSON Schema 2020-12). Where this page and the JSON differ, the JSON wins. `server/tests/test_rest_contract.py` checks the JSON. `docs/api/README.md` describes only what is implemented today; the routes below move there when Stage 2 implements them (D10 12.4).
+**Status: 1.1.0. Version 1.0.0 was approved by the Project Owner in the Phase 6 Stage 2 prompt (with OD-P6-11 adopted as a per-customer churn source); 1.1.0 adds the ADMIN-only AI-provider endpoints (section 2.4), approved on 2026-12-26 (`docs/architecture/AI_PROVIDER_MANAGEMENT.md` section 3.2). Implementation in progress: the Python `/internal/v1` endpoints are implemented (P6-04); the Host routes follow in P6-05 to P6-07; the AI-provider routes are not implemented yet.** The machine-readable version is [`docs/contracts/rest-api-contract.json`](../contracts/rest-api-contract.json) (JSON Schema 2020-12). Where this page and the JSON differ, the JSON wins. `server/tests/test_rest_contract.py` checks the JSON. `docs/api/README.md` describes only what is implemented today; the routes below move there when Stage 2 implements them (D10 12.4).
 
-Basis: `CONTRACT_DECISIONS.md` D10 (approved 2026-12-23), refined only where the Project Owner decided in the Phase 6 Stage 1 prompt. The MCP contract v1.1.0 is unchanged and the LLM never sees these routes.
+Basis: `CONTRACT_DECISIONS.md` D10 (approved 2026-12-23), refined only where the Project Owner decided in the Phase 6 Stage 1 prompt. The MCP contract is v1.2.0 (answer metadata only; the tools are unchanged) and the LLM never sees these routes.
 
 ## 1. Conventions
 
@@ -42,8 +42,9 @@ Basis: `CONTRACT_DECISIONS.md` D10 (approved 2026-12-23), refined only where the
 | `admin.users.setRole` | `POST /admin/users/{userId}/role` | ADMIN | global | new | `{ user: AdminUser }` |
 | `admin.users.deactivate` | `POST /admin/users/{userId}/deactivate` | ADMIN | global | new | `{ user: AdminUser }` |
 | `admin.users.reactivate` | `POST /admin/users/{userId}/reactivate` | ADMIN | global | new | `{ user: AdminUser }` |
+| `admin.aiProviders.*` (1.1.0) | ten routes under `/admin/ai-providers`, section 2.4 | ADMIN | global | new | section 2.4 |
 
-All new routes use GET or POST, so the Host CORS method list (GET, POST, OPTIONS) stays as it is.
+The 1.0.0 routes use GET or POST, so the Host CORS method list (GET, POST, OPTIONS) stays as it is for them. The 1.1.0 routes `admin.aiProviders.update` (PATCH) and `admin.aiProviders.remove` (DELETE) are called same-origin by the dashboard; a cross-origin caller would need PATCH and DELETE added to that list when the routes are implemented.
 
 ### 2.1 Query and body rules (summary)
 
@@ -76,6 +77,31 @@ VIEWER still sees the per-customer `churnRisk` band, as through `get_customer_me
 - **System status (ADMIN).** Component states and latencies for `hostDatabase`, `redis`, `mcpServer`, `businessPostgres`, `mongodb`; dataset `asOfDate` and `datasetVersion`; model status and version; LLM provider (`local-rule` today), model name and whether it is configured. No error strings, URLs, keys, paths, instance ids or library versions. When Python is unreachable, the business components and model are `unknown` and the call still returns 200.
 - **User administration (ADMIN only).** Users are deactivated and reactivated, never deleted. Deactivation sets `isActive: false` and revokes every refresh token of the user; `/auth/me` and refresh fail at once, other routes when the current access token expires (15 min by default). 422 `SEMANTIC_VALIDATION_ERROR` for changing one's own role, deactivating oneself, or demoting or deactivating the last active ADMIN. A duplicate email is 409 `RESOURCE_ALREADY_EXISTS`. Passwords are hashed with the Host's existing hasher and never returned or logged.
 
+### 2.4 Admin-managed AI providers (1.1.0, ADMIN only)
+
+Design, encryption and activation rules: `docs/architecture/AI_PROVIDER_MANAGEMENT.md`. Every route needs a Bearer token with role ADMIN (403 `FORBIDDEN_ROLE` otherwise) and uses the `global` rate tier, like `admin.users` (the design names an `admin` tier that the contract does not define; open item `AIP-RL`).
+
+| Id | Method and path | Body | `data` |
+|---|---|---|---|
+| `admin.aiProviders.list` | `GET /admin/ai-providers` | none | `AiProvidersData { storage, active, registry[], configs[] }` |
+| `admin.aiProviders.test` | `POST /admin/ai-providers/test` | `{ provider (keyed), apiKey }` | `ProviderModelsData { status, models[], checkedAt }` |
+| `admin.aiProviders.create` | `POST /admin/ai-providers/configs` (201) | `{ provider, apiKey?, modelId }` | `ProviderConfigSummary` |
+| `admin.aiProviders.update` | `PATCH /admin/ai-providers/configs/{configId}` | `{ modelId?, apiKey? }` (at least one) | `ProviderConfigSummary` |
+| `admin.aiProviders.refreshModels` | `POST /admin/ai-providers/configs/{configId}/models` | empty | `ProviderModelsData` |
+| `admin.aiProviders.inferenceTest` | `POST /admin/ai-providers/configs/{configId}/inference-test` | `{ confirmUsage: true }` | `InferenceTestData { status, modelId, latencyMs, usage?, checkedAt }` |
+| `admin.aiProviders.activate` | `POST /admin/ai-providers/configs/{configId}/activate` | empty | `AiProvidersData` |
+| `admin.aiProviders.disable` | `POST /admin/ai-providers/configs/{configId}/disable` | empty | `ProviderConfigSummary` |
+| `admin.aiProviders.enable` | `POST /admin/ai-providers/configs/{configId}/enable` | empty | `ProviderConfigSummary` |
+| `admin.aiProviders.remove` | `DELETE /admin/ai-providers/configs/{configId}` | none | none (204 No Content) |
+
+- **Providers.** `ManagedProvider`: `xai`, `anthropic`, `openai`, `gemini`, `groq`, `local-rule`. The test route accepts the keyed providers only (`local-rule` has no key). `openrouter` and `ollama` stay available through `LLM_PROVIDER` only. Base URLs are constants on the Host; no route accepts a URL.
+- **Keys.** `apiKey` (1-512 characters, `writeOnly`) appears in request bodies only. No response carries a key, a masked key, ciphertext, nonce, tag or key version; `ProviderConfigSummary.keyConfigured` says whether a key is stored.
+- **Checks.** The credential check calls the provider's model-list endpoint (no inference). `test` and `refreshModels` return a failed check as 200 with `status` other than `ok`; `create`, `update` and `activate` refuse it with 422 `PROVIDER_CHECK_FAILED` (`details.reason` = the status value). `ProviderCheckStatus`: `ok`, `auth_failed`, `model_unavailable`, `rate_limited`, `timeout`, `unavailable`, `bad_response`, `error`. Messages are fixed; upstream text never reaches the client.
+- **Inference test.** Explicit, with `{ confirmUsage: true }`: one short prompt, at most 16 output tokens; the provider may charge for it. The model output is never returned or stored.
+- **Activation.** One global active provider. Activation re-checks the key and model and switches atomically; on failure the previous provider stays active. A disabled configuration cannot be activated (422). Running questions keep the provider they started with. The active configuration cannot be disabled or removed (409 `PROVIDER_ACTIVE`).
+- **Other errors.** One configuration per provider (409 `PROVIDER_ALREADY_CONFIGURED`). Without the Host master key `LLM_CREDENTIALS_KEYS`, `storage` is `not_configured` and saving a keyed provider is 503 `PROVIDER_STORAGE_UNAVAILABLE`; the environment provider keeps working.
+- **Capabilities.** `CapabilitiesData` gains the optional `llmModel` (string or null). `LlmProvider` (capabilities, `system.status`) gains `xai` and `anthropic`, matching MCP contract 1.2.0 `meta.llmProvider`.
+
 ## 3. Rate limits
 
 | Tier | Key | Default | Settings | Applies to |
@@ -90,7 +116,7 @@ Today refresh shares the login bucket, so a refresh loop can lock a user out of 
 
 ## 4. Errors
 
-The full table, with statuses, is `errors` in the JSON. New codes (D10): `MODEL_UNAVAILABLE` (503, a model-dependent call with no verified model) and `INVALID_UPSTREAM_RESPONSE` (502). `RESOURCE_NOT_FOUND` (404) now also means an unknown entity or another user's session; the client tells this apart from an unknown route by the route it called.
+The full table, with statuses, is `errors` in the JSON. New codes (D10): `MODEL_UNAVAILABLE` (503, a model-dependent call with no verified model) and `INVALID_UPSTREAM_RESPONSE` (502). New in 1.1.0 (section 2.4): `PROVIDER_CHECK_FAILED` (422), `PROVIDER_ACTIVE` (409), `PROVIDER_ALREADY_CONFIGURED` (409), `PROVIDER_STORAGE_UNAVAILABLE` (503), and `LLM_NOT_AVAILABLE` (503, `analytics.query`): the active admin-managed AI provider cannot be loaded (`details.reason` is `storage_not_configured`, `key_unknown`, `decrypt_failed` or `config_missing`); it is a JSON response sent before the stream opens, and the Host never falls back to another provider. `RESOURCE_NOT_FOUND` (404) now also means an unknown entity or another user's session; the client tells this apart from an unknown route by the route it called.
 
 Internal errors and their Host mapping:
 
@@ -145,3 +171,4 @@ Implemented behaviour (P6-04):
 | OD-P6-13 | approved (Stage 2) | Deterministic labelled Host fixtures behind `dataMode: 'demo'`, only with `DEMO_FALLBACK_MODE=true` |
 | OD-P6-10 (remainder) | open | `featureImportance[].importance` values from a machine-readable output of the existing training command |
 | OD-P6-8 details | open review points | Admin-set initial password; the last-active-ADMIN rule; a per-user rate tier for the new GETs and admin routes (currently global) |
+| AIP-RL | open | The design names an `admin` rate tier for the AI-provider routes; the contract has none, so they use `global` until one is approved |

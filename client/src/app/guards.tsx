@@ -24,6 +24,7 @@ const RETURN_SECTIONS = new Set([
   'churn',
   'traces',
   'history',
+  'data-sources',
   'settings',
 ]);
 const RETURN_ID = /^[A-Za-z0-9-]{1,64}$/;

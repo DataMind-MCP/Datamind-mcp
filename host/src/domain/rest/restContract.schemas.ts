@@ -1,11 +1,19 @@
 /**
  * Zod mirrors of the `data` schemas in docs/contracts/rest-api-contract.json
- * (REST contract 1.0.0). Strict objects everywhere: an unknown key is an
+ * (REST contract 1.1.0). Strict objects everywhere: an unknown key is an
  * error, in both directions. `tests/restContract.schemas.test.ts` parses every
  * contract example with these schemas, so a drift between the JSON and the
  * Host shows up as a failing test.
  */
 import { z } from 'zod';
+import {
+  KEYED_MANAGED_LLM_PROVIDERS,
+  LLM_PROVIDERS,
+  MANAGED_LLM_PROVIDERS,
+  MAX_MODEL_ID_CHARS,
+  MODEL_ID_PATTERN,
+  PROVIDER_CHECK_STATUSES,
+} from '../analytics/llmProviders.js';
 
 export const isoTimestamp = z
   .string()
@@ -14,6 +22,9 @@ export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'ISO date');
 export const isoMonth = z.string().regex(/^\d{4}-\d{2}$/, 'ISO month');
 export const uuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, 'uuid');
 const count = z.number().int().min(0);
+
+/** `$defs.LlmProvider`: the same identities as MCP contract 1.2.0 `meta.llmProvider`. */
+export const llmProviderSchema = z.enum(LLM_PROVIDERS);
 
 export const sessionStatusSchema = z.enum(['running', 'completed', 'failed', 'aborted']);
 export const traceStatusSchema = z.enum(['success', 'error', 'timeout', 'denied', 'invalid']);
@@ -104,6 +115,106 @@ export const adminUserListDataSchema = z.strictObject({
   items: z.array(adminUserSchema).max(100),
   nextCursor: uuid.nullable(),
 });
+
+// --- Admin-managed AI providers (REST 1.1.0, docs/architecture/AI_PROVIDER_MANAGEMENT.md) ---
+// The API key appears in request bodies only; no response schema has a key field.
+
+export const managedProviderSchema = z.enum(MANAGED_LLM_PROVIDERS);
+export const keyedManagedProviderSchema = z.enum(KEYED_MANAGED_LLM_PROVIDERS);
+export const providerCheckStatusSchema = z.enum(PROVIDER_CHECK_STATUSES);
+export const modelIdSchema = z.string().min(1).max(MAX_MODEL_ID_CHARS).regex(MODEL_ID_PATTERN);
+/** Write-only. Never logged, never returned, never stored in clear. */
+export const providerApiKeySchema = z.string().min(1).max(512);
+
+export const modelInfoSchema = z.strictObject({
+  id: modelIdSchema,
+  label: z.string().min(1).max(200).optional(),
+});
+
+export const providerConfigSummarySchema = z.strictObject({
+  id: uuid,
+  provider: managedProviderSchema,
+  label: z.string().min(1).max(100),
+  modelId: modelIdSchema,
+  keyConfigured: z.boolean(),
+  enabled: z.boolean(),
+  active: z.boolean(),
+  lastValidatedAt: isoTimestamp.nullable(),
+  lastValidationStatus: providerCheckStatusSchema.nullable(),
+  lastInferenceTestAt: isoTimestamp.nullable(),
+  lastInferenceStatus: providerCheckStatusSchema.nullable(),
+  createdAt: isoTimestamp,
+  updatedAt: isoTimestamp,
+});
+
+export const providerRegistryEntrySchema = z.strictObject({
+  provider: managedProviderSchema,
+  label: z.string().min(1).max(100),
+  requiresKey: z.boolean(),
+  inferenceTestCostNote: z.string().min(1).max(300).nullable(),
+});
+
+export const activeAiProviderSchema = z.strictObject({
+  provider: llmProviderSchema,
+  modelId: modelIdSchema,
+  source: z.enum(['admin', 'environment']),
+  configId: uuid.nullable(),
+  activatedAt: isoTimestamp.nullable(),
+});
+
+export const aiProvidersDataSchema = z.strictObject({
+  storage: z.enum(['ready', 'not_configured']),
+  active: activeAiProviderSchema,
+  registry: z.array(providerRegistryEntrySchema).max(MANAGED_LLM_PROVIDERS.length),
+  configs: z.array(providerConfigSummarySchema).max(MANAGED_LLM_PROVIDERS.length),
+});
+
+export const providerModelsDataSchema = z.strictObject({
+  status: providerCheckStatusSchema,
+  models: z.array(modelInfoSchema).max(500),
+  checkedAt: isoTimestamp,
+});
+
+export const inferenceTestDataSchema = z.strictObject({
+  status: providerCheckStatusSchema,
+  modelId: modelIdSchema,
+  latencyMs: count,
+  usage: z.strictObject({ inputTokens: count, outputTokens: count }).optional(),
+  checkedAt: isoTimestamp,
+});
+
+export const aiProviderConfigPathSchema = z.strictObject({ configId: uuid });
+
+export const aiProviderTestBodySchema = z.strictObject({
+  provider: keyedManagedProviderSchema,
+  apiKey: providerApiKeySchema,
+});
+
+export const aiProviderCreateBodySchema = z.strictObject({
+  provider: managedProviderSchema,
+  apiKey: providerApiKeySchema.optional(),
+  modelId: modelIdSchema,
+});
+
+export const aiProviderUpdateBodySchema = z
+  .strictObject({
+    modelId: modelIdSchema.optional(),
+    apiKey: providerApiKeySchema.optional(),
+  })
+  .refine((body) => body.modelId !== undefined || body.apiKey !== undefined, 'modelId or apiKey is required');
+
+export const aiProviderInferenceTestBodySchema = z.strictObject({ confirmUsage: z.literal(true) });
+
+export const emptyBodySchema = z.strictObject({});
+
+export type ManagedProvider = z.infer<typeof managedProviderSchema>;
+export type ProviderConfigSummary = z.infer<typeof providerConfigSummarySchema>;
+export type ProviderRegistryEntry = z.infer<typeof providerRegistryEntrySchema>;
+export type AiProvidersData = z.infer<typeof aiProvidersDataSchema>;
+export type ProviderModelsData = z.infer<typeof providerModelsDataSchema>;
+export type InferenceTestData = z.infer<typeof inferenceTestDataSchema>;
+export type AiProviderCreateBody = z.infer<typeof aiProviderCreateBodySchema>;
+export type AiProviderUpdateBody = z.infer<typeof aiProviderUpdateBodySchema>;
 
 // --- P6-05 business data (live from /internal/v1, or demo fixtures) -------------
 
@@ -354,7 +465,7 @@ export const systemStatusDataSchema = z.strictObject({
   mode: dataModeSchema,
   contractVersion: z.string().max(20),
   llm: z.strictObject({
-    provider: z.enum(['openai', 'groq', 'openrouter', 'ollama', 'gemini', 'local-rule']),
+    provider: llmProviderSchema,
     model: z.string().max(100).nullable(),
     configured: z.boolean(),
   }),

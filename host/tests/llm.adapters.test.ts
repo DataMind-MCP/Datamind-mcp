@@ -347,7 +347,8 @@ describe('OpenAICompatibleLLMAdapter: secrets never leak through errors', () => 
     expectNoSecret(error, SECRET);
     expect((error as LlmUpstreamError).meta).toMatchObject({ status: 401, upstreamMessage: expect.stringContaining('[REDACTED]') });
     // Client-safe part: generic message + provider name only.
-    expect((error as LlmUpstreamError).details).toEqual({ provider: 'openai' });
+    // details.reason is a fixed word (401 -> auth), never upstream text.
+    expect((error as LlmUpstreamError).details).toEqual({ provider: 'openai', reason: 'auth' });
   });
 
   it('redacts credential-shaped strings from network errors (unknown keys too)', async () => {

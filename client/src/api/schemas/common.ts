@@ -1,6 +1,6 @@
 /**
  * Shared Zod schemas mirroring `$defs` of docs/contracts/rest-api-contract.json
- * (REST contract 1.0.0). Every object is strict: an unknown key is an error.
+ * (REST contract 1.1.0). Every object is strict: an unknown key is an error.
  * `contract.test.ts` parses every contract example with these schemas, so a
  * drift between the contract and the client fails a test.
  */
@@ -51,8 +51,16 @@ export const llmProviderSchema = z.enum([
   'openrouter',
   'ollama',
   'gemini',
+  'xai',
+  'anthropic',
   'local-rule',
 ]);
+/** Model ids (MCP 1.2.0 `meta.modelId`, REST `$defs.ModelId`). */
+export const modelIdSchema = z
+  .string()
+  .min(1)
+  .max(200)
+  .regex(/^[\w.:/@+-]+$/, 'model id');
 export const mcpToolSchema = z.enum([
   'get_customer_metrics',
   'search_activity_logs',

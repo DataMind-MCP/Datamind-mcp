@@ -110,7 +110,7 @@ describe('live mode through the real MCP client', () => {
     const all = frames(String(res.body));
     const result = all.at(-1);
     expect(result?.event).toBe('result');
-    expect(result?.data.meta).toEqual({ demoFallbackMode: false, llmProvider: 'local-rule' });
+    expect(result?.data.meta).toEqual({ demoFallbackMode: false, llmProvider: 'local-rule', modelId: 'baseline-keyword-router-v1' });
     expect(result?.data.executionTrace.map((step: { tool: string; status: string }) => [step.tool, step.status])).toEqual([
       ['get_customer_metrics', 'success'],
       ['predict_churn', 'success'],

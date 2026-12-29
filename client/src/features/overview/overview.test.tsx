@@ -5,7 +5,8 @@ import { findMainAlert, renderApp } from '../../test/renderApp';
 
 async function open(role: 'ADMIN' | 'DATA_ANALYST' | 'VIEWER', host = new FakeHost()) {
   const view = renderApp('/', { role, host });
-  await screen.findByRole('heading', { level: 1, name: 'Overview' }, { timeout: 5000 });
+  // First render also compiles the lazy page; slow while other files run in parallel.
+  await screen.findByRole('heading', { level: 1, name: 'Overview' }, { timeout: 15_000 });
   return view;
 }
 
@@ -22,7 +23,10 @@ describe('Overview Dashboard', () => {
     expect(
       within(kpis).getByText('among the 50 customers with a stored prediction'),
     ).toBeInTheDocument();
-    expect(screen.getByText('Live data')).toBeInTheDocument();
+    // Live means a live database connection to the synthetic (D8) dataset.
+    expect(screen.getByText('Live database connection')).toBeInTheDocument();
+    expect(screen.getByText('Synthetic dataset')).toBeInTheDocument();
+    expect(screen.queryByText('Live data')).not.toBeInTheDocument();
     expect(screen.getByText('As of 23 Dec 2026')).toBeInTheDocument();
   });
 
@@ -95,7 +99,8 @@ describe('Overview Dashboard', () => {
     expect(screen.getAllByRole('note').some((n) => n.textContent.includes('Demo data'))).toBe(true);
     const model = await screen.findByRole('region', { name: 'Churn model' });
     expect(await within(model).findByText('No churn model is active')).toBeInTheDocument();
-    expect(screen.queryByText('Live data')).not.toBeInTheDocument();
+    expect(screen.queryByText('Live database connection')).not.toBeInTheDocument();
+    expect(screen.queryByText('Synthetic dataset')).not.toBeInTheDocument();
   });
 
   it('shows empty chart states when the Host has no rows, never invented values', async () => {

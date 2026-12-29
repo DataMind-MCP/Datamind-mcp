@@ -1,7 +1,9 @@
 /**
  * One adapter for every OpenAI-compatible Chat Completions API: OpenAI, Groq,
  * OpenRouter, Ollama and Gemini's OpenAI endpoint (selected by LLM_PROVIDER,
- * overridable with LLM_BASE_URL / LLM_MODEL).
+ * overridable with LLM_BASE_URL / LLM_MODEL). The admin-managed xAI, OpenAI
+ * and Groq services (providers/) reuse it with a constant base URL, their own
+ * request profile and one retry on 429/5xx/network.
  *
  * Per nextStep():
  * - builds the request with tool definitions, caps tool outputs and the whole
@@ -17,11 +19,12 @@
 import { z } from 'zod';
 import { MAX_SUMMARY_CHARS } from '../../domain/analytics/analytics.schemas.js';
 import { LlmTimeoutError, LlmUpstreamError, SemanticValidationError } from '../../domain/errors/AppError.js';
+import type { ProviderCheckStatus } from '../../domain/analytics/llmProviders.js';
 import type {
   ILLMService,
   LlmMessage,
+  LlmStepOutput,
   LlmStepRequest,
-  LlmStepResult,
   LlmToolCall,
   LlmUsage,
 } from '../../domain/interfaces/ILLMService.js';
@@ -29,6 +32,7 @@ import { withRetry } from '../resilience/withRetry.js';
 import { withTimeout } from '../resilience/withTimeout.js';
 import { maskPIIInText, redactSecretsInText } from '../security/security.utils.js';
 import { LLM_PROVIDER_PRESETS, type HostedLlmProvider } from './llmProviderPresets.js';
+import { classifyStatus, sanitizeReportedModel, statusForReason } from './providers/providerAdapter.js';
 
 export interface PayloadLimits {
   /** Each tool-result message is truncated to this many characters. */
@@ -48,14 +52,28 @@ export const DEFAULT_PAYLOAD_LIMITS: PayloadLimits = Object.freeze({
 export const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([429, 502, 503]);
 /** Do not start a retry with less budget left than this. */
 export const MIN_ATTEMPT_BUDGET_MS = 1_000;
-const MAX_RESPONSE_CHARS = 2_000_000;
-const MAX_ERROR_TEXT_CHARS = 500;
-const MAX_TOOL_CALLS_PER_STEP = 8;
+export const MAX_RESPONSE_CHARS = 2_000_000;
+export const MAX_ERROR_TEXT_CHARS = 500;
+export const MAX_TOOL_CALLS_PER_STEP = 8;
 const MAX_ARGUMENT_CHARS = 8_000;
 const MAX_RETRY_AFTER_MS = 60_000;
 
+/**
+ * Providers this adapter can speak for: the environment presets plus 'xai',
+ * which is admin-managed only (providers/XAIProvider.ts) and has no preset.
+ */
+export type OpenAICompatibleProvider = HostedLlmProvider | 'xai';
+
+/** Request fields that differ per provider. Defaults to the environment preset of `provider`. */
+export interface OpenAICompatibleRequestProfile {
+  readonly maxTokensField: 'max_completion_tokens' | 'max_tokens';
+  /** undefined = not sent. */
+  readonly temperature?: number;
+  readonly extraBody?: Readonly<Record<string, unknown>>;
+}
+
 export interface OpenAICompatibleLLMAdapterOptions {
-  readonly provider: HostedLlmProvider;
+  readonly provider: OpenAICompatibleProvider;
   readonly baseUrl: string;
   readonly model: string;
   readonly apiKey?: string | undefined;
@@ -64,6 +82,12 @@ export interface OpenAICompatibleLLMAdapterOptions {
   readonly maxRetries?: number;
   readonly retryBackoffMs?: number;
   readonly limits?: Partial<PayloadLimits>;
+  /** Overrides the environment preset (required for 'xai', which has none). */
+  readonly requestProfile?: OpenAICompatibleRequestProfile;
+  /** HTTP statuses worth one more attempt (default RETRYABLE_STATUSES: 429, 502, 503). */
+  readonly retryableStatuses?: ReadonlySet<number>;
+  /** Also retry network failures (default false; the admin-managed providers set it). */
+  readonly retryNetworkErrors?: boolean;
   /** Injected in tests. */
   readonly fetch?: typeof fetch;
   readonly now?: () => number;
@@ -81,7 +105,9 @@ const toolCallSchema = z.object({
   }),
 });
 
-const chatCompletionSchema = z.object({
+export const chatCompletionSchema = z.object({
+  /** The model that served the call, as reported (untrusted; sanitized before use). */
+  model: z.string().nullish(),
   choices: z
     .array(
       z.object({
@@ -103,11 +129,11 @@ const chatCompletionSchema = z.object({
 
 type ChatCompletion = z.infer<typeof chatCompletionSchema>;
 
-const truncate = (text: string, max: number): string =>
+export const truncate = (text: string, max: number): string =>
   text.length > max ? `${text.slice(0, max)}…[truncated ${text.length - max} chars]` : text;
 
 /** Retry-After as seconds or an HTTP date; capped. */
-function parseRetryAfter(header: string | null, now: number): number | undefined {
+export function parseRetryAfter(header: string | null, now: number): number | undefined {
   if (!header) return undefined;
   const seconds = Number(header);
   const ms = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(header) - now;
@@ -115,7 +141,7 @@ function parseRetryAfter(header: string | null, now: number): number | undefined
 }
 
 /** Pull a human-readable message out of a provider error body. */
-function extractErrorText(body: string): string {
+export function extractErrorText(body: string): string {
   try {
     const parsed = JSON.parse(body) as { error?: { message?: unknown } | string; message?: unknown };
     const message =
@@ -127,10 +153,12 @@ function extractErrorText(body: string): string {
 }
 
 export class OpenAICompatibleLLMAdapter implements ILLMService {
-  readonly provider: HostedLlmProvider;
+  readonly provider: OpenAICompatibleProvider;
   readonly model: string;
   private readonly endpoint: string;
   private readonly limits: PayloadLimits;
+  private readonly profile: OpenAICompatibleRequestProfile;
+  private readonly retryableStatuses: ReadonlySet<number>;
   private readonly fetchImpl: typeof fetch;
   private readonly now: () => number;
 
@@ -138,15 +166,19 @@ export class OpenAICompatibleLLMAdapter implements ILLMService {
     const url = new URL(options.baseUrl);
     if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new RangeError('LLM base URL must be http(s)');
     if (!Number.isFinite(options.timeoutMs) || options.timeoutMs <= 0) throw new RangeError('timeoutMs must be positive');
+    const profile = options.requestProfile ?? (options.provider === 'xai' ? undefined : LLM_PROVIDER_PRESETS[options.provider]);
+    if (!profile) throw new RangeError(`No request profile for LLM provider '${options.provider}'`);
     this.provider = options.provider;
     this.model = options.model;
+    this.profile = profile;
+    this.retryableStatuses = options.retryableStatuses ?? RETRYABLE_STATUSES;
     this.endpoint = `${options.baseUrl.replace(/\/+$/, '')}/chat/completions`;
     this.limits = { ...DEFAULT_PAYLOAD_LIMITS, ...options.limits };
     this.fetchImpl = options.fetch ?? globalThis.fetch;
     this.now = options.now ?? Date.now;
   }
 
-  async nextStep(request: LlmStepRequest): Promise<{ result: LlmStepResult; usage: LlmUsage }> {
+  async nextStep(request: LlmStepRequest): Promise<LlmStepOutput> {
     const body = JSON.stringify(this.buildBody(request));
     if (body.length > this.limits.maxRequestChars) {
       throw new SemanticValidationError([
@@ -172,7 +204,11 @@ export class OpenAICompatibleLLMAdapter implements ILLMService {
         random: this.options.random,
         retryAfterMs: (error) => (error instanceof LlmUpstreamError ? error.upstreamRetryAfterMs : undefined),
         shouldRetry: (error, attempt) => {
-          if (!(error instanceof LlmUpstreamError) || !RETRYABLE_STATUSES.has(error.upstreamStatus ?? 0)) return false;
+          if (!(error instanceof LlmUpstreamError) || signal.aborted) return false;
+          const retryable =
+            this.retryableStatuses.has(error.upstreamStatus ?? 0) ||
+            (this.options.retryNetworkErrors === true && error.upstreamReason === 'network');
+          if (!retryable) return false;
           const wait = error.upstreamRetryAfterMs ?? backoffMs * 2 ** (attempt - 1);
           return deadline - this.now() - wait >= MIN_ATTEMPT_BUDGET_MS;
         },
@@ -190,7 +226,7 @@ export class OpenAICompatibleLLMAdapter implements ILLMService {
   // -------------------------------------------------------------------------
 
   private buildBody(request: LlmStepRequest): Record<string, unknown> {
-    const preset = LLM_PROVIDER_PRESETS[this.provider];
+    const preset = this.profile;
     const tools = request.tools.map((tool) => {
       const { $schema: _dialect, ...parameters } = tool.inputSchema as Record<string, unknown>;
       return { type: 'function', function: { name: tool.name, description: tool.description, parameters } };
@@ -255,11 +291,15 @@ export class OpenAICompatibleLLMAdapter implements ILLMService {
 
     if (!response.ok) {
       const retryAfterMs = parseRetryAfter(response.headers.get('retry-after'), this.now());
+      const upstreamMessage = extractErrorText(text);
+      const upstreamCode = extractErrorCode(text);
       throw this.upstreamError({
         reason: 'http_error',
         status: response.status,
         ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
-        upstreamMessage: extractErrorText(text),
+        ...(upstreamCode === undefined ? {} : { upstreamCode }),
+        checkStatus: classifyStatus(response.status, `${upstreamCode ?? ''} ${upstreamMessage}`),
+        upstreamMessage,
       });
     }
     if (text.length > MAX_RESPONSE_CHARS) throw this.upstreamError({ reason: 'response_too_large' });
@@ -281,10 +321,16 @@ export class OpenAICompatibleLLMAdapter implements ILLMService {
     readonly status?: number;
     readonly retryAfterMs?: number;
     readonly upstreamMessage?: string;
+    readonly upstreamCode?: string;
+    readonly checkStatus?: ProviderCheckStatus;
   }): LlmUpstreamError {
-    const { upstreamMessage, ...rest } = info;
+    const { upstreamMessage, upstreamCode, ...rest } = info;
     return new LlmUpstreamError(this.provider, {
+      checkStatus: statusForReason(info.reason),
       ...rest,
+      ...(upstreamCode === undefined
+        ? {}
+        : { upstreamCode: truncate(redactSecretsInText(upstreamCode, [this.options.apiKey]), 64) }),
       ...(upstreamMessage === undefined
         ? {}
         : {
@@ -298,11 +344,13 @@ export class OpenAICompatibleLLMAdapter implements ILLMService {
   // Response
   // -------------------------------------------------------------------------
 
-  private toStepResult(completion: ChatCompletion): { result: LlmStepResult; usage: LlmUsage } {
+  private toStepResult(completion: ChatCompletion): LlmStepOutput {
     const usage: LlmUsage = {
       promptTokens: completion.usage?.prompt_tokens ?? 0,
       completionTokens: completion.usage?.completion_tokens ?? 0,
     };
+    const reportedModel = sanitizeReportedModel(completion.model);
+    const reported = reportedModel === undefined ? {} : { reportedModel };
     const message = completion.choices[0]?.message;
     const toolCalls = message?.tool_calls ?? [];
     if (toolCalls.length > 0) {
@@ -311,12 +359,23 @@ export class OpenAICompatibleLLMAdapter implements ILLMService {
         name: call.function.name,
         arguments: parseArguments(call.function.arguments),
       }));
-      return { result: { type: 'tool_calls', calls }, usage };
+      return { result: { type: 'tool_calls', calls }, usage, ...reported };
     }
 
     const summary = (message?.content ?? '').trim();
     if (!summary) throw this.upstreamError({ reason: 'empty_completion' });
-    return { result: { type: 'final', summary: summary.slice(0, MAX_SUMMARY_CHARS) }, usage };
+    return { result: { type: 'final', summary: summary.slice(0, MAX_SUMMARY_CHARS) }, usage, ...reported };
+  }
+}
+
+/** The provider's machine error code (`error.code` or `error.type`), when the body has one. */
+export function extractErrorCode(body: string): string | undefined {
+  try {
+    const parsed = JSON.parse(body) as { error?: { code?: unknown; type?: unknown; status?: unknown } };
+    const code = parsed.error?.code ?? parsed.error?.type ?? parsed.error?.status;
+    return typeof code === 'string' && code.length > 0 ? code : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -325,7 +384,7 @@ export class OpenAICompatibleLLMAdapter implements ILLMService {
  * tool-argument guard then rejects them). Never `{}` on failure: an empty
  * object is a valid call for some tools and would hide the model's mistake.
  */
-function parseArguments(raw: string | Record<string, unknown> | null | undefined): unknown {
+export function parseArguments(raw: string | Record<string, unknown> | null | undefined): unknown {
   if (raw === null || raw === undefined) return {};
   if (typeof raw !== 'string') return raw;
   const text = raw.trim();

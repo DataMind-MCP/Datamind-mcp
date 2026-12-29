@@ -53,6 +53,11 @@ model User {
   querySessions QuerySession[]
   auditLogs     McpToolAuditLog[]
 
+  llmProviderConfigsCreated LlmProviderConfig[] @relation("LlmProviderConfigCreatedBy")
+  llmProviderConfigsUpdated LlmProviderConfig[] @relation("LlmProviderConfigUpdatedBy")
+  llmProviderActivations    LlmProviderState[]  @relation("LlmProviderStateActivatedBy")
+  adminAuditEvents          AdminAuditEvent[]   @relation("AdminAuditEventActor")
+
   @@index([email])
   @@index([role, isActive])
   @@map("users")
@@ -159,4 +164,77 @@ model McpToolAuditLog {
   @@index([sessionId])
   @@index([traceId])
   @@map("mcp_tool_audit_logs")
+}
+
+/// Admin-managed AI provider configuration (docs/architecture/AI_PROVIDER_MANAGEMENT.md
+/// section 4). One row per provider. The API key is stored only as AES-256-GCM
+/// ciphertext + nonce + tag + key version; 'local-rule' stores none. The CHECK
+/// constraints (provider set, llm_key_parts) live in the migration.
+model LlmProviderConfig {
+  id                   String    @id @default(uuid()) @db.Uuid
+  /// xai | anthropic | openai | gemini | groq | local-rule
+  provider             String    @unique @db.VarChar(32)
+  modelId              String    @map("model_id") @db.VarChar(200)
+  enabled              Boolean   @default(true)
+  keyCiphertext        Bytes?    @map("key_ciphertext")
+  /// 12 bytes.
+  keyNonce             Bytes?    @map("key_nonce")
+  /// 16 bytes.
+  keyTag               Bytes?    @map("key_tag")
+  keyVersion           String?   @map("key_version") @db.VarChar(32)
+  lastValidatedAt      DateTime? @map("last_validated_at") @db.Timestamptz(6)
+  lastValidationStatus String?   @map("last_validation_status") @db.VarChar(32)
+  lastInferenceTestAt  DateTime? @map("last_inference_test_at") @db.Timestamptz(6)
+  lastInferenceStatus  String?   @map("last_inference_status") @db.VarChar(32)
+  createdById          String?   @map("created_by") @db.Uuid
+  updatedById          String?   @map("updated_by") @db.Uuid
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  createdBy User?              @relation("LlmProviderConfigCreatedBy", fields: [createdById], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  updatedBy User?              @relation("LlmProviderConfigUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  activeIn  LlmProviderState[]
+
+  @@map("llm_provider_configs")
+}
+
+/// Exactly one row (id = 1, seeded by the migration): which configuration is
+/// active. NULL = the LLM_PROVIDER environment setting. `revision` increments on
+/// every activation so other Host instances notice a switch.
+model LlmProviderState {
+  id             Int       @id @db.SmallInt
+  activeConfigId String?   @map("active_config_id") @db.Uuid
+  revision       Int       @default(0)
+  activatedById  String?   @map("activated_by") @db.Uuid
+  activatedAt    DateTime? @map("activated_at") @db.Timestamptz(6)
+
+  activeConfig LlmProviderConfig? @relation(fields: [activeConfigId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  activatedBy  User?              @relation("LlmProviderStateActivatedBy", fields: [activatedById], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@map("llm_provider_state")
+}
+
+/// Durable admin audit trail. Ids, a fixed action, the outcome and a fixed code
+/// only: never a request body, key, ciphertext, email or model output.
+model AdminAuditEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @map("actor_id") @db.Uuid
+  /// llm_provider.configured | key_replaced | model_changed | tested | inference_tested | activated | disabled | enabled | removed
+  action     String   @db.VarChar(64)
+  /// llm_provider
+  targetType String   @map("target_type") @db.VarChar(32)
+  targetId   String?  @map("target_id") @db.VarChar(64)
+  provider   String?  @db.VarChar(32)
+  /// success | refused | failed
+  outcome    String   @db.VarChar(16)
+  /// Fixed status or error code only.
+  code       String?  @db.VarChar(64)
+  traceId    String   @map("trace_id") @db.VarChar(64)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  actor User? @relation("AdminAuditEventActor", fields: [actorId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@index([createdAt(sort: Desc)], map: "admin_audit_events_created")
+  @@index([targetType, targetId], map: "admin_audit_events_target")
+  @@map("admin_audit_events")
 }

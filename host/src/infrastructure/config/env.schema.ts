@@ -5,7 +5,8 @@
  * report can be logged without leaking secrets.
  */
 import { z } from 'zod';
-import { LLM_PROVIDERS, requiresApiKey } from '../../domain/analytics/llmProviders.js';
+import { ENV_LLM_PROVIDERS, requiresApiKey } from '../../domain/analytics/llmProviders.js';
+import { CREDENTIAL_KEYS_ENV, parseCredentialKeys, reusesOtherSecret } from '../security/credentialKeyring.js';
 
 const DURATION_RE = /^\d+(ms|s|m|h|d)$/;
 
@@ -23,7 +24,8 @@ const corsOrigins = z
 
 const httpUrl = (name: string) => z.url({ protocol: /^https?$/, error: `${name} must be an http(s) URL` });
 
-const llmProvider = z.enum(LLM_PROVIDERS);
+// Environment path only: 'xai' and 'anthropic' are configured by an ADMIN, not through LLM_PROVIDER.
+const llmProvider = z.enum(ENV_LLM_PROVIDERS);
 const llmApiKey = z.string().min(1, 'LLM_API_KEY must not be empty');
 /** Just the fields the API-key rule needs, so that rule can run even when other keys are invalid. */
 const llmKeyFields = z.object({ LLM_PROVIDER: llmProvider.default('openai'), LLM_API_KEY: llmApiKey.optional() });
@@ -124,6 +126,18 @@ export const envSchema = z
     MAX_PROMPT_TOKENS: intFromEnv(50, 32_000).default(1000),
     // Agent runs one user may have in flight at once, per process (streams and JSON alike).
     MAX_CONCURRENT_QUERIES_PER_USER: intFromEnv(1, 20).default(2),
+    // Host-only keyring for admin-saved LLM provider keys (AES-256-GCM at rest):
+    // `<keyVersion>:<base64 of 32 bytes>`, comma-separated, first = current.
+    // Unset = the admin screen cannot save keyed providers; LLM_PROVIDER keeps working.
+    LLM_CREDENTIALS_KEYS: z
+      .string()
+      .trim()
+      .min(1, `${CREDENTIAL_KEYS_ENV} must not be empty when set`)
+      .superRefine((value, ctx) => {
+        const parsed = parseCredentialKeys(value);
+        if (!parsed.ok) ctx.addIssue({ code: 'custom', message: parsed.message });
+      })
+      .optional(),
   })
   .superRefine((env, ctx) => {
     const issue = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
@@ -142,6 +156,13 @@ export const envSchema = z
         'INTERNAL_SERVICE_SECRET',
         'INTERNAL_SERVICE_SECRET is required in production (the JWT_ACCESS_SECRET fallback is dev-only)',
       );
+    }
+    if (env.LLM_CREDENTIALS_KEYS !== undefined) {
+      const parsed = parseCredentialKeys(env.LLM_CREDENTIALS_KEYS);
+      const others = [env.JWT_ACCESS_SECRET, env.JWT_REFRESH_SECRET, env.INTERNAL_SERVICE_SECRET];
+      if (parsed.ok && reusesOtherSecret(env.LLM_CREDENTIALS_KEYS, parsed.entries, others)) {
+        issue(CREDENTIAL_KEYS_ENV, `${CREDENTIAL_KEYS_ENV} must differ from JWT_ACCESS_SECRET, JWT_REFRESH_SECRET and INTERNAL_SERVICE_SECRET`);
+      }
     }
     if (env.NODE_ENV === 'production' && env.CORS_ORIGIN.includes('*')) {
       issue('CORS_ORIGIN', 'CORS_ORIGIN cannot be "*" in production; list explicit origins');

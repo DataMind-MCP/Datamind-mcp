@@ -1,5 +1,5 @@
 /**
- * Typed functions for every Host endpoint of REST contract 1.0.0
+ * Typed functions for every Host endpoint of REST contract 1.1.0
  * (docs/contracts/rest-api-contract.json). Each call goes through ApiClient, so
  * it is same-origin, carries the in-memory Bearer token, and returns data that
  * passed the strict schema of its endpoint. The auth endpoints live in
@@ -41,9 +41,29 @@ import {
   type SessionListData,
   type SessionTraceData,
 } from './schemas/sessions';
+import {
+  aiProvidersDataSchema,
+  inferenceTestDataSchema,
+  providerConfigSummarySchema,
+  providerModelsDataSchema,
+  type AiProviderCreateBody,
+  type AiProvidersData,
+  type AiProviderTestBody,
+  type AiProviderUpdateBody,
+  type InferenceTestData,
+  type ProviderConfigSummary,
+  type ProviderModelsData,
+} from './schemas/aiProviders';
 import type { z } from 'zod';
 
 type Signal = AbortSignal | undefined;
+
+/**
+ * Calls that make the Host contact an AI provider (credential check, model
+ * list, inference test, activation). The Host's own budget is 15 s per check,
+ * so the client waits longer and shows the Host's status instead of its own timeout.
+ */
+const PROVIDER_CALL_TIMEOUT_MS = 30_000;
 
 export interface OverviewQuery {
   readonly months?: number;
@@ -123,6 +143,17 @@ export function createApi(client: ApiClient) {
     body: object,
     signal?: Signal,
   ) => (await client.request(path, schema, { method: 'POST', body, signal })).data;
+  /** POST to an endpoint that contacts an AI provider (longer timeout). */
+  const providerPost = async <S extends z.ZodType>(path: string, schema: S, body: object) =>
+    (
+      await client.request(path, schema, {
+        method: 'POST',
+        body,
+        timeoutMs: PROVIDER_CALL_TIMEOUT_MS,
+      })
+    ).data;
+  const aiConfig = (configId: string, suffix = '') =>
+    `/admin/ai-providers/configs/${pathParam(configId, UUID)}${suffix}`;
 
   return {
     capabilities: (signal?: Signal): Promise<CapabilitiesData> =>
@@ -177,6 +208,41 @@ export function createApi(client: ApiClient) {
       post(`/admin/users/${pathParam(userId, UUID)}/deactivate`, adminUserDataSchema, {}),
     reactivateUser: async (userId: string) =>
       post(`/admin/users/${pathParam(userId, UUID)}/reactivate`, adminUserDataSchema, {}),
+
+    // REST 1.1.0 admin.aiProviders.* (ADMIN). Only `aiProviders` is a read; it makes no provider call.
+    // The API key exists only in the body of `testAiProvider`, `createAiProvider` and
+    // `updateAiProvider`; no response carries it.
+    aiProviders: (signal?: Signal): Promise<AiProvidersData> =>
+      get('/admin/ai-providers', aiProvidersDataSchema, signal),
+    testAiProvider: (body: AiProviderTestBody): Promise<ProviderModelsData> =>
+      providerPost('/admin/ai-providers/test', providerModelsDataSchema, body),
+    createAiProvider: (body: AiProviderCreateBody): Promise<ProviderConfigSummary> =>
+      providerPost('/admin/ai-providers/configs', providerConfigSummarySchema, body),
+    updateAiProvider: async (
+      configId: string,
+      body: AiProviderUpdateBody,
+    ): Promise<ProviderConfigSummary> =>
+      (
+        await client.request(aiConfig(configId), providerConfigSummarySchema, {
+          method: 'PATCH',
+          body,
+          timeoutMs: PROVIDER_CALL_TIMEOUT_MS,
+        })
+      ).data,
+    refreshAiProviderModels: async (configId: string): Promise<ProviderModelsData> =>
+      providerPost(aiConfig(configId, '/models'), providerModelsDataSchema, {}),
+    inferenceTestAiProvider: async (configId: string): Promise<InferenceTestData> =>
+      providerPost(aiConfig(configId, '/inference-test'), inferenceTestDataSchema, {
+        confirmUsage: true,
+      }),
+    activateAiProvider: async (configId: string): Promise<AiProvidersData> =>
+      providerPost(aiConfig(configId, '/activate'), aiProvidersDataSchema, {}),
+    disableAiProvider: async (configId: string): Promise<ProviderConfigSummary> =>
+      post(aiConfig(configId, '/disable'), providerConfigSummarySchema, {}),
+    enableAiProvider: async (configId: string): Promise<ProviderConfigSummary> =>
+      post(aiConfig(configId, '/enable'), providerConfigSummarySchema, {}),
+    removeAiProvider: async (configId: string): Promise<void> =>
+      client.requestNoContent(aiConfig(configId), { method: 'DELETE' }),
   };
 }
 

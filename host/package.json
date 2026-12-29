@@ -22,6 +22,7 @@
     "db:seed": "prisma db seed",
     "db:cleanup-tokens": "tsx prisma/cleanup-tokens.ts",
     "verify:fixes": "tsx scripts/verify-fixes.ts",
+    "llm:rekey": "tsx scripts/llm-rekey.ts",
     "contract:export": "tsx scripts/export-mcp-contract.ts",
     "contract:verify": "tsx scripts/verify-mcp-contract.ts",
     "mcp:fake": "tsx tools/fake-mcp-server/cli.ts",

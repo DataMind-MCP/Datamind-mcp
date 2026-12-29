@@ -20,6 +20,13 @@ export const REDACT_PATHS: readonly string[] = [
   'req.headers.cookie',
   'req.headers["x-api-key"]',
   'res.headers["set-cookie"]',
+  // AI provider credential headers (AI_PROVIDER_MANAGEMENT.md section 5), wherever a headers object is logged.
+  // `authorization` and `apiKey` (e.g. req.body.apiKey) are covered by the key list below.
+  ...['x-api-key', 'x-goog-api-key'].flatMap((header) => [
+    `headers["${header}"]`,
+    `*.headers["${header}"]`,
+    `*.*.headers["${header}"]`,
+  ]),
   ...['password', 'accessToken', 'refreshToken', 'apiKey', 'token', 'secret', 'authorization'].flatMap(
     (key) => [key, `*.${key}`, `*.*.${key}`],
   ),

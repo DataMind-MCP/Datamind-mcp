@@ -48,10 +48,21 @@ import { adminUsersRoutes } from './presentation/routes/v1/adminUsers.routes.js'
 import type { DashboardService } from './application/services/dashboard.service.js';
 import { createDashboardController } from './presentation/controllers/dashboard.controller.js';
 import { dashboardRoutes } from './presentation/routes/v1/dashboard.routes.js';
+import { AI_PROVIDER_CHECK_TIMEOUT_MS, type AiProviderAdminService } from './application/services/aiProviderAdmin.service.js';
+import { createAiProvidersController } from './presentation/controllers/aiProviders.controller.js';
+import { AI_PROVIDERS_PATH, aiProvidersRoutes } from './presentation/routes/v1/aiProviders.routes.js';
 
 export const JSON_BODY_LIMIT = '15kb';
 /** Backstop on the agent route, after its own AGENT_STREAM_TIMEOUT_MS deadline. */
 export const AGENT_ROUTE_GRACE_MS = 5_000;
+/** AI-provider admin routes: at least one provider check (15 s) plus this, so the check reports its own timeout. */
+export const AI_PROVIDER_ROUTE_GRACE_MS = 5_000;
+/**
+ * Body values not pattern-scanned by the injection guard: passwords, the prompt
+ * (own firewall) and AI provider keys (opaque secrets, sealed and never put in
+ * a query). Keys themselves are still checked everywhere.
+ */
+export const INJECTION_SCAN_SKIP_KEYS: readonly string[] = ['password', 'prompt', 'apiKey'];
 
 export interface AppDependencies {
   readonly config: AppConfig;
@@ -65,6 +76,8 @@ export interface AppDependencies {
   readonly adminUsersService: AdminUsersService;
   /** P6-05 overview, customers, churn and system status (live or demo, never both). */
   readonly dashboardService: DashboardService;
+  /** REST 1.1.0 Settings -> AI Providers (ADMIN only). */
+  readonly aiProvidersService: AiProviderAdminService;
   readonly auth: {
     readonly login: LoginUseCase;
     readonly refresh: RefreshTokenUseCase;
@@ -84,7 +97,8 @@ function corsOptions(origins: readonly string[]): CorsOptions {
     origin: wildcard ? '*' : (origin, callback) => callback(null, origin === undefined || allowed.has(origin)),
     // Credentials (refresh cookie) are only possible with explicit origins.
     credentials: !wildcard,
-    methods: ['GET', 'POST', 'OPTIONS'],
+    // PATCH and DELETE: admin.aiProviders.update and admin.aiProviders.remove (REST 1.1.0).
+    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
     // Accept is listed explicitly for the SSE request (Accept: text/event-stream).
     allowedHeaders: ['Authorization', 'Content-Type', 'Accept', CORRELATION_HEADER],
     exposedHeaders: [
@@ -115,13 +129,19 @@ export function createApp(deps: AppDependencies): Express {
   app.use(instanceIdMiddleware(server.instanceId, server.exposeInstanceId));
   app.use(requestLoggerMiddleware(logger));
   const agentRoute = `${server.apiPrefix}${ANALYTICS_QUERY_PATH}`;
+  const aiProvidersRoute = `${server.apiPrefix}${AI_PROVIDERS_PATH}`;
+  const aiProvidersBudgetMs = Math.max(server.requestTimeoutMs, AI_PROVIDER_CHECK_TIMEOUT_MS + AI_PROVIDER_ROUTE_GRACE_MS);
   app.use(
     requestContextMiddleware({
       inflight: deps.inflight,
       timeoutMs: server.requestTimeoutMs,
       // The agent route is exempt from REQUEST_TIMEOUT_MS: it runs under AGENT_STREAM_TIMEOUT_MS.
-      timeoutFor: (req) =>
-        req.method === 'POST' && req.path === agentRoute ? server.agentStreamTimeoutMs + AGENT_ROUTE_GRACE_MS : undefined,
+      // AI-provider admin routes call the provider (up to 15 s per check).
+      timeoutFor: (req) => {
+        if (req.method === 'POST' && req.path === agentRoute) return server.agentStreamTimeoutMs + AGENT_ROUTE_GRACE_MS;
+        if (req.path.startsWith(aiProvidersRoute)) return aiProvidersBudgetMs;
+        return undefined;
+      },
       isDraining: () => deps.healthService.isDraining(),
     }),
   );
@@ -144,7 +164,7 @@ export function createApp(deps: AppDependencies): Express {
   api.use(express.json({ limit: JSON_BODY_LIMIT, strict: true, type: 'application/json' }));
   api.use(cookieParser());
   api.use(hpp());
-  api.use(injectionGuard());
+  api.use(injectionGuard({ skipValueScanKeys: INJECTION_SCAN_SKIP_KEYS }));
 
   const ipLimiter: RequestHandler = ipRateLimiter({ store, logger, name: 'auth', ...rateLimit.auth });
   const refreshLimiter: RequestHandler = ipRateLimiter({ store, logger, name: 'refresh', ...rateLimit.refresh });
@@ -174,6 +194,10 @@ export function createApp(deps: AppDependencies): Express {
   api.use(
     '/admin',
     adminUsersRoutes({ authenticate: requireAuth, controller: createAdminUsersController(deps.adminUsersService) }),
+  );
+  api.use(
+    '/admin',
+    aiProvidersRoutes({ authenticate: requireAuth, controller: createAiProvidersController(deps.aiProvidersService) }),
   );
 
   app.use(server.apiPrefix, api);

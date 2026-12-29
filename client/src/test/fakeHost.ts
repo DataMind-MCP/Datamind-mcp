@@ -102,8 +102,17 @@ export class FakeHost {
   mode: 'live' | 'demo' = 'live';
   /** Per-endpoint `data` overrides (REST contract endpoint id -> data). */
   readonly overrides = new Map<string, unknown>();
-  /** Per-endpoint error answers. */
-  readonly failures = new Map<string, { status: number; code: string }>();
+  /** Per-endpoint error answers (`reason` becomes `error.details.reason`). */
+  readonly failures = new Map<string, { status: number; code: string; reason?: string }>();
+  /**
+   * AI provider administration store (REST 1.1.0 `admin.aiProviders.*`),
+   * seeded from the contract's first list example: xai active, local-rule saved.
+   */
+  aiProviders = exampleData('admin.aiProviders.list') as FakeAiProviders;
+  /** Credential check result per provider (default `ok` with two models). */
+  readonly aiChecks = new Map<string, string>();
+  /** Bodies of the AI provider admin requests (test-only inspection). */
+  readonly aiBodies: unknown[] = [];
   /** SSE frames sent for POST /analytics/query. */
   stream: string[] = answerStream(FIXTURE_ANSWER);
   /** When set, the last frame waits for this. */
@@ -224,6 +233,195 @@ export class FakeHost {
     return [...this.users.values()].filter((u) => u.role === 'ADMIN' && u.isActive).length;
   }
 
+  /** Models the fake provider lists for `provider` (none when the check fails). */
+  aiModels(provider: string): { status: string; models: { id: string }[] } {
+    if (provider === 'local-rule') {
+      return { status: 'ok', models: [{ id: 'baseline-keyword-router-v1' }] };
+    }
+    const status = this.aiChecks.get(provider) ?? 'ok';
+    const prefix = provider === 'xai' ? 'grok-example' : `${provider}-example`;
+    return {
+      status,
+      models: status === 'ok' ? [{ id: `${prefix}-1` }, { id: `${prefix}-2` }] : [],
+    };
+  }
+
+  #aiFailure(name: string): Response | null {
+    const failure = this.failures.get(name);
+    return failure ? failWith(failure.status, failure.code, failure.reason) : null;
+  }
+
+  #aiConfig(configId: string): FakeAiConfig | undefined {
+    return this.aiProviders.configs.find((c) => c.id === configId);
+  }
+
+  #aiLabel(provider: string): string {
+    return this.aiProviders.registry.find((r) => r.provider === provider)?.label ?? provider;
+  }
+
+  /** The ten admin.aiProviders routes, with the Host's refusals. */
+  #aiProviderHandlers() {
+    const base = `${API}/admin/ai-providers`;
+    const state = () => ok(structuredClone(this.aiProviders));
+    const summary = (c: FakeAiConfig) => ok({ ...c });
+    const now = () => '2026-12-26T11:00:00.000Z';
+    /** Status of checking `provider` with `modelId` (the model must be listed). */
+    const checkStatus = (provider: string, modelId: string): FakeCheckStatus => {
+      const result = this.aiModels(provider);
+      if (result.status !== 'ok') return result.status as FakeCheckStatus;
+      return result.models.some((m) => m.id === modelId) ? 'ok' : 'model_unavailable';
+    };
+    /** Null when the check passes, else a 422 PROVIDER_CHECK_FAILED with `details.reason`. */
+    const check = (provider: string, modelId: string): Response | null => {
+      const status = checkStatus(provider, modelId);
+      return status === 'ok' ? null : failWith(422, 'PROVIDER_CHECK_FAILED', status);
+    };
+    const withConfig =
+      (
+        name: string,
+        handle: (config: FakeAiConfig, request: Request) => Promise<Response> | Response,
+      ) =>
+      async ({ request, params }: { request: Request; params: Record<string, unknown> }) => {
+        const account = this.#admin(request);
+        if (account instanceof Response) return account;
+        const failure = this.#aiFailure(name);
+        if (failure) return failure;
+        const config = this.#aiConfig(String(params.configId));
+        if (!config) return fail(404, 'RESOURCE_NOT_FOUND');
+        return handle(config, request);
+      };
+    return [
+      http.get(base, ({ request }) => {
+        const account = this.#admin(request);
+        if (account instanceof Response) return account;
+        return this.#aiFailure('admin.aiProviders.list') ?? state();
+      }),
+      http.post(`${base}/test`, async ({ request }) => {
+        const account = this.#admin(request);
+        if (account instanceof Response) return account;
+        const body = (await request.json()) as { provider: string; apiKey: string };
+        this.aiBodies.push({ route: 'test', ...body });
+        const failure = this.#aiFailure('admin.aiProviders.test');
+        if (failure) return failure;
+        return ok({ ...this.aiModels(body.provider), checkedAt: now() });
+      }),
+      http.post(`${base}/configs`, async ({ request }) => {
+        const account = this.#admin(request);
+        if (account instanceof Response) return account;
+        const body = (await request.json()) as {
+          provider: string;
+          apiKey?: string;
+          modelId: string;
+        };
+        this.aiBodies.push({ route: 'create', ...body });
+        const failure = this.#aiFailure('admin.aiProviders.create');
+        if (failure) return failure;
+        const keyed = body.provider !== 'local-rule';
+        if (keyed && this.aiProviders.storage !== 'ready')
+          return fail(503, 'PROVIDER_STORAGE_UNAVAILABLE');
+        if (this.aiProviders.configs.some((c) => c.provider === body.provider))
+          return fail(409, 'PROVIDER_ALREADY_CONFIGURED');
+        const refused = check(body.provider, body.modelId);
+        if (refused) return refused;
+        const config: FakeAiConfig = {
+          id: `00000000-0000-4000-8000-${String(0xb0 + this.aiProviders.configs.length).padStart(12, '0')}`,
+          provider: body.provider,
+          label: this.#aiLabel(body.provider),
+          modelId: body.modelId,
+          keyConfigured: keyed,
+          enabled: true,
+          active: false,
+          lastValidatedAt: keyed ? now() : null,
+          lastValidationStatus: keyed ? 'ok' : null,
+          lastInferenceTestAt: null,
+          lastInferenceStatus: null,
+          createdAt: now(),
+          updatedAt: now(),
+        };
+        this.aiProviders.configs.push(config);
+        return ok({ ...config }, { status: 201 });
+      }),
+      http.patch(
+        `${base}/configs/:configId`,
+        withConfig('admin.aiProviders.update', async (config, request) => {
+          const body = (await request.json()) as { apiKey?: string; modelId?: string };
+          this.aiBodies.push({ route: 'update', configId: config.id, ...body });
+          if (body.apiKey !== undefined && this.aiProviders.storage !== 'ready')
+            return fail(503, 'PROVIDER_STORAGE_UNAVAILABLE');
+          const refused = check(config.provider, body.modelId ?? config.modelId);
+          if (refused) return refused;
+          config.modelId = body.modelId ?? config.modelId;
+          config.lastValidatedAt = now();
+          config.lastValidationStatus = 'ok';
+          config.updatedAt = now();
+          return summary(config);
+        }),
+      ),
+      http.delete(
+        `${base}/configs/:configId`,
+        withConfig('admin.aiProviders.remove', (config) => {
+          this.aiBodies.push({ route: 'remove', configId: config.id });
+          if (config.active) return fail(409, 'PROVIDER_ACTIVE');
+          this.aiProviders.configs = this.aiProviders.configs.filter((c) => c.id !== config.id);
+          return new HttpResponse(null, { status: 204 });
+        }),
+      ),
+      http.post(
+        `${base}/configs/:configId/:action`,
+        async ({ request, params }: { request: Request; params: Record<string, unknown> }) => {
+          const action = String(params.action);
+          const name = AI_ACTIONS.get(action);
+          if (!name) return fail(404, 'RESOURCE_NOT_FOUND');
+          return withConfig(name, async (config, req) => {
+            this.aiBodies.push({
+              route: action,
+              configId: config.id,
+              body: (await req.json()) as unknown,
+            });
+            if (action === 'models') {
+              const result = this.aiModels(config.provider);
+              config.lastValidatedAt = now();
+              config.lastValidationStatus = result.status as FakeCheckStatus;
+              return ok({ ...result, checkedAt: now() });
+            }
+            if (action === 'inference-test') {
+              const status = this.aiModels(config.provider).status as FakeCheckStatus;
+              config.lastInferenceTestAt = now();
+              config.lastInferenceStatus = status;
+              return ok({
+                status,
+                modelId: config.modelId,
+                latencyMs: 640,
+                ...(status === 'ok' ? { usage: { inputTokens: 12, outputTokens: 3 } } : {}),
+                checkedAt: now(),
+              });
+            }
+            if (action === 'activate') {
+              if (!config.enabled) return semantic('configId', 'PROVIDER_DISABLED');
+              const status = checkStatus(config.provider, config.modelId);
+              config.lastValidatedAt = now();
+              config.lastValidationStatus = status;
+              if (status !== 'ok') return failWith(422, 'PROVIDER_CHECK_FAILED', status);
+              for (const c of this.aiProviders.configs) c.active = c.id === config.id;
+              this.aiProviders.active = {
+                provider: config.provider,
+                modelId: config.modelId,
+                source: 'admin',
+                configId: config.id,
+                activatedAt: now(),
+              };
+              return state();
+            }
+            if (action === 'disable' && config.active) return fail(409, 'PROVIDER_ACTIVE');
+            config.enabled = action === 'enable';
+            config.updatedAt = now();
+            return summary(config);
+          })({ request, params });
+        },
+      ),
+    ];
+  }
+
   handlers() {
     const all: readonly Role[] = ['ADMIN', 'DATA_ANALYST', 'VIEWER'];
     const analysts: readonly Role[] = ['ADMIN', 'DATA_ANALYST'];
@@ -340,6 +538,7 @@ export class FakeHost {
         });
       }),
       http.get(`${API}/system/status`, this.#data('system.status', ['ADMIN'])),
+      ...this.#aiProviderHandlers(),
       http.get(`${API}/admin/users`, ({ request }) => {
         const account = this.#admin(request);
         if (account instanceof Response) return account;
@@ -412,6 +611,75 @@ export interface FakeUserRow {
   createdAt: string;
   updatedAt: string;
 }
+
+/** `POST /admin/ai-providers/configs/:configId/:action` → REST contract endpoint id. */
+const AI_ACTIONS = new Map<string, string>([
+  ['models', 'admin.aiProviders.refreshModels'],
+  ['inference-test', 'admin.aiProviders.inferenceTest'],
+  ['activate', 'admin.aiProviders.activate'],
+  ['disable', 'admin.aiProviders.disable'],
+  ['enable', 'admin.aiProviders.enable'],
+]);
+
+type FakeCheckStatus =
+  | 'ok'
+  | 'auth_failed'
+  | 'model_unavailable'
+  | 'rate_limited'
+  | 'timeout'
+  | 'unavailable'
+  | 'bad_response'
+  | 'error';
+
+export interface FakeAiConfig {
+  id: string;
+  provider: string;
+  label: string;
+  modelId: string;
+  keyConfigured: boolean;
+  enabled: boolean;
+  active: boolean;
+  lastValidatedAt: string | null;
+  lastValidationStatus: FakeCheckStatus | null;
+  lastInferenceTestAt: string | null;
+  lastInferenceStatus: FakeCheckStatus | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FakeAiProviders {
+  storage: 'ready' | 'not_configured';
+  active: {
+    provider: string;
+    modelId: string;
+    source: 'admin' | 'environment';
+    configId: string | null;
+    activatedAt: string | null;
+  };
+  registry: {
+    provider: string;
+    label: string;
+    requiresKey: boolean;
+    inferenceTestCostNote: string | null;
+  }[];
+  configs: FakeAiConfig[];
+}
+
+/** Error envelope with `details.reason` when given (PROVIDER_CHECK_FAILED, LLM errors). */
+export const failWith = (status: number, code: string, reason?: string) =>
+  HttpResponse.json(
+    {
+      success: false,
+      data: null,
+      meta: meta('trace-error-0001'),
+      error: {
+        code,
+        message: `raw server text for ${code} <script>`,
+        ...(reason ? { details: { reason } } : {}),
+      },
+    },
+    { status },
+  );
 
 /** 422 with one validation issue (the Host's SemanticValidationError shape). */
 export const semantic = (path: string, code: string) =>

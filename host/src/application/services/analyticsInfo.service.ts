@@ -24,7 +24,13 @@ export type McpMode = 'demo' | 'live';
 
 export interface AnalyticsInfoSettings {
   readonly mode: McpMode;
+  /** Used when `llmStatus` is not wired (fixed provider). */
   readonly llmProvider: LlmProviderName;
+  /**
+   * The active provider (ActiveLlmResolver.status). When the active admin
+   * configuration cannot be loaded it reports that provider with model null.
+   */
+  readonly llmStatus?: () => Promise<{ readonly provider: LlmProviderName; readonly model: string | null }>;
   readonly maxQuestionChars: number;
   readonly maxQuestionTokens: number;
   readonly maxAgentSteps: number;
@@ -38,6 +44,8 @@ export interface AnalyticsCapabilities {
   /** true in demo mode: every answer is sample data and must be labelled as such. */
   readonly demoFallbackMode: boolean;
   readonly llmProvider: LlmProviderName;
+  /** REST 1.1.0 (optional): the active model; null when the active provider is not available. */
+  readonly llmModel?: string | null;
   readonly contractVersion: string;
   readonly limits: {
     readonly maxQuestionChars: number;
@@ -125,14 +133,16 @@ export class AnalyticsInfoService {
     private readonly history?: SessionHistoryReaders,
   ) {}
 
-  capabilities(principal: Principal): AnalyticsCapabilities {
+  async capabilities(principal: Principal): Promise<AnalyticsCapabilities> {
     const { settings } = this;
+    const llm = settings.llmStatus ? await settings.llmStatus() : undefined;
     return {
       role: principal.role,
       allowedTools: allowedToolsFor(principal.role),
       mode: settings.mode,
       demoFallbackMode: settings.mode === 'demo',
-      llmProvider: settings.llmProvider,
+      llmProvider: llm?.provider ?? settings.llmProvider,
+      ...(llm ? { llmModel: llm.model } : {}),
       contractVersion: MCP_CONTRACT_VERSION,
       limits: {
         maxQuestionChars: settings.maxQuestionChars,

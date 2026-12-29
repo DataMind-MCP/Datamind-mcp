@@ -42,7 +42,8 @@ function sessions(nextCursor: string | null = null) {
 
 async function open(path: string, host = new FakeHost()) {
   const view = renderApp(path, { role: 'DATA_ANALYST', host });
-  await screen.findByRole('heading', { level: 1 }, { timeout: 5000 });
+  // First render also compiles the lazy page; slow while other files run in parallel.
+  await screen.findByRole('heading', { level: 1 }, { timeout: 15_000 });
   return { ...view, user: userEvent.setup() };
 }
 

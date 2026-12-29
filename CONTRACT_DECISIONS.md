@@ -4,28 +4,28 @@
 |---|---|
 | Document version | 1.1 (single-developer ownership) |
 | Date | 2026-12-22 |
-| Status | **Approved and frozen.** The Project Owner approved D1 to D10 on 2026-12-23; contract v1.1.0 is frozen on 2026-12-23 (D2 approval record). FC-01 to FC-05 (section 13) remain proposals, not approved. |
+| Status | **Approved and frozen.** The Project Owner approved D1 to D10 on 2026-12-23; contract v1.1.0 was frozen on 2026-12-23 and is superseded by v1.2.0, approved and frozen on 2026-12-26 (D2 approval record; `docs/architecture/AI_PROVIDER_MANAGEMENT.md`). FC-01 to FC-05 (section 13) remain proposals, not approved. |
 | Baseline | `origin/develop` at `f911736` (includes PR #9) |
-| Wire contract | `docs/contracts/mcp-tool-contract.json`, version **1.1.0**, generated from `host/src/domain/analytics/analytics.schemas.ts` and `agentEvents.ts` |
+| Wire contract | `docs/contracts/mcp-tool-contract.json`, version **1.2.0** (1.1.0 plus the provider identities `xai`, `anthropic` and the optional `meta.modelId`; the tools are unchanged), generated from `host/src/domain/analytics/analytics.schemas.ts` and `agentEvents.ts` |
 | Transport and token guide | `docs/contracts/README.md` |
 | Related plans | `IMPLEMENTATION_PLAN.md`, `TASK_BREAKDOWN.md`, `ARCHITECTURE.md`, `PROGRESS_LOG.md` |
 
-This document changes nothing in contract v1.1.0. It records how the Python server, the databases, the model and the deterministic Host APIs will satisfy the existing contract. Possible future wire changes are listed separately in section 13. None of them is approved or implemented.
+This document changes nothing in the tool sections of the contract (identical in v1.1.0 and v1.2.0). It records how the Python server, the databases, the model and the deterministic Host APIs will satisfy the existing contract. Possible future wire changes are listed separately in section 13. None of them is approved or implemented.
 
 ## 1. Summary
 
 | ID | Topic | Approved decision (2026-12-23) | Changes v1.1.0? | Approval |
 |---|---|---|---|---|
 | D1 | Contract baseline | Implement v1.1.0 exactly as exported | No | Approved by the Project Owner (2026-12-23) |
-| D2 | Approval and freeze | Freeze v1.1.0 on the date the Project Owner records approval; no names or signatures are invented | No | Approved by the Project Owner (2026-12-23) |
+| D2 | Approval and freeze | Freeze v1.1.0 on the date the Project Owner records approval; no names or signatures are invented. v1.2.0 (answer metadata only) approved and frozen on 2026-12-26 | v1.2.0: `meta.llmProvider` enum and optional `meta.modelId`; tools unchanged | Approved by the Project Owner (2026-12-23; 1.2.0 on 2026-12-26) |
 | D3 | `predict_churn` input | `customer_ids` only; Python loads the features itself | No | Approved by the Project Owner (2026-12-23) |
 | D4 | MCP resources | The three resources the Host already reads; business rules served through `retrieve_domain_context` | No | Approved by the Project Owner (2026-12-23) |
 | D5 | Activity identifier | Wire field `user_id` carries the business customer id, stored as `customer_id` | No | Approved by the Project Owner (2026-12-23) |
 | D6 | Activity event types | Store the nine v1.1.0 enum values; PRD event names map to them, with detail in `metadata` | No | Approved by the Project Owner (2026-12-23) |
 | D7 | Tables and contract fields | Keep the PRD tables, add the columns the contract needs, derive time-based fields from a fixed as-of date | No | Approved by the Project Owner (2026-12-23) |
 | D8 | Dataset and churn label | Deterministic synthetic data; 90-day churn label at snapshot date T; documented leakage controls | No | Approved by the Project Owner (2026-12-23); supervisor confirmation pending, required only if the academic programme requires it |
-| D9 | Database separation | Host database, business PostgreSQL database and MongoDB are separate, with separate credentials | No | Approved by the Project Owner (2026-12-23) |
-| D10 | Deterministic Host APIs | Host REST endpoints read from Python internal read-only REST endpoints; response contracts defined here | No MCP change; adds Host and Python HTTP APIs | Approved by the Project Owner (2026-12-23) |
+| D9 | Database separation | Host database, business PostgreSQL database and MongoDB are separate, with separate credentials. The Host database also holds the admin-managed LLM provider configurations (keys encrypted with a Host-only key) | No | Approved by the Project Owner (2026-12-23; LLM provider tables 2026-12-26) |
+| D10 | Deterministic Host APIs | Host REST endpoints read from Python internal read-only REST endpoints; response contracts defined here. REST contract 1.1.0 adds the ADMIN-only AI-provider endpoints | No MCP change; adds Host and Python HTTP APIs | Approved by the Project Owner (2026-12-23; REST 1.1.0 on 2026-12-26) |
 
 ## 2. Change-control rules
 
@@ -85,9 +85,11 @@ No personal names or signatures are recorded in this repository for these roles.
 
 | Artifact | Version | Approved by the Project Owner (date) | Freeze date | Status |
 |---|---|---|---|---|
-| `mcp-tool-contract.json` + `contracts/README.md` (transport, token, errors) | 1.1.0 | 2026-12-23 | 2026-12-23 | Approved, frozen |
+| `mcp-tool-contract.json` + `contracts/README.md` (transport, token, errors) | 1.1.0 | 2026-12-23 | 2026-12-23 | Superseded by 1.2.0 |
+| `mcp-tool-contract.json` + `contracts/README.md` | 1.2.0 | 2026-12-26 | 2026-12-26 | Approved, frozen (provider identities, optional meta.modelId; tools unchanged) |
 | This document, D3 to D9 | 1.1 | 2026-12-23 | n/a | Approved |
 | This document, D10 (REST contract) | draft 1 | 2026-12-23 | n/a | Approved |
+| This document, D9 (Host LLM provider tables) and D10 (REST contract 1.1.0, admin AI-provider endpoints) | 1.2 | 2026-12-26 | n/a | Approved (`docs/architecture/AI_PROVIDER_MANAGEMENT.md`) |
 
 **Reasoning.** A frozen contract still protects the Host, the Python server and the tests from drifting apart, even with one developer. A dated approval record keeps changes deliberate. It also avoids recording an approval that nobody gave.
 
@@ -312,7 +314,7 @@ The repository holds no suitable dataset. `origin/develop` contains no data file
 
 | Store | Owner of changes | Contents | Who connects | Credentials |
 |---|---|---|---|---|
-| Host PostgreSQL database (`DATABASE_URL`; locally `datamind_host` per the owner brief) | Host layer; Prisma migrations in `host/prisma/migrations/` | `users`, `refresh_tokens`, `query_sessions`, `mcp_tool_audit_logs`, and the planned trace table (D10) | Host only | Host role from `DATABASE_URL` |
+| Host PostgreSQL database (`DATABASE_URL`; locally `datamind_host` per the owner brief) | Host layer; Prisma migrations in `host/prisma/migrations/` | `users`, `refresh_tokens`, `query_sessions`, `mcp_tool_audit_logs`, the planned trace table (D10), and (approved 2026-12-26) `llm_provider_configs`, `llm_provider_state`, `admin_audit_events` | Host only | Host role from `DATABASE_URL` |
 | Business PostgreSQL database `datamind_business` | Python/data layer; SQL migrations in `server/migrations/postgresql/` | `customers`, `subscriptions`, `transactions`, `customer_metrics`, `churn_predictions`, `dataset_metadata` | Python only | `datamind_owner` (DDL), `datamind_loader` (seed scripts), `datamind_scoring` (writes `churn_predictions` only), `datamind_analytics_ro` (runtime: `SELECT` only, `default_transaction_read_only = on`, statement timeout) |
 | MongoDB database `datamind_activity` | Python/data layer | `activity_events` with a JSON Schema validator; indexes `{customer_id: 1, timestamp: -1}`, `{event_type: 1, timestamp: -1}`, unique `{event_id: 1}` | Python only | `activity_loader` (scripts), `activity_reader` (runtime, read only) |
 
@@ -323,6 +325,7 @@ The repository holds no suitable dataset. `origin/develop` contains no data file
 
 **Rules.**
 1. The Host never receives business-database credentials. Python never receives the Host database credentials. The LLM receives none.
+   LLM provider keys (approved 2026-12-26) are Host secrets: an ADMIN enters them, and the Host stores them in `llm_provider_configs` encrypted with AES-256-GCM under a Host-only key (`LLM_CREDENTIALS_KEYS`, never sent to Python). Rule 1 is unchanged. Design and migration review: `docs/architecture/AI_PROVIDER_MANAGEMENT.md` sections 4 and 5.
 2. The running Python server uses only `datamind_analytics_ro` and `activity_reader`. Loader and scoring credentials are used by command-line scripts only.
 3. Proposed Python environment variables: `INTERNAL_SERVICE_SECRET`, `BUSINESS_DB_URL`, `MONGODB_URI`, `MONGODB_DB` (runtime), and `BUSINESS_DB_LOADER_URL`, `BUSINESS_DB_SCORING_URL`, `MONGODB_LOADER_URI` (scripts). Only `.env.example` files with placeholders are committed.
 4. Locally, one PostgreSQL 16 server may host both databases, with separate credentials. Production may use separate instances.
@@ -348,6 +351,7 @@ The repository holds no suitable dataset. `origin/develop` contains no data file
 - The internal endpoints and the MCP tools call the **same Python service layer**, so there is one copy of each query.
 - The Host never queries business databases. MCP v1.1.0 and the LLM's tool list do not change.
 - Session details and traces come from the Host database.
+- **REST contract 1.1.0 (approved 2026-12-26).** Ten ADMIN-only endpoints `admin.aiProviders.*` under `/admin/ai-providers` (list, candidate test, create, update, refresh models, inference test, activate, disable, enable, remove), the `LlmProvider` enum of MCP v1.2.0 and the optional `CapabilitiesData.llmModel`. API keys appear in request bodies only. Machine-readable: `docs/contracts/rest-api-contract.json`; summary: `docs/api/rest-contract.md` section 2.4; design: `docs/architecture/AI_PROVIDER_MANAGEMENT.md` section 3.2. These endpoints are Host-only; Python has no counterpart.
 
 **Reasoning.** v1.1.0 tools cap results at 50 rows and have no pagination, sorting, search or monthly aggregates. PRD FR-02, FR-06 and FR-09 need all of these. Adding them to MCP would enlarge the LLM's tool surface and change the contract. Letting the Host read business databases would break D9.
 

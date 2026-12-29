@@ -59,10 +59,12 @@ describe('Settings', () => {
     expect(within(account).getByText('Viewer')).toBeInTheDocument();
     const caps = screen.getByRole('region', { name: 'Analytics configuration' });
     expect(await within(caps).findByText('local-rule')).toBeInTheDocument();
-    expect(within(caps).getByText('1.1.0')).toBeInTheDocument();
+    expect(within(caps).getByText('1.2.0')).toBeInTheDocument();
     expect(within(caps).getByText('8,000 characters')).toBeInTheDocument();
     expect(within(caps).getByText('1 min 30 s')).toBeInTheDocument();
-    expect(within(caps).getByText('Live data')).toBeInTheDocument();
+    expect(within(caps).getByText('Live database connection')).toBeInTheDocument();
+    expect(within(caps).getByText('Synthetic dataset')).toBeInTheDocument();
+    expect(within(caps).queryByText('Live data')).not.toBeInTheDocument();
   });
 
   it.each(['DATA_ANALYST', 'VIEWER'] as const)(
@@ -101,6 +103,10 @@ describe('Settings', () => {
     expect(within(status).getByText('15 ms')).toBeInTheDocument();
     expect(within(status).getByText(/local-rule · configured/)).toBeInTheDocument();
     expect(within(status).getByText(/churn-rf-ds-6f4f387c9517-v1 · trained/)).toBeInTheDocument();
+    expect(within(status).getByRole('link', { name: 'Open Data sources' })).toHaveAttribute(
+      'href',
+      '/data-sources',
+    );
   });
 
   it('ADMIN lists users; their own row offers no actions; the audit limitation is stated', async () => {
@@ -110,7 +116,9 @@ describe('Settings', () => {
     expect(within(own).getByText('You')).toBeInTheDocument();
     expect(within(own).getByText('Your own account')).toBeInTheDocument();
     expect(within(own).queryByRole('button')).not.toBeInTheDocument();
-    expect(within(card).getByText(/There is no audit table in the database/)).toBeInTheDocument();
+    expect(
+      within(card).getByText(/User changes are not yet stored in the audit table/),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/password/i, { selector: 'td' })).not.toBeInTheDocument();
   });
 
