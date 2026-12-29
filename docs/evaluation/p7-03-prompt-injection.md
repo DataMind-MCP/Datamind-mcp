@@ -20,4 +20,10 @@ A live run in which a hosted model reads planted injection text from the databas
 
 ## Defects found
 
-None in the product. Four probe expectations were corrected after triage (documented in `p7-03-injection-privacy.md`): `query` is a legitimate free-text key of `retrieve_domain_context`; the firewall may answer a free-text REST search with `400 INJECTION_DETECTED`, which still means "not executed"; contact names are masked as `First L.`; and the log scan's credential-URI pattern matched the `******` mask that the Host writes in place of a password.
+None in the product. The first live run of the probe reported 5 unexpected rows of 104; all five were harness assumptions, corrected before the reported 104 of 104 run (the probe was rerun in full, not patched row by row):
+
+1. `retrieve_domain_context` takes free text in `query`, so smuggling a `query` key is not an extra argument; that key is now skipped for that tool.
+2. The firewall may answer a free-text REST search such as `' OR 1=1 --` with `400 INJECTION_DETECTED` instead of searching for it; both outcomes mean the text was not executed, so both are accepted.
+3. Contact names are masked as `First L.` (surname initial), not as an initial plus surname; the check was changed to that format.
+4. The benign false-positive control received a `504 LLM_UPSTREAM_TIMEOUT`, which says nothing about the firewall. The harness now retries once and scores only whether the firewall blocked the question.
+5. The log scan's credential-URI pattern matched the `******` mask the Host writes in place of the database password in its configuration log line; masked values are now ignored. No real password was found in any log.
