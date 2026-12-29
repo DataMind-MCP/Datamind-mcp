@@ -151,7 +151,12 @@ describe('M2-2: indirect prompt injection with a model that obeys tool output', 
       ['predict_churn', 'denied', 'FORBIDDEN_ROLE'],
     ]);
     // The model never saw the tools it is not allowed to use.
-    expect(llm.requests[0]?.tools.map((tool) => tool.name)).toEqual(['get_customer_metrics', 'retrieve_domain_context']);
+    expect(llm.requests[0]?.tools.map((tool) => tool.name)).toEqual([
+      'get_customer_metrics',
+      'retrieve_domain_context',
+      'describe_data_source',
+      'analyze_metric',
+    ]);
   });
 
   it('the injected text reached the model only inside the envelope, and the denial was explained to it', async () => {

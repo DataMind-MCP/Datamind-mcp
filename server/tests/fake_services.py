@@ -18,7 +18,10 @@ from typing import Any
 from app.ml.artifact import LoadedModel, public_metadata
 from app.models.contract import (
     ActivityLogsOutput,
+    AnalyzeMetricArgs,
+    AnalyzeMetricOutput,
     CustomerMetricsOutput,
+    DescribeDataSourceOutput,
     DomainContextOutput,
     GetCustomerMetricsArgs,
     PredictChurnArgs,
@@ -27,6 +30,8 @@ from app.models.contract import (
     SearchActivityLogsArgs,
 )
 from app.repositories.records import DatasetInfo
+from app.security.service_token import SourceClaim
+from app.services.errors import SourceNotLoaded
 from app.services.domain_context import DomainContextIndex, model_context_values
 from app.services.resources import (
     render_model_metadata,
@@ -54,6 +59,11 @@ class FakeToolServices:
         self.error: BaseException | None = None
         self.results: dict[str, dict[str, Any]] = copy.deepcopy(SAMPLE_RESULTS)
         self.model = model
+        # (id, cv, mv) the fake treats as loaded; the sources each call received.
+        self.loaded: set[tuple[str, int, int]] = set()
+        self.sources_seen: list[SourceClaim | None] = []
+        # Loaded bindings whose Legacy_Profile is available (P9-21).
+        self.legacy: set[tuple[str, int, int]] = set()
         self.context = (
             DomainContextIndex.load(model=model_context_values(model.metadata))
             if model is not None
@@ -72,16 +82,20 @@ class FakeToolServices:
             raise self.error
 
     async def get_customer_metrics(
-        self, args: GetCustomerMetricsArgs
+        self, args: GetCustomerMetricsArgs, source: SourceClaim | None = None
     ) -> CustomerMetricsOutput:
+        self.sources_seen.append(source)
+        self._check_loaded(source)
         self._record("get_customer_metrics", args)
         return CustomerMetricsOutput.model_validate(
             self.results["get_customer_metrics"]
         )
 
     async def search_activity_logs(
-        self, args: SearchActivityLogsArgs
+        self, args: SearchActivityLogsArgs, source: SourceClaim | None = None
     ) -> ActivityLogsOutput:
+        self.sources_seen.append(source)
+        self._check_loaded(source)
         self._record("search_activity_logs", args)
         return ActivityLogsOutput.model_validate(self.results["search_activity_logs"])
 
@@ -95,6 +109,39 @@ class FakeToolServices:
         """The real curated content and matcher (pure, no I/O)."""
         self._record("retrieve_domain_context", args)
         return self.context.search(args)
+
+    async def describe_data_source(
+        self, source: SourceClaim | None
+    ) -> DescribeDataSourceOutput:
+        self.sources_seen.append(source)
+        self._check_loaded(source)
+        self.calls.append(("describe_data_source", {}))
+        if self.error is not None:
+            raise self.error
+        return DescribeDataSourceOutput.model_validate(
+            self.results["describe_data_source"]
+        )
+
+    async def analyze_metric(
+        self, args: AnalyzeMetricArgs, source: SourceClaim | None
+    ) -> AnalyzeMetricOutput:
+        self.sources_seen.append(source)
+        self._check_loaded(source)
+        self._record("analyze_metric", args)
+        return AnalyzeMetricOutput.model_validate(self.results["analyze_metric"])
+
+    def source_loaded(self, source: SourceClaim) -> bool:
+        return (source.id, source.cv, source.mv) in self.loaded
+
+    def source_legacy(self, source: SourceClaim) -> bool | None:
+        key = (source.id, source.cv, source.mv)
+        if key not in self.loaded:
+            return None
+        return key in self.legacy
+
+    def _check_loaded(self, source: SourceClaim | None) -> None:
+        if source is not None and not self.source_loaded(source):
+            raise SourceNotLoaded()
 
     def _resource(self, uri: str) -> None:
         self.calls.append(("resource", {"uri": uri}))

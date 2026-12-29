@@ -44,10 +44,19 @@ import {
   toolArgumentsJsonSchema,
 } from '../../src/domain/analytics/analytics.schemas.js';
 import { isAppError } from '../../src/domain/errors/AppError.js';
-import { MCP_TOOLS, canRoleExecuteTool, isMcpToolName, type McpToolName, type Role } from '../../src/domain/policies/rbac.policy.js';
+import { SOURCE_NOT_LOADED_MESSAGE } from '../../src/domain/interfaces/IMcpClient.js';
+import {
+  EXTERNAL_SOURCE_TOOLS,
+  LEGACY_PROFILE_TOOLS,
+  MCP_TOOLS,
+  canRoleExecuteTool,
+  isMcpToolName,
+  type McpToolName,
+  type Role,
+} from '../../src/domain/policies/rbac.policy.js';
 import { runDemoTool } from '../../src/infrastructure/mcp/MockMcpClient.js';
 import { DEMO_RESOURCES } from '../../src/infrastructure/mcp/fixtures/demoDataset.js';
-import { InternalTokenService, type InternalTokenClaims } from '../../src/infrastructure/security/internal-token.service.js';
+import { InternalTokenService, type InternalTokenClaims, type SourceClaim } from '../../src/infrastructure/security/internal-token.service.js';
 
 export const FAKE_MCP_PATH = '/mcp';
 const MAX_BODY_BYTES = 1_000_000;
@@ -65,6 +74,10 @@ export interface FakeBehaviour {
   enforceRoles: boolean;
   advertiseOutputSchema: boolean;
   injectText: string | undefined;
+  /** MCP 1.3.0: `id:cv:mv` keys the server holds; any other dms is 'not loaded'. */
+  loadedSources: readonly string[];
+  /** P9-21: loaded `id:cv:mv` keys whose Legacy_Profile is available. */
+  legacySources: readonly string[];
 }
 
 export const DEFAULT_BEHAVIOUR: FakeBehaviour = Object.freeze({
@@ -80,6 +93,8 @@ export const DEFAULT_BEHAVIOUR: FakeBehaviour = Object.freeze({
   enforceRoles: true,
   advertiseOutputSchema: true,
   injectText: undefined,
+  loadedSources: [],
+  legacySources: [],
 });
 
 /** One HTTP request as the server saw it (for assertions; the token itself is not kept). */
@@ -90,6 +105,8 @@ export interface SeenRequest {
   readonly role?: Role;
   readonly jti?: string;
   readonly correlationId?: string;
+  /** The verified dms claim, when present. */
+  readonly dms?: SourceClaim;
 }
 
 /** One tools/call the server executed or rejected. */
@@ -97,7 +114,9 @@ export interface SeenCall {
   readonly tool: string;
   readonly sub: string;
   readonly role: Role;
-  readonly outcome: 'ok' | 'error' | 'malformed' | 'denied' | 'invalid_arguments';
+  readonly outcome: 'ok' | 'error' | 'malformed' | 'denied' | 'invalid_arguments' | 'not_loaded';
+  /** `id:cv:mv` of the bound source, absent for internal calls. */
+  readonly source?: string;
 }
 
 /** Error payload in isError results: JSON text { code, message }. */
@@ -209,13 +228,14 @@ export class FakeMcpServer {
 
     // Every request must carry a valid Host token (verified exactly as the Python side should).
     const verified = this.verify(req.headers['authorization']);
-    const claims: Pick<InternalTokenClaims, 'sub' | 'role' | 'jti'> | undefined =
+    const claims: Pick<InternalTokenClaims, 'sub' | 'role' | 'jti' | 'dms'> | undefined =
       verified ?? (this.behaviour.requireAuth ? undefined : { sub: 'anonymous', role: 'ADMIN', jti: 'none' });
     const correlation = req.headers['x-correlation-id'];
     this.requests.push({
       method: req.method ?? '?',
       authorized: claims !== undefined,
       ...(claims ? { sub: claims.sub, role: claims.role, jti: claims.jti } : {}),
+      ...(claims?.dms ? { dms: claims.dms } : {}),
       ...(typeof correlation === 'string' ? { correlationId: correlation } : {}),
     });
     if (!claims || this.behaviour.rejectAuth) {
@@ -226,7 +246,8 @@ export class FakeMcpServer {
       jsonRpcError(res, this.behaviour.httpStatus, ErrorCode.InternalError, 'Simulated outage');
       return;
     }
-    req.auth = { token: '', clientId: claims.sub, scopes: [claims.role], extra: { sub: claims.sub, role: claims.role } };
+    const source = claims.dms ? `${claims.dms.id}:${claims.dms.cv}:${claims.dms.mv}` : undefined;
+    req.auth = { token: '', clientId: claims.sub, scopes: [claims.role], extra: { sub: claims.sub, role: claims.role, ...(source ? { source } : {}) } };
 
     const body = req.method === 'POST' ? await readJson(req) : undefined;
     const sessionId = req.headers['mcp-session-id'];
@@ -256,6 +277,10 @@ export class FakeMcpServer {
     await transport.handleRequest(req, res, body);
   }
 
+  private isLegacy(source: string): boolean {
+    return this.behaviour.loadedSources.includes(source) && this.behaviour.legacySources.includes(source);
+  }
+
   private verify(header: string | string[] | undefined): InternalTokenClaims | undefined {
     if (typeof header !== 'string' || !header.startsWith('Bearer ')) return undefined;
     try {
@@ -266,10 +291,16 @@ export class FakeMcpServer {
   }
 
   private createMcpServer(): Server {
-    const server = new Server({ name: 'datamind-fake-mcp', version: '1.2.0' }, { capabilities: { tools: {}, resources: {} } });
+    const server = new Server({ name: 'datamind-fake-mcp', version: '1.3.0' }, { capabilities: { tools: {}, resources: {} } });
 
-    server.setRequestHandler(ListToolsRequestSchema, async () => {
-      const contract = MCP_TOOLS.filter((tool) => !this.behaviour.missingTools.includes(tool)).map((name) => ({
+    server.setRequestHandler(ListToolsRequestSchema, async (_request, extra) => {
+      // A request bound to an external source sees only the source tools (MCP 1.3.0 section 5).
+      const source = extra.authInfo?.extra?.['source'];
+      const bound = typeof source === 'string';
+      const legacy = bound && this.isLegacy(source);
+      const contract = MCP_TOOLS.filter((tool) => !this.behaviour.missingTools.includes(tool))
+        .filter((tool) => !bound || EXTERNAL_SOURCE_TOOLS.includes(tool) || (legacy && LEGACY_PROFILE_TOOLS.includes(tool)))
+        .map((name) => ({
         name,
         description: MCP_TOOL_DESCRIPTIONS[name],
         inputSchema: toolArgumentsJsonSchema(name) as { type: 'object' },
@@ -290,14 +321,34 @@ export class FakeMcpServer {
       const { name } = request.params;
       const sub = String(extra.authInfo?.extra?.['sub'] ?? '');
       const role = extra.authInfo?.extra?.['role'] as Role;
+      const source = extra.authInfo?.extra?.['source'] as string | undefined;
       const record = (outcome: SeenCall['outcome']): void => {
-        this.calls.push({ tool: name, sub, role, outcome });
+        this.calls.push({ tool: name, sub, role, outcome, ...(source ? { source } : {}) });
       };
 
       if (this.behaviour.extraTools.includes(name)) return { content: [{ type: 'text', text: '"extra tool"' }] };
       if (!isMcpToolName(name) || this.behaviour.missingTools.includes(name)) {
         record('error');
         return toolError('UNKNOWN_TOOL', `Unknown tool '${name}'`);
+      }
+      // As the Python gate: a legacy tool on an unloaded binding reports
+      // not-loaded (the Host loads and retries); otherwise it needs Legacy_Profile.
+      const loaded = source !== undefined && this.behaviour.loadedSources.includes(source);
+      const legacyTool = LEGACY_PROFILE_TOOLS.includes(name);
+      const pending = source !== undefined && !loaded && legacyTool;
+      if (
+        source !== undefined &&
+        !pending &&
+        !EXTERNAL_SOURCE_TOOLS.includes(name) &&
+        !(legacyTool && this.isLegacy(source))
+      ) {
+        record('denied');
+        const reason = legacyTool ? ": the source's mapping does not satisfy Legacy_Profile; use analyze_metric" : '';
+        return toolError('UNKNOWN_TOOL', `Tool '${name}' is not available for this data source${reason}`);
+      }
+      if (source !== undefined && !loaded) {
+        record('not_loaded');
+        return toolError('TOOL_FAILED', SOURCE_NOT_LOADED_MESSAGE);
       }
       if (this.behaviour.enforceRoles && !canRoleExecuteTool(role, name)) {
         record('denied');

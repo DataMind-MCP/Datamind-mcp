@@ -27,7 +27,8 @@ export const REDACT_PATHS: readonly string[] = [
     `*.headers["${header}"]`,
     `*.*.headers["${header}"]`,
   ]),
-  ...['password', 'accessToken', 'refreshToken', 'apiKey', 'token', 'secret', 'authorization'].flatMap(
+  // `sealed`, `ciphertext` and `nonce`: external-source credentials sealed by Python (never logged either way).
+  ...['password', 'accessToken', 'refreshToken', 'apiKey', 'token', 'secret', 'authorization', 'sealed', 'ciphertext', 'nonce'].flatMap(
     (key) => [key, `*.${key}`, `*.*.${key}`],
   ),
 ];

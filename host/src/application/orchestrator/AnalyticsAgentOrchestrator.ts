@@ -27,7 +27,9 @@ import {
   AgentDeadlineExceededError,
   AgentMaxStepsExceededError,
   AuditUnavailableError,
+  LlmNotAvailableError,
   McpTimeoutError,
+  McpToolExecutionError,
   McpUpstreamUnavailableError,
   isAppError,
 } from '../../domain/errors/AppError.js';
@@ -56,6 +58,11 @@ export interface AnalyticsAgentDependencies {
    * active provider cannot be loaded.
    */
   readonly resolveLlm?: () => Promise<RunLlm>;
+  /**
+   * The offline local-rule engine, used for a run on an external source whose
+   * ADMIN has not allowed AI processing while a hosted provider is active.
+   */
+  readonly localLlm?: ILLMService;
   readonly mcp: IMcpClient;
   readonly audit: IMcpAuditRepository;
   readonly guard: ToolArgumentGuard;
@@ -97,6 +104,14 @@ function describeResult(tool: McpToolName, result: unknown): string {
     }
     case 'retrieve_domain_context':
       return `${(result as McpToolResults['retrieve_domain_context']).matches.length} definitions matched`;
+    case 'describe_data_source': {
+      const { capabilities } = result as McpToolResults['describe_data_source'];
+      return `${capabilities.filter((c) => c.available).length} of ${capabilities.length} capabilities available`;
+    }
+    case 'analyze_metric': {
+      const metric = result as McpToolResults['analyze_metric'];
+      return metric.available ? `${metric.metric}: ${metric.rows.length} groups` : `${metric.metric}: unavailable (${metric.unavailable_reason ?? 'unknown'})`;
+    }
   }
 }
 
@@ -108,7 +123,7 @@ export class AnalyticsAgentOrchestrator implements AnalyticsAgent {
 
   async run(request: AgentRunRequest): Promise<AgentRunResult> {
     // The snapshot is taken once, here: a provider switch never changes a running question.
-    const llm = await this.snapshot();
+    const llm = await this.snapshot(request);
     return new AgentRun(this.deps, llm, request).execute();
   }
 
@@ -124,7 +139,17 @@ export class AnalyticsAgentOrchestrator implements AnalyticsAgent {
     }
   }
 
-  private async snapshot(): Promise<RunLlm> {
+  private async snapshot(request: AgentRunRequest): Promise<RunLlm> {
+    // EDS section 6: without the ADMIN's AI-processing permission no value of an
+    // external source is sent to a hosted model; the run uses local-rule instead.
+    if (request.dataSource && !request.dataSource.allowAiProcessing) {
+      const active = this.deps.resolveLlm ? await this.deps.resolveLlm().catch(() => undefined) : undefined;
+      const fixed = this.deps.llm;
+      const current = active ?? (fixed ? { provider: fixed.provider, service: fixed } : undefined);
+      if (current?.provider === 'local-rule') return current;
+      if (!this.deps.localLlm) throw new LlmNotAvailableError('config_missing');
+      return { provider: 'local-rule', service: this.deps.localLlm };
+    }
     if (this.deps.resolveLlm) return this.deps.resolveLlm();
     const llm = this.deps.llm as ILLMService;
     return { provider: llm.provider, service: llm };
@@ -159,7 +184,7 @@ class AgentRun {
     this.emit({ type: 'progress', data: { stage: 'started' } });
 
     const discovered = await this.callMcp('mcp.discover_tools', (signal, timeoutMs) =>
-      deps.mcp.discoverTools({ traceId: request.traceId, signal, timeoutMs, principal: request.principal }),
+      deps.mcp.discoverTools({ traceId: request.traceId, signal, timeoutMs, ...this.callIdentity() }),
     );
     // The model only ever sees the tools this caller may use.
     const tools: McpToolDescriptor[] = discovered.filter((tool) => this.allowed.has(tool.name));
@@ -227,15 +252,27 @@ class AgentRun {
 
     const started = this.now();
     let execution: McpToolExecution<McpToolName>;
-    try {
-      execution = await this.callMcp(`mcp.${name}`, (signal, timeoutMs) =>
+    const run = () =>
+      this.callMcp(`mcp.${name}`, (signal, timeoutMs) =>
         this.deps.mcp.executeTool(name, args as never, {
           traceId: this.request.traceId,
           signal,
           timeoutMs,
-          principal: this.request.principal,
+          ...this.callIdentity(),
         }),
       );
+    try {
+      try {
+        execution = await run();
+      } catch (error) {
+        // MCP 1.3.0: Python does not hold this source version (e.g. after a
+        // restart). Push the sealed source again and retry exactly once.
+        const source = this.request.dataSource;
+        if (!source || !(error instanceof McpToolExecutionError) || error.meta?.['reason'] !== 'source_not_loaded') throw error;
+        this.ensureActive();
+        await source.reload(this.request.signal);
+        execution = await run();
+      }
     } catch (error) {
       // Abort and deadline end the whole run; anything else is reported to the model.
       this.ensureActive();
@@ -309,6 +346,12 @@ class AgentRun {
     this.emit({ type: 'tool', data: entry });
   }
 
+  /** The user, and the run's source snapshot when bound (sent as dms per call). */
+  private callIdentity() {
+    const source = this.request.dataSource;
+    return { principal: this.request.principal, ...(source ? { dataSource: source.claim } : {}) };
+  }
+
   // -------------------------------------------------------------------------
   // Budgets
   // -------------------------------------------------------------------------
@@ -377,6 +420,18 @@ class AgentRun {
         demoFallbackMode: this.deps.mcp.demoFallbackMode || this.demoDataSeen,
         llmProvider: this.llm.provider,
         ...(modelId === undefined ? {} : { modelId }),
+        // D8 / EDS-4: provenance from the run's snapshot, composed after the run.
+        ...(this.request.dataSource
+          ? {
+              dataSource: {
+                kind: 'external' as const,
+                id: this.request.dataSource.claim.id,
+                label: this.request.dataSource.label,
+                mappingVersion: this.request.dataSource.claim.mv,
+                asOf: this.request.dataSource.asOf,
+              },
+            }
+          : {}),
       },
       // Figures the user typed (e.g. "top 5") are legitimate in the answer.
       extraSupportedNumbers: [

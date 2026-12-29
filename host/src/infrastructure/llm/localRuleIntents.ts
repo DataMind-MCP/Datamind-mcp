@@ -77,6 +77,9 @@ const TOPICS: Readonly<Record<McpToolName, string>> = {
     'churn prediction: the trained model\u2019s churn probability and risk band for named customer ids (or for the customers a metrics question returns)',
   retrieve_domain_context:
     'business-rule explanations: how churn risk, the Rule_V1 bands, the metrics and the guardrails are defined',
+  describe_data_source: 'the data source of the conversation: its as-of time, history and which analyses it supports',
+  analyze_metric:
+    'aggregate metrics over the selected data source: customer counts, revenue, transactions, MRR and activity, by period or by segment',
 };
 
 const label = (tool: McpToolName): string => tool.replace(/_/g, ' ');

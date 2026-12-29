@@ -160,6 +160,39 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | P8-09 | Production URL and TLS termination | 1 | Integration | P8-04 | Not Started |
 | P8-10 | Final production release: review all `main`-only commits, then one PR from `develop` into `main` | 1 | Integration | P8-07, P7-09 | Not Started |
 
+### External Data Sources Extension (workstream; task ids P9-01 to P9-26; 26 tasks, 90 points)
+
+Approved by the Project Owner on 2026-12-27 (EDS-12); Stage 0 decisions final on 2026-12-27. Spec: `.kiro/specs/external-data-sources/`; decisions, amendments, migration review and stage plan: `docs/architecture/EXTERNAL_DATA_SOURCES_DECISIONS.md`. This is a separate workstream, not a project phase: the `P9` prefix is only an identifier the progress records count. Phase 7 (integration and evaluation) and Phase 8 (deployment and release) are Not Started; this workstream does not complete or replace them, and Phase 7 still needs separate authorisation. Stage 1 (P9-01, P9-02) starts only after the Project Owner approves the Stage 0 package.
+
+| ID | Task | Pts | Area | Depends on | Status |
+|---|---|---:|---|---|---|
+| P9-01 | Server-side health timestamps and `not_configured` (REST 1.2.0 `system.status`) | 3 | Integration | P6-05 | Completed (local, W-08: 1ac3afd; server-side health timestamps and not_configured in system.status, REST 1.2.0) |
+| P9-02 | ADMIN internal dataset metadata | 1 | Integration | P9-01 | Completed (local, W-08: 1ac3afd; ADMIN internal dataset metadata) |
+| P9-03 | Host migration: source registry, versions, discoveries, mappings, grants, audit triggers | 3 | Host | P9-01 | Completed (local, W-08: 98b23b5; migration 20261228100000_eds_external_data_sources applied to datamind_host_test and datamind_host with migrate deploy after a pg_dump backup, row counts unchanged; 11 guard triggers enabled; reviewed rollback script) |
+| P9-04 | Python credential sealing, egress resolver (DNS rebinding protection), CA bundles | 3 | Python | P9-03 | Completed (local, W-08: 670fc15, 66550ac; AES-256-GCM sealing with AAD over source id, connection version and engine, fail closed without keys, egress policy with DNS and peer checks, verify-full, CA bundles) |
+| P9-05 | Host source registry API, lifecycle and durable audit | 5 | Host | P9-03, P9-04 | Completed (local, W-08: 98b23b5; admin.dataSources API, one-time relay, rotation purge, lifecycle, grants, AI-processing permission, durable audit) |
+| P9-06 | Data Sources UI: external list, add, rotate, lifecycle | 3 | Frontend | P9-05 | Completed (local, W-08: e05c0a6; Data Sources external list, add, detail, rotate, lifecycle UI) |
+| P9-07 | PostgreSQL and Supabase schema discovery | 3 | Python | P9-05 | Completed (local, W-08: 7d0eeb6; PostgreSQL and Supabase catalogue discovery, metadata only) |
+| P9-08 | MongoDB schema discovery | 3 | Python | P9-05 | Completed (local, W-08: 7d0eeb6; MongoDB bounded field inference) |
+| P9-09 | Masked schema preview | 1 | Python | P9-07, P9-08 | Completed (local, W-08: 7d0eeb6; masked preview, at most 10 rows, never stored) |
+| P9-10 | Discovery browser UI | 3 | Frontend | P9-07, P9-08 | Completed (local, W-08: e05c0a6, 7d0eeb6; discovery browser UI) |
+| P9-11 | Mapping schema and validator | 5 | Integration | P9-10 | Completed (local, W-08: 6dcf409; mapping model and validator, verified on three physical schemas) |
+| P9-12 | Bounded data checks and capability probes | 3 | Python | P9-11 | Completed (local, W-08: 6dcf409; bounded data checks and capability probes) |
+| P9-13 | Mapping wizard UI | 5 | Frontend | P9-11, P9-12 | Completed (local, W-08: e05c0a6, 6dcf409; mapping wizard UI, validate, test, activate) |
+| P9-14 | Signed `dms` claim (MCP 1.3.0 token rules) | 3 | Integration | P9-13 | Completed (local, W-08: 424dff6; strict signed dms {id, cv, mv}, malformed 401 on /mcp and /internal, contract:verify 40/40 against the live server) |
+| P9-15 | Python per-binding services and source loading | 5 | Python | P9-14 | Completed (local, W-08: 424dff6; /internal/v1/sources/load, loaded-source registry per (id, cv, mv), per-request binding, SOURCE_NOT_LOADED) |
+| P9-16 | Host grants, session binding and source errors | 3 | Host | P9-14 | Completed (local, W-08: 424dff6; grant and status checks, load before the run, immutable session provenance, re-push and one retry) |
+| P9-17 | Workspace source selector and answer source label | 3 | Frontend | P9-16 | Completed (local, W-08: 51251cf; workspace source selector and the answer label External source: name) |
+| P9-18 | PostgreSQL semantic query compiler | 5 | Python | P9-15 | Completed (local, W-08: 6dcf409, 424dff6; fixed-template parameterized PostgreSQL compiler, live external PostgreSQL test store) |
+| P9-19 | MongoDB semantic query compiler | 5 | Python | P9-15 | Completed (local, W-08: 6dcf409, 072ee95; allowlisted MongoDB pipelines, live external MongoDB test store) |
+| P9-20 | Supabase presets and transaction-pooler mode | 3 | Python | P9-18 | Completed (local, W-08: 09db040; Supabase direct, session, transaction and dedicated pooler presets; unit-verified only, no Supabase project supplied) |
+| P9-21 | Legacy_Profile backends for the existing tools; per-source tool advertising | 5 | Python | P9-18, P9-19 | Completed (local, W-08: 424dff6, 54ce28f; Legacy_Profile backends for get_customer_metrics and search_activity_logs with unchanged 1.2.0 schemas, mapping and data checked at validation and every load, never internal fallback; per-source tool advertising; predict_churn never external) |
+| P9-22 | MCP 1.3.0 `describe_data_source` and `analyze_metric` | 5 | Integration | P9-21 | Completed (local, W-08: 424dff6, 5b5bfaa; MCP 1.3.0 describe_data_source and analyze_metric, four 1.2.0 tools byte-identical) |
+| P9-23 | Capability-aware prompt, data-quality notes, answer source metadata | 3 | Host | P9-22 | Completed (local, W-08: 51251cf; capability-aware prompt, unavailable reasons, meta.dataSource, local-rule semantic answers) |
+| P9-24 | Multi-source isolation and lifecycle suite | 5 | Integration | P9-23 | Completed (local, W-08: 424dff6, 072ee95; isolation on one shared MCP session across a separate PostgreSQL and MongoDB test source and internal) |
+| P9-25 | Threat-model tests and secret scans | 3 | Integration | P9-24 | Completed (local, W-08: 072ee95; threat-model tests, secret scans on every commit) |
+| P9-26 | External Data Sources Extension records and report | 1 | Integration | P9-25 | Completed (local, W-08: records, guides and final report of the External Data Sources Extension) |
+
 ## 4. Progress summary
 
 | Phase | Tasks | Points | Completed points | Progress |
@@ -172,9 +205,10 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | 6 Host APIs and eight screens | 18 | 68 | 62 | 91.2% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **245** | **80.1%** |
+| External Data Sources Extension (task ids P9) | 26 | 90 | 90 | 100.0% |
+| **Complete project** | **114** | **396** | **335** | **84.6%** |
 
-Status counts: 67 Completed, 0 In Progress, 1 Blocked, 20 Not Started.
+Status counts: 93 Completed, 0 In Progress, 1 Blocked, 20 Not Started.
 
 ---
 ## 5. Acceptance checks

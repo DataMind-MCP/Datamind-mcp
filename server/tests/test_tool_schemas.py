@@ -49,12 +49,18 @@ def _listed() -> dict[str, Any]:
 LISTED = _listed()
 
 
-def test_exactly_the_three_phase4_tools_are_advertised() -> None:
+def test_exactly_the_registered_tools_are_advertised() -> None:
     assert (
         sorted(LISTED)
         == sorted(REGISTERED_TOOLS)
         == sorted(
-            ["get_customer_metrics", "search_activity_logs", "retrieve_domain_context"]
+            [
+                "get_customer_metrics",
+                "search_activity_logs",
+                "retrieve_domain_context",
+                "describe_data_source",
+                "analyze_metric",
+            ]
         )
     )
     assert "predict_churn" not in LISTED
@@ -111,6 +117,28 @@ def _samples(tool: str) -> list[dict[str, Any]]:
             "customers": [],
         }
         return [base, empty]
+    if tool == "describe_data_source":
+        internal = {
+            **base,
+            "source": {
+                **base["source"],
+                "kind": "internal",
+                "as_of_policy": "dataset",
+                "mapping_version": None,
+            },
+            "data_quality": [],
+        }
+        return [base, internal]
+    if tool == "analyze_metric":
+        unavailable = {
+            **base,
+            "available": False,
+            "unavailable_reason": "capability_unavailable",
+            "missing": ["subscription.monthly_price"],
+            "rows": [],
+            "total": None,
+        }
+        return [base, unavailable]
     return [
         base,
         {"user_id": "CUST-9999", "returned": 0, "event_counts": {}, "events": []},

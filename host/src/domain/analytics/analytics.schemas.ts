@@ -12,12 +12,17 @@
 import { z } from 'zod';
 import { InvalidToolArgumentsError, InvalidToolResultError, type ValidationIssue } from '../errors/AppError.js';
 import { isMcpToolName, type McpToolName } from '../policies/rbac.policy.js';
+import { CAPABILITIES, CONCEPTS } from '../rest/dataSources.schemas.js';
 import { LLM_PROVIDERS, MAX_MODEL_ID_CHARS, MODEL_ID_PATTERN } from './llmProviders.js';
 
 export type { McpToolName };
 
-/** Bump on any breaking change to a schema below (the Python side pins it). */
-export const MCP_CONTRACT_VERSION = '1.2.0';
+/**
+ * Bump on any breaking change to a schema below (the Python side pins it).
+ * 1.3.0: describe_data_source, analyze_metric, the dms token claim and the
+ * optional meta.dataSource (External Data Sources Extension).
+ */
+export const MCP_CONTRACT_VERSION = '1.3.0';
 
 // ===========================================================================
 // Whitelists and limits
@@ -248,6 +253,193 @@ export const domainContextResultSchema = z.strictObject({
 });
 
 // ===========================================================================
+// Semantic tools (MCP 1.3.0, External Data Sources Extension)
+// ===========================================================================
+
+export const DATA_QUALITY_CODES = [
+  'unmapped_values',
+  'null_values',
+  'orphan_rows',
+  'excluded_rows',
+  'duplicate_keys',
+  'unverified_check',
+  'partial_discovery',
+  'outside_history',
+] as const;
+export const SEMANTIC_METRICS = [
+  'customer_count',
+  'active_customers',
+  'churned_customers',
+  'revenue',
+  'transaction_count',
+  'transaction_amount',
+  'mrr',
+  'event_count',
+  'active_accounts',
+  'support_tickets',
+] as const;
+export const SEMANTIC_GROUP_BY = ['period', 'plan_tier', 'region', 'industry', 'status', 'event_type'] as const;
+export const SEMANTIC_PERIODS = ['day', 'week', 'month', 'quarter'] as const;
+export const UNAVAILABLE_REASONS = ['capability_unavailable', 'unsupported_grouping', 'unsupported_filter', 'outside_history'] as const;
+export const MAX_GROUPS = 50;
+export const DEFAULT_GROUPS = 24;
+const MAX_VERSION = 2_147_483_647;
+
+const sourceLabel = z.string().min(1).max(80).regex(/^[^\u0000-\u001f]+$/);
+const conceptField = z.string().regex(/^(customer|subscription|transaction|payment|activity_event)\.[a-z][a-z0-9_]{0,47}$/);
+const businessName = z.string().regex(/^[a-z][a-z0-9_]{0,47}$/);
+const capabilityId = z.enum(CAPABILITIES);
+const concept = z.enum(CONCEPTS);
+
+export const describeDataSourceArgsSchema = z.strictObject({});
+
+export const describeDataSourceResultSchema = z.strictObject({
+  source: z.strictObject({
+    kind: z.enum(['internal', 'external']),
+    label: sourceLabel,
+    as_of: isoTimestamp,
+    as_of_policy: z.enum(['dataset', 'request_time', 'mapped_field']),
+    time_zone: z
+      .string()
+      .min(1)
+      .max(64)
+      .regex(/^(UTC|[A-Za-z]+(\/[A-Za-z0-9_+-]+){1,2})$/)
+      // RegExp.source escapes "/"; the contract carries the plain pattern (same language).
+      .meta({ pattern: '^(UTC|[A-Za-z]+(/[A-Za-z0-9_+-]+){1,2})$' }),
+    history: z.strictObject({
+      earliest: isoDate.nullable(),
+      latest: isoDate.nullable(),
+      max_range_days: z.number().int().min(1).max(MAX_DATE_RANGE_DAYS),
+    }),
+    mapping_version: z.number().int().min(1).max(MAX_VERSION).nullable(),
+  }),
+  capabilities: z
+    .array(z.strictObject({ id: capabilityId, available: z.boolean(), missing: z.array(conceptField).max(20) }))
+    .min(CAPABILITIES.length)
+    .max(CAPABILITIES.length),
+  concepts: z
+    .array(z.strictObject({ concept, mapped: z.boolean(), missing_optional: z.array(businessName).max(30) }))
+    .max(CONCEPTS.length),
+  data_quality: z
+    .array(
+      z.strictObject({
+        code: z.enum(DATA_QUALITY_CODES),
+        concept,
+        field: businessName.nullable(),
+        count: count.nullable(),
+        share: probability.nullable(),
+      }),
+    )
+    .max(50),
+});
+
+export const analyzeMetricArgsSchema = z
+  .strictObject({
+    metric: z.enum(SEMANTIC_METRICS).describe('The aggregate to compute'),
+    group_by: z.enum(SEMANTIC_GROUP_BY).optional().describe('Group the metric by period or by a customer attribute'),
+    period: z.enum(SEMANTIC_PERIODS).optional().describe('Bucket size; required when group_by is period, refused otherwise'),
+    date_range: dateRangeSchema.optional().describe(`Metric window (inclusive dates), at most ${MAX_DATE_RANGE_DAYS} days`),
+    filters: customerFilterParamsSchema.optional().describe('Exact-match customer filters; whitelisted values only'),
+    limit: z.number().int().min(1).max(MAX_GROUPS).optional().describe(`Groups returned, 1-${MAX_GROUPS} (default ${DEFAULT_GROUPS})`),
+  })
+  .superRefine((args, ctx) => {
+    if (args.group_by === 'period' && !args.period) {
+      ctx.addIssue({ code: 'custom', path: ['period'], message: 'period is required when group_by is period' });
+    }
+    if (args.group_by !== 'period' && args.period) {
+      ctx.addIssue({ code: 'custom', path: ['period'], message: 'period is only allowed when group_by is period' });
+    }
+  })
+  .meta({
+    allOf: [
+      {
+        if: { required: ['group_by'], properties: { group_by: { const: 'period' } } },
+        then: { required: ['period'] },
+        else: { not: { required: ['period'] } },
+      },
+    ],
+  });
+
+export const analyzeMetricResultSchema = z
+  .strictObject({
+    metric: z.enum(SEMANTIC_METRICS),
+    unit: z.enum(['count', 'currency', 'events']),
+    currency: z
+      .string()
+      .regex(/^[A-Z]{3}$/)
+      .nullable(),
+    group_by: z.enum(SEMANTIC_GROUP_BY).nullable(),
+    period: z.enum(SEMANTIC_PERIODS).nullable(),
+    date_range: z.strictObject({ start: isoDate, end: isoDate }).nullable(),
+    available: z.boolean(),
+    unavailable_reason: z.enum(UNAVAILABLE_REASONS).nullable(),
+    missing: z.array(conceptField).max(20),
+    rows: z.array(z.strictObject({ key: z.string().min(1).max(64), value: z.number(), count })).max(MAX_GROUPS),
+    total: z.strictObject({ value: z.number(), count }).nullable(),
+    coverage: z.strictObject({
+      considered: count,
+      excluded: count,
+      reasons: z.array(z.strictObject({ code: z.enum(DATA_QUALITY_CODES), count })).max(DATA_QUALITY_CODES.length),
+    }),
+    as_of: isoTimestamp,
+    capability: capabilityId.nullable(),
+  })
+  .superRefine((result, ctx) => {
+    if (!result.available) {
+      if (result.rows.length > 0) ctx.addIssue({ code: 'custom', path: ['rows'], message: 'an unavailable result has no rows' });
+      if (result.total !== null) ctx.addIssue({ code: 'custom', path: ['total'], message: 'an unavailable result has no total' });
+      if (result.unavailable_reason === null) ctx.addIssue({ code: 'custom', path: ['unavailable_reason'], message: 'a reason is required' });
+      return;
+    }
+    if (result.unavailable_reason !== null) ctx.addIssue({ code: 'custom', path: ['unavailable_reason'], message: 'must be null' });
+    if (result.total === null) ctx.addIssue({ code: 'custom', path: ['total'], message: 'an available result has a total' });
+    if (result.missing.length > 0) ctx.addIssue({ code: 'custom', path: ['missing'], message: 'must be empty' });
+  })
+  .meta({
+    allOf: [
+      {
+        if: { properties: { available: { const: false } } },
+        then: { properties: { rows: { maxItems: 0 }, total: { type: 'null' }, unavailable_reason: { type: 'string' } } },
+        else: { properties: { unavailable_reason: { type: 'null' }, total: { type: 'object' }, missing: { maxItems: 0 } } },
+      },
+    ],
+  });
+
+/** `meta.dataSource` (EDS-4): set by the Host from the run's source snapshot, never seen by the LLM. */
+export const answerDataSourceSchema = z
+  .strictObject({
+    kind: z.enum(['internal', 'external']),
+    id: z.union([
+      z.literal('internal'),
+      z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/),
+    ]),
+    label: sourceLabel,
+    mappingVersion: z.number().int().min(1).max(MAX_VERSION).nullable(),
+    asOf: isoTimestamp,
+  })
+  .superRefine((source, ctx) => {
+    const internal = source.kind === 'internal';
+    if (internal !== (source.id === 'internal')) ctx.addIssue({ code: 'custom', path: ['id'], message: 'id must match kind' });
+    if (internal !== (source.mappingVersion === null)) {
+      ctx.addIssue({ code: 'custom', path: ['mappingVersion'], message: 'mappingVersion must match kind' });
+    }
+  })
+  .meta({
+    allOf: [
+      {
+        if: { properties: { kind: { const: 'internal' } } },
+        then: { properties: { id: { const: 'internal' }, mappingVersion: { type: 'null' } } },
+        else: {
+          properties: {
+            id: { type: 'string', pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' },
+            mappingVersion: { type: 'integer', minimum: 1, maximum: MAX_VERSION },
+          },
+        },
+      },
+    ],
+  });
+
+// ===========================================================================
 // Per-tool maps and types
 // ===========================================================================
 
@@ -256,6 +448,8 @@ export const TOOL_ARGUMENT_SCHEMAS = {
   search_activity_logs: searchActivityLogsArgsSchema,
   predict_churn: predictChurnArgsSchema,
   retrieve_domain_context: retrieveDomainContextArgsSchema,
+  describe_data_source: describeDataSourceArgsSchema,
+  analyze_metric: analyzeMetricArgsSchema,
 } as const satisfies Record<McpToolName, z.ZodType>;
 
 export const TOOL_RESULT_SCHEMAS = {
@@ -263,6 +457,8 @@ export const TOOL_RESULT_SCHEMAS = {
   search_activity_logs: activityLogsResultSchema,
   predict_churn: predictChurnResultSchema,
   retrieve_domain_context: domainContextResultSchema,
+  describe_data_source: describeDataSourceResultSchema,
+  analyze_metric: analyzeMetricResultSchema,
 } as const satisfies Record<McpToolName, z.ZodType>;
 
 export type McpToolArguments = { [T in McpToolName]: z.infer<(typeof TOOL_ARGUMENT_SCHEMAS)[T]> };
@@ -284,6 +480,10 @@ export type ChurnPrediction = z.infer<typeof churnPredictionSchema>;
 export type PredictChurnResult = McpToolResults['predict_churn'];
 export type DomainContextEntry = z.infer<typeof domainContextEntrySchema>;
 export type DomainContextResult = McpToolResults['retrieve_domain_context'];
+export type DescribeDataSourceResult = McpToolResults['describe_data_source'];
+export type AnalyzeMetricArgs = McpToolArguments['analyze_metric'];
+export type AnalyzeMetricResult = McpToolResults['analyze_metric'];
+export type AnswerDataSource = z.infer<typeof answerDataSourceSchema>;
 
 /** Tool descriptions advertised to the LLM (the server should advertise the same text). */
 export const MCP_TOOL_DESCRIPTIONS: Readonly<Record<McpToolName, string>> = {
@@ -296,6 +496,16 @@ export const MCP_TOOL_DESCRIPTIONS: Readonly<Record<McpToolName, string>> = {
     `Churn probability and risk band for up to ${MAX_CHURN_BATCH_SIZE} customer ids. ` +
     'Pass ids only: the server loads the model features itself.',
   retrieve_domain_context: 'Business definitions: churn risk bands, schema fields, metric definitions and guardrails.',
+  describe_data_source:
+    "Describe the data source of this conversation: DataMind's internal dataset or an external source, its as-of time, " +
+    'time zone and history boundaries, which analyses are available and which data is missing. Call it before answering ' +
+    'questions about revenue, trends or segments, or when a question may not be supported. Takes no arguments; the Host ' +
+    'fixes the source for the conversation.',
+  analyze_metric:
+    "Compute one aggregate metric over this conversation's data source, optionally grouped by period or by a customer " +
+    "attribute and limited to a date range inside the source's history. When the source cannot support the request the " +
+    'result has available=false, a reason and the missing data: say so instead of estimating. Never returns individual ' +
+    'customer records.',
 };
 
 // ===========================================================================
@@ -386,6 +596,8 @@ export const analyticsResponseMetaSchema = z.strictObject({
   llmProvider: z.enum(LLM_PROVIDERS),
   /** The model that answered (reported by the provider, else the configured one). Optional since 1.2.0. */
   modelId: z.string().min(1).max(MAX_MODEL_ID_CHARS).regex(MODEL_ID_PATTERN).optional(),
+  /** The run's data source (1.3.0): "External source: <label>" in the UI. Optional. */
+  dataSource: answerDataSourceSchema.optional(),
 });
 
 export const structuredAnalyticsResponseSchema = z

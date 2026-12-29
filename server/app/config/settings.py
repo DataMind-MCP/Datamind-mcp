@@ -26,6 +26,8 @@ from pydantic import (
 )
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+from app.datasources.egress import EgressPolicy, build_policy, parse_allowed_cidrs
+from app.datasources.sealing import Keyring, parse_keyring
 from app.security.redaction import safe_url
 
 AppEnv = Literal["development", "test", "production"]
@@ -204,6 +206,16 @@ class Settings(BaseSettings):
     churn_model_dir: Path = SERVER_DIR / "models" / "churn"
     churn_artifact_dir: Path = SERVER_DIR / ".artifacts" / "churn"
 
+    # External Data Sources Extension (EDS-8, EDS-9). Operator settings only:
+    # no API and no ADMIN action changes them. Without master keys, external
+    # credentials cannot be sealed or opened (fail closed: storage unavailable).
+    data_source_master_keys: SecretStr | None = None
+    data_source_allowed_cidrs: Annotated[tuple[str, ...], NoDecode] = ()
+    data_source_allow_loopback_for_tests: bool = False
+    data_source_mongodb_egress_enforced: bool = False
+    data_source_ca_bundle_dir: Path | None = None
+    data_source_max_loaded: int = Field(default=8, ge=1, le=32)
+
     # --- normalisation -------------------------------------------------------
 
     @field_validator("app_env", mode="before")
@@ -222,6 +234,61 @@ class Settings(BaseSettings):
     @classmethod
     def _empty_is_unset(cls, value: Any) -> Any:
         return _blank_to_none(value)
+
+    @field_validator(
+        "data_source_master_keys", "data_source_ca_bundle_dir", mode="before"
+    )
+    @classmethod
+    def _empty_source_setting(cls, value: Any) -> Any:
+        return _blank_to_none(value)
+
+    @field_validator("data_source_allowed_cidrs", mode="before")
+    @classmethod
+    def _split_cidrs(cls, value: Any) -> Any:
+        if value is None:
+            return ()
+        if isinstance(value, str):
+            value = [item.strip() for item in value.split(",") if item.strip()]
+        return value
+
+    @field_validator("data_source_allowed_cidrs")
+    @classmethod
+    def _check_cidrs(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        parse_allowed_cidrs(value)
+        return value
+
+    @field_validator("data_source_master_keys")
+    @classmethod
+    def _check_master_keys(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None:
+            parse_keyring(_secret_text(value))
+        return value
+
+    @model_validator(mode="after")
+    def _check_loopback_flag(self) -> "Settings":
+        if self.data_source_allow_loopback_for_tests and self.app_env not in (
+            "test",
+            "development",
+        ):
+            raise ValueError(
+                "DATA_SOURCE_ALLOW_LOOPBACK_FOR_TESTS is allowed only with "
+                "APP_ENV test or development"
+            )
+        return self
+
+    @property
+    def egress_policy(self) -> EgressPolicy:
+        return build_policy(
+            app_env=self.app_env,
+            allowed_cidrs=self.data_source_allowed_cidrs,
+            loopback_for_tests=self.data_source_allow_loopback_for_tests,
+            mongodb_egress_enforced=self.data_source_mongodb_egress_enforced,
+        )
+
+    def source_keyring(self) -> Keyring | None:
+        if self.data_source_master_keys is None:
+            return None
+        return parse_keyring(_secret_text(self.data_source_master_keys))
 
     @field_validator("cors_origins", mode="before")
     @classmethod
@@ -308,6 +375,14 @@ class Settings(BaseSettings):
     def secret_values(self) -> tuple[str, ...]:
         """Every value that must be hidden if it ever reaches a log line."""
         values = [_secret_text(self.internal_service_secret)]
+        if self.data_source_master_keys is not None:
+            keys = _secret_text(self.data_source_master_keys)
+            values.append(keys)
+            values.extend(
+                part.partition(":")[2].strip()
+                for part in keys.split(",")
+                if part.partition(":")[2].strip()
+            )
         for item in (self.business_db_url, self.mongodb_uri):
             if item is not None:
                 url = _secret_text(item)
@@ -341,6 +416,16 @@ class Settings(BaseSettings):
             ),
             "cors_origins": list(self.cors_origins),
             "churn_model_version": self.churn_model_version,
+            "data_source_master_keys": (
+                "configured" if self.data_source_master_keys else None
+            ),
+            "data_source_allowed_cidrs": list(self.data_source_allowed_cidrs),
+            "data_source_allow_loopback_for_tests": (
+                self.data_source_allow_loopback_for_tests
+            ),
+            "data_source_mongodb_egress_enforced": (
+                self.data_source_mongodb_egress_enforced
+            ),
         }
 
 

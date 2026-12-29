@@ -13,6 +13,7 @@ from typing import Any, Final
 
 from fastmcp import FastMCP
 
+from app.mcp.identity import current_identity
 from app.models.contract import (
     CustomerFilters,
     CustomerMetricsOutput,
@@ -43,7 +44,9 @@ def register(server: FastMCP, services: ToolServicesPort) -> None:
         args = GetCustomerMetricsArgs.model_validate(
             supplied(filter_params=filter_params, date_range=date_range, limit=limit)
         )
-        return await invoke(NAME, lambda: services.get_customer_metrics(args))
+        # A bound request reaches here only with Legacy_Profile (P9-21).
+        source = current_identity().dms
+        return await invoke(NAME, lambda: services.get_customer_metrics(args, source))
 
     server.tool(
         get_customer_metrics,

@@ -16,6 +16,7 @@ import * as aiProviders from './schemas/aiProviders';
 import * as auth from './schemas/auth';
 import * as common from './schemas/common';
 import * as dashboard from './schemas/dashboard';
+import * as dataSources from './schemas/dataSources';
 import { errorEnvelopeSchema, successEnvelope } from './schemas/envelope';
 import * as sessions from './schemas/sessions';
 import { STREAM_FRAME_SCHEMAS, finalResponseSchema } from './schemas/stream';
@@ -53,10 +54,31 @@ const SCHEMA_BY_ENDPOINT = table<string, z.ZodType | null>({
   'admin.aiProviders.activate': aiProviders.aiProvidersDataSchema,
   'admin.aiProviders.disable': aiProviders.providerConfigSummarySchema,
   'admin.aiProviders.enable': aiProviders.providerConfigSummarySchema,
+  // REST 1.2.0: External Data Sources Extension.
+  'admin.dataSources.list': dataSources.dataSourceListDataSchema,
+  'admin.dataSources.create': dataSources.dataSourceDetailSchema,
+  'admin.dataSources.detail': dataSources.dataSourceDetailSchema,
+  'admin.dataSources.connectionVersion': dataSources.dataSourceDetailSchema,
+  'admin.dataSources.test': dataSources.inspectionSchema,
+  'admin.dataSources.discover': dataSources.discoverySummarySchema,
+  'admin.dataSources.discovery': dataSources.discoverySnapshotSchema,
+  'admin.dataSources.preview': dataSources.previewDataSchema,
+  'admin.dataSources.createMapping': dataSources.mappingVersionSchema,
+  'admin.dataSources.validateMapping': dataSources.validationReportSchema,
+  'admin.dataSources.testMapping': dataSources.probesDataSchema,
+  'admin.dataSources.activate': dataSources.dataSourceDetailSchema,
+  'admin.dataSources.disable': dataSources.dataSourceDetailSchema,
+  'admin.dataSources.enable': dataSources.dataSourceDetailSchema,
+  'admin.dataSources.setGrants': dataSources.sourceGrantsSchema,
+  'admin.dataSources.setAiProcessing': dataSources.dataSourceDetailSchema,
+  'analytics.dataSources': dataSources.selectableSourcesDataSchema,
 });
 
-/** 204 No Content: no envelope and no data (REST 1.1.0 admin.aiProviders.remove). */
-const NO_CONTENT_ENDPOINTS: ReadonlySet<string> = new Set(['admin.aiProviders.remove']);
+/** 204 No Content: no envelope and no data (admin.aiProviders.remove, admin.dataSources.remove). */
+const NO_CONTENT_ENDPOINTS: ReadonlySet<string> = new Set([
+  'admin.aiProviders.remove',
+  'admin.dataSources.remove',
+]);
 
 const META = {
   traceId: '3f6c1a52-8d1e-4f7b-9a3c-2b5e7d9f0a14',
@@ -68,7 +90,7 @@ describe('REST contract examples parse with the client schemas', () => {
     expect(Object.keys(REST_CONTRACT.endpoints).sort()).toEqual(
       [...SCHEMA_BY_ENDPOINT.keys(), ...NO_CONTENT_ENDPOINTS].sort(),
     );
-    expect(REST_CONTRACT.version).toBe('1.1.0');
+    expect(REST_CONTRACT.version).toBe('1.2.0');
   });
 
   const cases = Object.entries(REST_CONTRACT.endpoints).flatMap(([name, endpoint]) =>
@@ -136,6 +158,10 @@ describe('REST contract enums match the Zod mirrors', () => {
     ManagedProvider: aiProviders.managedProviderSchema,
     KeyedManagedProvider: aiProviders.keyedManagedProviderSchema,
     ProviderCheckStatus: aiProviders.providerCheckStatusSchema,
+    Capability: dataSources.capabilitySchema,
+    SourceEngine: dataSources.sourceEngineSchema,
+    SourceStatus: dataSources.sourceStatusSchema,
+    SourceCheckStatus: dataSources.sourceCheckStatusSchema,
   });
 
   it.each([...MIRRORS.entries()])('%s', (name, schema) => {

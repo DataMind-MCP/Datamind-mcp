@@ -22,14 +22,14 @@ arguments, results, token, SQL or URLs.
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 import mcp_types as mt
 from fastmcp.exceptions import AuthorizationError, NotFoundError, ToolError
 from fastmcp.exceptions import ValidationError as ArgumentValidationError
 from fastmcp.resources.base import Resource
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
-from fastmcp.tools.base import ToolResult
+from fastmcp.tools.base import Tool, ToolResult
 
 from app.mcp.errors import (
     TOOL_FAILED_MESSAGE,
@@ -38,12 +38,32 @@ from app.mcp.errors import (
     validation_message,
 )
 from app.mcp.identity import current_correlation_id, current_identity
-from app.security.rbac import can_call_tool, can_read_resource, is_contract_tool
+from app.security.rbac import (
+    LEGACY_PROFILE_TOOLS,
+    LEGACY_UNAVAILABLE_MESSAGE,
+    allowed_for_binding,
+    can_call_tool,
+    can_read_resource,
+    is_contract_tool,
+)
+from app.security.service_token import SourceClaim
 
 logger = logging.getLogger(__name__)
 
 
+LegacyLookup = Callable[[SourceClaim], bool | None]
+
+
 class ContractMiddleware(Middleware):
+    def __init__(self, legacy_lookup: LegacyLookup | None = None) -> None:
+        # Legacy_Profile of a loaded binding (P9-21); absent = never available.
+        self._legacy_lookup = legacy_lookup
+
+    def _legacy(self, dms: SourceClaim | None) -> bool | None:
+        if dms is None or self._legacy_lookup is None:
+            return False
+        return self._legacy_lookup(dms)
+
     async def on_call_tool(
         self,
         context: MiddlewareContext[mt.CallToolRequestParams],
@@ -63,6 +83,24 @@ class ContractMiddleware(Middleware):
             raise tool_error(
                 "FORBIDDEN_ROLE", f"Role {identity.role} may not call '{tool}'"
             )
+        bound = identity.dms is not None
+        legacy = self._legacy(identity.dms) if bound else False
+        # A legacy tool on a binding this process has not loaded goes on to the
+        # tool, which reports SOURCE_NOT_LOADED (the Host loads and retries).
+        pending = bound and legacy is None and tool in LEGACY_PROFILE_TOOLS
+        if not pending and not allowed_for_binding(tool, bound, legacy):
+            # A request bound to an external source reaches the original tools
+            # only through Legacy_Profile, never the internal stores (P9-21).
+            logger.warning(
+                "Refused tool %s for a request bound to an external source "
+                "(correlation %s)",
+                tool,
+                current_correlation_id(),
+            )
+            message = f"Tool '{tool}' is not available for this data source"
+            if tool in LEGACY_PROFILE_TOOLS:
+                message += f": {LEGACY_UNAVAILABLE_MESSAGE}"
+            raise tool_error("UNKNOWN_TOOL", message)
         try:
             return await call_next(context)
         except ArgumentValidationError as exc:
@@ -96,6 +134,25 @@ class ContractMiddleware(Middleware):
                 current_correlation_id(),
             )
             raise tool_error("TOOL_FAILED", TOOL_FAILED_MESSAGE) from None
+
+    async def on_list_tools(
+        self,
+        context: MiddlewareContext[mt.ListToolsRequest],
+        call_next: CallNext[mt.ListToolsRequest, Sequence[Tool]],
+    ) -> Sequence[Tool]:
+        """A request bound to an external source sees only its tools.
+
+        Without an HTTP request (in-process clients in tests) nothing is bound
+        and the full list is returned; ``tools/call`` still needs an identity.
+        """
+        tools = await call_next(context)
+        try:
+            dms = current_identity().dms
+        except ToolError:
+            return tools
+        bound = dms is not None
+        legacy = self._legacy(dms) if bound else False
+        return [t for t in tools if allowed_for_binding(t.name, bound, legacy)]
 
     async def check_resource_access(
         self, context: MiddlewareContext[mt.ReadResourceRequestParams]

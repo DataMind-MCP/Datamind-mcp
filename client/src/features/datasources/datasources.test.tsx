@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { Role } from '../../api/schemas/common';
 import { FakeHost } from '../../test/fakeHost';
 import { findMainAlert, renderApp } from '../../test/renderApp';
-import { DOWN_MESSAGE, UNKNOWN_MESSAGE } from './DataSourcesPage';
+import { DOWN_MESSAGE, NOT_CONFIGURED_MESSAGE, UNKNOWN_MESSAGE } from './DataSourcesPage';
 
 async function open(host = new FakeHost(), role: Role = 'ADMIN') {
   const view = renderApp('/data-sources', { role, host });
@@ -15,10 +15,19 @@ async function open(host = new FakeHost(), role: Role = 'ADMIN') {
 
 const card = (name: string) => screen.findByRole('region', { name });
 
-type Status = 'up' | 'down' | 'unknown';
+type Status = 'up' | 'down' | 'unknown' | 'not_configured';
+
+interface State {
+  readonly status: Status;
+  readonly latencyMs: number | null;
+  readonly checkedAt: string | null;
+  readonly lastUpAt: string | null;
+}
+
+const CHECKED = '2026-12-27T10:00:00.000Z';
 
 /** The contract example with some components replaced. */
-function statusHost(components: Record<string, { status: Status; latencyMs: number | null }>) {
+function statusHost(components: Record<string, State>) {
   const host = new FakeHost();
   const base = host.payload('system.status') as { components: Record<string, unknown> };
   host.overrides.set('system.status', {
@@ -40,8 +49,12 @@ describe('Data sources (ADMIN)', () => {
       expect(await within(region).findByText('Connected')).toBeInTheDocument();
       expect(within(region).getByText(database)).toBeInTheDocument();
       expect(within(region).getByText(latency)).toBeInTheDocument();
-      expect(within(region).getByText(/^Checked by the Host at .+/)).toBeInTheDocument();
-      expect(within(region).getByText(/\(this session\)$/)).toBeInTheDocument();
+      // Server-side times (REST 1.2.0), not the time the browser got the response.
+      expect(within(region).queryByText('Not checked yet')).not.toBeInTheDocument();
+      expect(within(region).getAllByText(/2026/).length).toBeGreaterThanOrEqual(2);
+      expect(
+        within(region).queryByText('Not connected since the server started'),
+      ).not.toBeInTheDocument();
       expect(within(region).queryByText(DOWN_MESSAGE)).not.toBeInTheDocument();
     }
     const business = await card('Business PostgreSQL');
@@ -70,26 +83,49 @@ describe('Data sources (ADMIN)', () => {
   });
 
   it('a down database shows "Not reachable" and the sanitized message, never "Connected"', async () => {
-    await open(statusHost({ businessPostgres: { status: 'down', latencyMs: null } }));
+    await open(
+      statusHost({
+        businessPostgres: { status: 'down', latencyMs: null, checkedAt: CHECKED, lastUpAt: null },
+      }),
+    );
     const business = await card('Business PostgreSQL');
     expect(await within(business).findByText('Not reachable')).toBeInTheDocument();
     expect(within(business).queryByText('Connected')).not.toBeInTheDocument();
     expect(within(business).getByText(DOWN_MESSAGE)).toBeInTheDocument();
-    expect(within(business).getByText('Not seen connected in this session')).toBeInTheDocument();
+    expect(
+      within(business).getByText('Not connected since the server started'),
+    ).toBeInTheDocument();
     expect(within(business).getByText('—')).toBeInTheDocument();
     // The other stores are unaffected.
     expect(within(await card('Host PostgreSQL')).getByText('Connected')).toBeInTheDocument();
   });
 
   it('an unreported database shows "State not reported" and explains why', async () => {
-    await open(statusHost({ mongodb: { status: 'unknown', latencyMs: null } }));
+    await open(
+      statusHost({
+        mongodb: { status: 'unknown', latencyMs: null, checkedAt: null, lastUpAt: null },
+      }),
+    );
     const mongo = await card('MongoDB');
     expect(await within(mongo).findByText('State not reported')).toBeInTheDocument();
     expect(within(mongo).queryByText('Connected')).not.toBeInTheDocument();
     expect(within(mongo).getByText(UNKNOWN_MESSAGE)).toBeInTheDocument();
+    expect(within(mongo).getByText('Not checked yet')).toBeInTheDocument();
   });
 
-  it('"Check now" runs the checks again and remembers the last connected time for this session', async () => {
+  it('a store without settings shows "Not configured", never "Connected"', async () => {
+    await open(
+      statusHost({
+        mongodb: { status: 'not_configured', latencyMs: null, checkedAt: CHECKED, lastUpAt: null },
+      }),
+    );
+    const mongo = await card('MongoDB');
+    expect(await within(mongo).findByText('Not configured')).toBeInTheDocument();
+    expect(within(mongo).getByText(NOT_CONFIGURED_MESSAGE)).toBeInTheDocument();
+    expect(within(mongo).queryByText('Connected')).not.toBeInTheDocument();
+  });
+
+  it('"Check now" runs the checks again and shows the server-side last successful check', async () => {
     const { host, user } = await open();
     const hostDb = await card('Host PostgreSQL');
     await within(hostDb).findByText('Connected');
@@ -98,19 +134,27 @@ describe('Data sources (ADMIN)', () => {
     const base = host.payload('system.status') as { components: Record<string, unknown> };
     host.overrides.set('system.status', {
       ...base,
-      components: { ...base.components, hostDatabase: { status: 'down', latencyMs: null } },
+      components: {
+        ...base.components,
+        hostDatabase: {
+          status: 'down',
+          latencyMs: null,
+          checkedAt: '2026-12-27T10:05:00.000Z',
+          lastUpAt: '2026-12-27T10:00:00.000Z',
+        },
+      },
     });
     await user.click(screen.getByRole('button', { name: 'Check now' }));
     expect(await within(hostDb).findByText('Not reachable')).toBeInTheDocument();
     expect(host.count('/system/status')).toBe(2);
     expect(within(hostDb).queryByText('Connected')).not.toBeInTheDocument();
-    expect(within(hostDb).getByText(/\(this session\)$/)).toBeInTheDocument();
     expect(
-      within(hostDb).queryByText('Not seen connected in this session'),
+      within(hostDb).queryByText('Not connected since the server started'),
     ).not.toBeInTheDocument();
+    expect(within(hostDb).getAllByText(/2026/).length).toBeGreaterThanOrEqual(2);
   });
 
-  it('shows the services, the synthetic dataset labels and no external source form', async () => {
+  it('shows the services, the synthetic dataset labels and the external sources list', async () => {
     await open();
     const services = await card('Services');
     expect(await within(services).findByText('MCP server')).toBeInTheDocument();
@@ -122,8 +166,13 @@ describe('Data sources (ADMIN)', () => {
     expect(within(dataset).getByText('Synthetic dataset')).toBeInTheDocument();
     expect(within(dataset).getByText(/decision D8/)).toBeInTheDocument();
     expect(within(dataset).getByText('ds-6f4f387c9517')).toBeInTheDocument();
+    expect(within(dataset).getByText('gen-1.0.0')).toBeInTheDocument();
+    expect(within(dataset).getByText('20261223')).toBeInTheDocument();
+    expect(within(dataset).getByText('2,000')).toBeInTheDocument();
+    // External Data Sources Extension: the list replaces the earlier placeholder;
+    // no form or password field is shown until "Add source" is chosen.
     const external = await card('External data sources');
-    expect(within(external).getByText(/Not available yet/)).toBeInTheDocument();
+    expect(await within(external).findByRole('link', { name: 'Acme billing' })).toBeInTheDocument();
     expect(within(external).queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
   });

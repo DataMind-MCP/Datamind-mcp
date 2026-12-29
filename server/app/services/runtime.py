@@ -36,7 +36,10 @@ from app.config.settings import Settings
 from app.ml.artifact import LoadedModel, ModelLoadError, load_model, public_metadata
 from app.models.contract import (
     ActivityLogsOutput,
+    AnalyzeMetricArgs,
+    AnalyzeMetricOutput,
     CustomerMetricsOutput,
+    DescribeDataSourceOutput,
     DomainContextOutput,
     GetCustomerMetricsArgs,
     PredictChurnArgs,
@@ -44,6 +47,9 @@ from app.models.contract import (
     RetrieveDomainContextArgs,
     SearchActivityLogsArgs,
 )
+from app.security.service_token import SourceClaim
+from app.services.semantic_tools import SemanticTools
+from app.services.sources import SourceService
 from app.repositories.activity import ActivityRepository
 from app.repositories.connections import DatabaseConnections, run_blocking
 from app.repositories.customers import CustomerRepository
@@ -69,6 +75,8 @@ logger = logging.getLogger(__name__)
 STATEMENTS_PER_CALL = 3
 # predict_churn: dataset_metadata, customers, subscriptions, transactions, events.
 PREDICTION_STATEMENTS = 5
+# analyze_metric on the internal stores: dataset_metadata and one aggregate.
+SEMANTIC_STATEMENTS = 2
 
 
 def call_budget_s(settings: Settings, statements: int = STATEMENTS_PER_CALL) -> float:
@@ -92,12 +100,15 @@ class ToolServicesPort(Protocol):
     @property
     def prediction_available(self) -> bool: ...
 
+    # ``source``: the verified dms claim. Set only when the middleware found the
+    # bound source's Legacy_Profile available (P9-21); None = internal stores.
+
     async def get_customer_metrics(
-        self, args: GetCustomerMetricsArgs
+        self, args: GetCustomerMetricsArgs, source: SourceClaim | None = None
     ) -> CustomerMetricsOutput: ...
 
     async def search_activity_logs(
-        self, args: SearchActivityLogsArgs
+        self, args: SearchActivityLogsArgs, source: SourceClaim | None = None
     ) -> ActivityLogsOutput: ...
 
     async def predict_churn(self, args: PredictChurnArgs) -> PredictChurnOutput: ...
@@ -111,6 +122,22 @@ class ToolServicesPort(Protocol):
     async def read_mongo_schema(self) -> str: ...
 
     async def read_model_metadata(self) -> str: ...
+
+    # MCP 1.3.0: the source is the request's verified dms claim (None = internal).
+
+    async def describe_data_source(
+        self, source: SourceClaim | None
+    ) -> DescribeDataSourceOutput: ...
+
+    async def analyze_metric(
+        self, args: AnalyzeMetricArgs, source: SourceClaim | None
+    ) -> AnalyzeMetricOutput: ...
+
+    def source_loaded(self, source: SourceClaim) -> bool: ...
+
+    def source_legacy(self, source: SourceClaim) -> bool | None:
+        """Legacy_Profile of a loaded binding; None when it is not loaded."""
+        ...
 
 
 class MetadataReader(Protocol):
@@ -126,10 +153,32 @@ class ToolServices:
     budget_s: float
     prediction: PredictionService | None = None
     prediction_budget_s: float = 0.0
+    semantic: SemanticTools | None = None
 
     @property
     def prediction_available(self) -> bool:
         return self.prediction is not None
+
+    def _semantic(self) -> SemanticTools:
+        if self.semantic is None:
+            raise ServiceError("not_configured")
+        return self.semantic
+
+    async def describe_data_source(
+        self, source: SourceClaim | None
+    ) -> DescribeDataSourceOutput:
+        return await self._semantic().describe(source)
+
+    async def analyze_metric(
+        self, args: AnalyzeMetricArgs, source: SourceClaim | None
+    ) -> AnalyzeMetricOutput:
+        return await self._semantic().analyze(args, source)
+
+    def source_loaded(self, source: SourceClaim) -> bool:
+        return self.semantic is not None and self.semantic.is_loaded(source)
+
+    def source_legacy(self, source: SourceClaim) -> bool | None:
+        return None if self.semantic is None else self.semantic.legacy(source)
 
     @property
     def model_version(self) -> str | None:
@@ -165,7 +214,7 @@ class ToolServices:
             raise ServiceError("timeout") from None
 
     async def get_customer_metrics(
-        self, args: GetCustomerMetricsArgs
+        self, args: GetCustomerMetricsArgs, source: SourceClaim | None = None
     ) -> CustomerMetricsOutput:
         given = args.model_fields_set
         filter_params: Mapping[str, object] | None = (
@@ -175,6 +224,11 @@ class ToolServices:
             args.date_range.model_dump() if "date_range" in given else None
         )
         limit = args.limit if "limit" in given else None
+        if source is not None:
+            # A bound request never falls back to the internal stores.
+            return await self._semantic().legacy_customer_metrics(
+                source, filter_params=filter_params, date_range=date_range, limit=limit
+            )
 
         def call() -> CustomerMetricsOutput:
             result = self.customers.get_customer_metrics(
@@ -186,7 +240,7 @@ class ToolServices:
         return await self._run(call)
 
     async def search_activity_logs(
-        self, args: SearchActivityLogsArgs
+        self, args: SearchActivityLogsArgs, source: SourceClaim | None = None
     ) -> ActivityLogsOutput:
         given = args.model_fields_set
         event_types = list(args.event_types) if "event_types" in given else None
@@ -194,6 +248,17 @@ class ToolServices:
             args.timestamp_range.model_dump() if "timestamp_range" in given else None
         )
         limit = args.limit if "limit" in given else None
+        if source is not None:
+            # The same arguments as the internal Activity_Service passes on.
+            arguments: dict[str, object] = {"customer_id": args.user_id}
+            for key, value in (
+                ("event_types", event_types),
+                ("timestamp_range", timestamp_range),
+                ("limit", limit),
+            ):
+                if value is not None:
+                    arguments[key] = value
+            return await self._semantic().legacy_activity_logs(source, arguments)
 
         def call() -> ActivityLogsOutput:
             return self.activity.search_activity_logs(
@@ -235,8 +300,20 @@ def build_tool_services(
     connections: DatabaseConnections,
     settings: Settings,
     model: LoadedModel | None = None,
+    sources: SourceService | None = None,
 ) -> ToolServices:
     metadata = MetadataRepository(connections)
+    semantic = (
+        SemanticTools(
+            connections=connections,
+            as_of_date=lambda: metadata.get_dataset_info().as_of_date,
+            sources=sources,
+            budget_s=call_budget_s(settings, SEMANTIC_STATEMENTS),
+            query_timeout_ms=settings.db_query_timeout_ms,
+        )
+        if sources is not None
+        else None
+    )
     model = model if model is not None else load_active_model(settings)
     prediction = (
         PredictionService(
@@ -268,4 +345,5 @@ def build_tool_services(
         budget_s=call_budget_s(settings),
         prediction=prediction,
         prediction_budget_s=call_budget_s(settings, PREDICTION_STATEMENTS),
+        semantic=semantic,
     )

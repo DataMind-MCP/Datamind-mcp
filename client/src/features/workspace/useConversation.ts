@@ -25,7 +25,20 @@ export interface Turn {
   readonly elapsedMs: number | null;
   /** The Host session of this question, once found in the session list (exact title match). */
   readonly sessionId: string | null;
+  /** The source selected when the question was sent (the Host labels the answer itself). */
+  readonly source: WorkspaceSource;
 }
+
+/** The workspace's source selection: the internal dataset or one external source. */
+export interface WorkspaceSource {
+  readonly id: string;
+  readonly label: string;
+}
+
+export const INTERNAL_SOURCE: WorkspaceSource = {
+  id: 'internal',
+  label: 'DataMind internal dataset',
+};
 
 /** The Host stores the masked question, collapsed and cut to 255 characters (`toSessionTitle`). */
 export const sessionTitleOf = (prompt: string) => prompt.replace(/\s+/g, ' ').trim().slice(0, 255);
@@ -129,7 +142,7 @@ export function useConversation() {
   );
 
   const ask = useCallback(
-    async (prompt: string) => {
+    async (prompt: string, source: WorkspaceSource = INTERNAL_SOURCE) => {
       const text = prompt.trim();
       if (!text || controller.current) return;
       const id = nextId.current++;
@@ -150,6 +163,7 @@ export function useConversation() {
           startedAt,
           elapsedMs: null,
           sessionId: null,
+          source,
         },
       ]);
       const elapsed = () => Math.round(performance.now() - started);
@@ -157,7 +171,8 @@ export function useConversation() {
         const result = await streamAnalyticsQuery(
           client,
           session,
-          { prompt: text },
+          // The selection travels only as dataSourceId; the Host authorises it per question.
+          source.id === 'internal' ? { prompt: text } : { prompt: text, dataSourceId: source.id },
           {
             signal: abort.signal,
             onFrame: (frame) => {

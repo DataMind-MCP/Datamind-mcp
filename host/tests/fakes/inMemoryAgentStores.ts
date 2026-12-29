@@ -18,13 +18,18 @@ import type {
   QuerySessionOutcome,
   QuerySessionPage,
   QuerySessionRecord,
+  SessionSourceSnapshot,
 } from '../../src/domain/interfaces/IQuerySessionRepository.js';
 import { toSessionTitle } from '../../src/repository/querySession.repository.js';
 
 export class InMemoryQuerySessionRepository implements IQuerySessionRepository {
   readonly sessions = new Map<string, QuerySessionRecord>();
 
-  async start(input: { readonly userId: string; readonly title: string }): Promise<QuerySessionRecord> {
+  async start(input: {
+    readonly userId: string;
+    readonly title: string;
+    readonly dataSource?: SessionSourceSnapshot;
+  }): Promise<QuerySessionRecord> {
     const record: QuerySessionRecord = {
       id: randomUUID(),
       userId: input.userId,
@@ -34,6 +39,7 @@ export class InMemoryQuerySessionRepository implements IQuerySessionRepository {
       errorCode: null,
       createdAt: new Date(),
       finishedAt: null,
+      dataSource: input.dataSource ?? null,
     };
     this.sessions.set(record.id, record);
     return record;

@@ -146,6 +146,15 @@ const BY_CODE = table<string, string>({
     'This AI provider is already configured. Edit the existing configuration.',
   PROVIDER_STORAGE_UNAVAILABLE:
     'AI provider keys cannot be stored or read: the key storage is not configured on the server.',
+  // REST 1.2.0: External Data Sources Extension.
+  FORBIDDEN_SOURCE: 'You do not have access to this data source.',
+  SOURCE_DISABLED: 'This data source is disabled. Choose another source.',
+  SOURCE_ACTIVE: 'An active data source cannot be removed. Disable it first.',
+  SOURCE_UNAVAILABLE: 'The data source cannot be reached right now. Try again shortly.',
+  SOURCE_CHECK_FAILED: 'The data source check failed; nothing was saved.',
+  MAPPING_INVALID: 'The mapping does not match the discovered schema.',
+  SOURCE_STORAGE_UNAVAILABLE:
+    'Data source credentials cannot be stored or read: credential storage is not configured on the server.',
 });
 
 const BY_KIND = table<ApiErrorKind, string>({

@@ -50,7 +50,23 @@ export interface McpCallContext {
    * Host-level calls (discovery, health), which use the Host's own identity.
    */
   readonly principal?: Principal;
+  /**
+   * MCP 1.3.0 `dms`: the external source of the run, set by the Host from an
+   * authorised, persisted session selection. Sent only on per-call requests
+   * (never on connection-level requests); absent = the internal stores.
+   */
+  readonly dataSource?: McpSourceClaim;
 }
+
+/** `{id, cv, mv}`: source id, connection version and mapping version. */
+export interface McpSourceClaim {
+  readonly id: string;
+  readonly cv: number;
+  readonly mv: number;
+}
+
+/** The fixed TOOL_FAILED message of an unknown binding (MCP 1.3.0): load and retry once. */
+export const SOURCE_NOT_LOADED_MESSAGE = 'The data source is not loaded';
 
 export interface McpToolExecution<T extends McpToolName> {
   readonly tool: T;

@@ -44,11 +44,13 @@ const TONE = table<ComponentState['status'], BadgeTone>({
   up: 'success',
   down: 'danger',
   unknown: 'neutral',
+  not_configured: 'warning',
 });
 const LABEL = table<ComponentState['status'], string>({
   up: 'Up',
   down: 'Down',
   unknown: 'Unknown',
+  not_configured: 'Not configured',
 });
 
 /** Component state and latency only (the Host never returns error strings, URLs or versions here). */

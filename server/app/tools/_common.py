@@ -16,11 +16,13 @@ from pydantic import BaseModel
 
 from app.mcp.errors import TOOL_FAILED_MESSAGE, from_service_error, tool_error
 from app.mcp.identity import current_correlation_id
-from app.services.errors import ServiceError
+from app.services.errors import ServiceError, SourceNotLoaded
 
 logger = logging.getLogger("app.tools")
 
 READ_ONLY: Final[dict[str, bool]] = {"readOnlyHint": True}
+# MCP 1.3.0: the fixed text the Host matches to load the source and retry once.
+SOURCE_NOT_LOADED_MESSAGE: Final = "The data source is not loaded"
 
 
 async def invoke(tool: str, call: Callable[[], Awaitable[BaseModel]]) -> dict[str, Any]:
@@ -38,6 +40,13 @@ async def invoke(tool: str, call: Callable[[], Awaitable[BaseModel]]) -> dict[st
         raise from_service_error(exc) from None
     except ToolError:
         raise
+    except SourceNotLoaded:
+        logger.warning(
+            "Tool %s: data source not loaded (correlation %s)",
+            tool,
+            current_correlation_id(),
+        )
+        raise tool_error("TOOL_FAILED", SOURCE_NOT_LOADED_MESSAGE) from None
     except Exception as exc:
         logger.error(
             "Tool %s failed: %s (correlation %s)",

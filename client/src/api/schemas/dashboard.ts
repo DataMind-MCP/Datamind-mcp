@@ -238,9 +238,12 @@ export const modelMetricsDataSchema = z.strictObject({
     .max(30),
 });
 
+/** REST 1.2.0: server-side check times and `not_configured` (P9-01). */
 const componentState = z.strictObject({
-  status: z.enum(['up', 'down', 'unknown']),
+  status: z.enum(['up', 'down', 'unknown', 'not_configured']),
   latencyMs: z.number().int().min(0).nullable(),
+  checkedAt: isoTimestamp.nullable(),
+  lastUpAt: isoTimestamp.nullable(),
 });
 
 export const systemStatusDataSchema = z.strictObject({
@@ -261,6 +264,10 @@ export const systemStatusDataSchema = z.strictObject({
   dataset: z.strictObject({
     asOfDate: isoDate.nullable(),
     datasetVersion: z.string().max(64).nullable(),
+    generatorVersion: z.string().max(64).nullable(),
+    seed: z.number().int().nullable(),
+    customerCount: count.nullable(),
+    generatedAt: isoTimestamp.nullable(),
   }),
   model: z.strictObject({
     status: z.enum(['trained', 'not_trained', 'unknown']),

@@ -3,6 +3,13 @@
  *
  * The only file that reads the environment, opens connections and listens.
  */
+import { DataSourceAdminService } from './application/services/dataSourceAdmin.service.js';
+import { DataSourceRoutingService } from './application/services/dataSourceRouting.service.js';
+import { dataSourceGuardsIndicator } from './infrastructure/database/dataSourceGuards.indicator.js';
+import { LocalRuleLLMAdapter } from './infrastructure/llm/LocalRuleLLMAdapter.js';
+import { SourceGatewayClient } from './infrastructure/internal/sourceGatewayClient.js';
+import { PrismaDataSourceRepository } from './repository/dataSource.repository.js';
+import { DATA_SOURCE_ROUTE_BUDGET_MS } from './app.js';
 import { createServer, type Server } from 'node:http';
 import { AnalyticsInfoService } from './application/services/analyticsInfo.service.js';
 import { AnalyticsQueryService } from './application/services/analyticsQuery.service.js';
@@ -113,11 +120,13 @@ function main(): void {
     ? new MockMcpClient()
     : new StreamableHttpMcpClient({
         url: config.mcp.serverUrl,
-        issueToken: (subject, role) => internalTokens.generateInternalMcpToken(subject, role),
+        // dms (MCP 1.3.0) only on per-call user requests of a run bound to an external source.
+        issueToken: (subject, role, dms) => internalTokens.generateInternalMcpToken(subject, role, dms),
         timeoutMs: config.mcp.timeoutMs,
         logger,
       });
 
+  const dataSourceRepository = new PrismaDataSourceRepository(prisma.client);
   const healthService = new HealthService(
     [
       postgresHealthIndicator(pgPool),
@@ -125,6 +134,8 @@ function main(): void {
       redisHealthIndicator(redis, false),
       // The MCP backend in use is critical in both modes (the mock is always up).
       mcpHealthIndicator(mcp, true),
+      // External Data Sources Extension: the append-only guard triggers (degraded when missing).
+      dataSourceGuardsIndicator(dataSourceRepository),
     ],
     undefined,
     { mcpMode },
@@ -199,6 +210,8 @@ function main(): void {
   const traces = new PrismaQuerySessionTraceRepository(prisma.client);
   const agent = new AnalyticsAgentOrchestrator({
     resolveLlm: () => llmResolver.current(),
+    // EDS section 6: external sources without AI-processing permission run on local-rule.
+    localLlm: new LocalRuleLLMAdapter(),
     mcp,
     audit,
     guard: validateToolArguments,
@@ -215,6 +228,49 @@ function main(): void {
   const streams = new SseStreamRegistry();
 
   const inflight = new InflightTracker();
+  // P6-05: one data source, chosen by DEMO_FALLBACK_MODE; demo fixtures are never mixed with live data.
+  const dashboardService = new DashboardService({
+    source: config.mcp.demoFallbackMode
+      ? new DemoDashboardData()
+      : new InternalRestClient({
+          baseUrl: internalBaseUrl(config.mcp.serverUrl),
+          issueToken: (subject, role) => internalTokens.generateInternalMcpToken(subject, role),
+          timeoutMs: config.mcp.timeoutMs,
+          logger,
+        }),
+    readiness: () => healthService.readiness(),
+    settings: {
+      contractVersion: MCP_CONTRACT_VERSION,
+      llm: { provider: llm.provider, model: llm.model ?? null, configured: true },
+    },
+    llmStatus: () => llmResolver.status(),
+    logger,
+  });
+
+  // External Data Sources Extension: the Host registry plus the Python source
+  // API. The Host never holds DATA_SOURCE_MASTER_KEYS; Python seals credentials.
+  const sourceGateway = new SourceGatewayClient({
+    baseUrl: internalBaseUrl(config.mcp.serverUrl),
+    issueToken: (subject, role) => internalTokens.generateInternalMcpToken(subject, role),
+    timeoutMs: DATA_SOURCE_ROUTE_BUDGET_MS - 5_000,
+    logger,
+  });
+  // Per-session routing: grant checks, the source snapshot and loading into Python.
+  const dataSourceRouting = new DataSourceRoutingService({ repository: dataSourceRepository, gateway: sourceGateway, logger });
+  const dataSourcesService = new DataSourceAdminService({
+    repository: dataSourceRepository,
+    gateway: sourceGateway,
+    audit: new PrismaAdminAuditRepository(prisma.client),
+    logger,
+    internalStatus: async (principal, context) => {
+      const status = await dashboardService.systemStatus(principal, context);
+      return {
+        hostDatabase: status.components.hostDatabase,
+        businessPostgres: status.components.businessPostgres,
+        mongodb: status.components.mongodb,
+      };
+    },
+  });
   const app = createApp({
     config,
     logger,
@@ -231,6 +287,7 @@ function main(): void {
       sessions,
       traces: new SessionTraceRecorder(traces, logger),
       logger,
+      sources: dataSourceRouting,
     }),
     analyticsInfoService: new AnalyticsInfoService(
       {
@@ -244,6 +301,7 @@ function main(): void {
       },
       sessions,
       { audit, traces },
+      async (id) => (await dataSourceRepository.find(id))?.name ?? null,
     ),
     adminUsersService: new AdminUsersService({ users, tokens, hasher, logger }),
     aiProvidersService: new AiProviderAdminService({
@@ -257,24 +315,9 @@ function main(): void {
       llmTimeoutMs: config.llm.timeoutMs,
       auditStrict: config.audit.strict,
     }),
-    // P6-05: one data source, chosen by DEMO_FALLBACK_MODE; demo fixtures are never mixed with live data.
-    dashboardService: new DashboardService({
-      source: config.mcp.demoFallbackMode
-        ? new DemoDashboardData()
-        : new InternalRestClient({
-            baseUrl: internalBaseUrl(config.mcp.serverUrl),
-            issueToken: (subject, role) => internalTokens.generateInternalMcpToken(subject, role),
-            timeoutMs: config.mcp.timeoutMs,
-            logger,
-          }),
-      readiness: () => healthService.readiness(),
-      settings: {
-        contractVersion: MCP_CONTRACT_VERSION,
-        llm: { provider: llm.provider, model: llm.model ?? null, configured: true },
-      },
-      llmStatus: () => llmResolver.status(),
-      logger,
-    }),
+    dashboardService,
+    dataSourcesService,
+    dataSourceRouting,
     auth: {
       login: new LoginUseCase({ users, tokens, hasher, tokenService: jwtService, hashToken, logger }),
       refresh: new RefreshTokenUseCase({ users, tokens, tokenService: jwtService, hashToken, timingSafeCompare, logger }),

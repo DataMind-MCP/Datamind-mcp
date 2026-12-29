@@ -66,6 +66,9 @@ export const mcpToolSchema = z.enum([
   'search_activity_logs',
   'predict_churn',
   'retrieve_domain_context',
+  // MCP 1.3.0 (External Data Sources Extension).
+  'describe_data_source',
+  'analyze_metric',
 ]);
 export const sessionStatusSchema = z.enum(['running', 'completed', 'failed', 'aborted']);
 export const traceStatusSchema = z.enum(['success', 'error', 'timeout', 'denied', 'invalid']);

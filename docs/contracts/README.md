@@ -1,8 +1,14 @@
 # DataMind MCP contract (Host <-> FastMCP server)
 
-`mcp-tool-contract.json` in this folder is the machine-readable contract (JSON Schema, version 1.2.0). It is generated from `host/src/domain/analytics/analytics.schemas.ts` with `npm run contract:export` (run in `host/`); a Host test fails if the file is out of date.
+`mcp-tool-contract.json` in this folder is the machine-readable contract (JSON Schema, version 1.3.0, SHA-256 `cd9e0fcc7ff4f90dd20868aaf9599f954f58410253c3a1e567371dab8e74df91`). It is generated from `host/src/domain/analytics/analytics.schemas.ts` with `npm run contract:export` (run in `host/`); a Host test fails if the file is out of date. Earlier versions are in `archive/`.
 
-**Status: approved and frozen (risk R2 resolved).** The Project Owner approved contract v1.1.0 on 2026-12-23 (frozen from 2026-12-23) and v1.2.0 on 2026-12-26 (frozen from 2026-12-26) (`CONTRACT_DECISIONS.md` D2).
+**Status: approved and frozen (risk R2 resolved).** The Project Owner approved contract v1.1.0 on 2026-12-23 (frozen from 2026-12-23) and v1.2.0 on 2026-12-26 (frozen from 2026-12-26) (`CONTRACT_DECISIONS.md` D2). v1.3.0 implements the External Data Sources Extension delta approved in direction at Stage 0 (2026-12-27, `drafts/mcp-tool-contract-1.3.0.delta.schema.json`).
+
+Changes in 1.3.0 (External Data Sources Extension):
+- two tools for every role: `describe_data_source` (no arguments) and `analyze_metric` (`metric`, `group_by`, `period`, `date_range`, `filters`, `limit`), aggregates only, compiled into fixed query templates; a combination the source cannot support is `available: false` with an `unavailable_reason` and the missing fields, never an estimate;
+- the optional `dms` claim of the service token (section 2);
+- optional `meta.dataSource` (`kind`, `id`, `label`, `mappingVersion`, `asOf`) on the final answer, set by the Host after the run;
+- the four 1.2.0 tools, the 1.2.0 constants and rules are byte-identical (tests in Python and the Host compare them with the archived 1.2.0 file).
 
 Changes in 1.2.0 (`docs/architecture/AI_PROVIDER_MANAGEMENT.md` section 3.1), all in the Host's answer metadata (`finalResponse.meta` and the `result` SSE frame):
 - `meta.llmProvider` adds the provider identities `xai` and `anthropic` (existing values kept, `local-rule` last);
@@ -32,9 +38,12 @@ The token is a compact JWS (JWT) made by `host/src/infrastructure/security/inter
 | `iat`, `exp` | seconds since epoch; `exp = iat + 60` |
 | `jti` | random UUID, unique per token (replays may be rejected) |
 
+| `dms` (optional, 1.3.0) | `{"id": <lowercase UUID>, "cv": <connection version>, "mv": <mapping version>}`, exactly these keys; only on per-call user requests of a run bound to an external source |
+
 What the server should do:
-1. Reject a request with a missing, wrongly signed, expired, wrong-`iss` or wrong-`aud` token with HTTP **401** (or 403). Accept `alg` `HS256` only. A clock skew of up to 5 s is fine.
-2. Re-check RBAC on `tools/call` from the token's `role`: `VIEWER` may call `get_customer_metrics` and `retrieve_domain_context` only; `DATA_ANALYST` and `ADMIN` may call all 4 tools.
+1. Reject a request with a missing, wrongly signed, expired, wrong-`iss` or wrong-`aud` token, or a `dms` that is not exactly `{id, cv, mv}`, with HTTP **401** (or 403). Accept `alg` `HS256` only. A clock skew of up to 5 s is fine.
+2. Re-check RBAC on `tools/call` from the token's `role`: `VIEWER` may call `get_customer_metrics`, `retrieve_domain_context`, `describe_data_source` and `analyze_metric`; `DATA_ANALYST` and `ADMIN` may call all 6 tools.
+3. With `dms`: list and allow only `describe_data_source`, `analyze_metric` and `retrieve_domain_context`, read the loaded source `(id, cv, mv)`, and answer an unknown one with `TOOL_FAILED` "The data source is not loaded" (the Host then calls `POST /internal/v1/sources/load` and retries once). Never answer a bound request from the internal stores.
 
 In Python this is typically a JWT decode with algorithm `HS256`, audience `datamind-mcp`, issuer `datamind-host`, a small leeway, and required claims `sub`, `role`, `iat`, `exp`, `jti`. (The Host side is tested; no Python implementation has been tested against it yet.)
 
@@ -46,6 +55,8 @@ In Python this is typically a JWT decode with algorithm `HS256`, audience `datam
 | `search_activity_logs` | `user_id` (required), `event_types?`, `timestamp_range?`, `limit?` 1-50 | `returned` equals `events.length`; `event_counts` covers all matches |
 | `predict_churn` | `customer_ids` only, 1-50 ids. Never feature values | `model_version`, `predictions[]`, `not_found[]` |
 | `retrieve_domain_context` | `query` 1-500 characters, `topic?` | up to 5 matches |
+| `describe_data_source` (1.3.0) | none | source kind, as-of, time zone, history boundaries, every capability once, concepts, data-quality notes; no ids, hosts or physical names |
+| `analyze_metric` (1.3.0) | `metric`, `group_by?`, `period?` (only with `group_by: period`), `date_range?` (365 days), `filters?`, `limit?` 1-50 | aggregate rows (at most 50), total, coverage, as-of; or `available: false` with the reason |
 
 The exact schemas, whitelists and limits are in `mcp-tool-contract.json` (`tools.<name>.arguments` / `.result`, `constants`, `rules`).
 
@@ -84,7 +95,8 @@ FAIL  predict_churn.reject.feature_payload_instead_of_ids  accepted out-of-contr
 
 | Check | What it proves |
 |---|---|
-| `auth.no_token`, `auth.wrong_secret`, `auth.expired` | requests without a valid token get 401/403 |
+| `auth.no_token`, `auth.wrong_secret`, `auth.expired`, `auth.malformed_dms`, `auth.dms_extra_key` | requests without a valid token or with a malformed `dms` get 401/403 |
+| `analyze_metric.outside_history` | a range before the history is `available: false`, `outside_history` |
 | `connect` | initialize over Streamable HTTP works with the Host token |
 | `<tool>.advertised`, `<tool>.input_schema` | the tool is listed and its input schema matches the contract (property names, `required`, `additionalProperties: false`) |
 | `<tool>.valid_call` | a valid call returns a result that validates against the contract |

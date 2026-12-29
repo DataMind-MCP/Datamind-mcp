@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { count, isoTimestamp, sessionStatusSchema, traceStatusSchema, uuid } from './common';
+import { dataSourceProvenanceSchema } from './dataSources';
 
 const sessionSummaryShape = {
   id: uuid,
@@ -8,6 +9,8 @@ const sessionSummaryShape = {
   errorCode: z.string().max(64).nullable(),
   createdAt: isoTimestamp,
   finishedAt: isoTimestamp.nullable(),
+  /** REST 1.2.0: the session's external source; null or absent = internal. */
+  dataSource: dataSourceProvenanceSchema.nullable().optional(),
 };
 
 export const sessionSummarySchema = z.strictObject(sessionSummaryShape);

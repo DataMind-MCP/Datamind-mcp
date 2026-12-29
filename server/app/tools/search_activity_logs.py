@@ -14,6 +14,7 @@ from typing import Annotated, Any, Final
 from fastmcp import FastMCP
 from pydantic import Field
 
+from app.mcp.identity import current_identity
 from app.models.contract import (
     ActivityEventType,
     ActivityLogsOutput,
@@ -53,7 +54,9 @@ def register(server: FastMCP, services: ToolServicesPort) -> None:
                 ),
             }
         )
-        return await invoke(NAME, lambda: services.search_activity_logs(args))
+        # A bound request reaches here only with Legacy_Profile (P9-21).
+        source = current_identity().dms
+        return await invoke(NAME, lambda: services.search_activity_logs(args, source))
 
     server.tool(
         search_activity_logs,

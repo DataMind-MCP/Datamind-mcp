@@ -9,6 +9,7 @@ import { MCP_CONTRACT_VERSION } from '../../domain/analytics/analytics.schemas.j
 import type { LlmProviderName } from '../../domain/analytics/llmProviders.js';
 import type { Principal } from '../../domain/entities/principal.js';
 import { NotFoundError } from '../../domain/errors/AppError.js';
+import type { DataSourceProvenance } from '../../domain/rest/dataSources.schemas.js';
 import type { IMcpAuditReader } from '../../domain/interfaces/IMcpAuditRepository.js';
 import type {
   IQuerySessionRepository,
@@ -65,6 +66,8 @@ export interface SessionSummary {
   readonly errorCode: string | null;
   readonly createdAt: string;
   readonly finishedAt: string | null;
+  /** REST 1.2.0: the session's external source (null = internal). */
+  readonly dataSource: DataSourceProvenance | null;
 }
 
 export interface SessionList {
@@ -117,21 +120,53 @@ export interface SessionHistoryReaders {
 
 const toTraceEvent = (event: StoredTraceEvent): SessionTraceEvent => ({ ...event, at: event.at.toISOString() });
 
-const toSummary = (session: QuerySessionRecord): SessionSummary => ({
-  id: session.id,
-  question: session.title,
-  status: session.status,
-  errorCode: session.errorCode,
-  createdAt: session.createdAt.toISOString(),
-  finishedAt: session.finishedAt?.toISOString() ?? null,
-});
+/** Label of a session whose external source was removed later. */
+export const REMOVED_SOURCE_LABEL = 'Removed data source';
+
+const toSummary = (session: QuerySessionRecord, names: ReadonlyMap<string, string>): SessionSummary => {
+  const source = session.dataSource;
+  return {
+    id: session.id,
+    question: session.title,
+    status: session.status,
+    errorCode: session.errorCode,
+    createdAt: session.createdAt.toISOString(),
+    finishedAt: session.finishedAt?.toISOString() ?? null,
+    // D8: provenance stored on the session at run start (null = internal stores).
+    dataSource: source
+      ? {
+          id: source.id,
+          label: names.get(source.id) ?? REMOVED_SOURCE_LABEL,
+          kind: 'external',
+          connectionVersion: source.connectionVersion,
+          mappingVersion: source.mappingVersion,
+          asOf: source.asOf.toISOString(),
+        }
+      : null,
+  };
+};
+
+/** Name of a source by id (deleted or unknown: null). */
+export type SourceNameReader = (sourceId: string) => Promise<string | null>;
 
 export class AnalyticsInfoService {
   constructor(
     private readonly settings: AnalyticsInfoSettings,
     private readonly sessions: IQuerySessionRepository,
     private readonly history?: SessionHistoryReaders,
+    private readonly sourceName?: SourceNameReader,
   ) {}
+
+  private async names(sessions: readonly QuerySessionRecord[]): Promise<Map<string, string>> {
+    const names = new Map<string, string>();
+    if (!this.sourceName) return names;
+    const ids = new Set(sessions.flatMap((s) => (s.dataSource ? [s.dataSource.id] : [])));
+    for (const id of ids) {
+      const name = await this.sourceName(id);
+      if (name) names.set(id, name);
+    }
+    return names;
+  }
 
   async capabilities(principal: Principal): Promise<AnalyticsCapabilities> {
     const { settings } = this;
@@ -161,7 +196,8 @@ export class AnalyticsInfoService {
       limit: page.limit ?? DEFAULT_SESSION_PAGE_SIZE,
       ...(page.cursor ? { cursor: page.cursor } : {}),
     });
-    return { items: result.items.map(toSummary), nextCursor: result.nextCursor ?? null };
+    const names = await this.names(result.items);
+    return { items: result.items.map((session) => toSummary(session, names)), nextCursor: result.nextCursor ?? null };
   }
 
   /** The caller's own session with its audited tool calls (never their parameters). */
@@ -169,7 +205,7 @@ export class AnalyticsInfoService {
     const session = await this.ownSession(principal, sessionId);
     const calls = this.history ? await this.history.audit.listForSession(session.id) : [];
     return {
-      ...toSummary(session),
+      ...toSummary(session, await this.names([session])),
       durationMs: session.finishedAt ? Math.max(0, session.finishedAt.getTime() - session.createdAt.getTime()) : null,
       toolCalls: calls.map((call) => ({ ...call, durationMs: Math.round(call.durationMs), at: call.at.toISOString() })),
     };

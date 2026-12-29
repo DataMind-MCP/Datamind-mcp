@@ -1,0 +1,1309 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DataMind MCP contract 1.3.0: delta over 1.2.0 (draft, not in force)",
+  "version": "1.3.0",
+  "status": "draft",
+  "basedOn": {
+    "version": "1.2.0",
+    "file": "docs/contracts/mcp-tool-contract.json",
+    "sha256": "bd5881b590aab2f1252e4e6c9f5ae84303e13e74a0ebcfaa1a381eb78e7f88d7",
+    "archived": "docs/contracts/archive/mcp-tool-contract-1.2.0.json"
+  },
+  "unchanged": [
+    "transport",
+    "errors (INVALID_TOOL_ARGUMENTS, FORBIDDEN_ROLE, UNKNOWN_TOOL, TOOL_FAILED)",
+    "tools.get_customer_metrics",
+    "tools.search_activity_logs",
+    "tools.predict_churn",
+    "tools.retrieve_domain_context",
+    "constants",
+    "rules",
+    "resource URIs",
+    "finalResponse and sseEvents except the optional meta.dataSource"
+  ],
+  "tokenRules": {
+    "dms": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "cv": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "mv": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "id",
+        "cv",
+        "mv"
+      ],
+      "additionalProperties": false
+    },
+    "rules": [
+      "dms is optional. Present: the request reads that external source (id), connection version (cv) and mapping version (mv). Absent: the internal stores.",
+      "A dms value that does not match the schema exactly (extra key, wrong type, uppercase UUID, version < 1) is refused with HTTP 401 before any MCP or internal handling.",
+      "Only the Host sets dms, per HTTP request, after it has authorised the caller for that source; it is never taken from tool arguments, request bodies, other headers or model output.",
+      "Connection-level requests (initialize, ping, the GET stream, DELETE) carry no dms; the shared MCP session carries no source.",
+      "A request whose dms names a (id, cv, mv) the server has not loaded: internal API 503 {code: SOURCE_NOT_LOADED}; MCP tools/call TOOL_FAILED with the fixed message 'The data source is not loaded'. The Host loads it (POST /internal/v1/sources/load) and retries once."
+    ]
+  },
+  "rulesAdded": [
+    "describe_data_source and analyze_metric return aggregates and source metadata only, never per-customer records, physical table, column or collection names, hosts or identifiers of the source.",
+    "analyze_metric refuses a combination the source cannot support with available=false, a fixed unavailable_reason and the missing concept fields; it is not an error.",
+    "date_range must lie inside the source's history boundaries (describe_data_source.source.history); otherwise available=false with unavailable_reason outside_history. Data outside the boundaries is never estimated.",
+    "Capabilities are evaluated per (source, mapping version). churn.prediction is unavailable for every external source.",
+    "For a request bound to an external source, the server advertises describe_data_source, analyze_metric and retrieve_domain_context; get_customer_metrics and search_activity_logs only for a Legacy_Profile mapping; predict_churn never.",
+    "describe_data_source.capabilities lists every Capability exactly once."
+  ],
+  "constantsAdded": {
+    "CAPABILITIES": [
+      "customer.list",
+      "customer.segment_compare",
+      "revenue.by_period",
+      "transaction.analysis",
+      "subscription.mrr",
+      "activity.trend",
+      "support.trend",
+      "churn.rule_bands",
+      "churn.prediction",
+      "data_quality"
+    ],
+    "DATA_QUALITY_CODES": [
+      "unmapped_values",
+      "null_values",
+      "orphan_rows",
+      "excluded_rows",
+      "duplicate_keys",
+      "unverified_check",
+      "partial_discovery",
+      "outside_history"
+    ],
+    "CONCEPTS": [
+      "customer",
+      "subscription",
+      "transaction",
+      "payment",
+      "activity_event"
+    ],
+    "METRICS": [
+      "customer_count",
+      "active_customers",
+      "churned_customers",
+      "revenue",
+      "transaction_count",
+      "transaction_amount",
+      "mrr",
+      "event_count",
+      "active_accounts",
+      "support_tickets"
+    ],
+    "GROUP_BY": [
+      "period",
+      "plan_tier",
+      "region",
+      "industry",
+      "status",
+      "event_type"
+    ],
+    "PERIODS": [
+      "day",
+      "week",
+      "month",
+      "quarter"
+    ],
+    "UNAVAILABLE_REASONS": [
+      "capability_unavailable",
+      "unsupported_grouping",
+      "unsupported_filter",
+      "outside_history"
+    ],
+    "MAX_GROUPS": 50,
+    "DEFAULT_GROUPS": 24
+  },
+  "rbacAdded": {
+    "describe_data_source": [
+      "ADMIN",
+      "DATA_ANALYST",
+      "VIEWER"
+    ],
+    "analyze_metric": [
+      "ADMIN",
+      "DATA_ANALYST",
+      "VIEWER"
+    ]
+  },
+  "tools": {
+    "describe_data_source": {
+      "description": "Describe the data source of this conversation: DataMind's internal dataset or an external source, its as-of time, time zone and history boundaries, which analyses are available and which data is missing. Call it before answering questions about revenue, trends or segments, or when a question may not be supported. Takes no arguments; the Host fixes the source for the conversation.",
+      "readOnly": true,
+      "arguments": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "internal",
+                  "external"
+                ]
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[^\\u0000-\\u001f]+$"
+              },
+              "as_of": {
+                "type": "string",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d))|(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?)$"
+              },
+              "as_of_policy": {
+                "type": "string",
+                "enum": [
+                  "dataset",
+                  "request_time",
+                  "mapped_field"
+                ]
+              },
+              "time_zone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^(UTC|[A-Za-z]+(/[A-Za-z0-9_+-]+){1,2})$"
+              },
+              "history": {
+                "type": "object",
+                "properties": {
+                  "earliest": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      }
+                    ]
+                  },
+                  "latest": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      }
+                    ]
+                  },
+                  "max_range_days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 365
+                  }
+                },
+                "required": [
+                  "earliest",
+                  "latest",
+                  "max_range_days"
+                ],
+                "additionalProperties": false
+              },
+              "mapping_version": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  }
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "label",
+              "as_of",
+              "as_of_policy",
+              "time_zone",
+              "history",
+              "mapping_version"
+            ],
+            "additionalProperties": false
+          },
+          "capabilities": {
+            "type": "array",
+            "minItems": 10,
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "customer.list",
+                    "customer.segment_compare",
+                    "revenue.by_period",
+                    "transaction.analysis",
+                    "subscription.mrr",
+                    "activity.trend",
+                    "support.trend",
+                    "churn.rule_bands",
+                    "churn.prediction",
+                    "data_quality"
+                  ]
+                },
+                "available": {
+                  "type": "boolean"
+                },
+                "missing": {
+                  "type": "array",
+                  "maxItems": 20,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^(customer|subscription|transaction|payment|activity_event)\\.[a-z][a-z0-9_]{0,47}$"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "available",
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "concepts": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "properties": {
+                "concept": {
+                  "type": "string",
+                  "enum": [
+                    "customer",
+                    "subscription",
+                    "transaction",
+                    "payment",
+                    "activity_event"
+                  ]
+                },
+                "mapped": {
+                  "type": "boolean"
+                },
+                "missing_optional": {
+                  "type": "array",
+                  "maxItems": 30,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{0,47}$"
+                  }
+                }
+              },
+              "required": [
+                "concept",
+                "mapped",
+                "missing_optional"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "data_quality": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "unmapped_values",
+                    "null_values",
+                    "orphan_rows",
+                    "excluded_rows",
+                    "duplicate_keys",
+                    "unverified_check",
+                    "partial_discovery",
+                    "outside_history"
+                  ]
+                },
+                "concept": {
+                  "type": "string",
+                  "enum": [
+                    "customer",
+                    "subscription",
+                    "transaction",
+                    "payment",
+                    "activity_event"
+                  ]
+                },
+                "field": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,47}$"
+                    }
+                  ]
+                },
+                "count": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  ]
+                },
+                "share": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "code",
+                "concept",
+                "field",
+                "count",
+                "share"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "source",
+          "capabilities",
+          "concepts",
+          "data_quality"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "analyze_metric": {
+      "description": "Compute one aggregate metric over this conversation's data source, optionally grouped by period or by a customer attribute and limited to a date range inside the source's history. When the source cannot support the request the result has available=false, a reason and the missing data: say so instead of estimating. Never returns individual customer records.",
+      "readOnly": true,
+      "arguments": {
+        "type": "object",
+        "properties": {
+          "metric": {
+            "description": "The aggregate to compute",
+            "type": "string",
+            "enum": [
+              "customer_count",
+              "active_customers",
+              "churned_customers",
+              "revenue",
+              "transaction_count",
+              "transaction_amount",
+              "mrr",
+              "event_count",
+              "active_accounts",
+              "support_tickets"
+            ]
+          },
+          "group_by": {
+            "description": "Group the metric by period or by a customer attribute",
+            "type": "string",
+            "enum": [
+              "period",
+              "plan_tier",
+              "region",
+              "industry",
+              "status",
+              "event_type"
+            ]
+          },
+          "period": {
+            "description": "Bucket size; required when group_by is period, refused otherwise",
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "month",
+              "quarter"
+            ]
+          },
+          "date_range": {
+            "description": "Metric window (inclusive dates), at most 365 days",
+            "type": "object",
+            "properties": {
+              "start": {
+                "description": "First day, inclusive (YYYY-MM-DD)",
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "end": {
+                "description": "Last day, inclusive (YYYY-MM-DD)",
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              }
+            },
+            "additionalProperties": false
+          },
+          "filters": {
+            "description": "Exact-match customer filters; whitelisted values only",
+            "type": "object",
+            "properties": {
+              "industry": {
+                "type": "string",
+                "enum": [
+                  "fintech",
+                  "healthcare",
+                  "retail",
+                  "manufacturing",
+                  "logistics",
+                  "education",
+                  "saas"
+                ]
+              },
+              "plan_tier": {
+                "type": "string",
+                "enum": [
+                  "starter",
+                  "growth",
+                  "enterprise"
+                ]
+              },
+              "region": {
+                "type": "string",
+                "enum": [
+                  "north_america",
+                  "europe",
+                  "apac",
+                  "middle_east"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "at_risk",
+                  "churned"
+                ]
+              },
+              "churn_risk": {
+                "type": "string",
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "limit": {
+            "description": "Groups returned, 1-50 (default 24)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "required": [
+          "metric"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "group_by"
+              ],
+              "properties": {
+                "group_by": {
+                  "const": "period"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "period"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "period"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "metric": {
+            "type": "string",
+            "enum": [
+              "customer_count",
+              "active_customers",
+              "churned_customers",
+              "revenue",
+              "transaction_count",
+              "transaction_amount",
+              "mrr",
+              "event_count",
+              "active_accounts",
+              "support_tickets"
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "count",
+              "currency",
+              "events"
+            ]
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            ]
+          },
+          "group_by": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "period",
+                  "plan_tier",
+                  "region",
+                  "industry",
+                  "status",
+                  "event_type"
+                ]
+              }
+            ]
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "day",
+                  "week",
+                  "month",
+                  "quarter"
+                ]
+              }
+            ]
+          },
+          "date_range": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "start": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "end": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  }
+                },
+                "required": [
+                  "start",
+                  "end"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "capability_unavailable",
+                  "unsupported_grouping",
+                  "unsupported_filter",
+                  "outside_history"
+                ]
+              }
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "pattern": "^(customer|subscription|transaction|payment|activity_event)\\.[a-z][a-z0-9_]{0,47}$"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "value": {
+                  "type": "number"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "key",
+                "value",
+                "count"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "number"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "value",
+                  "count"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "coverage": {
+            "type": "object",
+            "properties": {
+              "considered": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "excluded": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "reasons": {
+                "type": "array",
+                "maxItems": 8,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "unmapped_values",
+                        "null_values",
+                        "orphan_rows",
+                        "excluded_rows",
+                        "duplicate_keys",
+                        "unverified_check",
+                        "partial_discovery",
+                        "outside_history"
+                      ]
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "considered",
+              "excluded",
+              "reasons"
+            ],
+            "additionalProperties": false
+          },
+          "as_of": {
+            "type": "string",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d))|(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?)$"
+          },
+          "capability": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "customer.list",
+                  "customer.segment_compare",
+                  "revenue.by_period",
+                  "transaction.analysis",
+                  "subscription.mrr",
+                  "activity.trend",
+                  "support.trend",
+                  "churn.rule_bands",
+                  "churn.prediction",
+                  "data_quality"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "metric",
+          "unit",
+          "currency",
+          "group_by",
+          "period",
+          "date_range",
+          "available",
+          "unavailable_reason",
+          "missing",
+          "rows",
+          "total",
+          "coverage",
+          "as_of",
+          "capability"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "available": {
+                  "const": false
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "rows": {
+                  "maxItems": 0
+                },
+                "total": {
+                  "type": "null"
+                },
+                "unavailable_reason": {
+                  "type": "string"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "unavailable_reason": {
+                  "type": "null"
+                },
+                "total": {
+                  "type": "object"
+                },
+                "missing": {
+                  "maxItems": 0
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "metaAdditions": {
+    "dataSource": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "internal",
+            "external"
+          ]
+        },
+        "id": {
+          "anyOf": [
+            {
+              "const": "internal"
+            },
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            }
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^\\u0000-\\u001f]+$"
+        },
+        "mappingVersion": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          ]
+        },
+        "asOf": {
+          "type": "string",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d))|(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?)$"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "label",
+        "mappingVersion",
+        "asOf"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "internal"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "id": {
+                "const": "internal"
+              },
+              "mappingVersion": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              "mappingVersion": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          }
+        }
+      ]
+    },
+    "rule": "finalResponse.meta and the result SSE frame gain the optional dataSource (set by the Host from the run's source snapshot; never seen by the LLM)."
+  },
+  "examples": [
+    {
+      "schema": "tokenRules.dms",
+      "valid": true,
+      "value": {
+        "id": "3f2b8c1e-7a4d-4e9b-8c21-5d6e7f8a9b0c",
+        "cv": 2,
+        "mv": 3
+      }
+    },
+    {
+      "schema": "tokenRules.dms",
+      "valid": false,
+      "value": {
+        "id": "3f2b8c1e-7a4d-4e9b-8c21-5d6e7f8a9b0c",
+        "cv": 2,
+        "mv": 3,
+        "url": "postgres://x"
+      }
+    },
+    {
+      "schema": "tokenRules.dms",
+      "valid": false,
+      "value": {
+        "id": "3F2B8C1E-7A4D-4E9B-8C21-5D6E7F8A9B0C",
+        "cv": 2,
+        "mv": 3
+      }
+    },
+    {
+      "schema": "tokenRules.dms",
+      "valid": false,
+      "value": {
+        "id": "3f2b8c1e-7a4d-4e9b-8c21-5d6e7f8a9b0c",
+        "cv": 0,
+        "mv": 3
+      }
+    },
+    {
+      "schema": "describe_data_source.arguments",
+      "valid": true,
+      "value": {}
+    },
+    {
+      "schema": "describe_data_source.arguments",
+      "valid": false,
+      "value": {
+        "source_id": "3f2b8c1e-7a4d-4e9b-8c21-5d6e7f8a9b0c"
+      }
+    },
+    {
+      "schema": "describe_data_source.result",
+      "valid": true,
+      "value": {
+        "source": {
+          "kind": "external",
+          "label": "Acme billing",
+          "as_of": "2026-12-27T10:00:00Z",
+          "as_of_policy": "request_time",
+          "time_zone": "Europe/London",
+          "history": {
+            "earliest": "2024-01-01",
+            "latest": null,
+            "max_range_days": 365
+          },
+          "mapping_version": 3
+        },
+        "capabilities": [
+          {
+            "id": "customer.list",
+            "available": true,
+            "missing": []
+          },
+          {
+            "id": "customer.segment_compare",
+            "available": true,
+            "missing": []
+          },
+          {
+            "id": "revenue.by_period",
+            "available": false,
+            "missing": [
+              "payment.paid_at"
+            ]
+          },
+          {
+            "id": "transaction.analysis",
+            "available": false,
+            "missing": []
+          },
+          {
+            "id": "subscription.mrr",
+            "available": false,
+            "missing": []
+          },
+          {
+            "id": "activity.trend",
+            "available": false,
+            "missing": []
+          },
+          {
+            "id": "support.trend",
+            "available": false,
+            "missing": []
+          },
+          {
+            "id": "churn.rule_bands",
+            "available": false,
+            "missing": []
+          },
+          {
+            "id": "churn.prediction",
+            "available": false,
+            "missing": []
+          },
+          {
+            "id": "data_quality",
+            "available": true,
+            "missing": []
+          }
+        ],
+        "concepts": [
+          {
+            "concept": "customer",
+            "mapped": true,
+            "missing_optional": [
+              "seats"
+            ]
+          },
+          {
+            "concept": "payment",
+            "mapped": true,
+            "missing_optional": []
+          }
+        ],
+        "data_quality": [
+          {
+            "code": "unmapped_values",
+            "concept": "customer",
+            "field": "region",
+            "count": 12,
+            "share": null
+          }
+        ]
+      }
+    },
+    {
+      "schema": "analyze_metric.arguments",
+      "valid": true,
+      "value": {
+        "metric": "revenue",
+        "group_by": "period",
+        "period": "month",
+        "date_range": {
+          "start": "2026-01-01",
+          "end": "2026-12-23"
+        },
+        "limit": 12
+      }
+    },
+    {
+      "schema": "analyze_metric.arguments",
+      "valid": true,
+      "value": {
+        "metric": "customer_count",
+        "group_by": "plan_tier",
+        "filters": {
+          "region": "europe"
+        }
+      }
+    },
+    {
+      "schema": "analyze_metric.arguments",
+      "valid": false,
+      "value": {
+        "metric": "revenue",
+        "group_by": "period"
+      }
+    },
+    {
+      "schema": "analyze_metric.arguments",
+      "valid": false,
+      "value": {
+        "metric": "revenue",
+        "period": "month"
+      }
+    },
+    {
+      "schema": "analyze_metric.arguments",
+      "valid": false,
+      "value": {
+        "metric": "revenue",
+        "sql": "SELECT 1"
+      }
+    },
+    {
+      "schema": "analyze_metric.arguments",
+      "valid": false,
+      "value": {
+        "metric": "mrr",
+        "limit": 51
+      }
+    },
+    {
+      "schema": "analyze_metric.result",
+      "valid": true,
+      "value": {
+        "metric": "revenue",
+        "unit": "currency",
+        "currency": "USD",
+        "group_by": "period",
+        "period": "month",
+        "date_range": {
+          "start": "2026-11-01",
+          "end": "2026-12-23"
+        },
+        "available": true,
+        "unavailable_reason": null,
+        "missing": [],
+        "rows": [
+          {
+            "key": "2026-11",
+            "value": 81234.5,
+            "count": 410
+          },
+          {
+            "key": "2026-12",
+            "value": 60120.0,
+            "count": 322
+          }
+        ],
+        "total": {
+          "value": 141354.5,
+          "count": 732
+        },
+        "coverage": {
+          "considered": 740,
+          "excluded": 8,
+          "reasons": [
+            {
+              "code": "null_values",
+              "count": 8
+            }
+          ]
+        },
+        "as_of": "2026-12-27T10:00:00Z",
+        "capability": "revenue.by_period"
+      }
+    },
+    {
+      "schema": "analyze_metric.result",
+      "valid": true,
+      "value": {
+        "metric": "revenue",
+        "unit": "currency",
+        "currency": "USD",
+        "group_by": "period",
+        "period": "month",
+        "date_range": null,
+        "available": false,
+        "unavailable_reason": "capability_unavailable",
+        "missing": [
+          "payment.paid_at"
+        ],
+        "rows": [],
+        "total": null,
+        "coverage": {
+          "considered": 0,
+          "excluded": 0,
+          "reasons": []
+        },
+        "as_of": "2026-12-27T10:00:00Z",
+        "capability": "revenue.by_period"
+      }
+    },
+    {
+      "schema": "analyze_metric.result",
+      "valid": false,
+      "value": {
+        "metric": "revenue",
+        "unit": "currency",
+        "currency": "USD",
+        "group_by": null,
+        "period": null,
+        "date_range": null,
+        "available": false,
+        "unavailable_reason": "capability_unavailable",
+        "missing": [
+          "payment.paid_at"
+        ],
+        "rows": [
+          {
+            "key": "x",
+            "value": 1,
+            "count": 1
+          }
+        ],
+        "total": null,
+        "coverage": {
+          "considered": 0,
+          "excluded": 0,
+          "reasons": []
+        },
+        "as_of": "2026-12-27T10:00:00Z",
+        "capability": null
+      }
+    },
+    {
+      "schema": "metaAdditions.dataSource",
+      "valid": true,
+      "value": {
+        "kind": "external",
+        "id": "3f2b8c1e-7a4d-4e9b-8c21-5d6e7f8a9b0c",
+        "label": "Acme billing",
+        "mappingVersion": 3,
+        "asOf": "2026-12-27T10:00:00Z"
+      }
+    },
+    {
+      "schema": "metaAdditions.dataSource",
+      "valid": true,
+      "value": {
+        "kind": "internal",
+        "id": "internal",
+        "label": "DataMind internal dataset",
+        "mappingVersion": null,
+        "asOf": "2026-12-23T23:59:59Z"
+      }
+    },
+    {
+      "schema": "metaAdditions.dataSource",
+      "valid": false,
+      "value": {
+        "kind": "internal",
+        "id": "3f2b8c1e-7a4d-4e9b-8c21-5d6e7f8a9b0c",
+        "label": "x",
+        "mappingVersion": null,
+        "asOf": "2026-12-27T10:00:00Z"
+      }
+    }
+  ]
+}

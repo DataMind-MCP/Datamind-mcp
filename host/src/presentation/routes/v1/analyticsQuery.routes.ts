@@ -1,12 +1,15 @@
 import { Router, type RequestHandler } from 'express';
 import type { AnalyticsInfoService } from '../../../application/services/analyticsInfo.service.js';
 import type { AnalyticsQueryService } from '../../../application/services/analyticsQuery.service.js';
+import type { DataSourceRoutingService } from '../../../application/services/dataSourceRouting.service.js';
 import {
   createCapabilities,
+  createSelectableSources,
   createSessionDetail,
   createSessionList,
   createSessionTrace,
 } from '../../controllers/analyticsInfo.controller.js';
+import { selectableSourcesSchemas } from '../../validators/schemas/dataSources.schema.js';
 import { createAnalyticsQuery } from '../../controllers/analyticsQuery.controller.js';
 import { sessionDetailSchemas, sessionListSchemas } from '../../validators/schemas/analyticsInfo.schema.js';
 import type { SseStreamRegistry } from '../../http/sseStream.js';
@@ -29,8 +32,11 @@ export function analyticsQueryRoutes(deps: {
   readonly service: AnalyticsQueryService;
   readonly info: AnalyticsInfoService;
   readonly streams: SseStreamRegistry;
+  readonly sources?: Pick<DataSourceRoutingService, 'selectable'>;
 }): Router {
   const router = Router();
+  // REST 1.2.0: the sources the caller may select for a workspace session.
+  router.get('/data-sources', deps.authenticate, validateRequest(selectableSourcesSchemas), createSelectableSources(deps.sources));
   // Read-only metadata: authenticated, outside the per-user query budget (the global limiter still applies).
   router.get('/capabilities', deps.authenticate, validateRequest({}), createCapabilities(deps.info));
   router.get('/sessions', deps.authenticate, validateRequest(sessionListSchemas), createSessionList(deps.info));

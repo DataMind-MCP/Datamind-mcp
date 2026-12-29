@@ -29,6 +29,16 @@ export const llmProviderSchema = z.enum(LLM_PROVIDERS);
 export const sessionStatusSchema = z.enum(['running', 'completed', 'failed', 'aborted']);
 export const traceStatusSchema = z.enum(['success', 'error', 'timeout', 'denied', 'invalid']);
 
+const sourceVersion = z.number().int().min(1).max(2_147_483_647);
+/** `$defs.DataSourceProvenance` (REST 1.2.0): where a session's answer came from. */
+export const dataSourceProvenanceSchema = z.strictObject({
+  id: z.union([z.literal('internal'), uuid]),
+  label: z.string().min(1).max(80).regex(/^[^\u0000-\u001f]+$/),
+  kind: z.enum(['internal', 'external']),
+  connectionVersion: sourceVersion.nullable(),
+  mappingVersion: sourceVersion.nullable(),
+  asOf: isoTimestamp.nullable(),
+});
 const sessionSummaryShape = {
   id: uuid,
   question: z.string().max(255),
@@ -36,6 +46,7 @@ const sessionSummaryShape = {
   errorCode: z.string().max(64).nullable(),
   createdAt: isoTimestamp,
   finishedAt: isoTimestamp.nullable(),
+  dataSource: dataSourceProvenanceSchema.nullable().optional(),
 };
 
 export const sessionSummarySchema = z.strictObject(sessionSummaryShape);
@@ -445,11 +456,22 @@ export const modelMetricsDataSchema = z.strictObject({
     .max(30),
 });
 
+/** REST 1.2.0: server-side check times and `not_configured` (P9-01). */
 export const componentStateSchema = z.strictObject({
-  status: z.enum(['up', 'down', 'unknown']),
+  status: z.enum(['up', 'down', 'unknown', 'not_configured']),
   latencyMs: z.number().int().min(0).nullable(),
+  checkedAt: isoTimestamp.nullable(),
+  lastUpAt: isoTimestamp.nullable(),
 });
-const datasetState = z.strictObject({ asOfDate: isoDate.nullable(), datasetVersion: z.string().max(64).nullable() });
+/** REST 1.2.0: the ADMIN-only dataset metadata (P9-02). */
+const datasetState = z.strictObject({
+  asOfDate: isoDate.nullable(),
+  datasetVersion: z.string().max(64).nullable(),
+  generatorVersion: z.string().max(64).nullable(),
+  seed: z.number().int().nullable(),
+  customerCount: z.number().int().min(0).nullable(),
+  generatedAt: isoTimestamp.nullable(),
+});
 const modelState = z.strictObject({
   status: z.enum(['trained', 'not_trained', 'unknown']),
   modelVersion: modelVersion.nullable(),

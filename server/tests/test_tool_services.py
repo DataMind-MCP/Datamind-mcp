@@ -166,15 +166,23 @@ def test_activity_arguments_are_passed_as_supplied() -> None:
 
 def test_timeout_gives_a_timeout_service_error_without_killing_the_worker() -> None:
     customers = FakeCustomers(delay=0.5)
-    started = time.monotonic()
+    elapsed: list[float] = []
+    services = _services(customers, budget=0.05)
+    args = GetCustomerMetricsArgs.model_validate({})
+
+    async def timed() -> None:
+        # Only the awaited call: event-loop start-up and teardown are not the
+        # timeout's latency (they made this flaky on a loaded machine).
+        started = time.monotonic()
+        try:
+            await services.get_customer_metrics(args)
+        finally:
+            elapsed.append(time.monotonic() - started)
+
     with pytest.raises(ServiceError) as info:
-        asyncio.run(
-            _services(customers, budget=0.05).get_customer_metrics(
-                GetCustomerMetricsArgs.model_validate({})
-            )
-        )
+        asyncio.run(timed())
     assert info.value.category == "timeout"
-    assert time.monotonic() - started < 0.45
+    assert elapsed[0] < 0.45
     # The worker thread is not killed; its own (driver) timeout ends it.
     assert customers.finished.wait(2)
 

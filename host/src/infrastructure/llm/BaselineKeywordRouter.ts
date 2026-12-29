@@ -39,6 +39,9 @@ export const DEFAULT_KEYWORD_RULES: KeywordRules = Object.freeze({
     'what does', 'what is', 'define', 'definition', 'meaning', 'mean', 'explain', 'schema', 'threshold',
     'how is', 'how are', 'rule', 'guardrail', 'policy',
   ],
+  // The semantic tools are chosen by the local-rule source intents, not by keywords.
+  describe_data_source: [],
+  analyze_metric: [],
 });
 
 export interface RouteDecision {

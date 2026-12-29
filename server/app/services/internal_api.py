@@ -26,7 +26,7 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Final, Protocol, TypeVar
@@ -73,11 +73,15 @@ _ENTITY_ID: Final = re.compile(ENTITY_ID_PATTERN[1:-1])
 class InternalApiError(Exception):
     """A fixed internal error: HTTP status, contract code and safe text."""
 
-    def __init__(self, status: int, code: str, message: str) -> None:
+    def __init__(
+        self, status: int, code: str, message: str, reason: str | None = None
+    ) -> None:
         super().__init__(message)
         self.status = status
         self.code = code
         self.message = message
+        # A fixed SourceCheckStatus for SOURCE_* errors (REST 1.2.0), else None.
+        self.reason = reason
 
 
 def invalid(field: str) -> InternalApiError:
@@ -357,10 +361,52 @@ def model_metrics(prediction: PredictionService | None) -> dict[str, Any]:
     }
 
 
-def _component(health: ComponentHealth | None) -> dict[str, Any]:
-    if health is None or health.status == "not_configured":
-        return {"status": "unknown", "latencyMs": None}
-    return {"status": health.status, "latencyMs": health.latency_ms}
+def _ms_ts(value: datetime) -> str:
+    return fmt_ts(value.replace(microsecond=value.microsecond // 1000 * 1000))
+
+
+class HealthHistory:
+    """Server-side check times per component (REST 1.2.0 ``ComponentState``).
+
+    ``checkedAt`` is the time of the latest check and ``lastUpAt`` the time of
+    the latest successful one, both kept in this process (null until then), so
+    "last successful check" no longer depends on a browser session (P9-01).
+    """
+
+    def __init__(self, clock: Callable[[], datetime] | None = None) -> None:
+        self._clock = clock or (lambda: datetime.now(timezone.utc))
+        self._last_up: dict[str, datetime] = {}
+
+    def record(self, name: str, health: ComponentHealth | None) -> dict[str, Any]:
+        now = self._clock()
+        if health is None:
+            last = self._last_up.get(name)
+            return {
+                "status": "unknown",
+                "latencyMs": None,
+                "checkedAt": None,
+                "lastUpAt": _ms_ts(last) if last else None,
+            }
+        if health.status == "up":
+            self._last_up[name] = now
+        last = self._last_up.get(name)
+        latency = None if health.status == "not_configured" else health.latency_ms
+        return {
+            "status": health.status,
+            "latencyMs": latency,
+            "checkedAt": _ms_ts(now),
+            "lastUpAt": _ms_ts(last) if last else None,
+        }
+
+
+EMPTY_DATASET: Final[dict[str, Any]] = {
+    "asOfDate": None,
+    "datasetVersion": None,
+    "generatorVersion": None,
+    "seed": None,
+    "customerCount": None,
+    "generatedAt": None,
+}
 
 
 # --- the service -------------------------------------------------------------------
@@ -375,6 +421,7 @@ class InternalDataService:
     budget_s: float
     prediction: PredictionService | None = None
     prediction_budget_s: float = 0.0
+    history: HealthHistory = field(default_factory=HealthHistory)
 
     @property
     def model_version(self) -> str | None:
@@ -680,19 +727,26 @@ class InternalDataService:
         if role != "ADMIN":
             raise forbidden()
         components = await self.health.check()
-        dataset: dict[str, Any] = {"asOfDate": None, "datasetVersion": None}
+        dataset: dict[str, Any] = dict(EMPTY_DATASET)
         try:
             info = await self._run(self.metadata.get_dataset_info)
             dataset = {
                 "asOfDate": fmt_date(info.as_of_date),
                 "datasetVersion": info.dataset_version,
+                "generatorVersion": info.generator_version,
+                "seed": info.seed,
+                "customerCount": info.customer_count,
+                "generatedAt": _ms_ts(info.generated_at),
             }
         except InternalApiError:
             pass  # the component states already show the outage
+        history = self.history
         return {
             "components": {
-                "businessPostgres": _component(components.get("postgres")),
-                "mongodb": _component(components.get("mongodb")),
+                "businessPostgres": history.record(
+                    "postgres", components.get("postgres")
+                ),
+                "mongodb": history.record("mongodb", components.get("mongodb")),
             },
             "dataset": dataset,
             "model": {

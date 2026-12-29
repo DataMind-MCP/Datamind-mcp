@@ -39,6 +39,10 @@ SourceErrorCode = Literal[
     "unknown_source",
     "capacity",
     "internal",
+    "egress_refused",
+    "storage_unavailable",
+    "not_loaded",
+    "unsupported",
 ]
 CODES: Final[frozenset[str]] = frozenset(get_args(SourceErrorCode))
 

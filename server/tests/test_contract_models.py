@@ -14,6 +14,7 @@ import pytest
 from pydantic import BaseModel, ValidationError
 
 from app.models import contract as m
+from app.semantic.model import CAPABILITIES
 from app.services import dto
 from tests.contract_schema import (
     CONTRACT_TOOLS,
@@ -79,7 +80,8 @@ def test_compare_reports_real_differences() -> None:
         assert compare(schema, contract, result=False), schema
 
 
-def test_the_contract_covers_exactly_four_tools() -> None:
+def test_the_contract_covers_exactly_six_tools() -> None:
+    assert len(CONTRACT_TOOLS) == 6
     assert set(CONTRACT_TOOLS) == set(m.ARGUMENT_MODELS) == set(m.RESULT_MODELS)
 
 
@@ -164,6 +166,17 @@ VALID: dict[str, list[dict[str, Any]]] = {
         {"query": "q" * 500, "topic": "guardrails"},
         {"query": "what does high churn risk mean", "topic": "churn"},
     ],
+    "describe_data_source": [{}],
+    "analyze_metric": [
+        {"metric": "customer_count"},
+        {"metric": "revenue", "group_by": "period", "period": "month"},
+        {"metric": "customer_count", "group_by": "plan_tier", "limit": 50},
+        {
+            "metric": "transaction_count",
+            "filters": {"plan_tier": "enterprise", "region": "europe"},
+            "date_range": {"start": "2025-01-01", "end": "2026-01-01"},
+        },
+    ],
 }
 
 # (arguments, also refused by the contract JSON schema alone)
@@ -242,6 +255,30 @@ INVALID: dict[str, list[tuple[dict[str, Any], bool]]] = {
         ({"query": "churn", "topic": None}, True),
         ({"query": None}, True),
         ({"query": "churn", "path": "../../etc/passwd"}, True),
+    ],
+    "describe_data_source": [
+        ({"source_id": "3f2b8c1e-7a4d-4e9b-8c21-5d6e7f8a9b0c"}, True),
+        ({"sql": "SELECT 1"}, True),
+    ],
+    "analyze_metric": [
+        ({}, True),
+        ({"metric": "passwords"}, True),
+        ({"metric": "revenue", "group_by": "period"}, True),
+        ({"metric": "revenue", "period": "month"}, True),
+        ({"metric": "revenue", "group_by": "region", "period": "month"}, True),
+        ({"metric": "revenue", "limit": 0}, True),
+        ({"metric": "revenue", "limit": 51}, True),
+        ({"metric": "revenue", "group_by": None}, True),
+        ({"metric": "revenue", "filters": {"status": "deleted"}}, True),
+        ({"metric": "revenue", "query": "SELECT * FROM customers"}, True),
+        ({"metric": "revenue", "source": "internal"}, True),
+        (
+            {
+                "metric": "revenue",
+                "date_range": {"start": "2025-01-01", "end": "2026-01-02"},
+            },
+            False,
+        ),
     ],
 }
 
@@ -356,7 +393,84 @@ SAMPLE_RESULTS: dict[str, dict[str, Any]] = {
             {"id": "CTX-CHURN-01", "topic": "churn", "title": "t", "content": "c"}
         ],
     },
+    "describe_data_source": {
+        "source": {
+            "kind": "external",
+            "label": "Acme billing",
+            "as_of": "2026-12-23T23:00:00Z",
+            "as_of_policy": "request_time",
+            "time_zone": "Europe/Berlin",
+            "history": {
+                "earliest": "2025-01-01",
+                "latest": None,
+                "max_range_days": 365,
+            },
+            "mapping_version": 2,
+        },
+        "capabilities": [
+            {
+                "id": cap,
+                "available": cap == "customer.list",
+                "missing": [] if cap == "customer.list" else ["transaction.amount"],
+            }
+            for cap in CAPABILITIES
+        ],
+        "concepts": [
+            {"concept": "customer", "mapped": True, "missing_optional": ["region"]}
+        ],
+        "data_quality": [
+            {
+                "code": "unmapped_values",
+                "concept": "customer",
+                "field": "plan_tier",
+                "count": 3,
+                "share": 0.015,
+            }
+        ],
+    },
+    "analyze_metric": {
+        "metric": "revenue",
+        "unit": "currency",
+        "currency": "USD",
+        "group_by": "period",
+        "period": "month",
+        "date_range": {"start": "2026-10-01", "end": "2026-12-23"},
+        "available": True,
+        "unavailable_reason": None,
+        "missing": [],
+        "rows": [{"key": "2026-10", "value": 1250.5, "count": 12}],
+        "total": {"value": 1250.5, "count": 12},
+        "coverage": {
+            "considered": 12,
+            "excluded": 1,
+            "reasons": [{"code": "unmapped_values", "count": 1}],
+        },
+        "as_of": "2026-12-23T23:00:00Z",
+        "capability": "revenue.by_period",
+    },
 }
+
+
+def test_analyze_metric_results_keep_the_availability_rule() -> None:
+    sample = SAMPLE_RESULTS["analyze_metric"]
+    unavailable = {
+        **sample,
+        "available": False,
+        "unavailable_reason": "outside_history",
+        "rows": [],
+        "total": None,
+    }
+    m.AnalyzeMetricOutput.model_validate(unavailable)
+    assert contract_errors(contract_result("analyze_metric"), unavailable) == []
+    for broken in (
+        {**unavailable, "total": {"value": 1.0, "count": 1}},
+        {**unavailable, "unavailable_reason": None},
+        {**sample, "unavailable_reason": "outside_history"},
+        {**sample, "total": None},
+    ):
+        with pytest.raises(ValidationError):
+            m.AnalyzeMetricOutput.model_validate(broken)
+        assert contract_errors(contract_result("analyze_metric"), broken)
 
 
 @pytest.mark.parametrize("tool", CONTRACT_TOOLS)

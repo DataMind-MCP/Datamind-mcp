@@ -293,7 +293,9 @@ export function TracesPage() {
 
   useEffect(() => {
     // /traces opens the newest session.
-    if (!sessionId && newest) void navigate(`/traces/${newest}`, { replace: true });
+    // An automatic redirect: it must not move the keyboard focus (AppShell).
+    if (!sessionId && newest)
+      void navigate(`/traces/${newest}`, { replace: true, state: { keepFocus: true } });
   }, [sessionId, newest, navigate]);
 
   const options = sessions.data?.items ?? [];

@@ -17,10 +17,26 @@ export const ADMIN_AUDIT_ACTIONS = [
   'llm_provider.disabled',
   'llm_provider.enabled',
   'llm_provider.removed',
+  // External Data Sources Extension (decision record section 5.2).
+  'data_source.created',
+  'data_source.connection_version_created',
+  'data_source.tested',
+  'data_source.discovered',
+  'data_source.previewed',
+  'data_source.mapping_version_created',
+  'data_source.mapping_validated',
+  'data_source.mapping_tested',
+  'data_source.activated',
+  'data_source.disabled',
+  'data_source.enabled',
+  'data_source.removed',
+  'data_source.grants_changed',
+  'data_source.ai_processing_changed',
+  'data_source.selection_refused',
 ] as const;
 export type AdminAuditAction = (typeof ADMIN_AUDIT_ACTIONS)[number];
 
-export const ADMIN_AUDIT_TARGET_TYPES = ['llm_provider'] as const;
+export const ADMIN_AUDIT_TARGET_TYPES = ['llm_provider', 'data_source'] as const;
 export type AdminAuditTargetType = (typeof ADMIN_AUDIT_TARGET_TYPES)[number];
 
 export const ADMIN_AUDIT_OUTCOMES = ['success', 'refused', 'failed'] as const;

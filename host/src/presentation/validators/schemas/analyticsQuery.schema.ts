@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MCP_TOOLS } from '../../../domain/policies/rbac.policy.js';
+import { sourceIdSchema } from '../../../domain/rest/dataSources.schemas.js';
 import { isoDate, safeText } from '../validateRequest.js';
 
 /**
@@ -22,5 +23,7 @@ export const analyticsQuerySchemas = {
       .max(MCP_TOOLS.length)
       .refine((tools) => new Set(tools).size === tools.length, { message: 'Duplicate tools' })
       .optional(),
+    /** REST 1.2.0: the session's source; absent or 'internal' = the internal stores. */
+    dataSourceId: sourceIdSchema.optional(),
   }),
 };

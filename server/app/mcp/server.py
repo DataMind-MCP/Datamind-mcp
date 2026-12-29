@@ -17,7 +17,7 @@ from fastmcp import FastMCP
 from fastmcp.server.http import StarletteWithLifespan
 
 from app import __version__
-from app.mcp.rbac_middleware import ContractMiddleware
+from app.mcp.rbac_middleware import ContractMiddleware, LegacyLookup
 from app.resources import register_resources
 from app.services.runtime import ToolServicesPort
 from app.tools import register_tools
@@ -31,14 +31,18 @@ INSTRUCTIONS = (
 )
 
 
-def build_mcp_server() -> FastMCP:
-    """Create the FastMCP server with the server-side RBAC gate and no components."""
+def build_mcp_server(legacy_lookup: LegacyLookup | None = None) -> FastMCP:
+    """Create the FastMCP server with the server-side RBAC gate and no components.
+
+    ``legacy_lookup`` gives a loaded binding's Legacy_Profile (P9-21); without
+    it a bound request never reaches the original data tools.
+    """
     return FastMCP(
         SERVER_NAME,
         instructions=INSTRUCTIONS,
         version=__version__,
         # Every tools/call re-checks the caller's role and shapes errors (D1, P4-06).
-        middleware=[ContractMiddleware()],
+        middleware=[ContractMiddleware(legacy_lookup)],
         # Never return Python exception text to the client (safe errors, D1).
         mask_error_details=True,
         # Reject arguments that do not match a tool's schema instead of coercing them.
@@ -48,7 +52,7 @@ def build_mcp_server() -> FastMCP:
 
 def build_contract_server(services: ToolServicesPort) -> FastMCP:
     """The production server: the Phase 4 tools and resources on ``services``."""
-    server = build_mcp_server()
+    server = build_mcp_server(services.source_legacy)
     register_tools(server, services)
     register_resources(server, services)
     return server

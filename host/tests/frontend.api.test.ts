@@ -26,21 +26,21 @@ describe('GET /api/v1/analytics/capabilities', () => {
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual({
       role: 'VIEWER',
-      allowedTools: ['get_customer_metrics', 'retrieve_domain_context'],
+      allowedTools: ['get_customer_metrics', 'retrieve_domain_context', 'describe_data_source', 'analyze_metric'],
       mode: 'demo',
       demoFallbackMode: true,
       llmProvider: 'local-rule',
       // REST 1.1.0: the active model (here the environment local-rule engine).
       llmModel: 'baseline-keyword-router-v1',
-      contractVersion: '1.2.0',
+      contractVersion: '1.3.0',
       limits: { maxQuestionChars: 8_000, maxQuestionTokens: 1_000, maxAgentSteps: 4, streamTimeoutMs: 90_000, maxRows: 50, maxDateRangeDays: 365 },
     });
   });
 
-  it('gives analysts all four tools and refuses anonymous callers', async () => {
+  it('gives analysts all six tools and refuses anonymous callers', async () => {
     const { app } = buildTestApp();
     const res = await request(app).get('/api/v1/analytics/capabilities').auth(token('a-1', 'DATA_ANALYST'), { type: 'bearer' });
-    expect(res.body.data.allowedTools).toHaveLength(4);
+    expect(res.body.data.allowedTools).toHaveLength(6);
     expect((await request(app).get('/api/v1/analytics/capabilities')).status).toBe(401);
   });
 });
@@ -67,6 +67,7 @@ describe('GET /api/v1/analytics/sessions', () => {
       errorCode: null,
       createdAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
       finishedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+      dataSource: null,
     });
     expect(mine.body.data.nextCursor).toBeNull();
     expect(JSON.stringify(mine.body)).not.toMatch(/4111 1111|Total monthly spend/);

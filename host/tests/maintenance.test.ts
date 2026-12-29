@@ -214,16 +214,23 @@ describe('refresh-token retention cleanup', () => {
     });
 
     it('through the scheduler: no "recurring job failed", job keeps running, nothing unhandled', async () => {
+      // A fake clock: the job's 10 ms ticks no longer depend on how busy the
+      // machine is (parallel Jest workers starved the real event loop).
+      jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
       const unhandled = jest.fn();
       process.on('unhandledRejection', unhandled);
       logger.warn.mockClear();
       logger.error.mockClear();
-      const useCase = makeUseCase(brokenRepo(outage('ECONNREFUSED')));
-      const job = startRecurringJob({ name: 'cleanup', intervalMs: 10, initialDelayMs: 0, jitter: 0, logger, run: () => useCase.execute() });
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      await job.stop();
-      await new Promise((resolve) => setImmediate(resolve));
-      process.off('unhandledRejection', unhandled);
+      try {
+        const useCase = makeUseCase(brokenRepo(outage('ECONNREFUSED')));
+        const job = startRecurringJob({ name: 'cleanup', intervalMs: 10, initialDelayMs: 0, jitter: 0, logger, run: () => useCase.execute() });
+        await jest.advanceTimersByTimeAsync(100);
+        await job.stop();
+        await new Promise((resolve) => setImmediate(resolve));
+      } finally {
+        process.off('unhandledRejection', unhandled);
+        jest.useRealTimers();
+      }
 
       expect(logger.warn.mock.calls.filter(([, msg]) => msg === 'Token cleanup skipped: database connection unavailable').length).toBeGreaterThanOrEqual(3);
       expect(logger.error).not.toHaveBeenCalled();
@@ -239,28 +246,39 @@ describe('refresh-token retention cleanup', () => {
   });
 
   it('recurring job runs, never overlaps, survives failures and stops cleanly', async () => {
+    // A fake clock: the same 10 ms interval and 15 ms runs, measured in
+    // scheduler time instead of wall time (parallel workers starved real timers).
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
     let concurrent = 0;
     let maxConcurrent = 0;
     let runs = 0;
-    const job = startRecurringJob({
-      name: 'test',
-      intervalMs: 10,
-      initialDelayMs: 0,
-      jitter: 0,
-      logger,
-      run: async () => {
-        runs += 1;
-        concurrent += 1;
-        maxConcurrent = Math.max(maxConcurrent, concurrent);
-        await new Promise((resolve) => setTimeout(resolve, 15));
-        concurrent -= 1;
-        if (runs === 2) throw new Error('transient');
-      },
-    });
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    await job.stop();
-    const runsAtStop = runs;
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    let runsAtStop = 0;
+    try {
+      const job = startRecurringJob({
+        name: 'test',
+        intervalMs: 10,
+        initialDelayMs: 0,
+        jitter: 0,
+        logger,
+        run: async () => {
+          runs += 1;
+          concurrent += 1;
+          maxConcurrent = Math.max(maxConcurrent, concurrent);
+          await new Promise((resolve) => setTimeout(resolve, 15));
+          concurrent -= 1;
+          if (runs === 2) throw new Error('transient');
+        },
+      });
+      await jest.advanceTimersByTimeAsync(150);
+      // stop() waits for the in-flight run, whose 15 ms sleep is on the fake clock.
+      const stopping = job.stop();
+      await jest.advanceTimersByTimeAsync(15);
+      await stopping;
+      runsAtStop = runs;
+      await jest.advanceTimersByTimeAsync(50);
+    } finally {
+      jest.useRealTimers();
+    }
 
     expect(runsAtStop).toBeGreaterThanOrEqual(3);
     expect(maxConcurrent).toBe(1);
