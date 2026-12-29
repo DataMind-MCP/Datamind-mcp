@@ -251,12 +251,14 @@ Which phase enforces which control:
 | Control | Phase 3 | Phase 5 |
 |---|---|---|
 | 6 | Enforced structurally. The Latent_Risk is a local variable and is never written, printed or logged (Req 7.7). | |
-| 1, 3 | Preconditions only. Every event, transaction and subscription row carries a date or timestamp, and nothing is dated after `A`. | The feature builder and its tests (P5-01) |
+| 1, 3 | Preconditions only. Every event, transaction and subscription row carries a date or timestamp, and nothing is dated after `A`. | The feature builder and its tests (P5-02 and P5-08; see the note below) |
 | 2 | The excluded sources exist as separate columns and tables, so they can be excluded by name. | The feature builder excludes them |
 | 4, 5 | | Training and evaluation |
 | 7 | This document states it (section 1). | Every training and evaluation report states it |
 
 Statistical checks (class balance, single-feature predictiveness, feature leakage tests) belong to P5-01.
+
+Clarification (Phase 5, OD-P5-7, approved by the Project Owner): this table used to name P5-01 for "the feature builder and its tests", while `TASK_BREAKDOWN.md` makes the shared feature builder P5-02. As implemented, P5-01 owns the snapshot, label and eligibility validation, the EDA and leakage analysis and the candidate feature documentation; P5-02 owns the shared feature builder, preprocessing and missing values; P5-08 owns the serving extraction and the post-`T` mutation test (control 3). Results: `docs/ml/eda_leakage.md` (1,198 eligible customers, 94 positive, 7.85%, inside the 6 to 12% target of section 5.4) and `docs/ml/README.md`.
 
 ## 9. Dataset_Files and manifest
 

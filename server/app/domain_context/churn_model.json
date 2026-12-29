@@ -1,0 +1,34 @@
+{
+  "version": "1.0.0",
+  "topic": "churn",
+  "entries": [
+    {
+      "id": "CTX-CHURN-01",
+      "title": "Churn risk: Rule_V1 business rule and the trained model {model_version}",
+      "content": "Two sources can set the churn_risk field (low, medium or high). The trained churn model {model_version} sets it for every customer it scored; Rule_V1 (rule-v1), an operational business rule, sets it for every other customer, for example customers who had already churned. Rule_V1 at the as-of date: high : last_login_days > 30 OR support_tickets_90d >= 8. medium : last_login_days > 14 OR support_tickets_90d >= 4 OR usage_score < 40. low : otherwise. The model bands come from its churn probability p and its decision threshold {threshold}: high : p >= {threshold}. medium : {medium_from} <= p < {threshold}. low : p < {medium_from}. The model bands are operational categories from a model trained on synthetic data, not calibrated risk levels.",
+      "keywords": ["churn", "risk", "churn_risk", "rule", "rule_v1", "rule-v1", "band", "bands", "threshold", "thresholds", "high", "medium", "low", "classification", "business", "model"],
+      "source": "docs/data/data-dictionary.md 11.2; CONTRACT_DECISIONS.md D7 9.3; OD-P5-6; OD-P5-15; server/models/churn/{model_version}.json"
+    },
+    {
+      "id": "CTX-CHURN-02",
+      "title": "Trained churn model {model_version}",
+      "content": "A trained churn model is available: {model_version}, a {model_type} trained on the synthetic DataMind dataset {dataset_version} at the snapshot date {snapshot_date} with a 90-day horizon. predict_churn returns, per customer id, the probability of churning within 90 days, a risk band and will_churn (true when the probability is at least {threshold}). On {test_size} held-out customers ({test_positives} of them churned) it reached PR-AUC {pr_auc} (95% interval {pr_auc_low} to {pr_auc_high}) against {prior_pr_auc} for the base rate, and ROC-AUC {roc_auc}. All data is synthetic: these figures do not estimate real-world performance, the probabilities are not calibrated, and the model is not a production system. Rule_V1 is a separate business rule, not this model.",
+      "keywords": ["churn", "model", "trained", "prediction", "predict", "predictions", "probability", "probabilities", "machine", "learning", "ml", "available", "version", "evaluation", "accuracy", "synthetic"],
+      "source": "OD-P5-15; docs/ml/evaluation.md; server/models/churn/{model_version}.json"
+    },
+    {
+      "id": "CTX-CHURN-04",
+      "title": "Meaning of not_found in churn prediction",
+      "content": "predict_churn reports a customer id in not_found when the id does not exist or when the customer had already churned at the as-of date, because no meaningful prediction exists for them. Ids are never dropped silently. Every other customer is scored, including customers with only a few days of history, although the model saw no training customer with less than 30 days. Predictions from {model_version} are probabilities from a model trained on synthetic data, not guarantees.",
+      "keywords": ["churn", "not_found", "found", "unknown", "missing", "ids", "prediction", "guarantee", "guarantees", "probabilities", "scorable"],
+      "source": "CONTRACT_DECISIONS.md D3, D4; OD-P5-13"
+    },
+    {
+      "id": "CTX-CHURN-05",
+      "title": "Customer status churned versus churn risk",
+      "content": "status churned is a fact at the as-of date: the customer has no active subscription. churn_risk is a risk band: from the trained model {model_version} for customers it scored, otherwise from the Rule_V1 business classification of recent logins, support tickets and usage. A churned customer is not the same as a customer with high churn_risk.",
+      "keywords": ["churn", "churned", "status", "risk", "churn_risk", "difference", "versus", "subscription"],
+      "source": "docs/data/data-dictionary.md 11.1, 11.2; CONTRACT_DECISIONS.md D7 9.3; OD-P5-15"
+    }
+  ]
+}

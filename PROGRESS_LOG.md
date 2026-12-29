@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 142 | 306 | **46.4%** |
+| Complete project | 183 | 306 | **59.8%** |
 
-There are 88 tasks: 40 Completed, 0 In Progress, 1 Blocked, 47 Not Started. The completed points are:
+There are 88 tasks: 51 Completed, 0 In Progress, 0 Blocked, 37 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -35,12 +35,20 @@ There are 88 tasks: 40 Completed, 0 In Progress, 1 Blocked, 47 Not Started. The 
 - 3 for P3-12 (MongoDB and cross-database integration tests).
 - 3 for P3-02 (data dictionary and dataset specification).
 - 3 for P2-02 (Project Owner approval of D1 to D10 and contract freeze recorded on 2026-12-23).
+- 30 for P4-01 to P4-07 and P4-09 (Phase 4 MCP tools and resources; local, W-08).
+- 3 for P5-01 (snapshot, label, EDA and leakage report; local, W-08).
+- 5 for P5-02 (shared Feature_Builder and preprocessing; local, W-08).
+- 5 for P5-03 (baseline, Logistic Regression, Random Forest; local, W-08).
+- 3 for P5-04 (class-imbalance experiments and threshold selection; local, W-08).
+- 9 for P5-05, P5-06 and P5-07 (evaluation report, feature importance, versioned artifact and metadata; local, W-08).
+- 3 for P5-08 (serving feature extraction at the as-of date; local, W-08).
+- 5 for P5-09 (prediction service, `predict_churn` and batch scoring; local, W-08).
+- 3 for P5-10 (ML and prediction tests, both modes; local, W-08).
+- 5 for P4-08 (full `contract:verify` against Python, all four tools, 26 passed; local, W-08).
 
 ### Current blockers
 
-| Task | Owner / dependency | Evidence | Unblocks when |
-|---|---|---|---|
-| P4-08 Full `contract:verify` (all four tools) | P5-09 (trained churn model and `predict_churn`), Phase 5 | Checkpoint C (2026-12-24): 19 passed, 1 failed; the only failure is `predict_churn.advertised` (D3: not advertised before a trained model exists, OD-3) | P5-09 registers `predict_churn` with a loaded model artifact and the verifier exits 0 |
+None. P4-08 (blocked by P5-09 since Phase 4 Checkpoint C) was completed on 2026-12-25: `contract:verify` exit 0, 26 passed, 0 failed.
 
 ## 2. Verified branch state (after `git fetch origin --prune`, 2026-12-22)
 
@@ -114,6 +122,171 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+
+### 2026-12-25: Phase 5 final gate and completion (spec `phase5-ml` tasks 11 to 13)
+
+- Branch/ref: `feat/phase5-ml`, local only (W-08), on `9486ccb`. Commits: `8e20f1f` (readiness report), `bf107e4` (spec, pins, Checkpoint A), `6e75396` (P5-01), `feaf75b` (P5-02), `568688d` (P5-03), `2f59aef` (P5-04), `3d0cdfc` (P5-05, P5-06, P5-07), `920b821` (P5-08), `9cfe44f` (Checkpoint B), `660d901` (P5-09), `9a919a3` (P5-10), `2e2e2ba` (Checkpoint C), `57312e0` (P4-08), and this documentation commit.
+- Task matrix: P5-01 to P5-10 Completed (36/36); P4-08 Completed (Phase 4 35/35). Project 183/306 (59.8%): 51 Completed, 0 In Progress, 0 Blocked, 37 Not Started.
+- Final gate:
+  - Quality_Gate: black 180 files unchanged; flake8 0; mypy 0 (180 files); pytest `1028 passed, 298 skipped` (skips: opt-in destructive, health, cross-interpreter and development smoke tests).
+  - Destructive suite with `DATAMIND_FINAL_GATE=1`: `290 passed in 489.46s`, 0 masked secret hits.
+  - Development smoke over `/mcp`: model mode 8 passed; no-model mode 7 passed, 1 skipped.
+  - `verify_dataset --profile dev` exit 0 (5 PASS: the business and activity data are unchanged); `check_consistency --profile dev` exit 0 (all seven 0); `status.ps1 -Verify` 31 passed, 0 failed.
+  - Python `/health` ok; `/health/ready` ready (postgres up, mongodb up) with the model active.
+  - Contract SHA-256 `df6b40b03e8e38a5a1219d6620bf8b7ea0c310bd96fc209a77935f6c1fe4fdf0`; diff against `d981059` exit 0. `CONTRACT_DECISIONS.md` and `docs/contracts/` unchanged; FC-01 to FC-05 not implemented. No Host file changed.
+- Model: `churn-rf-ds-6f4f387c9517-v1`, artifact SHA-256 `5321837c8e435c47391bdde89419bb68370f662ab2587d9dd806eedc9d5b783a` (git-ignored); holdout on synthetic data PR-AUC 0.379 (0.227 to 0.577), ROC-AUC 0.906, F1 0.500 at `t` = 0.1808.
+- Data writes: `churn_predictions` only, through the Scoring_Role: test store 165 rows (plus rows of the synthetic test model written by the destructive tests), development store 50 rows (smoke batch). No schema, migration, role, privilege or password change; no dataset regeneration; no deletion.
+- Host database: rows created by the running Host during Checkpoint C only (2 sessions, 3 audit rows, 2 refresh tokens); structure unchanged.
+- Documentation: spec `tasks.md`; `TASK_BREAKDOWN.md`; `IMPLEMENTATION_PLAN.md`; `ARCHITECTURE.md`; `docs/data/dataset.md` (OD-P5-7 clarification); `docs/ml/README.md` (model card and runbook) and the ML reports; `server/README.md`; `server/.env.example`; readiness report section 10.
+- Known limitations:
+  1. Synthetic data, one snapshot, 94 positives: wide intervals; renewal timing dominates (a generator property).
+  2. Short-history customers are scored outside the training range (OD-P5-13).
+  3. The artifact loads only with the recorded library versions; Python 3.11 (CI) is not verified locally (R-13) and would need its own artifact.
+  4. Only 50 development customers have stored predictions; `get_customer_metrics` shows Rule_V1 bands for the others.
+  5. scikit-learn 1.9.1 imports pandas by itself when it is installed; the runtime does not need it (clean venv check).
+  6. Academic supervisor confirmation (R-12) is pending.
+  7. Redis is not installed (Host degraded, not unready).
+- The Coding Agent ran no fetch, pull, push, sync, pull request, merge or GitHub Actions run. Phase 6 has not been started.
+- Progress after entry: complete project 59.8% (183/306 points).
+
+### 2026-12-25: P4-08 full `contract:verify` against Python, all four tools (spec `phase5-ml` task 10, OD-P5-12)
+
+- Branch/ref: `feat/phase5-ml`, local only (W-08). Phase 4 branch history not rewritten; `feat/phase4-mcp-tools` stays `9486ccb`.
+- Task and status: P4-08 Completed (5 points); unblocked by P5-09.
+- Command (from `host/`, verifier unchanged): `npm run contract:verify -- --url http://localhost:8000/mcp`, Python server with `CHURN_MODEL_VERSION=churn-rf-ds-6f4f387c9517-v1`. Exit code 0. `Summary: 26 passed, 0 failed, 0 warnings -> CONFORMS`.
+  - Includes `predict_churn.input_schema`, `predict_churn.valid_call`, `predict_churn.not_found`, `predict_churn.reject.feature_payload_instead_of_ids`, `.empty_ids`, `.more_than_50_ids`, `predict_churn.rbac` (VIEWER refused) and `host_client` (4 tools discovered).
+  - Checkpoint C of Phase 4 had 19 passed, 1 failed (`predict_churn.advertised`).
+- Both server modes stay tested: without a model `predict_churn` is absent (Phase 4 tests); with a model it is advertised (`tests/test_ml_mcp.py`).
+- Contract SHA-256 unchanged: `df6b40b03e8e38a5a1219d6620bf8b7ea0c310bd96fc209a77935f6c1fe4fdf0`. No Host file changed.
+
+### 2026-12-25: Phase 5 Checkpoint C: clean runtime, Host SDK and live Host churn question (spec task 9)
+
+- Branch/ref: `feat/phase5-ml`, local only (W-08).
+- Clean runtime (OD-P5-11): a new venv in `%TEMP%` from `server/requirements.txt` only (CPython 3.12.10) has numpy 2.4.6, scipy 1.17.1, scikit-learn 1.9.1, joblib 1.6.0 (plus scikit-learn's own dependency narwhals 2.31.0) and no pandas or matplotlib. In it, the application loaded `churn-rf-ds-6f4f387c9517-v1`, advertised four tools and answered `predict_churn` for 10 development customers plus one unknown id: 9 predictions, 2 `not_found` (one churned, one unknown); `pandas` and `matplotlib` not imported.
+- Python server started with `CHURN_MODEL_VERSION=churn-rf-ds-6f4f387c9517-v1` in its own process (not in `server/.env`): log `Churn model loaded: churn-rf-ds-6f4f387c9517-v1`; `GET /health/ready` ready (postgres up, mongodb up).
+- Host SDK check (Host's installed `@modelcontextprotocol/sdk` `Client.callTool`, which validates `structuredContent` against the advertised `outputSchema`): four tools with output schemas; all calls including `predict_churn` accepted; the three resources read (metadata resource 7,108 characters, `application/json`).
+- Live Host question (local-rule LLM, `demoFallbackMode` false) "Predict churn for our starter customers":
+  - DATA_ANALYST: `get_customer_metrics` success (10 customers), then `predict_churn` success (8 scored, 2 not found); summary names the three highest probabilities with their bands; table 8 rows, bar chart; no email, no `event_id` or `churn_risk_source`.
+  - VIEWER: `get_customer_metrics` only; the answer says predict churn is not available for the role.
+- Host database: structure unchanged (5 tables, 43 columns, 9 constraints, 20 indexes, 2 migrations). Rows created by the running Host during this check: `query_sessions` 5 -> 7, `mcp_tool_audit_logs` 9 -> 12, `refresh_tokens` 5 -> 7 (two logins), `users` 3. Fingerprint `b7336738...5d47d41` -> `e1abfa32...51f69ede` (row counts only). No script wrote to the Host database.
+- Console capture (Phase 4 limitation 2 closed for this run): the Host and Python consoles were redirected to files from start to stop; those files and every command output of this cycle's checks were scanned against 39 known secret values plus URL-with-password and JWT patterns: 0 hits in 13 files.
+
+### 2026-12-24: P5-10 ML and prediction tests (spec task 8)
+
+- Branch/ref: `feat/phase5-ml`, local only (W-08).
+- Task and status: P5-10 Completed (3 points).
+- Both modes are tested (OD-P5-12). No-model mode: the Phase 4 tests stay as they were (`predict_churn` absent, `UNKNOWN_TOOL` for ADMIN and DATA_ANALYST, `FORBIDDEN_ROLE` for VIEWER, metadata `{"status":"not_trained"}`). Model mode:
+  - `tests/test_ml_mcp.py` (19 test cases): four tools advertised; `predict_churn` description, input and output schemas equal the contract; RBAC (ADMIN, DATA_ANALYST ok; VIEWER refused before any read); ids only and 1 to 50 at the boundary (feature payloads, extra keys, 0 or 51 ids, bad ids refused); service failure is `TOOL_FAILED` with a fixed message; metadata resource is the public metadata for every role, without paths; the schema resource names the model; the churn domain context separates Rule_V1 from the model, names version, threshold and holdout PR-AUC, says "synthetic" and "not a production system", deterministically; the real app advertises `predict_churn` only with a verified model and logs `Churn model not loaded: metadata_missing` (no path) otherwise.
+  - `tests/test_prediction_service.py` (14 test cases): unknown and churned ids in `not_found`, short history scored, order and duplicates, probabilities and bands from the metadata, repeated calls identical, store and model failures mapped, wiring with and without a model, every load failure leaves the no-model state with one log line, worker-thread call and schema text.
+  - `tests/integration/test_it_score_batch.py` (destructive, 5 test cases): target and model refusals write nothing; dry run writes nothing; every scorable customer scored once, rerun and `--limit 5` unchanged; stored values equal the shared scoring path; `CustomerRepository` returns model bands (source `model`) for scored customers and Rule_V1 for churned ones only with the active version. `5 passed in 53.92s`.
+  - `tests/test_dev_smoke.py` is mode-aware and has a model-mode `predict_churn` test. Development stores: with `CHURN_MODEL_VERSION=churn-rf-ds-6f4f387c9517-v1` `8 passed in 9.03s`; without, `7 passed, 1 skipped in 8.10s`. The variables were set in a child process only.
+- Earlier P5 tests (artifact loading and refusals, output schema, probability range, determinism, unknown ids, features, leakage) are listed in the P5-01 to P5-08 entries.
+- Quality_Gate: pytest `1028 passed, 298 skipped`; black, flake8, mypy clean (180 files).
+
+### 2026-12-24: P5-09 prediction service, `predict_churn` and batch scoring (spec task 7)
+
+- Branch/ref: `feat/phase5-ml`, local only (W-08).
+- Task and status: P5-09 Completed (5 points).
+- Code:
+  - Settings `CHURN_MODEL_VERSION` (unset = no model), `CHURN_MODEL_DIR` (default `server/models/churn`), `CHURN_ARTIFACT_DIR` (default `server/.artifacts/churn`); the version is in the safe start-up summary.
+  - `app/services/runtime.py`: `load_active_model` (exact version, Model_Loader checks; on failure one line `Churn model not loaded: <reason>` and the no-model state); with a model, a `PredictionService`, `CustomerService(active_model_version=...)` (D7 source switch), the model-state domain context, and a prediction budget of 5 statements (31 s with the defaults).
+  - `app/services/prediction.py`: `A` from `dataset_metadata`; facts at `A` through the Facts_Reader; unknown and already-churned ids in `not_found`; duplicates answered once in first-seen order; rounding, bands and `will_churn` from `app.ml.scoring` and the metadata.
+  - `app/tools/predict_churn.py`, registered only when `prediction_available` (`MODEL_TOOLS`, `advertised_tools`); description and schemas from the contract; ids only.
+  - Resources (OD-P5-15): the metadata resource returns the public Model_Metadata plus `"status": "active"` (no path), else exactly `{"status":"not_trained"}`; the PostgreSQL schema text names the model as the `churn_risk` source for the customers it scored and Rule_V1 for the others. No new URI.
+  - Domain context: `app/domain_context/churn_model.json` holds model-state variants of `CTX-CHURN-01`, `02`, `04`, `05` with fixed placeholders filled from the metadata (version, model type, dataset, threshold, bands, holdout PR-AUC with interval, prior PR-AUC, ROC-AUC); validated at every start; the no-model wording is unchanged.
+  - `scripts/score_batch.py`: Scoring_Role only, target and `--confirm-business-db` checks, shared reader, builder and scoring; one-transaction upsert `ON CONFLICT ... DO UPDATE ... WHERE ... IS DISTINCT FROM`; counts and version only in the output.
+- Batch scoring runs (OD-P5-9), model `churn-rf-ds-6f4f387c9517-v1`:
+  - Test store `datamind_business_test` (200-customer test dataset): first run `customers read: 200; scored: 165; inserted: 165; updated: 0; unchanged: 0`; second run `inserted: 0; updated: 0; unchanged: 165`.
+  - Development store `datamind_business`, limited smoke batch `--limit 50`: first run `customers read: 2000; scored: 50; inserted: 50`; second run `unchanged: 50`. Stored bands: high 7 (`will_churn` true), medium 11, low 32. No other table was written; no row was deleted.
+- Quality_Gate: black 180 files unchanged; flake8 0; mypy 0 (180 files); pytest `1028 passed, 298 skipped` (includes the P5-10 tests committed next).
+
+### 2026-12-24: P5-08 serving feature extraction at the as-of date; Checkpoint B (spec tasks 5 and 6)
+
+- Branch/ref: `feat/phase5-ml`, local only (W-08).
+- Task and status: P5-08 Completed (3 points). Checkpoint B (parity and leakage audit) passed.
+- Serving path: `FeatureFactsRepository.load(A, ids)` (in `app/repositories/features.py` since P5-01) runs the same `read_postgres`/`read_events` code as training on the runtime read-only pool (`datamind_analytics_ro`, `default_transaction_read_only`) and the `activity_reader` client; rows come from the one `build_row`.
+- Destructive tests `tests/integration/test_it_ml_features.py` on the reset-built test stores (200 customers, seed `20261223`, `A` 2026-12-23): `dm_it2.ps1` -> `5 passed in 13.16s`, 0 masked secret hits.
+  - Runtime repository rows equal training-reader rows for a sample of at least 20 customers, at `T` and at `A` (NaN-aware equality); an unknown id is simply absent.
+  - Rows at `A` equal the Phase 3 `customer_metrics` values (support tickets, usage score, last-login days, purchase count, total spending) for every scorable customer.
+  - D8 control 3: after changing every transaction and subscription dated after `T` and the excluded sources (`customers.status`, `churned_at`, `customer_metrics`), then deleting every transaction, subscription and MongoDB event after `T` and the later end and cancel dates, every feature row at `T` is unchanged; rows at `A` did change (the mutation was real).
+  - The reader returns no row dated after its cut-off.
+- Checkpoint B audit: excluded sources appear in `app/ml/`, `app/repositories/features.py` and the model code (`ml/candidates.py`, `threshold.py`, `evaluate.py`, `importance.py`, `train.py`) only in docstrings; `t.status` there is `transactions.transaction_status`. `customers.status`, `customer_metrics` and `churned_at` are read only by `ml/eda.py` (leakage evidence) and `ml/dataset.py` (labels).
+- Quality_Gate on the working tree: black, flake8 and mypy (174 files) clean.
+
+### 2026-12-24: P5-05 evaluation report, P5-06 feature importance, P5-07 artifact and metadata (spec task 4)
+
+- Branch/ref: `feat/phase5-ml`, local only (W-08). One commit for the three tasks: the report renderers (`ml/evaluate.py`, `ml/importance.py`) read the Model_Metadata model of `app/ml/artifact.py`, so they cannot be committed before it.
+- Tasks and status: P5-05 Completed (3), P5-06 Completed (3), P5-07 Completed (3).
+- Command: `python -m ml.train --profile dev` (read-only logins; no database write), about 25 s. Output `model_version churn-rf-ds-6f4f387c9517-v1`, `artifact_sha256 5321837c8e435c47391bdde89419bb68370f662ab2587d9dd806eedc9d5b783a`.
+- P5-05 (`docs/ml/evaluation.md`, `docs/ml/figures/roc.svg`, `pr.svg`, `reliability.svg`). Holdout (240 customers, 19 positive), used once, at `t` = 0.1808, with 95% percentile bootstrap intervals (2,000 resamples):
+  - accuracy 0.875 (0.833 to 0.917), precision 0.366 (0.225 to 0.519), recall 0.789 (0.600 to 0.950), F1 0.500 (0.333 to 0.652), ROC-AUC 0.906 (0.860 to 0.946), PR-AUC 0.379 (0.227 to 0.577); Brier 0.0584; prevalence 0.079.
+  - Confusion matrix: TN 195, FP 26, FN 4, TP 15.
+  - Same holdout: prior PR-AUC 0.079 / ROC-AUC 0.500; Rule_V1 at `T` PR-AUC 0.076 / ROC-AUC 0.480.
+- P5-06 (`docs/ml/feature_importance.md`): permutation importance (average precision) on the 5 CV validation folds, 10 repeats. Top: `days_to_renewal` 0.2616 ± 0.1317, `history_days` 0.0334, `purchase_count` 0.0308, `last_login_days` 0.0263, `seats` 0.0236. The generator cancels only at renewal points, so renewal timing dominates; documented as a dataset property.
+- P5-07: full fitted `Pipeline` at `server/.artifacts/churn/churn-rf-ds-6f4f387c9517-v1/model.joblib` (git-ignored, 430,666 bytes); committed metadata `server/models/churn/churn-rf-ds-6f4f387c9517-v1.json` (all OD-P5-8 fields: versions, dataset version and checksum, seed, dates, sizes and class counts, features, preprocessing, model type and parameters, Python 3.12.10, NumPy 2.4.6, SciPy 1.17.1, scikit-learn 1.9.1, joblib 1.6.0, CV and holdout metrics, confusion matrix, threshold and bands, importance reference, artifact name and SHA-256, `synthetic_data: true`).
+- Model_Loader (`app/ml/artifact.py`): loads only the named version; checks the strict metadata, version and file name, path inside the artifact directory, SHA-256 before opening, Feature_Schema and feature list, exact scikit-learn, NumPy, SciPy and joblib versions, then `Pipeline`, `predict_proba`, `classes_ == [0, 1]` and 22 inputs. Fixed reason words; no fallback. The real artifact loads (`Pipeline`, 22 inputs, bands 0.1808 / 0.0904).
+- Reproducibility: two more runs into temporary directories gave the same artifact SHA-256, the same two reports and the same three SVG files, byte for byte.
+- Tests: `tests/test_ml_evaluate.py`, `tests/test_ml_training.py` (orchestrator on 260 synthetic customers, once per session; outputs, metadata round trip, reproducibility), `tests/test_ml_artifact.py` (success and every refusal; a tampered artifact is never opened).
+- Quality_Gate: black 173 files unchanged; flake8 0; mypy 0 (173 files); pytest `995 passed, 287 skipped`.
+
+### 2026-12-24: P5-04 class-imbalance experiments and threshold selection (spec task 4.1)
+
+- Branch/ref: `feat/phase5-ml`, local only (W-08).
+- Task and status: P5-04 Completed (3 points).
+- Code: `server/ml/threshold.py` (threshold that maximises F1 on the out-of-fold probabilities, rounded as in serving; ties to the higher precision, then the higher threshold) and `server/app/ml/scoring.py` (one rounding rule, 4 decimals half to even; bands low `p < t/2`, medium `t/2 <= p < t`, high `p >= t`; `will_churn = p >= t`), shared by training, `predict_churn` and the Batch_Scorer.
+- Class imbalance: each family run with and without class weighting (`balanced`, `balanced_subsample`); no resampling library (OD-P5-4). Out-of-fold F1 at each candidate's own threshold: `lr` 0.397, `lr_balanced` 0.414, `rf` 0.441, `rf_balanced` 0.448; `prior` 0.145, `rule_v1` 0.143. Weighting changed the threshold scale (`lr` 0.3459, `lr_balanced` 0.8584) more than the ranking quality.
+- Result for the selected `rf`: `t` = 0.1808, `medium_from` = 0.0904 (stored in the Model_Metadata; inference reads them from there). Out-of-fold precision 0.349, recall 0.600.
+- Tests: `tests/test_ml_threshold.py`, `tests/test_ml_scoring.py` (rounding, edges at exactly `t/2` and `t`, refused band values, round-then-band).
+
+### 2026-12-24: P5-03 baseline, Logistic Regression and Random Forest (spec task 4.1)
+
+- Branch/ref: `feat/phase5-ml`, local only (W-08).
+- Task and status: P5-03 Completed (5 points). XGBoost deferred (OD-P5-4).
+- Code: `server/ml/candidates.py`. Candidates `prior` (`DummyClassifier(prior)`), `rule_v1` (Rule_V1 recomputed at `T` from the same facts, scored 1.0 / 0.5 / 0.0, not fitted), `lr`, `lr_balanced`, `rf`, `rf_balanced`. Stratified 5-fold CV (seed `20261223`) on the training split only; each fold clones and fits the whole pipeline, preprocessing included. Selection: highest mean CV PR-AUC among the four ML candidates; within 0.005 the simpler (earlier) one wins.
+- Evidence (`python -m ml.train --profile dev`, run with the committed P5-07 orchestrator; training split 958 rows, 75 positive), mean ± std CV PR-AUC / ROC-AUC:
+  - `prior` 0.078 ± 0.000 / 0.500; `rule_v1` 0.088 ± 0.016 / 0.517 ± 0.035;
+  - `lr` 0.402 ± 0.115 / 0.859 ± 0.022; `lr_balanced` 0.404 ± 0.137 / 0.860 ± 0.025;
+  - `rf` 0.415 ± 0.155 / 0.858 ± 0.038; `rf_balanced` 0.404 ± 0.079 / 0.870 ± 0.019.
+  - Selected: `rf` (0.011 above `lr_balanced`, outside the 0.005 tie band). The fold spread (0.23 to 0.62 for `rf`) is large: 15 positives per validation fold.
+- Tests: `tests/test_ml_candidates.py` (selection and tie rule, baselines never selected, no XGBoost, Rule_V1 at the cut-off, stratified out-of-fold CV, every candidate is a full pipeline).
+- Quality_Gate (working tree with all Phase 5 training code): black 173 files unchanged; flake8 0; mypy 0 (173 files); pytest `995 passed, 287 skipped`.
+
+### 2026-12-24: P5-02 shared Feature_Builder and preprocessing (spec task 3)
+
+- Branch/ref: `feat/phase5-ml`, local only (W-08).
+- Task and status: P5-02 Completed (5 points).
+- Code:
+  - `server/app/ml/features.py`: Feature_Schema `fs-1` (22 features: 3 categorical, 19 numeric) and `build_row(facts)`, the one Feature_Builder for training at `T` and serving at `A`. Uses the Status_Rules functions; categorical values are vocabulary indices (`-1` unknown); `NaN` only for `failed_payment_share` (no transaction) and `days_since_last_activity` (no event). `matrix()` gives `float64`; no pandas.
+  - `server/app/ml/pipeline.py`: `ColumnTransformer` (numeric: median `SimpleImputer` with missing indicators, `StandardScaler`; categorical: `OneHotEncoder` with fixed categories, `handle_unknown="ignore"`) inside a `Pipeline`, so every fit (each CV fold, the final model) learns preprocessing from its own training rows.
+  - `ml/eda.py` section 3: per-feature summaries by label and single-feature ROC-AUC at `T` from the shared builder (pandas used here only).
+- Evidence: `python -m ml.eda --profile dev`: `days_to_renewal` ROC-AUC 0.206 (lower values go with churn; the generator cancels only at renewal points), `contract_months` 0.354, `seats` 0.379, `monthly_price` 0.407, `history_days` 0.659, `tenure_months` 0.658, `purchase_count` 0.655; behavioural features 0.46 to 0.56. No missing value at `T`.
+- Tests: `tests/test_ml_features.py` (docs table equals the code; every feature on hand-built facts; short history; missing values; unknown vocabulary; not scorable; determinism; pipeline width and imputation; runtime fits and predicts with `pandas`, `matplotlib` and `ml` blocked). Finding: scikit-learn 1.9.1 imports pandas by itself when it is installed; that optional import is not ours, and the runtime works without it.
+- Quality_Gate: black 159 files unchanged; flake8 0; mypy 0 (159 files); pytest `933 passed, 287 skipped`.
+- Next: P5-03 to P5-07 (training, evaluation, importance, artifact) and P5-08 (serving).
+
+### 2026-12-24: P5-01 snapshot, label, EDA and leakage report (spec task 2)
+
+- Branch/ref: `feat/phase5-ml`, local only (W-08).
+- Task and status: P5-01 Completed (3 points).
+- Code:
+  - `server/app/ml/facts.py`: raw-fact dataclasses and `ActivityFacts` (wraps `status_rules.EventAccumulator`; skips events after the cut-off and `billing_update` `cancelled` events).
+  - `server/app/repositories/features.py`: the Facts_Reader. Customers signed up by the cut-off, subscriptions started by it (later `end_date` and `cancelled_at` read as NULL), transactions and events before the end of the cut-off day; one read-only `REPEATABLE READ` transaction; bound parameters only. Used by training, batch scoring and serving.
+  - `server/ml/` (training package; OD-P5-2 location of the "`ml/`" entry points): `dataset.py` (snapshot check `T = A - 90`, eligibility, labels; the only reader of `churned_at`), `eda.py`, `_stores.py` (read-only logins, target checks).
+  - Import rules 9 (no `pandas`, `matplotlib` or `ml` under `app/`) and 10 (`ml/` uses no service or query repository). mypy covers `ml`; `ignore_missing_imports` for sklearn, joblib, scipy and pandas (no `py.typed`; stub packages would be unapproved dependencies).
+- Evidence: `python -m ml.eda --profile dev` (6.6 s) wrote `docs/ml/eda_leakage.md`: eligible 1,198, positives 94 (7.85%); excluded 219 churned by `T`, 441 signed up after `T`, 142 signed up in `(T - 30 days, T]`. `status` at `A` reproduces the label (churned 94/94, others 0); stored `rule_churn_risk` high has 66 of the 94 positives; Rule_V1 recomputed at `T` high: 8 positives of 61. Post-`T` rows excluded for eligible customers: 972 subscriptions, 428 hidden end dates, 64 hidden cancel dates, 3,374 transactions, 92,280 events; 0 `cancelled` events on or before `T`.
+- Candidate allowlist: `docs/ml/features.md` (22 features with source, logic, time boundary, kind, missing values, leakage assessment).
+- Quality_Gate: black 156 files unchanged; flake8 0; mypy 0 (156 files); pytest `923 passed, 287 skipped`.
+- Next: P5-02.
+
+### 2026-12-24: Phase 5 start and Checkpoint A (spec `phase5-ml`, task 1)
+
+- Branch/ref: `feat/phase5-ml` created locally from `9486ccb5278c11b33d504981a3704c12bbc752c6` (OD-P5-16, W-08). Readiness report committed as `8e20f1f`.
+- Authorisation: the Phase 5 master implementation prompt approved OD-P5-1 to OD-P5-16 and the whole Phase 5 cycle plus P4-08 in one run. Academic supervisor confirmation (R-12) stays pending.
+- Baseline (before any Phase 5 code): black 146 files unchanged; flake8 0; mypy 0 (146 files); pytest `900 passed, 287 skipped`; `status.ps1 -Verify` 31 passed; Host fingerprint `b73367387a38bc6fc404e0debb2d47af17134e6cf30fddbe918e4535b5d47d41` (users 3, refresh_tokens 5, query_sessions 5, mcp_tool_audit_logs 9, 2 migrations); contract SHA-256 `df6b40b03e8e38a5a1219d6620bf8b7ea0c310bd96fc209a77935f6c1fe4fdf0`.
+- Dependencies (OD-P5-1): runtime `numpy==2.4.6`, `scipy==1.17.1`, `scikit-learn==1.9.1`, `joblib==1.6.0` in `server/requirements.txt`; training-only `pandas==3.1.2`, `matplotlib==3.11.2` in `server/requirements-dev.txt`. Each is the newest release at least 14 days old with `cp311` and `cp312` `win_amd64` wheels; numpy 2.5.x, scipy 1.18.x and scikit-learn 1.10.x had no qualifying release. Installed in `server/.venv` only; `pip check` reports no broken requirement.
+- Files: `.kiro/specs/phase5-ml/` (requirements, design, tasks), `.gitignore` (`server/.artifacts/`), the two requirement files, this entry.
+- Next: P5-01.
+- Progress after entry: complete project 46.4% (142/306 points).
 
 ### 2026-12-24: Phase 4 final gate and completion (spec task 12)
 

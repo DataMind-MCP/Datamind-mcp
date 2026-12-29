@@ -9,7 +9,11 @@
   nine event types with their metadata keys (D6), the timestamp rules and the
   ``user_id`` to ``customer_id`` mapping (D5).
 * ``datamind://models/churn/metadata``: exactly ``{"status":"not_trained"}``
-  until a trained model exists (P5-07); no invented value.
+  while no verified model is active; with one (Phase 5, OD-P5-15) its public
+  Model_Metadata plus ``"status": "active"``. No invented value.
+
+With an active model the PostgreSQL text names the model as the ``churn_risk``
+source for the customers it scored and Rule_V1 for the others.
 
 No text holds a credential, host, port, internal role name or data row. The
 source columns are checked against the committed migration and validator files
@@ -19,7 +23,8 @@ by tests, so the text cannot drift from the schema.
 from __future__ import annotations
 
 import json
-from typing import Final
+from collections.abc import Mapping
+from typing import Any, Final
 
 from app.domain.constants import (
     BILLING_ACTIONS,
@@ -39,6 +44,18 @@ from app.repositories.records import DatasetInfo
 MODEL_METADATA_NOT_TRAINED: Final = json.dumps(
     {"status": "not_trained"}, separators=(",", ":")
 )
+
+
+def render_model_metadata(public: Mapping[str, Any] | None) -> str:
+    """``{"status":"not_trained"}`` without a model, else its public metadata.
+
+    The public view (``app.ml.artifact.public_metadata``) holds every metadata
+    field plus ``"status": "active"`` and no file path (OD-P5-15).
+    """
+    if public is None:
+        return MODEL_METADATA_NOT_TRAINED
+    return json.dumps(public, sort_keys=True, separators=(",", ":"))
+
 
 # (contract field, source column, rule); data dictionary 6.1 and D7 9.1.
 CUSTOMER_FIELDS: Final[tuple[tuple[str, str, str], ...]] = (
@@ -108,7 +125,25 @@ def _values(values: tuple[str, ...]) -> str:
     return ", ".join(f"`{v}`" for v in values)
 
 
-def render_postgres_schema(info: DatasetInfo) -> str:
+RULE_SOURCE_LINE: Final = (
+    "- Active `churn_risk` source: `rule` (Rule_V1, an operational business "
+    "rule). No trained churn model is active."
+)
+
+
+def churn_source_line(model_version: str | None) -> str:
+    if model_version is None:
+        return RULE_SOURCE_LINE
+    return (
+        f"- Active `churn_risk` source: `model` (`{model_version}`, trained on "
+        "synthetic data) for every customer it scored; Rule_V1, an operational "
+        "business rule, for every other customer (for example customers who had "
+        "already churned). Model bands are operational categories, not "
+        "calibrated risk levels."
+    )
+
+
+def render_postgres_schema(info: DatasetInfo, model_version: str | None = None) -> str:
     lines = [
         "# DataMind business data (PostgreSQL)",
         "",
@@ -118,8 +153,7 @@ def render_postgres_schema(info: DatasetInfo) -> str:
         f"- As-of date: `{info.as_of_date.isoformat()}`",
         f"- Dataset version: `{info.dataset_version}`",
         f"- Customers: {info.customer_count}",
-        "- Active `churn_risk` source: `rule` (Rule_V1, an operational business "
-        "rule). No trained churn model is active.",
+        churn_source_line(model_version),
         "",
         "## Customer fields (`get_customer_metrics`)",
         "",

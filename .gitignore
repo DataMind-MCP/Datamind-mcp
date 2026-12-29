@@ -34,6 +34,8 @@ venv/
 *.joblib
 *.pkl
 *.h5
+# Phase 5 (OD-P5-8): trained artifacts stay local; only metadata JSON is committed.
+server/.artifacts/
 
 # ---------- Operating system ----------
 .DS_Store

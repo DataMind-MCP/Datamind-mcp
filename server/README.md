@@ -19,7 +19,10 @@ FastAPI application hosting the FastMCP server (contract v1.1.0). Status:
 | `app/api/` | HTTP routes: `GET /health` (liveness) and `GET /health/ready` (database readiness, P3-08) |
 | `app/security/` | `redaction.py` (log redaction), `service_token.py` (Host token verifier), `guard.py` (ASGI guard on `/mcp`), `rbac.py` (role to tool permissions) |
 | `app/mcp/` | `server.py`: `build_mcp_server()` (bare) and `build_contract_server(services)` (Phase 4 tools and resources), stateful Streamable HTTP app at `/mcp`. `rbac_middleware.py`: `ContractMiddleware` (role gate, contract errors, resource access). `errors.py`: `{code, message}` errors with safe messages |
-| `app/tools/`, `app/resources/` | One module per MCP tool (`get_customer_metrics`, `search_activity_logs`, `retrieve_domain_context`) and `resources/catalog.py` (the three D4 resources). They reach data only through `app.services.runtime.ToolServices` |
+| `app/tools/`, `app/resources/` | One module per MCP tool (`get_customer_metrics`, `search_activity_logs`, `retrieve_domain_context`, and `predict_churn` only while a verified model is active) and `resources/catalog.py` (the three D4 resources). They reach data only through `app.services.runtime.ToolServices` |
+| `app/ml/` | Phase 5 runtime ML code: raw facts, Feature_Schema `fs-1` and the Feature_Builder, preprocessing, scoring rules, Model_Loader. No pandas or matplotlib |
+| `ml/` | Phase 5 training entry points (`python -m ml.eda`, `python -m ml.train`); see `docs/ml/README.md` |
+| `models/churn/` | Committed model metadata JSON; artifacts live in the git-ignored `.artifacts/churn/` |
 | `app/domain/` | Standard-library business rules and formats (Phase 3): constants, ids, canonical formats and the numeric policy, `status_rules.py` (Active_Predicate, windows, `usage_score`, Rule_V1, status), `sql_fragments.py` (the one SQL Active_Predicate), `dataset_files.py` |
 | `app/repositories/` | PostgreSQL and MongoDB access. `connections.py` (P3-08); `metadata.py`, `customers.py` (P3-09) and `activity.py` (P3-10): validated, parameterised, read-only queries returning Raw_Records |
 | `app/services/` | `customers.py` and `activity.py` (Customer_Service, Activity_Service): masking, service errors; `dto.py` re-exports the contract models. `runtime.py`: Tool_Services (composition on one `DatabaseConnections`, worker-thread bridge with a time budget). `domain_context.py`: curated-content loader and deterministic matcher. `resources.py`: resource texts. The only importers of the query repositories |
@@ -49,6 +52,8 @@ Read from environment variables and an optional `.env` (git-ignored). Copy `.env
 | `DB_POOL_MIN_SIZE` / `DB_POOL_MAX_SIZE` | `1` / `5` | 0 to 20 / 1 to 50; minimum not above maximum |
 | `MONGODB_SERVER_SELECTION_TIMEOUT_MS` | `5000` | 100 to 60000 |
 | `CORS_ORIGINS` | empty (CORS off) | Comma-separated exact origins such as `https://app.example.com`. No `*`, no paths |
+| `CHURN_MODEL_VERSION` | unset (no model) | Phase 5. The exact churn model version to load, for example `churn-rf-ds-6f4f387c9517-v1`. Verified before loading; on any failure the server runs without `predict_churn` and logs the reason. See `docs/ml/README.md` |
+| `CHURN_MODEL_DIR` / `CHURN_ARTIFACT_DIR` | `server/models/churn` / `server/.artifacts/churn` | Committed metadata JSON / git-ignored artifacts |
 
 The server refuses to start on a missing or malformed value. Error messages name the variable and the rule, never the value. Database URLs are held as secrets and logged only without credentials.
 
@@ -83,6 +88,7 @@ Run from `server/`. `--profile dev` (default) uses the development script variab
 | `python -m scripts.check_consistency` | Seven read-only cross-store checks |
 | `python -m scripts.verify_dataset` | Read-only export, checksum and regeneration comparison |
 | `python -m scripts.reset_dataset --confirm-business-db NAME --confirm-activity-db NAME --seed N --as-of YYYY-MM-DD` | The only command that empties the stores: generate and validate first, then replace both stores. See `docs/data/reset-runbook.md` |
+| `python -m scripts.score_batch --model-version V --confirm-business-db NAME [--limit N] [--dry-run]` | Phase 5: idempotent upsert of churn predictions into `churn_predictions` as the Scoring_Role (counts only in the output) |
 
 ## Tests
 

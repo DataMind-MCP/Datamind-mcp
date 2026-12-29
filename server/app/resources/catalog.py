@@ -81,7 +81,10 @@ def register_resources(server: FastMCP, services: ToolServicesPort) -> None:
     @server.resource(
         MODEL_METADATA_URI,
         name="churn-model-metadata",
-        description="Churn model metadata; status not_trained until a model exists.",
+        description=(
+            "Churn model metadata: the active model's public metadata (synthetic "
+            "data), or status not_trained when no model is active."
+        ),
         mime_type="application/json",
     )
     async def model_metadata() -> str:

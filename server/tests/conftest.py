@@ -46,6 +46,9 @@ _CONFIG_VARIABLES = (
     "DB_POOL_MIN_SIZE",
     "DB_POOL_MAX_SIZE",
     "MONGODB_SERVER_SELECTION_TIMEOUT_MS",
+    "CHURN_MODEL_VERSION",
+    "CHURN_MODEL_DIR",
+    "CHURN_ARTIFACT_DIR",
 )
 
 os.environ.setdefault("INTERNAL_SERVICE_SECRET", TEST_SECRET)
@@ -54,6 +57,17 @@ os.environ.setdefault("INTERNAL_SERVICE_SECRET", TEST_SECRET)
 # Database integration tests use their own DATAMIND_TEST_* variables.
 os.environ.setdefault("BUSINESS_DB_URL", "")
 os.environ.setdefault("MONGODB_URI", "")
+# No churn model unless a test configures one (Phase 5): a local .env value must
+# not change which tools the tests see.
+os.environ.setdefault("CHURN_MODEL_VERSION", "")
+
+
+@pytest.fixture(scope="session")
+def trained_churn(tmp_path_factory: pytest.TempPathFactory) -> Any:
+    """A churn model trained once per session on synthetic facts (Phase 5)."""
+    from tests.ml_trained import train_small
+
+    return train_small(tmp_path_factory.mktemp("churn"))
 
 
 @pytest.fixture

@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -27,6 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 import app.domain_context as content_package
 from app.config.settings import ConfigurationError
+from app.ml.artifact import ModelMetadata
 from app.models.contract import (
     MAX_CONTENT_CHARS,
     MAX_DOMAIN_MATCHES,
@@ -38,6 +40,26 @@ from app.models.contract import (
 )
 
 CONTENT_FILES: Final = ("churn.json", "metrics.json", "schema.json", "guardrails.json")
+# Phase 5 (OD-P5-15): churn entries used instead of their churn.json namesakes
+# while a trained model is active. Placeholders are filled from the metadata.
+MODEL_VARIANTS_FILE: Final = "churn_model.json"
+MODEL_PLACEHOLDERS: Final = frozenset(
+    {
+        "model_version",
+        "model_type",
+        "dataset_version",
+        "snapshot_date",
+        "threshold",
+        "medium_from",
+        "test_size",
+        "test_positives",
+        "pr_auc",
+        "pr_auc_low",
+        "pr_auc_high",
+        "prior_pr_auc",
+        "roc_auc",
+    }
+)
 _TOKEN = re.compile(r"[a-z0-9_]+")
 STOP_WORDS: Final = frozenset(
     {
@@ -124,31 +146,40 @@ class DomainContextIndex:
         return tuple(i.entry.id for i in self._entries)
 
     @classmethod
-    def load(cls, directory: Path | None = None) -> DomainContextIndex:
+    def load(
+        cls,
+        directory: Path | None = None,
+        model: Mapping[str, str] | None = None,
+    ) -> DomainContextIndex:
+        """Load the four topic files; with ``model``, use the model-state entries.
+
+        ``model`` holds the fixed placeholder values of an active churn model
+        (:func:`model_context_values`). The model variants file is validated on
+        every start, with or without a model.
+        """
         base = directory or Path(str(content_package.__file__)).parent
         files: list[_File] = []
         for name in CONTENT_FILES:
-            path = base / name
-            try:
-                raw = json.loads(path.read_text(encoding="utf-8"))
-            except FileNotFoundError:
-                raise ConfigurationError(
-                    f"Invalid domain context: {name} is missing"
-                ) from None
-            except (OSError, UnicodeDecodeError, ValueError):
-                raise ConfigurationError(
-                    f"Invalid domain context: {name} is not readable JSON"
-                ) from None
-            try:
-                parsed = _File.model_validate(raw)
-            except ValidationError as exc:
-                where = ".".join(str(p) for p in exc.errors()[0].get("loc", ()))
-                raise ConfigurationError(
-                    f"Invalid domain context: {name}: {where or 'file'}"
-                ) from None
+            parsed = _read(base, name)
             if f"{parsed.topic}.json" != name:
                 raise ConfigurationError(f"Invalid domain context: {name}: topic")
             files.append(parsed)
+        variants = _read(base, MODEL_VARIANTS_FILE)
+        filled = _fill(variants, model or dict.fromkeys(MODEL_PLACEHOLDERS, "0"))
+        churn = next(f for f in files if f.topic == "churn")
+        known = {e.id for e in churn.entries}
+        if variants.topic != "churn" or not {e.id for e in filled} <= known:
+            raise ConfigurationError(
+                f"Invalid domain context: {MODEL_VARIANTS_FILE}: entry ids"
+            )
+        if model is not None:
+            by_id = {e.id: e for e in filled}
+            replaced = _File(
+                version=churn.version,
+                topic=churn.topic,
+                entries=[by_id.get(e.id, e) for e in churn.entries],
+            )
+            files = [replaced if f is churn else f for f in files]
         return cls(files)
 
     def search(self, args: RetrieveDomainContextArgs) -> DomainContextOutput:
@@ -178,3 +209,67 @@ class DomainContextIndex:
             for _, _, item in scored[:MAX_DOMAIN_MATCHES]
         ]
         return DomainContextOutput(query=args.query, topic=topic, matches=matches)
+
+
+def _read(base: Path, name: str) -> _File:
+    path = base / name
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise ConfigurationError(f"Invalid domain context: {name} is missing") from None
+    except (OSError, UnicodeDecodeError, ValueError):
+        raise ConfigurationError(
+            f"Invalid domain context: {name} is not readable JSON"
+        ) from None
+    try:
+        return _File.model_validate(raw)
+    except ValidationError as exc:
+        where = ".".join(str(p) for p in exc.errors()[0].get("loc", ()))
+        raise ConfigurationError(
+            f"Invalid domain context: {name}: {where or 'file'}"
+        ) from None
+
+
+def _fill(variants: _File, values: Mapping[str, str]) -> list[_Entry]:
+    """Fill the placeholders; only the fixed names exist, nothing is evaluated."""
+    if set(values) != MODEL_PLACEHOLDERS:
+        raise ConfigurationError("Invalid domain context: model values")
+    entries: list[_Entry] = []
+    for entry in variants.entries:
+        try:
+            data = {
+                "id": entry.id,
+                "title": entry.title.format_map(values),
+                "content": entry.content.format_map(values),
+                "keywords": list(entry.keywords),
+                "source": entry.source.format_map(values),
+            }
+            entries.append(_Entry.model_validate(data))
+        except (KeyError, IndexError, ValueError):
+            raise ConfigurationError(
+                f"Invalid domain context: {MODEL_VARIANTS_FILE}: {entry.id}"
+            ) from None
+    return entries
+
+
+def model_context_values(metadata: ModelMetadata) -> dict[str, str]:
+    """The placeholder values of the model-state entries, from the metadata."""
+    h = metadata.holdout_metrics
+    prior = metadata.holdout_ranking_comparison.get("prior", {})
+    values = {
+        "model_version": metadata.model_version,
+        "model_type": metadata.model_type,
+        "dataset_version": metadata.dataset.dataset_version,
+        "snapshot_date": metadata.dataset.snapshot_date,
+        "threshold": f"{metadata.bands.threshold:.4f}",
+        "medium_from": f"{metadata.bands.medium_from:.4f}",
+        "test_size": str(metadata.training.test_size),
+        "test_positives": str(metadata.training.test_positives),
+        "pr_auc": f"{h.pr_auc:.3f}",
+        "pr_auc_low": f"{h.ci95['pr_auc'].low:.3f}",
+        "pr_auc_high": f"{h.ci95['pr_auc'].high:.3f}",
+        "prior_pr_auc": f"{prior.get('pr_auc', h.prevalence):.3f}",
+        "roc_auc": f"{h.roc_auc:.3f}",
+    }
+    assert set(values) == MODEL_PLACEHOLDERS
+    return values

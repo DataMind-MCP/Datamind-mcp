@@ -90,23 +90,23 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | P4-05 | Three MCP resources (D4) | 3 | Python | P3-02, P4-01 | Completed (local, W-08: exactly three D4 resources with D4 MIME types; schema texts drift-tested against the migration and validator; not_trained metadata; token required, all three roles may read; 19 tests and dev-store smoke) |
 | P4-06 | MCP-boundary validation, limits and safe error mapping (masking delivered by the P3-09 service layer) | 3 | Python | P4-02 | Completed (local, W-08: contract middleware maps validation, unknown and unregistered tools (UI-7), plain-text and masked FastMCP errors and every ServiceError to {code, message}; limits at the boundary; correlation-id logs without arguments; outage test leaks no URL; 31 tests) |
 | P4-07 | Python tool, resource, schema and RBAC tests | 3 | Python | P4-02 to P4-06 | Completed (local, W-08: advertised schema tests vs the contract, full role matrix on one shared session, 180 seeded boundary property cases, layering tests; destructive suite 279 passed; unit gate 900 passed) |
-| P4-08 | Full `contract:verify` pass against Python (all four tools) | 5 | Integration | P4-07, P5-09 | Blocked (by P5-09: predict_churn is not advertised until a trained model exists, D3/OD-3; Checkpoint C contract:verify 19 passed, only predict_churn.advertised fails) |
+| P4-08 | Full `contract:verify` pass against Python (all four tools) | 5 | Integration | P4-07, P5-09 | Completed (local, W-08, in the Phase 5 cycle (OD-P5-12): unchanged verifier against Python with churn-rf-ds-6f4f387c9517-v1 active: 26 passed, 0 failed, exit 0, CONFORMS; all four tools advertised) |
 | P4-09 | Live Host multi-tool run (PostgreSQL + MongoDB) | 5 | Integration | P2-08, P4-07 | Completed (local, W-08: live Host question as DATA_ANALYST used get_customer_metrics then search_activity_logs on the development stores; demoFallbackMode false, local-rule; sessions and audit rows persisted; seed via protected credentials; Host structure unchanged) |
 
 ### Phase 5: Churn ML pipeline and prediction integration (10 tasks, 36 points)
 
 | ID | Task | Pts | Area | Depends on | Status |
 |---|---|---:|---|---|---|
-| P5-01 | Snapshot, label, EDA and leakage report (D8) | 3 | ML | P3-07 | Not Started |
-| P5-02 | Shared preprocessing and feature builder (training and serving) | 5 | ML | P5-01 | Not Started |
-| P5-03 | Baseline, Logistic Regression, Random Forest, optional XGBoost | 5 | ML | P5-02 | Not Started |
-| P5-04 | Class-imbalance experiments and threshold selection | 3 | ML | P5-03 | Not Started |
-| P5-05 | Evaluation report: metrics, confusion matrix, ROC and PR curves | 3 | ML | P5-04 | Not Started |
-| P5-06 | Feature importance analysis | 3 | ML | P5-03 | Not Started |
-| P5-07 | Versioned model artifact and metadata JSON | 3 | ML | P5-05, P5-06 | Not Started |
-| P5-08 | Serving feature extraction at the as-of date from approved data | 3 | ML | P3-09, P3-10, P5-02 | Not Started |
-| P5-09 | Prediction service, `predict_churn` (ids only) and batch scoring into `churn_predictions` | 5 | ML | P4-01, P5-07, P5-08 | Not Started |
-| P5-10 | ML and prediction tests | 3 | ML | P5-09 | Not Started |
+| P5-01 | Snapshot, label, EDA and leakage report (D8) | 3 | ML | P3-07 | Completed (local, W-08: Facts_Reader filters every source at the cut-off; snapshot/eligibility/label code; EDA and leakage report from the dev stores: 1,198 eligible, 94 positive; candidate allowlist docs/ml/features.md) |
+| P5-02 | Shared preprocessing and feature builder (training and serving) | 5 | ML | P5-01 | Completed (local, W-08: Feature_Schema fs-1, 22 features, one build_row for training at T and serving at A; preprocessing inside the sklearn Pipeline; docs/ml/features.md equals the code; runtime works with pandas/matplotlib blocked) |
+| P5-03 | Baseline, Logistic Regression, Random Forest, optional XGBoost | 5 | ML | P5-02 | Completed (local, W-08: prior, Rule_V1 at T, LR and RF with and without class weights; stratified 5-fold CV on the training split; selection by mean CV PR-AUC: rf 0.415; XGBoost deferred, OD-P5-4) |
+| P5-04 | Class-imbalance experiments and threshold selection | 3 | ML | P5-03 | Completed (local, W-08: class weighting compared per family; threshold maximises out-of-fold F1 with serving rounding: t 0.1808; bands low < t/2 <= medium < t <= high, stored in metadata; shared scoring rules) |
+| P5-05 | Evaluation report: metrics, confusion matrix, ROC and PR curves | 3 | ML | P5-04 | Completed (local, W-08: docs/ml/evaluation.md from the script: CV table, holdout once with bootstrap 95% CIs, confusion matrix, Brier, baselines; ROC, PR and reliability SVGs; holdout PR-AUC 0.379, ROC-AUC 0.906, F1 0.500 on synthetic data) |
+| P5-06 | Feature importance analysis | 3 | ML | P5-03 | Completed (local, W-08: permutation importance on the 5 CV validation folds, docs/ml/feature_importance.md; days_to_renewal dominates because the generator cancels only at renewal points) |
+| P5-07 | Versioned model artifact and metadata JSON | 3 | ML | P5-05, P5-06 | Completed (local, W-08: churn-rf-ds-6f4f387c9517-v1; full Pipeline artifact in server/.artifacts (ignored), SHA-256 5321837c...5b783a; committed metadata JSON; verified loader with no fallback; reruns byte-identical) |
+| P5-08 | Serving feature extraction at the as-of date from approved data | 3 | ML | P3-09, P3-10, P5-02 | Completed (local, W-08: runtime FeatureFactsRepository uses the training reader and builder at A; destructive tests: serving equals training rows at T and A, rows at A equal customer_metrics, post-T changes and deletions leave rows at T unchanged) |
+| P5-09 | Prediction service, `predict_churn` (ids only) and batch scoring into `churn_predictions` | 5 | ML | P4-01, P5-07, P5-08 | Completed (local, W-08: predict_churn registered only with a verified model; ids only; unknown and churned ids in not_found; bands from metadata; metadata, schema and churn domain context describe the model; batch scorer via the scoring role: test 165 rows, dev smoke 50 rows, reruns unchanged) |
+| P5-10 | ML and prediction tests | 3 | ML | P5-09 | Completed (local, W-08: model-mode MCP tests (advertising, contract schemas, RBAC, ids-only boundary, resources, domain context, real-app gating), prediction service tests, destructive batch-scorer tests; no-model Phase 4 tests kept; dev smoke passes in both modes) |
 
 ### Phase 6: Remaining Host APIs and all eight Stitch screens (18 tasks, 68 points)
 
@@ -167,14 +167,14 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | 1 Existing Host baseline | 11 | 43 | 43 | 100.0% |
 | 2 Contract, branch, transport and auth | 9 | 27 | 27 | 100.0% |
 | 3 Business data | 12 | 42 | 42 | 100.0% |
-| 4 MCP tools and integration | 9 | 35 | 30 | 85.7% |
-| 5 Churn ML | 10 | 36 | 0 | 0.0% |
+| 4 MCP tools and integration | 9 | 35 | 35 | 100.0% |
+| 5 Churn ML | 10 | 36 | 36 | 100.0% |
 | 6 Host APIs and eight screens | 18 | 68 | 0 | 0.0% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **142** | **46.4%** |
+| **Complete project** | **88** | **306** | **183** | **59.8%** |
 
-Status counts: 40 Completed, 0 In Progress, 1 Blocked, 47 Not Started.
+Status counts: 51 Completed, 0 In Progress, 0 Blocked, 37 Not Started.
 
 ---
 ## 5. Acceptance checks

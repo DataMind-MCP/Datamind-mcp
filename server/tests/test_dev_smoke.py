@@ -44,6 +44,8 @@ EXPECTED_CUSTOMERS = 2000
 EXPECTED_AS_OF = date(2026, 12, 23)
 EXPECTED_SEED = 20261223
 EXPECTED_CHECKSUM = "6f4f387c95176fbcd383a77be7490ae77a7a9573ed5a5f48b63940b1673bbae5"
+# Phase 5: model mode when the smoke run names the active model (process env).
+MODEL_VERSION = os.environ.get("CHURN_MODEL_VERSION") or None
 
 
 @pytest.fixture(scope="module")
@@ -228,7 +230,13 @@ def test_mcp_resources(mcp: McpTestClient) -> None:
     )
     model = mcp.read("datamind://models/churn/metadata", role="ADMIN")["result"]
     assert model["contents"][0]["mimeType"] == "application/json"
-    assert json.loads(model["contents"][0]["text"]) == {"status": "not_trained"}
+    doc = json.loads(model["contents"][0]["text"])
+    if MODEL_VERSION is None:
+        assert doc == {"status": "not_trained"}
+    else:
+        assert doc["status"] == "active" and doc["model_version"] == MODEL_VERSION
+        assert doc["synthetic_data"] is True
+        assert doc["dataset"]["dataset_version"] == "ds-" + EXPECTED_CHECKSUM[:12]
     domain = mcp.call(
         "retrieve_domain_context",
         {"query": "what does high churn risk mean", "topic": "churn"},
@@ -237,11 +245,40 @@ def test_mcp_resources(mcp: McpTestClient) -> None:
     assert domain["matches"][0]["id"] == "CTX-CHURN-01"
     assert contract_errors(contract_result("retrieve_domain_context"), domain) == []
     names = sorted(t["name"] for t in mcp.tools())
-    assert names == [
+    expected = [
         "get_customer_metrics",
         "retrieve_domain_context",
         "search_activity_logs",
     ]
+    if MODEL_VERSION is not None:
+        expected = sorted([*expected, "predict_churn"])
+    assert names == expected
+
+
+@pytest.mark.skipif(
+    os.environ.get("CHURN_MODEL_VERSION") in (None, ""),
+    reason="model mode only; set CHURN_MODEL_VERSION to the active model",
+)
+def test_mcp_predict_churn(mcp: McpTestClient) -> None:
+    """Phase 5: scores at A, unknown and churned ids in not_found, RBAC."""
+    page = mcp.call("get_customer_metrics", {"limit": 50})["structuredContent"]
+    live = [c["customer_id"] for c in page["customers"] if c["status"] != "churned"]
+    churned = mcp.call(
+        "get_customer_metrics", {"filter_params": {"status": "churned"}, "limit": 2}
+    )["structuredContent"]["customers"]
+    gone = [c["customer_id"] for c in churned]
+    ids = [*live[:10], *gone, "CUST-DOES-NOT-EXIST"]
+    data = mcp.call("predict_churn", {"customer_ids": ids}, role="DATA_ANALYST")[
+        "structuredContent"
+    ]
+    assert contract_errors(contract_result("predict_churn"), data) == []
+    assert data["model_version"] == MODEL_VERSION
+    assert [p["customer_id"] for p in data["predictions"]] == live[:10]
+    assert data["not_found"] == [*gone, "CUST-DOES-NOT-EXIST"]
+    again = mcp.call("predict_churn", {"customer_ids": ids}, role="ADMIN")
+    assert again["structuredContent"] == data
+    denied = mcp.call("predict_churn", {"customer_ids": ids[:1]}, role="VIEWER")
+    assert json.loads(denied["content"][0]["text"])["code"] == "FORBIDDEN_ROLE"
 
 
 def test_activity_service(connections: DatabaseConnections) -> None:

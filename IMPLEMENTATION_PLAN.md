@@ -205,7 +205,8 @@ A dependent phase starts only after its prerequisites pass their acceptance chec
 - **Acceptance:** P4-01 to P4-09 checks pass. Before Phase 5, `predict_churn.advertised` is the only expected verifier failure.
 - **Verification:** pytest; Host `contract:verify`; live SSE run; inspection of the session and audit rows.
 - **Dependencies:** P4-08 also waits for P5-09.
-- **Status (2026-12-24, local, W-08):** P4-01 to P4-07 and P4-09 are Completed on `feat/phase4-mcp-tools`. P4-08 is Blocked by P5-09. `contract:verify` gives 19 passed and 1 failed; the only failure is `predict_churn.advertised`. The live Host run used `get_customer_metrics` then `search_activity_logs` with `demoFallbackMode=false`. Evidence is in `PROGRESS_LOG.md`.
+- **Status (2026-12-24, local, W-08):** P4-01 to P4-07 and P4-09 are Completed on `feat/phase4-mcp-tools`. P4-08 was Blocked by P5-09. `contract:verify` gave 19 passed and 1 failed; the only failure was `predict_churn.advertised`. The live Host run used `get_customer_metrics` then `search_activity_logs` with `demoFallbackMode=false`. Evidence is in `PROGRESS_LOG.md`.
+- **Status update (2026-12-25, local, W-08):** P4-08 Completed in the Phase 5 cycle on `feat/phase5-ml` (OD-P5-12): the unchanged verifier gives 26 passed, 0 failed, exit 0, with the model active. Phase 4: 35/35.
 
 ### Phase 5: Churn ML pipeline and prediction integration (P5-01 to P5-10)
 
@@ -214,7 +215,7 @@ A dependent phase starts only after its prerequisites pass their acceptance chec
 - **Steps:**
   1. Snapshot, label, EDA and leakage report.
   2. Shared feature builder.
-  3. Baseline, Logistic Regression, Random Forest (and XGBoost if it installs cleanly on CI and locally).
+  3. Baseline, Logistic Regression, Random Forest (XGBoost deferred by OD-P5-4).
   4. Imbalance handling and threshold choice on validation data.
   5. Single test evaluation.
   6. Feature importance.
@@ -227,6 +228,7 @@ A dependent phase starts only after its prerequisites pass their acceptance chec
 - **Acceptance:** no hand-written metric; the leakage test passes; full `contract:verify` exits 0 (P4-08).
 - **Verification:** rerunnable training command with fixed seed and as-of date; artifact-load test; Host verifier.
 - **Dependencies:** churn screen, churn APIs and evaluation.
+- **Status (2026-12-25, local, W-08):** P5-01 to P5-10 Completed on `feat/phase5-ml` (36/36), under OD-P5-1 to OD-P5-16. As built: training entry points in `server/ml/` (the OD-P5-2 location of `ml/`), runtime code in `server/app/ml/`; XGBoost deferred (OD-P5-4). Model `churn-rf-ds-6f4f387c9517-v1` (Random Forest, selected by mean CV PR-AUC 0.415); holdout PR-AUC 0.379 (95% interval 0.227 to 0.577), ROC-AUC 0.906, on synthetic data. Batch scoring: test store 165 rows, development smoke batch 50 rows. Runbook: `docs/ml/README.md`. Evidence is in `PROGRESS_LOG.md`.
 
 ### Phase 6: Remaining Host APIs and all eight Stitch screens (P6-01 to P6-18)
 
@@ -403,7 +405,7 @@ By the Project Owner's direction (2026-12-23), GitHub integration is postponed u
 - Progress = completed points ÷ total points × 100, over the complete project only.
 - S = 1, M = 3, L = 5. Partial, unmerged or unreviewed work counts as 0.
 - The existing Host is counted once (P1-01 to P1-11). Documentation counts only as P2-01, now merged.
-- **Current: 142 of 306 points = 46.4%** (88 tasks: 40 Completed, 0 In Progress, 1 Blocked, 47 Not Started).
+- **Current: 183 of 306 points = 59.8%** (88 tasks: 51 Completed, 0 In Progress, 0 Blocked, 37 Not Started).
 - Changes in this update (logged in `PROGRESS_LOG.md`):
   - P2-01 Completed: PR #9 is merged (+3).
   - P2-03 Completed: `feat/python-mcp-server` exists on `origin` at `f911736` (+1).
