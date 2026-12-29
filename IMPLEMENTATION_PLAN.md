@@ -1,6 +1,6 @@
 # DataMind MCP: Implementation Plan
 
-Last updated: 2026-12-22
+Last updated: 2026-12-23
 Status: **planning complete; documentation PR #9 is merged; Phase 2 implementation is next, on `feat/python-mcp-server`**
 Verified baseline: `origin/develop` `a3121f4` (PRs #9 to #12 merged), `origin/main` `1922ef6` (not touched during development), `origin/feat/backend-completion` `6af8194`, `origin/feat/fe-foundation` `ef879e7`
 
@@ -147,7 +147,7 @@ A dependent phase starts only after its prerequisites pass their acceptance chec
 ### Phase 2: Contract agreement, branch setup, Python transport and service auth (P2-01 to P2-09)
 
 - **Objective:** a secure Python MCP peer that the unmodified Host can initialize and ping.
-- **Prerequisites:** the documentation PR is merged into `develop` (P2-01, done), the working tree is clean, and the Project Owner has approved D1 (P2-02) before conformance is claimed.
+- **Prerequisites:** the documentation PR is merged into `develop` (P2-01, done), the working tree is clean, and the Project Owner has approved D1 (P2-02, approved and frozen on 2026-12-23) before conformance is claimed.
 - **Steps:**
   1. Documentation PR #9 is merged (done).
   2. The Project Owner records approval and the freeze date.
@@ -167,7 +167,7 @@ A dependent phase starts only after its prerequisites pass their acceptance chec
 ### Phase 3: Business data and repositories (P3-01 to P3-12)
 
 - **Objective:** reproducible, consistent business data with least-privilege read access.
-- **Prerequisites:** Phase 2 settings; D5 to D9 approved; a local PostgreSQL 16 and MongoDB (P3-01). `docker`, `psql` and `mongod` are not on PATH on this workstation.
+- **Prerequisites:** Phase 2 settings; D5 to D9 approved (2026-12-23); a local PostgreSQL 16 and MongoDB (P3-01, native set-up in `docs/data/local-setup.md`; no Docker or WSL).
 - **Steps:**
   1. Set up the local databases.
   2. Write the data dictionary and generator specification.
@@ -189,14 +189,14 @@ A dependent phase starts only after its prerequisites pass their acceptance chec
 ### Phase 4: MCP tools, resources and live Host integration (P4-01 to P4-09)
 
 - **Objective:** the v1.1.0 tools and resources on real data; a live multi-tool Host run.
-- **Prerequisites:** Phases 2 and 3; D1, D4, D5 and D6 approved.
+- **Prerequisites:** Phases 2 and 3; D1, D4, D5 and D6 approved (2026-12-23).
 - **Steps:**
   1. Write the strict Pydantic models.
   2. Implement `get_customer_metrics`.
   3. Implement `search_activity_logs`.
   4. Implement `retrieve_domain_context` with the curated rules.
   5. Implement the three resources.
-  6. Add masking, limits and errors.
+  6. Add MCP-boundary validation, limits and safe error mapping (P4-06). Masking and contact-name shortening come from the Phase 3 service layer (P3-09), so P4-06 does not re-implement them.
   7. Write the tests.
   8. Run the live Host multi-tool question.
   9. After Phase 5, run the full `contract:verify`.
@@ -209,7 +209,7 @@ A dependent phase starts only after its prerequisites pass their acceptance chec
 ### Phase 5: Churn ML pipeline and prediction integration (P5-01 to P5-10)
 
 - **Objective:** a trained, evaluated, versioned model served through `predict_churn` and batch scoring.
-- **Prerequisites:** P3-07 materialised data; D3 and D8 approved.
+- **Prerequisites:** P3-07 materialised data; D3 and D8 approved (2026-12-23).
 - **Steps:**
   1. Snapshot, label, EDA and leakage report.
   2. Shared feature builder.
@@ -230,7 +230,7 @@ A dependent phase starts only after its prerequisites pass their acceptance chec
 ### Phase 6: Remaining Host APIs and all eight Stitch screens (P6-01 to P6-18)
 
 - **Objective:** a complete UI on real data, without changing the established Host internals.
-- **Prerequisites:** D10 approved; Phase 4 live run; Phase 5 for churn views; `feat/fe-foundation` assessed and selectively reused (section 1.5); `design-preference/` copied unchanged into `develop` (P2-09).
+- **Prerequisites:** D10 approved (2026-12-23); Phase 4 live run; Phase 5 for churn views; `feat/fe-foundation` assessed and selectively reused (section 1.5); `design-preference/` copied unchanged into `develop` (P2-09).
 - **Steps:**
   1. Hosted-LLM tuning with the real Python server.
   2. Conformance in CI.
@@ -295,7 +295,7 @@ A dependent phase starts only after its prerequisites pass their acceptance chec
 flowchart TD
     P1[Phase 1 Host baseline] --> P2A[P2-01 docs PR merged]
     P2A --> P2C[P2-03 feat/python-mcp-server]
-    P2B[P2-02 Project Owner approval] --> P2T[P2-05..P2-08 transport and auth]
+    P2B[P2-02 Project Owner approval, 2026-12-23] --> P2T[P2-05..P2-08 transport and auth]
     P2C --> P2T
     P2T --> P3[Phase 3 data]
     P3 --> P4[Phase 4 tools and live run]
@@ -305,6 +305,31 @@ flowchart TD
     P5 --> P6
     P6 --> P7[Phase 7 integration and evaluation]
     P7 --> P8[Phase 8 AWS]
+```
+
+Phase 3 task dependencies (from `TASK_BREAKDOWN.md`; the corrections of 2026-12-23 add P3-04 before P3-05 and P3-07 before P3-11):
+
+```mermaid
+flowchart LR
+    P202[P2-02] --> P302[P3-02]
+    P301[P3-01] --> P303[P3-03]
+    P302 --> P303 --> P304[P3-04]
+    P302 --> P305[P3-05]
+    P303 --> P305
+    P304 --> P305
+    P301 --> P306[P3-06]
+    P305 --> P306 --> P307[P3-07]
+    P305 --> P307
+    P301 --> P308[P3-08]
+    P303 --> P309[P3-09]
+    P304 --> P309
+    P308 --> P309
+    P306 --> P310[P3-10]
+    P308 --> P310
+    P309 --> P311[P3-11]
+    P307 --> P311
+    P307 --> P312[P3-12]
+    P310 --> P312
 ```
 
 Parallel opportunities without shared-file conflicts:
@@ -355,10 +380,21 @@ By the Project Owner's direction (2026-12-22), each phase is a separate developm
 - A task counts as `Completed` when its acceptance checks pass locally and it is committed. Python 3.11 runs only in CI, so the Phase 2 pull request's CI run re-confirms it.
 - The next phase starts only after the Project Owner reviews the previous phase and explicitly authorizes it.
 
-### 7.5 Pull-request sequence
+### 7.5 GitHub postponed until Phase 6 is complete (W-08)
+
+By the Project Owner's direction (2026-12-23), GitHub integration is postponed until Phase 6 (frontend) is complete. W-08 changes only when GitHub integration happens; the W-07 phase gates stay.
+
+- No `git fetch`, `pull` or `push`, no pull requests, no merges and no other GitHub operation until Phase 6 is complete.
+- Each phase gets a local branch created from the previous phase's head. Lineage: `feat/python-mcp-server` (`d981059`, Phase 2 head; an ancestor of the reported merge commit `595d642` of PR #13) -> `feat/phase3-data` (Phase 3) -> one local branch per later phase.
+- Each completed task gets a meaningful local commit. `main` and `develop` are never modified locally.
+- Each phase ends with a report to the Project Owner; the next phase starts only when the Project Owner authorizes it.
+- A task counts as `Completed` when its acceptance checks pass locally and it is committed. CI (Python 3.11) runs only when the branches reach GitHub after Phase 6; any failure there reopens the affected tasks.
+- The local `origin/*` refs are stale and are not refreshed. Branch state recorded in `PROGRESS_LOG.md` section 2 dates from 2026-12-22.
+
+### 7.6 Pull-request sequence
 
 1. The consolidated Phase 2 pull request from `feat/python-mcp-server` (includes P2-09, the unchanged copy of `design-preference/` read from `origin/main`).
-2. One consolidated pull request per later phase, each started only after the Project Owner authorizes that phase.
+2. Under W-08, the Phase 3 to 6 branches are pushed and reviewed only after Phase 6 is complete. The Project Owner then chooses one pull request per phase or one for the lineage.
 3. Deployment branches from Phase 8.
 4. **Final production release (P8-10):** only after the whole product is complete and tested, review every commit that is on `main` and not on `develop` (currently `abfb518` and `1922ef6`), then open one PR from `develop` into `main`. The old planning documents on `main` will conflict with the `develop` versions; the `develop` versions win. Nothing is merged into `main` before then.
 ## 8. Progress calculation
@@ -366,7 +402,7 @@ By the Project Owner's direction (2026-12-22), each phase is a separate developm
 - Progress = completed points ÷ total points × 100, over the complete project only.
 - S = 1, M = 3, L = 5. Partial, unmerged or unreviewed work counts as 0.
 - The existing Host is counted once (P1-01 to P1-11). Documentation counts only as P2-01, now merged.
-- **Current: 64 of 306 points = 20.9%** (88 tasks: 18 Completed, 0 In Progress, 2 Blocked, 68 Not Started).
+- **Current: 112 of 306 points = 36.6%** (88 tasks: 32 Completed, 0 In Progress, 0 Blocked, 56 Not Started).
 - Changes in this update (logged in `PROGRESS_LOG.md`):
   - P2-01 Completed: PR #9 is merged (+3).
   - P2-03 Completed: `feat/python-mcp-server` exists on `origin` at `f911736` (+1).
@@ -378,15 +414,16 @@ By the Project Owner's direction (2026-12-22), each phase is a separate developm
 
 | Risk | Effect | Handling |
 |---|---|---|
-| Contract not frozen (R2) | Conformance cannot be claimed | P2-02: the Project Owner records approval and the freeze date. Phase 2 transport work may proceed |
+| Contract freeze (R2) | Resolved 2026-12-23: contract v1.1.0 approved and frozen on 2026-12-23 | P2-02 Completed: approval and freeze date recorded in `CONTRACT_DECISIONS.md` D2. Later changes need the Project Owner's approval and a version bump (D2) |
 | `main` and `develop` both contain the four planning documents (different versions) | Conflicts in the final PR | P8-10: review main-only commits, keep the `develop` versions |
 | `design-preference/` exists only on `main` | Frontend work on `develop` cannot see the Stitch reference | P2-09 copies it unchanged into `develop` through a PR |
 | `feat/fe-foundation` unmerged; tokens differ from Stitch; fonts and Tailwind CDN in the Stitch HTML conflict with its strict CSP | Rework | Section 1.5: selective reuse in P6-08; self-hosted fonts and local Tailwind in P6-09 |
 | Python 3.11 is not installed locally (3.12, 3.14 and 3.15 are) while CI uses 3.11 | Dependency and CI mismatch | Install 3.11, or change the CI version in a separate, reviewed PR |
-| Docker, `psql` and `mongod` are not on PATH (R18) | Phase 3 cannot start | P3-01 decides between Compose and native setup |
+| Docker, `psql` and `mongod` are not on PATH (R18) | Phase 3 cannot start | Resolved in P3-01 (2026-12-23): native PostgreSQL 16.16 and MongoDB 8.0.40 from portable archives, started by `scripts/dev-db/*.ps1`; see `docs/data/local-setup.md` |
 | FastMCP pin (R12) | Transport API mismatch or missed security fixes | Resolved in P2-05 (`fastmcp 4.2.7`, `mcp 2.3.0`). Reviewed 2026-12-23: newer releases are under 14 days old and their fixes do not touch features in use. Re-review at the start of Phase 4 |
 | Old dev-tool pins with advisories (`black 25.1.0`, `pytest 8.3.5`) | Local-only risk; not shipped at runtime | Project Owner to decide on upgrading to fixed versions (black >= 26.10.1, pytest >= 9.0.3) once they pass the 14-day policy; add a lock file for transitive pins |
 | Synthetic-data limits (R1) | Metrics do not reflect real performance | D8 controls; always stated in reports |
 | Figure check is context-blind (R21) | `[unverified]` markers must stay visible | The UI keeps the marker; never claimed as proof |
 | Prisma advisory (R22), per-process limits (R23), refresh shares the login rate bucket (frontend O1) | Host hardening items | Tracked; change the Host only through a justified feature branch |
+| IDE Git actions: background fetch (`git.autofetch: true` in the user settings) and a branch publish of `feat/phase3-data` at `d981059` | Remote refs and the remote branch change without an agent command, which conflicts with W-08 | Project Owner may set `git.autofetch` to `false`; the Coding Agent runs no fetch and never bases work on refreshed remote refs without checking |
 | A single developer has no second reviewer | Fewer independent checks | Every PR runs CI; the Coding Agent reports real verification output; the Project Owner reviews before each merge |

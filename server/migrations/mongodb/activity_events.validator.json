@@ -1,0 +1,111 @@
+{
+  "validationLevel": "strict",
+  "validationAction": "error",
+  "validator": {
+    "$jsonSchema": {
+      "bsonType": "object",
+      "required": ["event_id", "customer_id", "event_type", "timestamp", "metadata"],
+      "additionalProperties": false,
+      "properties": {
+        "_id": { "bsonType": "objectId" },
+        "event_id": { "bsonType": "string", "pattern": "^EVT-[0-9]{8,}\\z", "maxLength": 64 },
+        "customer_id": { "bsonType": "string", "pattern": "^CUST-[0-9]{4,}\\z", "maxLength": 64 },
+        "event_type": {
+          "bsonType": "string",
+          "enum": [
+            "login", "logout", "page_view", "report_export", "dashboard_view",
+            "api_call", "support_ticket", "billing_update", "feature_usage"
+          ]
+        },
+        "timestamp": { "bsonType": "date" },
+        "metadata": {
+          "bsonType": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "(*UTF)\\A[\\s\\S]{0,64}\\z": {
+              "bsonType": ["string", "double", "int", "long", "decimal", "bool", "null"],
+              "maxLength": 200
+            }
+          }
+        }
+      },
+      "oneOf": [
+        {
+          "description": "login, logout",
+          "properties": {
+            "event_type": { "enum": ["login", "logout"] },
+            "metadata": {
+              "required": ["channel"],
+              "properties": { "channel": { "bsonType": "string", "enum": ["web", "api", "mobile"] } }
+            }
+          }
+        },
+        {
+          "description": "page_view, dashboard_view, report_export, api_call",
+          "properties": {
+            "event_type": { "enum": ["page_view", "dashboard_view", "report_export", "api_call"] },
+            "metadata": {
+              "required": ["channel"],
+              "properties": { "channel": { "bsonType": "string", "enum": ["web", "api", "mobile"] } }
+            }
+          }
+        },
+        {
+          "description": "support_ticket",
+          "properties": {
+            "event_type": { "enum": ["support_ticket"] },
+            "metadata": {
+              "required": ["ticket_category", "priority"],
+              "properties": {
+                "ticket_category": { "bsonType": "string" },
+                "priority": { "bsonType": "string", "enum": ["low", "medium", "high"] }
+              }
+            }
+          }
+        },
+        {
+          "description": "billing_update other than purchase",
+          "properties": {
+            "event_type": { "enum": ["billing_update"] },
+            "metadata": {
+              "required": ["billing_action"],
+              "properties": {
+                "billing_action": {
+                  "bsonType": "string",
+                  "enum": ["subscription_started", "renewed", "upgraded", "downgraded", "cancelled"]
+                }
+              }
+            }
+          }
+        },
+        {
+          "description": "billing_update purchase",
+          "properties": {
+            "event_type": { "enum": ["billing_update"] },
+            "metadata": {
+              "required": ["billing_action", "transaction_id", "amount"],
+              "properties": {
+                "billing_action": { "bsonType": "string", "enum": ["purchase"] },
+                "transaction_id": { "bsonType": "string", "pattern": "^TXN-[0-9]{6,}\\z" },
+                "amount": { "bsonType": "decimal" }
+              }
+            }
+          }
+        },
+        {
+          "description": "feature_usage",
+          "properties": {
+            "event_type": { "enum": ["feature_usage"] },
+            "metadata": {
+              "required": ["feature", "channel"],
+              "properties": {
+                "feature": { "bsonType": "string" },
+                "channel": { "bsonType": "string", "enum": ["web", "api", "mobile"] }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

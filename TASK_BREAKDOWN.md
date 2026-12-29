@@ -1,8 +1,8 @@
 # DataMind MCP: Task Breakdown
 
-Last updated: 2026-12-22
+Last updated: 2026-12-24
 Status: single source of truth for task status and weights
-Baseline: `origin/develop` at `a3121f4` (PRs #9 to #12 merged)
+Baseline: `origin/develop` at `a3121f4` (PRs #9 to #12 merged); the Phase 2 pull request #13 was merged by the Project Owner (reported as `595d642`, not fetched locally under W-08). Phase 3 works on the local branch `feat/phase3-data`, created from the Phase 2 head `d981059`.
 Decisions referenced: `CONTRACT_DECISIONS.md` (D1 to D10)
 
 ## 1. Rules
@@ -11,11 +11,12 @@ Decisions referenced: `CONTRACT_DECISIONS.md` (D1 to D10)
 - **Weights:** S = 1, M = 3, L = 5. Weights measure relative scope, not hours.
 - **Completion:** a task is `Completed` only when its acceptance check has passed and `PROGRESS_LOG.md` records the evidence (commands and real results). Outside the integration cycle below, the work must also be merged into `develop`. Work that is in progress or failing counts as 0.
 - **Phase 2 cycle (W-07, replaces W-06):** by the Project Owner's direction, each phase is its own development cycle. Phase 2 is built on `feat/python-mcp-server` with local commits per task and ends with one consolidated pull request into `develop`, which the Project Owner reviews and merges. A Phase 2 task counts as `Completed` when its acceptance checks pass locally and it is committed; GitHub Actions CI (Python 3.11) on the Phase 2 pull request re-confirms it, and any failure there reopens the affected tasks. Phase 3 starts only after the Project Owner authorizes it.
+- **GitHub postponed (W-08, 2026-12-23):** by the Project Owner's direction, GitHub integration waits until Phase 6 is complete. Until then the Coding Agent runs no `git fetch`, `pull`, `push`, pull request, merge or other GitHub operation. Each phase is built on a local branch created from the previous phase's head, so completed phases stay available to later ones (`feat/python-mcp-server` at `d981059` -> `feat/phase3-data` -> later phase branches). W-07's phase gates still apply: each phase ends with a report, and the next phase starts only when the Project Owner authorizes it. A task counts as `Completed` when its acceptance checks pass locally and it is committed on the phase branch; CI on the eventual pull request re-confirms it, and any failure there reopens the affected tasks. `main` is never modified.
 - **One project:** all tasks belong to one continuous product roadmap that ends with the AWS deployment. No task is deferred to a later stage.
 - **No double counting:** the existing Host is counted once, in Phase 1 (P1-01 to P1-11). Later tasks only add new behaviour, so they never recount Host features. Documentation counts only through P2-01, and only once it is merged.
 - **Recorded evidence:** "Completed (recorded)" means the work is in `develop` with committed test evidence that was not rerun in this planning session.
 - **Ownership:** one Project Owner (the sole developer) directs and approves all work. The Coding Agent (Kiro) implements, tests, debugs and documents it. The **Area** column (Host, Frontend, Python, Data, ML, Integration) says which part of the repository a task touches. It does not name a person. External supervisor approval applies only where the academic programme requires it.
-- **Branches:** work is done on a feature branch created from the latest `origin/develop` and merged into `develop` through a pull request. For Phase 2 that branch is `feat/python-mcp-server` (W-07). `main` is not touched until the final release task (P8-10).
+- **Branches:** work is done on a feature branch created from the latest `origin/develop` and merged into `develop` through a pull request. For Phase 2 that branch is `feat/python-mcp-server` (W-07). Phase 3 uses the local branch `feat/phase3-data` (W-08). `main` is not touched until the final release task (P8-10).
 
 ## 2. Areas and files
 
@@ -52,31 +53,31 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | ID | Task | Pts | Area | Branch | Depends on | Status |
 |---|---|---:|---|---|---|---|
 | P2-01 | Reconciled planning documents and `CONTRACT_DECISIONS.md` merged into `develop` | 3 | Integration | PR #9 (`docs/contract-decisions-and-roadmap`) | P1-* | Completed (PR #9 merged, `develop` at `f911736`) |
-| P2-02 | Project Owner approval of v1.1.0 and D3 to D10; freeze date recorded; contract README and Host brief wording updated for one approver | 3 | Integration | `feat/python-mcp-server` (or a short docs branch) | P2-01 | Blocked (owner: Project Owner. Needs recorded approval of contract v1.1.0 and D1 to D10 plus the freeze date in `CONTRACT_DECISIONS.md` D2; the approval table is still blank) |
+| P2-02 | Project Owner approval of v1.1.0 and D3 to D10; freeze date recorded; contract README and Host brief wording updated for one approver | 3 | Integration | `feat/python-mcp-server` (or a short docs branch) | P2-01 | Completed (local, W-08: Project Owner approval of contract v1.1.0 and D1 to D10 recorded on 2026-12-23, freeze date 2026-12-23; contract JSON byte-identical (`git diff --exit-code` exit 0); stale-approval search over 8 documents: 0 stale matches; FC-01 to FC-05 not approved) |
 | P2-03 | Create `feat/python-mcp-server` from the updated `develop` | 1 | Python | `feat/python-mcp-server` | P2-01 merged | Completed (created at `f911736`, pushed, upstream tracking verified) |
 | P2-04 | Python package layout and validated settings | 3 | Python | `feat/python-mcp-server` | P2-03 | Completed (PR #12 merged as `a3121f4`; GitHub Actions run 51152618321 on `85351cf`: Python Server CI on Python 3.11 passed Flake8, Black, Mypy and Pytest) |
 | P2-05 | FastAPI + FastMCP Streamable HTTP at `/mcp` | 5 | Python | `feat/python-mcp-server` | P2-04, D1 | Completed (local, W-07: 87 pytest incl. 8 live-uvicorn transport tests; Host `contract:verify` PASS `connect`; fastmcp 4.2.7 / mcp 2.3.0 pinned) |
 | P2-06 | Per-request service-token verification and Python RBAC gate | 5 | Python | `feat/python-mcp-server` | P2-05 | Completed (local, W-07: verifier mirrors the Host; 401 guard on /mcp; RBAC gate; Host `contract:verify` PASS auth.no_token, auth.wrong_secret, auth.expired, connect) |
 | P2-07 | Transport, authentication and shared-session identity tests | 3 | Python | `feat/python-mcp-server` | P2-05, P2-06 | Completed (local, W-07: 153 pytest; live tests for bad tokens, replay, shared-session identity, roles, cancellation, shutdown) |
-| P2-08 | Live Host initialize, ping and readiness smoke check | 3 | Integration | `feat/python-mcp-server` | P2-07 | Blocked (depends on P3-01: Host in live mode reported `mcp_server` up with Python running and down after it stopped, but overall `/health/ready` was 503 in both runs because PostgreSQL is unavailable, so the full readiness check is unverified) |
+| P2-08 | Live Host initialize, ping and readiness smoke check | 3 | Integration | `feat/python-mcp-server` | P2-07 | Completed (local, W-08: with PostgreSQL from P3-01, live readiness 200, then 503 after stopping Python (mcp_server down), then 200 after restart; no Host change) |
 | P2-09 | Copy `design-preference/` unchanged from `origin/main` into `develop` through a PR (`main` stays untouched) | 1 | Integration | `docs/design-reference` | P2-03 | Completed (local, W-07: 26 files copied from `origin/main` with identical blobs; main unchanged) |
 
 ### Phase 3: Business data and repositories (12 tasks, 42 points)
 
 | ID | Task | Pts | Area | Depends on | Status |
 |---|---|---:|---|---|---|
-| P3-01 | Local PostgreSQL 16 and MongoDB development environment (Compose dev file or documented native setup) | 3 | Integration | P2-03 | Not Started |
-| P3-02 | Data dictionary and generator specification (D5 to D8) | 3 | Data | P2-02 | Not Started |
-| P3-03 | PostgreSQL business migrations and constraints (D7) | 5 | Data | P3-01, P3-02 | Not Started |
-| P3-04 | PostgreSQL roles: owner, loader, scoring, analytics read-only (D9) | 1 | Data | P3-03 | Not Started |
-| P3-05 | Deterministic synthetic generator and PostgreSQL loader (D8) | 5 | Data | P3-02, P3-03 | Not Started |
-| P3-06 | MongoDB validator, indexes, users and event loader (D6, D9) | 5 | Data | P3-01, P3-05 | Not Started |
-| P3-07 | Materialised `customer_metrics`, reset command and cross-database consistency check | 3 | Data | P3-05, P3-06 | Not Started |
-| P3-08 | Connection lifecycle, timeouts and dependency health | 3 | Data | P2-04, P3-01 | Not Started |
-| P3-09 | Parameterised customer and metrics repository | 5 | Data | P3-03, P3-04, P3-08 | Not Started |
-| P3-10 | Validated MongoDB activity repository | 3 | Data | P3-06, P3-08 | Not Started |
-| P3-11 | PostgreSQL migration and repository integration tests | 3 | Data | P3-09 | Not Started |
-| P3-12 | MongoDB and cross-database integration tests | 3 | Data | P3-07, P3-10 | Not Started |
+| P3-01 | Local PostgreSQL 16 and MongoDB development environment (Compose dev file or documented native setup) | 3 | Integration | P2-03 | Completed (local, W-08: native PostgreSQL 16.16 and MongoDB 8.0.40 via scripts/dev-db; start, connect, verify 15/15 and clean shutdown shown; no committed secrets) |
+| P3-02 | Data dictionary and generator specification (D5 to D8) | 3 | Data | P2-02 | Completed (local, W-08: docs/data/data-dictionary.md and docs/data/dataset.md; review checklist 4.1 to 4.21 and 4.25 all PASS after two fixes; consistency script OVERALL PASS; no approved D5 to D8 value changed) |
+| P3-03 | PostgreSQL business migrations and constraints (D7) | 5 | Data | P3-01, P3-02 | Completed (local, W-08: Migration_Runner and 0001_business_schema.sql; applied to datamind_business and datamind_business_test, second run up to date; 98 destructive integration tests and 377 unit tests pass; verify 30/30; Host fingerprint unchanged; Req 5.16 completes with 0002 in P3-04) |
+| P3-04 | PostgreSQL roles: owner, loader, scoring, analytics read-only (D9) | 1 | Data | P3-03 | Completed (local, W-08: 0002_table_privileges.sql applied to datamind_business and datamind_business_test, second run up to date; privilege matrix 56/56 on dev by catalog and in real sessions on test; 128 destructive tests pass; verify 30/30; /health/ready 200) |
+| P3-05 | Deterministic synthetic generator and PostgreSQL loader (D8) | 5 | Data | P3-02, P3-03, P3-04 | Completed (local, W-08: seeded stdlib-only generator, canonical files and checksum, PG_Loader; byte-identical on Python 3.12.10 and 3.14.10, 3.11 not verified; 2,000-customer run ds-6f4f387c9517; 133 destructive and 515 unit tests pass) |
+| P3-06 | MongoDB validator, indexes, users and event loader (D6, D9) | 5 | Data | P3-01, P3-05 | Completed (local, W-08: validator with (*UTF) key rule, four indexes, mongo_setup as dbAdmin, Event_Loader as the custom activityEventWriter role; applied to datamind_activity and datamind_activity_test; 210 destructive tests pass; verify 31/31) |
+| P3-07 | Materialised `customer_metrics`, reset command and cross-database consistency check | 3 | Data | P3-05, P3-06 | Completed (local, W-08: materialiser, Reset_Command, seven-check Consistency_Checker and verify_dataset; reset on both test targets exit 0, all checks 0, verify PASS; 216 destructive tests pass; development stores loaded 2026-12-24 by one authorised reset: ds-6f4f387c9517, 2,000 customers, 395,311 events, all checks 0, verify PASS) |
+| P3-08 | Connection lifecycle, timeouts and dependency health | 3 | Data | P2-04, P3-01 | Completed (local, W-08: pool and client open once and close on shutdown; timeouts from settings; /health/ready 503 on outage without URL leaks and 200 on recovery; 170 pytest + 2 opt-in DB tests) |
+| P3-09 | Parameterised customer and metrics repository | 5 | Data | P3-03, P3-04, P3-08 | Completed (local, W-08: allowlisted parameterised Customer_Repository and Metadata_Repository, Customer_Service with masking and contract DTOs; churn_risk_source beside the DTO; import boundary and SQL-construction tests; integration in P3-11; development smoke test 4/4 on the loaded development stores, 2026-12-24) |
+| P3-10 | Validated MongoDB activity repository | 3 | Data | P3-06, P3-08 | Completed (local, W-08: validated read-only Activity_Repository with full-match event_counts and as-of cap, Activity_Service owning the user_id mapping; no token or sub parameter; integration in P3-12) |
+| P3-11 | PostgreSQL migration and repository integration tests | 3 | Data | P3-07, P3-09 | Completed (local, W-08: Requirement 16 matrix 16.1 to 16.17 mapped to named tests; 278 destructive tests pass on the test targets, 267 skip with named variables when unset) |
+| P3-12 | MongoDB and cross-database integration tests | 3 | Data | P3-07, P3-10 | Completed (local, W-08: Requirement 17 matrix 17.1 to 17.18 mapped to named tests; validator, privileges, activity repository, checker, reset refusals and role-set isolation on the test targets; 278 destructive tests pass) |
 
 ### Phase 4: MCP tools, resources and live Host integration (9 tasks, 35 points)
 
@@ -87,7 +88,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | P4-03 | `search_activity_logs` | 5 | Python | P2-06, P3-10, P4-01 | Not Started |
 | P4-04 | `retrieve_domain_context` with curated business rules (D4) | 3 | Python | P4-01 | Not Started |
 | P4-05 | Three MCP resources (D4) | 3 | Python | P3-02, P4-01 | Not Started |
-| P4-06 | Result masking, limits and safe error mapping | 3 | Python | P4-02 | Not Started |
+| P4-06 | MCP-boundary validation, limits and safe error mapping (masking delivered by the P3-09 service layer) | 3 | Python | P4-02 | Not Started |
 | P4-07 | Python tool, resource, schema and RBAC tests | 3 | Python | P4-02 to P4-06 | Not Started |
 | P4-08 | Full `contract:verify` pass against Python (all four tools) | 5 | Integration | P4-07, P5-09 | Not Started |
 | P4-09 | Live Host multi-tool run (PostgreSQL + MongoDB) | 5 | Integration | P2-08, P4-07 | Not Started |
@@ -164,16 +165,16 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | Phase | Tasks | Points | Completed points | Progress |
 |---|---:|---:|---:|---:|
 | 1 Existing Host baseline | 11 | 43 | 43 | 100.0% |
-| 2 Contract, branch, transport and auth | 9 | 27 | 21 | 77.8% |
-| 3 Business data | 12 | 42 | 0 | 0.0% |
+| 2 Contract, branch, transport and auth | 9 | 27 | 27 | 100.0% |
+| 3 Business data | 12 | 42 | 42 | 100.0% |
 | 4 MCP tools and integration | 9 | 35 | 0 | 0.0% |
 | 5 Churn ML | 10 | 36 | 0 | 0.0% |
 | 6 Host APIs and eight screens | 18 | 68 | 0 | 0.0% |
 | 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
-| **Complete project** | **88** | **306** | **64** | **20.9%** |
+| **Complete project** | **88** | **306** | **112** | **36.6%** |
 
-Status counts: 18 Completed, 0 In Progress, 2 Blocked, 68 Not Started.
+Status counts: 32 Completed, 0 In Progress, 0 Blocked, 56 Not Started.
 
 ---
 ## 5. Acceptance checks
@@ -182,7 +183,7 @@ Status counts: 18 Completed, 0 In Progress, 2 Blocked, 68 Not Started.
 
 **P2-01 Planning documents merged.** The five planning documents are in `develop` through PR #9 (merge commit `f911736`). The PR changed only those five files, and no application file.
 
-**P2-02 Contract approval.** The Project Owner approves v1.1.0 and D3 to D10 (or records amendments) by filling the approval record in `CONTRACT_DECISIONS.md` D2. No name or signature is invented. The approval date is then recorded in `docs/DataMind_Agent_Handoff_Brief.md` section 3 and in the status line of `docs/contracts/README.md`, in a normal PR into `develop`. Their wording already names a single Project Owner. Contract v1.1.0 stays proposed until that record exists.
+**P2-02 Contract approval.** The Project Owner approves v1.1.0 and D3 to D10 (or records amendments) by filling the approval record in `CONTRACT_DECISIONS.md` D2. No name or signature is invented. The approval date is then recorded in `docs/DataMind_Agent_Handoff_Brief.md` section 3 and in the status line of `docs/contracts/README.md`, in a normal PR into `develop`. Their wording already names a single Project Owner. Under W-08 the record was made locally on `feat/phase3-data` on 2026-12-23; the pull request is deferred until after Phase 6.
 
 **P2-03 Branch.** `feat/python-mcp-server` starts at `f9117363113962157d24f304da2f9e5b9593a617` (the `develop` commit that contains P2-01). The working tree was clean before the switch. The upstream is `origin/feat/python-mcp-server`. Nothing was committed to `main` or `develop`. Verified with `git ls-remote` and `git rev-parse --abbrev-ref @{upstream}`.
 
@@ -232,7 +233,7 @@ Status counts: 18 Completed, 0 In Progress, 2 Blocked, 68 Not Started.
 
 **P4-05 Resources.** The three URIs return the D4 MIME types. Model metadata reports `not_trained` truthfully until P5-07.
 
-**P4-06 Errors and masking.** Errors use `{code, message}` with `isError: true`. Database failures produce `TOOL_FAILED` and a detailed internal log only.
+**P4-06 Boundary validation, limits and errors.** Arguments are validated at the MCP boundary and limits are enforced. Errors use `{code, message}` with `isError: true`. Database failures produce `TOOL_FAILED` and a detailed internal log only. Email masking and contact-name shortening are not re-implemented here: the tools call the Phase 3 Customer_Service (P3-09), which already returns minimised DTOs. Weight unchanged (3).
 
 **P4-07 Tests.** pytest covers every tool and resource, the RBAC matrix, semantic rules and failure mapping.
 

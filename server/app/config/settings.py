@@ -7,15 +7,22 @@ Rules (see CONTRACT_DECISIONS.md, D1 and D9):
 * Database URLs are optional until the data layer exists (Phase 3). They are
   validated when present and are always held as secrets, because they carry
   credentials.
+* Database timeouts and pool sizes (P3-08) have safe defaults and bounds.
 * A validation failure never repeats the offending value.
 """
 
 import ipaddress
 import re
 from typing import Annotated, Any, Literal
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
-from pydantic import Field, SecretStr, ValidationError, field_validator
+from pydantic import (
+    Field,
+    SecretStr,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from app.security.redaction import safe_url
@@ -175,6 +182,15 @@ class Settings(BaseSettings):
     mongodb_uri: SecretStr | None = None
     mongodb_db: str = "datamind_activity"
 
+    # Database timeouts and pools (P3-08). PostgreSQL's connect timeout has
+    # whole-second granularity (rounded up; libpq treats values below 2 s as 2 s).
+    db_connect_timeout_ms: int = Field(default=5000, ge=1000, le=60000)
+    db_query_timeout_ms: int = Field(default=5000, ge=100, le=120000)
+    db_pool_timeout_ms: int = Field(default=5000, ge=100, le=60000)
+    db_pool_min_size: int = Field(default=1, ge=0, le=20)
+    db_pool_max_size: int = Field(default=5, ge=1, le=50)
+    mongodb_server_selection_timeout_ms: int = Field(default=5000, ge=100, le=60000)
+
     # Only needed if a browser ever calls this service directly. The Host calls it
     # server to server, so the default is no CORS at all.
     cors_origins: Annotated[tuple[str, ...], NoDecode] = ()
@@ -266,6 +282,12 @@ class Settings(BaseSettings):
                 cleaned.append(normal)
         return tuple(cleaned)
 
+    @model_validator(mode="after")
+    def _check_pool_sizes(self) -> "Settings":
+        if self.db_pool_min_size > self.db_pool_max_size:
+            raise ValueError("DB_POOL_MIN_SIZE must not exceed DB_POOL_MAX_SIZE")
+        return self
+
     # --- safe views ----------------------------------------------------------
 
     @property
@@ -277,7 +299,9 @@ class Settings(BaseSettings):
         values = [_secret_text(self.internal_service_secret)]
         for item in (self.business_db_url, self.mongodb_uri):
             if item is not None:
-                values.append(_secret_text(item))
+                url = _secret_text(item)
+                values.append(url)
+                values.extend(_url_passwords(url))
         return tuple(values)
 
     def safe_summary(self) -> dict[str, Any]:
@@ -297,8 +321,26 @@ class Settings(BaseSettings):
                 safe_url(_secret_text(self.mongodb_uri)) if self.mongodb_uri else None
             ),
             "mongodb_db": self.mongodb_db,
+            "db_connect_timeout_ms": self.db_connect_timeout_ms,
+            "db_query_timeout_ms": self.db_query_timeout_ms,
+            "db_pool_timeout_ms": self.db_pool_timeout_ms,
+            "db_pool_size": [self.db_pool_min_size, self.db_pool_max_size],
+            "mongodb_server_selection_timeout_ms": (
+                self.mongodb_server_selection_timeout_ms
+            ),
             "cors_origins": list(self.cors_origins),
         }
+
+
+def _url_passwords(url: str) -> list[str]:
+    """The password in ``url`` as written and decoded, so logs can hide either."""
+    try:
+        password = urlsplit(url).password
+    except ValueError:
+        return []
+    if not password:
+        return []
+    return sorted({password, unquote(password)})
 
 
 def _describe(error: ValidationError) -> str:

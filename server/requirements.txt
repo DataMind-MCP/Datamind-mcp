@@ -14,3 +14,8 @@ mcp==2.3.0
 pydantic==2.14.4
 pydantic-settings==2.16.4
 python-dotenv==1.2.4
+# Database drivers (D10), added 2026-12-23 for P3-01 and P3-08. Resolved with
+# `--uploaded-prior-to 2026-12-09T00:00:00Z`; no known advisories on PyPI.
+psycopg[binary]==3.3.10
+psycopg-pool==3.3.4
+pymongo==4.20.2

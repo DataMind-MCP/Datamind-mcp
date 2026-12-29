@@ -38,7 +38,7 @@ This brief records what is built, the risk register status, and the evidence beh
 
 - Source: `analytics.schemas.ts` + `agentEvents.ts`, `MCP_CONTRACT_VERSION = 1.1.0`. No schema changed on this branch.
 - Python-server guide: [contracts/README.md](contracts/README.md): transport, exact token header and claims, tool rules, error shape, and how to run `contract:verify`.
-- **Status: exported only, not frozen.** Freezing needs the Project Owner's approval, recorded here with the date (no names or signatures are required).
+- **Status: approved and frozen.** The Project Owner approved contract v1.1.0 on 2026-12-23; freeze date 2026-12-23 (`CONTRACT_DECISIONS.md` D2 approval record; no names or signatures are recorded).
 - `contract:verify` result against the in-repo fake server: 26 checks passed, 0 failed, 0 warnings. It has not been run against the Python server.
 
 ## 4. Risk register (R1-R19 from the owner's brief, plus new risks)
@@ -46,7 +46,7 @@ This brief records what is built, the risk register status, and the evidence beh
 | ID | Risk | Status after this branch | Evidence / what is left |
 |---|---|---|---|
 | R1 | Churn dataset and label undecided | **Untouched (Python, data and ML area)** | The Host makes no claim about model quality; demo predictions are a fixed formula labelled as demo. |
-| R2 | Python server empty, contracts not frozen | **Partly mitigated** | Real client built and proven against a fake server (`mcp.live.client.test.ts`, `analytics.live.test.ts`); `contract:verify` ready. Approval and the Python server are still open. Building A6 before the contract was frozen deviates from the register's advice; the owner's prompt asked for it. |
+| R2 | Python server empty, contracts not frozen | **Partly mitigated** | Real client built and proven against a fake server (`mcp.live.client.test.ts`, `analytics.live.test.ts`); `contract:verify` ready. Update 2026-12-23: contract v1.1.0 approved and frozen on 2026-12-23; the Python transport and auth exist (Phase 2); the tools follow in Phase 4. Building A6 before the contract was frozen deviates from the register's advice; the owner's prompt asked for it. |
 | R3 | Indirect prompt injection via tool output | **Mitigated** | Envelope + per-call RBAC/guard; live test with injected text in real MCP data (`analytics.live.test.ts` "R3"), and a real-DB run: injected `predict_churn` audited `DENIED`. |
 | R4 | `predict_churn` with LLM-supplied features | **Mitigated (Host side)** | Strict schema; `contract:verify` checks the server refuses `feature_payload`. Same feature code for training/inference belongs to the Python/ML area. |
 | R5 | No vertical slice | **Mitigated** | Demo and live smoke runs 7/7 (`npm run smoke:dev`). React client not started. |

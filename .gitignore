@@ -43,3 +43,10 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+# ---------- Phase 3 data (scripts/dev-db/provision.py) ----------
+# Script-only credentials stay local. The placeholder example is committed,
+# so it is re-included after the .env.* rule above.
+server/.env.scripts
+!server/.env.scripts.example
+# Generated datasets and their temporary staging directories.
+server/data/

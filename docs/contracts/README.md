@@ -2,7 +2,7 @@
 
 `mcp-tool-contract.json` in this folder is the machine-readable contract (JSON Schema, version 1.1.0). It is generated from `host/src/domain/analytics/analytics.schemas.ts` with `npm run contract:export` (run in `host/`); a Host test fails if the file is out of date.
 
-**Status: proposed, not frozen (risk R2).** Contract v1.1.0 stays proposed until the Project Owner records approval. The Project Owner is the single approver. Kiro, the coding agent, implements and proposes changes but does not approve its own work. Record the approval date in `CONTRACT_DECISIONS.md` (D2) and in `docs/DataMind_Agent_Handoff_Brief.md`, section 3; no names or signatures are required. After approval, every change needs the Project Owner's approval and a version bump, and is made in the Host first and then in the Python server.
+**Status: approved and frozen (risk R2 resolved).** The Project Owner approved contract v1.1.0 on 2026-12-23, and it is frozen from 2026-12-23 (`CONTRACT_DECISIONS.md` D2). The Project Owner is the single approver. Kiro, the coding agent, implements and proposes changes but does not approve its own work. The approval date is recorded in `CONTRACT_DECISIONS.md` (D2) and in `docs/DataMind_Agent_Handoff_Brief.md`, section 3; no names or signatures are recorded. After approval, every change needs the Project Owner's approval and a version bump, and is made in the Host first and then in the Python server.
 
 ## 1. Transport
 

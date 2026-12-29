@@ -4,7 +4,7 @@
 |---|---|
 | Document version | 1.1 (single-developer ownership) |
 | Date | 2026-12-22 |
-| Status | **Proposed. Not frozen.** Each decision applies once the Project Owner approves it and the freeze is recorded (D2). |
+| Status | **Approved and frozen.** The Project Owner approved D1 to D10 on 2026-12-23; contract v1.1.0 is frozen on 2026-12-23 (D2 approval record). FC-01 to FC-05 (section 13) remain proposals, not approved. |
 | Baseline | `origin/develop` at `f911736` (includes PR #9) |
 | Wire contract | `docs/contracts/mcp-tool-contract.json`, version **1.1.0**, generated from `host/src/domain/analytics/analytics.schemas.ts` and `agentEvents.ts` |
 | Transport and token guide | `docs/contracts/README.md` |
@@ -14,18 +14,18 @@ This document changes nothing in contract v1.1.0. It records how the Python serv
 
 ## 1. Summary
 
-| ID | Topic | Final proposed decision | Changes v1.1.0? | Approval needed |
+| ID | Topic | Approved decision (2026-12-23) | Changes v1.1.0? | Approval |
 |---|---|---|---|---|
-| D1 | Contract baseline | Implement v1.1.0 exactly as exported | No | Project Owner |
-| D2 | Approval and freeze | Freeze v1.1.0 on the date the Project Owner records approval; no names or signatures are invented | No | Project Owner |
-| D3 | `predict_churn` input | `customer_ids` only; Python loads the features itself | No | Project Owner |
-| D4 | MCP resources | The three resources the Host already reads; business rules served through `retrieve_domain_context` | No | Project Owner |
-| D5 | Activity identifier | Wire field `user_id` carries the business customer id, stored as `customer_id` | No | Project Owner |
-| D6 | Activity event types | Store the nine v1.1.0 enum values; PRD event names map to them, with detail in `metadata` | No | Project Owner |
-| D7 | Tables and contract fields | Keep the PRD tables, add the columns the contract needs, derive time-based fields from a fixed as-of date | No | Project Owner |
-| D8 | Dataset and churn label | Deterministic synthetic data; 90-day churn label at snapshot date T; documented leakage controls | No | Project Owner; supervisor if academically required |
-| D9 | Database separation | Host database, business PostgreSQL database and MongoDB are separate, with separate credentials | No | Project Owner |
-| D10 | Deterministic Host APIs | Host REST endpoints read from Python internal read-only REST endpoints; response contracts defined here | No MCP change; adds Host and Python HTTP APIs | Project Owner |
+| D1 | Contract baseline | Implement v1.1.0 exactly as exported | No | Approved by the Project Owner (2026-12-23) |
+| D2 | Approval and freeze | Freeze v1.1.0 on the date the Project Owner records approval; no names or signatures are invented | No | Approved by the Project Owner (2026-12-23) |
+| D3 | `predict_churn` input | `customer_ids` only; Python loads the features itself | No | Approved by the Project Owner (2026-12-23) |
+| D4 | MCP resources | The three resources the Host already reads; business rules served through `retrieve_domain_context` | No | Approved by the Project Owner (2026-12-23) |
+| D5 | Activity identifier | Wire field `user_id` carries the business customer id, stored as `customer_id` | No | Approved by the Project Owner (2026-12-23) |
+| D6 | Activity event types | Store the nine v1.1.0 enum values; PRD event names map to them, with detail in `metadata` | No | Approved by the Project Owner (2026-12-23) |
+| D7 | Tables and contract fields | Keep the PRD tables, add the columns the contract needs, derive time-based fields from a fixed as-of date | No | Approved by the Project Owner (2026-12-23) |
+| D8 | Dataset and churn label | Deterministic synthetic data; 90-day churn label at snapshot date T; documented leakage controls | No | Approved by the Project Owner (2026-12-23); supervisor confirmation pending, required only if the academic programme requires it |
+| D9 | Database separation | Host database, business PostgreSQL database and MongoDB are separate, with separate credentials | No | Approved by the Project Owner (2026-12-23) |
+| D10 | Deterministic Host APIs | Host REST endpoints read from Python internal read-only REST endpoints; response contracts defined here | No MCP change; adds Host and Python HTTP APIs | Approved by the Project Owner (2026-12-23) |
 
 ## 2. Change-control rules
 
@@ -39,7 +39,7 @@ This document changes nothing in contract v1.1.0. It records how the Python serv
 
 ## 3. D1: Approve MCP contract v1.1.0 as the initial implementation target
 
-**Final proposed decision.** The Python FastMCP server implements contract v1.1.0 exactly. That means four tools, the argument and result schemas, the constants and the rules in `docs/contracts/mcp-tool-contract.json`, plus the transport, token, error and RBAC rules in `docs/contracts/README.md`. Acceptance is `npm run contract:verify -- --url http://localhost:8000/mcp`, run from `host/`, passing with no failures.
+**Approved decision (2026-12-23).** The Python FastMCP server implements contract v1.1.0 exactly. That means four tools, the argument and result schemas, the constants and the rules in `docs/contracts/mcp-tool-contract.json`, plus the transport, token, error and RBAC rules in `docs/contracts/README.md`. Acceptance is `npm run contract:verify -- --url http://localhost:8000/mcp`, run from `host/`, passing with no failures.
 
 **Reasoning.**
 - The live Host client, the fake MCP server, the contract verifier, 554 recorded Host tests and the frontend branch's Zod plan (`feat/fe-foundation`, decision D10) all target v1.1.0.
@@ -65,13 +65,13 @@ This document changes nothing in contract v1.1.0. It records how the Python serv
 
 **Dependencies.** None upstream. Phase 2 (Python transport and service auth) and every later Python task depend on D1.
 
-**Approval required.** Project Owner (D2).
+**Approval.** Approved by the Project Owner on 2026-12-23 (D2).
 
 ---
 
 ## 4. D2: Project ownership, approval and contract freeze
 
-**Final proposed decision.** The project has one developer. The roles are:
+**Approved decision (2026-12-23).** The project has one developer. The roles are:
 
 | Role | Holder | Responsibility |
 |---|---|---|
@@ -81,29 +81,29 @@ This document changes nothing in contract v1.1.0. It records how the Python serv
 
 No personal names or signatures are recorded in this repository for these roles. Contract v1.1.0 is frozen on the date the Project Owner records approval in the record below. The earlier multi-person sign-off requirement no longer applies. The contract README and both handoff briefs were updated to the single-approver wording in the documentation cleanup that followed PR #10. Kiro implements and proposes changes and never approves its own work.
 
-**Approval record (the Project Owner fills this in; nothing is pre-filled):**
+**Approval record (filled on 2026-12-23 from the Project Owner's recorded authorisation; role only, no names or signatures):**
 
 | Artifact | Version | Approved by the Project Owner (date) | Freeze date | Status |
 |---|---|---|---|---|
-| `mcp-tool-contract.json` + `contracts/README.md` (transport, token, errors) | 1.1.0 | `__________` | `__________` | Proposed, not frozen |
-| This document, D3 to D9 | 1.1 | `__________` | n/a | Proposed |
-| This document, D10 (REST contract) | draft 1 | `__________` | n/a | Proposed |
+| `mcp-tool-contract.json` + `contracts/README.md` (transport, token, errors) | 1.1.0 | 2026-12-23 | 2026-12-23 | Approved, frozen |
+| This document, D3 to D9 | 1.1 | 2026-12-23 | n/a | Approved |
+| This document, D10 (REST contract) | draft 1 | 2026-12-23 | n/a | Approved |
 
 **Reasoning.** A frozen contract still protects the Host, the Python server and the tests from drifting apart, even with one developer. A dated approval record keeps changes deliberate. It also avoids recording an approval that nobody gave.
 
-**Technical implications.** Until the freeze, Python work against v1.1.0 may proceed (Phase 2), but no task that claims contract conformance can be marked Completed. After the freeze, section 2 applies. When the Project Owner approves, P2-02 records only the approval date here, in `docs/contracts/README.md` (status line) and in `docs/DataMind_Agent_Handoff_Brief.md` section 3, through a normal feature-branch PR into `develop`. Later contract changes need the Project Owner's approval and a version bump.
+**Technical implications.** Until the freeze, Python work against v1.1.0 may proceed (Phase 2), but no task that claims contract conformance can be marked Completed. After the freeze, section 2 applies. When the Project Owner approves, P2-02 records only the approval date here, in `docs/contracts/README.md` (status line) and in `docs/DataMind_Agent_Handoff_Brief.md` section 3, through a normal feature-branch PR into `develop`. Under W-08 the approval is recorded locally on `feat/phase3-data`; the pull request is deferred until after Phase 6. Later contract changes need the Project Owner's approval and a version bump.
 
 **Relevant files.** `CONTRACT_DECISIONS.md` (this table), `PROGRESS_LOG.md` (agreement register), `docs/contracts/README.md`, `docs/DataMind_Agent_Handoff_Brief.md`.
 
 **Dependencies.** D1. Blocks task P2-02.
 
-**Approval required.** Project Owner.
+**Approval.** Approved by the Project Owner on 2026-12-23.
 
 ---
 
 ## 5. D3: `predict_churn` accepts customer ids only
 
-**Final proposed decision.** Confirmed as specified in v1.1.0.
+**Approved decision (2026-12-23).** Confirmed as specified in v1.1.0.
 
 - Arguments are exactly `{"customer_ids": [...]}`: 1 to 50 ids, each matching `^[A-Za-z0-9_-]{1,64}$`. Any other key is refused with `INVALID_TOOL_ARGUMENTS`.
 - Python loads the model features itself, through the same feature-builder code used in training (D8). Callers never send feature values.
@@ -121,13 +121,13 @@ No personal names or signatures are recorded in this repository for these roles.
 
 **Dependencies.** D7, D8 and Phase 5.
 
-**Approval required.** Project Owner. Specifically confirm the `not_found` handling for churned customers, or approve FC-04 instead.
+**Approval.** Approved by the Project Owner on 2026-12-23. The `not_found` handling is confirmed: unknown customer ids and customers already churned at the as-of date are returned in `not_found`. FC-04 is not adopted and remains a proposal (section 13).
 
 ---
 
 ## 6. D4: MCP resources and business rules
 
-**Final proposed decision.** Python exposes exactly the three resources the Host can read today (`MCP_RESOURCE_URIS` in `host/src/domain/interfaces/IMcpClient.ts`). The Host reads them by URI and uses the first text content.
+**Approved decision (2026-12-23).** Python exposes exactly the three resources the Host can read today (`MCP_RESOURCE_URIS` in `host/src/domain/interfaces/IMcpClient.ts`). The Host reads them by URI and uses the first text content.
 
 | URI | MIME type | Content | Generated from |
 |---|---|---|---|
@@ -154,13 +154,13 @@ The curated entries live as versioned files in `server/app/domain_context/`. Mat
 
 **Dependencies.** D7 and D8 for content. Phase 5 for real model metadata.
 
-**Approval required.** Project Owner.
+**Approval.** Approved by the Project Owner on 2026-12-23.
 
 ---
 
 ## 7. D5: `user_id` maps internally to `customer_id`
 
-**Final proposed decision.** In `search_activity_logs`, the wire field `user_id` (in arguments, results and each event) carries the **business customer id**. It is the same value as `customer_id` in `get_customer_metrics` and `predict_churn`, for example `CUST-0001`. MongoDB stores it as `customer_id`. The Python adapter maps `user_id` to `customer_id` on input and back on output.
+**Approved decision (2026-12-23).** In `search_activity_logs`, the wire field `user_id` (in arguments, results and each event) carries the **business customer id**. It is the same value as `customer_id` in `get_customer_metrics` and `predict_churn`, for example `CUST-0001`. MongoDB stores it as `customer_id`. The Python adapter maps `user_id` to `customer_id` on input and back on output.
 
 - Customer id format: `CUST-` plus a zero-padded number (four digits while there are fewer than 10,000 customers), matching the Host demo fixture.
 - The service token's `sub` (a Host user UUID, or `datamind-host`) is **never** used as a data filter. Python uses it only for logging and correlation, and uses `role` for RBAC.
@@ -173,13 +173,13 @@ The curated entries live as versioned files in `server/app/domain_context/`. Mat
 
 **Dependencies.** D6 and D7.
 
-**Approval required.** Project Owner.
+**Approval.** Approved by the Project Owner on 2026-12-23.
 
 ---
 
 ## 8. D6: PRD event names and v1.1.0 activity-event enums
 
-**Final proposed decision.** MongoDB `activity_events.event_type` stores only the nine v1.1.0 values, so no read-time translation is needed. PRD example events map as follows, with the detail kept in primitive `metadata` fields:
+**Approved decision (2026-12-23).** MongoDB `activity_events.event_type` stores only the nine v1.1.0 values, so no read-time translation is needed. PRD example events map as follows, with the detail kept in primitive `metadata` fields:
 
 | PRD event (section 10.2) | Stored `event_type` | Required metadata | Notes |
 |---|---|---|---|
@@ -200,13 +200,13 @@ Metadata rules, taken from the contract: keys at most 64 characters; values are 
 
 **Dependencies.** D5 and D8.
 
-**Approval required.** Project Owner.
+**Approval.** Approved by the Project Owner on 2026-12-23.
 
 ---
 
 ## 9. D7: PRD tables and MCP contract fields
 
-**Final proposed decision.** Keep the four PRD tables (section 10.1), add the columns v1.1.0 needs, and add two support tables. Every time-relative field is computed against `dataset_metadata.as_of_date`, never wall-clock time, so results are reproducible.
+**Approved decision (2026-12-23).** Keep the four PRD tables (section 10.1), add the columns v1.1.0 needs, and add two support tables. Every time-relative field is computed against `dataset_metadata.as_of_date`, never wall-clock time, so results are reproducible.
 
 ### 9.1 `get_customer_metrics` customer fields
 
@@ -261,13 +261,13 @@ PRD fields that v1.1.0 does not output (`subscription_type`, transactions, `purc
 
 **Dependencies.** D5, D6 and D8.
 
-**Approval required.** Project Owner.
+**Approval.** Approved by the Project Owner on 2026-12-23.
 
 ---
 
 ## 10. D8: Dataset, churn label and leakage prevention
 
-**Final proposed decision.** The initial dataset is **deterministic synthetic business data**.
+**Approved decision (2026-12-23).** The initial dataset is **deterministic synthetic business data**.
 
 The repository holds no suitable dataset. `origin/develop` contains no data files. The Host demo fixture (`host/src/infrastructure/mcp/fixtures/demoDataset.ts`) has 12 hand-written records with a fixed formula and exists for demo mode, not training. No public churn dataset has both the PostgreSQL and MongoDB data with shared customer ids that the PRD requires. A public dataset is therefore not the primary source. Using one later as an external sanity check would need a licence review and a separate decision.
 
@@ -302,13 +302,13 @@ The repository holds no suitable dataset. `origin/develop` contains no data file
 
 **Dependencies.** D6, D7 and D9. Required before Phase 5.
 
-**Approval required.** Project Owner. Supervisor confirmation if the academic programme requires approval of synthetic data.
+**Approval.** Approved by the Project Owner on 2026-12-23. Academic supervisor confirmation: pending, required only if the academic programme requires it. No supervisor approval is recorded.
 
 ---
 
 ## 11. D9: Host database versus analytics databases
 
-**Final proposed decision.**
+**Approved decision (2026-12-23).**
 
 | Store | Owner of changes | Contents | Who connects | Credentials |
 |---|---|---|---|---|
@@ -336,13 +336,13 @@ The repository holds no suitable dataset. `origin/develop` contains no data file
 
 **Dependencies.** D7. Required before Phase 3.
 
-**Approval required.** Project Owner.
+**Approval.** Approved by the Project Owner on 2026-12-23.
 
 ---
 
 ## 12. D10: Deterministic Host API endpoints and response contracts
 
-**Final proposed decision.** Dashboard, customer, churn, session and trace screens use **deterministic Host REST endpoints**, not the LLM.
+**Approved decision (2026-12-23).** Dashboard, customer, churn, session and trace screens use **deterministic Host REST endpoints**, not the LLM.
 
 - For business data, the Host calls new **Python internal read-only REST endpoints** under `/internal/v1/`. They are authenticated with the same per-request service token: HS256, issuer `datamind-host`, audience `datamind-mcp`, the user's `sub` and `role`.
 - The internal endpoints and the MCP tools call the **same Python service layer**, so there is one copy of each query.
@@ -536,7 +536,7 @@ Proposed Host migration: table `query_session_events` (`id`, `session_id` foreig
 
 **Dependencies.** D7 to D9. The churn endpoints also depend on Phase 5.
 
-**Approval required.** Project Owner. The Host-side changes (trace migration, two error codes, demo-mode responses) are made in the existing Host through the normal feature-branch workflow, and the Host is not rewritten.
+**Approval.** Approved by the Project Owner on 2026-12-23. The Host-side changes (trace migration, two error codes, demo-mode responses) are made in the existing Host through the normal feature-branch workflow, and the Host is not rewritten.
 
 ---
 

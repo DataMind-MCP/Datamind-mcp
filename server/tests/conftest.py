@@ -6,11 +6,29 @@ It is not a real secret and is never used outside the tests.
 """
 
 import os
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
+from typing import Any
 
 import pytest
 
+from tests.report_redaction import redact_report, register_environment
+
+pytest_plugins = ["pytester"]
+
 TEST_SECRET = "unit-test-only-secret-0123456789-abcdefghij"
+
+# Every database URL in the environment (and its password) is masked in reports.
+register_environment()
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(
+    item: pytest.Item, call: pytest.CallInfo[Any]
+) -> Generator[None, Any, None]:
+    """Redact known secrets from failure text and captured output (all phases)."""
+    outcome = yield
+    redact_report(outcome.get_result())
+
 
 _CONFIG_VARIABLES = (
     "APP_ENV",
@@ -22,9 +40,20 @@ _CONFIG_VARIABLES = (
     "MONGODB_URI",
     "MONGODB_DB",
     "CORS_ORIGINS",
+    "DB_CONNECT_TIMEOUT_MS",
+    "DB_QUERY_TIMEOUT_MS",
+    "DB_POOL_TIMEOUT_MS",
+    "DB_POOL_MIN_SIZE",
+    "DB_POOL_MAX_SIZE",
+    "MONGODB_SERVER_SELECTION_TIMEOUT_MS",
 )
 
 os.environ.setdefault("INTERNAL_SERVICE_SECRET", TEST_SECRET)
+# Keep a developer's local database URLs in server/.env out of the tests: an
+# environment variable wins over the .env file, and blank means "not set".
+# Database integration tests use their own DATAMIND_TEST_* variables.
+os.environ.setdefault("BUSINESS_DB_URL", "")
+os.environ.setdefault("MONGODB_URI", "")
 
 
 @pytest.fixture

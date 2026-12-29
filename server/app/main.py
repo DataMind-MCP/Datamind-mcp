@@ -1,6 +1,8 @@
 """Application factory. The thin entry point is ``server/main.py``."""
 
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,6 +13,7 @@ from app.api.health import router as health_router
 from app.config.log_config import configure_logging
 from app.config.settings import Settings, load_settings
 from app.mcp.server import MCP_PATH, build_mcp_http_app, build_mcp_server
+from app.repositories.connections import DatabaseConnections
 from app.security.guard import ServiceTokenGuard
 from app.security.service_token import ReplayGuard, ServiceTokenVerifier
 
@@ -39,11 +42,24 @@ def create_app(
         replay_guard=ReplayGuard(),
     )
 
+    connections = DatabaseConnections(settings)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # Pools open once at start-up and close at shutdown (P3-08). Opening never
+        # waits for a database, so an outage cannot stop the service starting.
+        connections.open()
+        try:
+            # The MCP session manager must run for the lifetime of the application.
+            async with mcp_app.lifespan(app):
+                yield
+        finally:
+            connections.close()
+
     application = FastAPI(
         title="DataMind MCP Server",
         version=__version__,
-        # The MCP session manager must run for the lifetime of the application.
-        lifespan=mcp_app.lifespan,
+        lifespan=lifespan,
         # Interactive docs are a development aid only.
         docs_url=None if settings.is_production else "/docs",
         redoc_url=None,
@@ -51,6 +67,7 @@ def create_app(
     )
     application.state.settings = settings
     application.state.mcp_server = mcp_server
+    application.state.connections = connections
 
     if settings.cors_origins:
         application.add_middleware(
