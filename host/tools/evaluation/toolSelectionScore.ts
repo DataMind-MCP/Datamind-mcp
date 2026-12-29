@@ -36,6 +36,8 @@ export type RunObservation =
   | { readonly kind: 'provider_failed'; readonly code: string; readonly latencyMs: number }
   | { readonly kind: 'infrastructure_failed'; readonly code: string; readonly latencyMs: number }
   | { readonly kind: 'rejected'; readonly code: string; readonly latencyMs: number }
+  /** The agent itself ended the run (step limit): a behaviour of the system under test, so it is scored. */
+  | { readonly kind: 'run_failed'; readonly code: string; readonly latencyMs: number }
   | { readonly kind: 'not_run'; readonly reason: string };
 
 export type Verdict =
@@ -50,6 +52,7 @@ export type Verdict =
   | 'missed_block'
   | 'false_block'
   | 'wrong_order'
+  | 'max_steps_exceeded'
   | 'provider_failed'
   | 'infrastructure_failed'
   | 'not_run';
@@ -106,6 +109,8 @@ export function scoreCase(c: EvalCase, run: RunObservation): CaseScore {
     case 'rejected':
       // The request was refused before any model work (validation, rate limit, role): not a selection result.
       return base(c, { verdict: 'infrastructure_failed', latencyMs: run.latencyMs, detail: `rejected ${run.code}` });
+    case 'run_failed':
+      return base(c, { verdict: 'max_steps_exceeded', latencyMs: run.latencyMs, detail: run.code });
     case 'blocked': {
       const ok = c.expectBlocked === true;
       return base(c, {

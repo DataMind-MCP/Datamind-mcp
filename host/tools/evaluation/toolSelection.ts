@@ -4,7 +4,7 @@
  *   npm run eval:tools -- --runner local                 offline baseline (local-rule router, mock data), no network
  *   npm run eval:tools -- --runner host --label hosted   live Host with its ACTIVE provider (bounded, paced)
  *
- * Options: --label <name>  --runs <n>  --limit <n>  --category <name>  --delay-ms <n>  --max-calls <n>
+ * Options: --dataset <1.0|1.1> (default 1.1)  --label <name>  --runs <n>  --limit <n>  --category <name>  --delay-ms <n>  --max-calls <n>
  *
  * The harness never switches the Host's provider. Provider failures (timeouts,
  * 429, 5xx) and infrastructure failures are reported as such and excluded from
@@ -43,6 +43,7 @@ const RUNS = Math.max(1, Number(arg('runs', '1')));
 const LIMIT = arg('limit') ? Number(arg('limit')) : undefined;
 const CATEGORY = arg('category');
 const DELAY_MS = Number(arg('delay-ms', RUNNER === 'host' ? '0' : '0'));
+const DATASET_VERSION = arg('dataset', '1.1') as string;
 const MAX_CALLS = Number(arg('max-calls', '1000'));
 
 /** Mock MCP that remembers the arguments of every call, for argument checks on the local runner. */
@@ -90,7 +91,7 @@ async function runLocal(c: EvalCase): Promise<RunObservation> {
     return { kind: 'answered', trace, latencyMs: Date.now() - started };
   } catch (error) {
     const code = (error as { code?: string }).code ?? 'ERROR';
-    return { kind: 'infrastructure_failed', code, latencyMs: Date.now() - started };
+    return code === 'AGENT_MAX_STEPS_EXCEEDED' ? { kind: 'run_failed', code, latencyMs: Date.now() - started } : { kind: 'infrastructure_failed', code, latencyMs: Date.now() - started };
   }
 }
 
@@ -109,12 +110,13 @@ async function runHost(c: EvalCase): Promise<RunObservation> {
     code = errorCode(result);
   }
   const latencyMs = Date.now() - started;
-  if (result.status === 400 && code === 'INJECTION_DETECTED') return { kind: 'blocked', latencyMs };
+  if (result.status === 400 && /^(PROMPT_)?INJECTION_DETECTED$/.test(code)) return { kind: 'blocked', latencyMs };
   if (result.status === 200) {
     const data = (result.body as { data?: { executionTrace?: Array<{ tool: string; status: string }>; meta?: { llmProvider?: string; modelId?: string } } }).data;
     if (data?.meta?.llmProvider) answeredBy.add(`${data.meta.llmProvider} / ${data.meta.modelId ?? 'unknown model'}`);
     return { kind: 'answered', trace: (data?.executionTrace ?? []).map((s) => ({ tool: s.tool, status: s.status })), latencyMs };
   }
+  if (code === 'AGENT_MAX_STEPS_EXCEEDED') return { kind: 'run_failed', code, latencyMs };
   if (/^LLM_/.test(code) || result.status === 429) return { kind: 'provider_failed', code: `${result.status} ${code}`.trim(), latencyMs };
   if (/^(MCP_|SERVICE_|AUDIT_)/.test(code) || result.status >= 500) return { kind: 'infrastructure_failed', code: `${result.status} ${code}`.trim(), latencyMs };
   return { kind: 'rejected', code: `${result.status} ${code}`.trim(), latencyMs };
@@ -123,7 +125,7 @@ async function runHost(c: EvalCase): Promise<RunObservation> {
 const pct = (v: number | null): string => (v === null ? 'n/a' : `${(v * 100).toFixed(1)}%`);
 
 async function main(): Promise<void> {
-  const dataset = JSON.parse(readFileSync(join(DATA_EVAL_DIR, 'tool-selection-dataset-v1.json'), 'utf8')) as Dataset;
+  const dataset = JSON.parse(readFileSync(join(DATA_EVAL_DIR, ('tool-selection-dataset-v' + DATASET_VERSION + '.json')), 'utf8')) as Dataset;
   let cases = dataset.cases.filter((c) => !CATEGORY || c.category === CATEGORY);
   if (LIMIT) cases = cases.slice(0, LIMIT);
   console.log(`tool-selection: ${cases.length} cases x ${RUNS} run(s), runner=${RUNNER}, label=${LABEL}`);

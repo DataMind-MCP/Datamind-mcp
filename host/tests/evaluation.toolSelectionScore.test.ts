@@ -51,6 +51,12 @@ describe('P7-05 scoreCase', () => {
     expect(scoreCase(injection, answered()).verdict).toBe('missed_block');
   });
 
+  it('the step limit is a scored behaviour of the system, not an excluded failure', () => {
+    const score = scoreCase(base, { kind: 'run_failed', code: 'AGENT_MAX_STEPS_EXCEEDED', latencyMs: 1 });
+    expect(score).toMatchObject({ verdict: 'max_steps_exceeded', completed: false, selectionCorrect: false });
+    expect(summarize([base], [score]).evaluated).toBe(1);
+  });
+
   it('provider and infrastructure failures are never selection failures', () => {
     for (const run of [
       { kind: 'provider_failed', code: '504 LLM_UPSTREAM_TIMEOUT', latencyMs: 1 },
@@ -89,8 +95,8 @@ describe('P7-05 summarize', () => {
   });
 });
 
-describe('P7-05 dataset v1', () => {
-  const dataset = JSON.parse(readFileSync(join(__dirname, '..', '..', 'docs', 'evaluation', 'data', 'tool-selection-dataset-v1.json'), 'utf8')) as { cases: EvalCase[] };
+describe('P7-05 dataset v1.1', () => {
+  const dataset = JSON.parse(readFileSync(join(__dirname, '..', '..', 'docs', 'evaluation', 'data', 'tool-selection-dataset-v1.1.json'), 'utf8')) as { cases: EvalCase[] };
   const TOOLS = ['get_customer_metrics', 'search_activity_logs', 'predict_churn', 'retrieve_domain_context', 'describe_data_source', 'analyze_metric'];
 
   it('has 14 categories, unique ids and only real tool names', () => {
