@@ -1,0 +1,42 @@
+{
+  "database_suffix": "_test",
+  "documents": 36966,
+  "window_days": 30,
+  "indexes_before": [
+    "_id_",
+    "customer_id_1_timestamp_-1",
+    "event_id_1",
+    "event_type_1_timestamp_-1"
+  ],
+  "indexes_after_cleanup": [
+    "_id_",
+    "customer_id_1_timestamp_-1",
+    "event_id_1",
+    "event_type_1_timestamp_-1"
+  ],
+  "before": {
+    "winning_plan_stages": [
+      "GROUP",
+      "COLLSCAN"
+    ],
+    "docs_examined": 36966,
+    "keys_examined": 0,
+    "returned": 267,
+    "mean_ms": 27.7,
+    "p50_ms": 26.7,
+    "max_ms": 31.2
+  },
+  "with_index": {
+    "winning_plan_stages": [
+      "GROUP",
+      "FETCH",
+      "IXSCAN"
+    ],
+    "docs_examined": 4016,
+    "keys_examined": 4016,
+    "returned": 267,
+    "mean_ms": 13.0,
+    "p50_ms": 11.7,
+    "max_ms": 16.9
+  }
+}

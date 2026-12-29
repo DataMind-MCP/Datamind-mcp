@@ -28,6 +28,7 @@
     "eval:rbac": "tsx tools/evaluation/rbacMatrix.ts",
     "eval:security": "tsx tools/evaluation/securityProbe.ts",
     "eval:tools": "tsx tools/evaluation/toolSelection.ts",
+    "eval:perf": "tsx tools/evaluation/perfHost.ts",
     "mcp:fake": "tsx tools/fake-mcp-server/cli.ts",
     "smoke:dev": "tsx scripts/smoke-dev.ts"
   },

@@ -1,0 +1,426 @@
+{
+  "repeats": 25,
+  "tool_timings": {
+    "get_customer_metrics default": {
+      "n": 25,
+      "mean_ms": 73.13,
+      "p50_ms": 69.71,
+      "p95_ms": 102.85,
+      "max_ms": 106.77
+    },
+    "get_customer_metrics limit 50": {
+      "n": 25,
+      "mean_ms": 67.96,
+      "p50_ms": 66.08,
+      "p95_ms": 78.52,
+      "max_ms": 81.05
+    },
+    "get_customer_metrics plan_tier=enterprise": {
+      "n": 25,
+      "mean_ms": 10.61,
+      "p50_ms": 10.31,
+      "p95_ms": 12.74,
+      "max_ms": 12.84
+    },
+    "get_customer_metrics status=at_risk region=apac": {
+      "n": 25,
+      "mean_ms": 5.72,
+      "p50_ms": 5.56,
+      "p95_ms": 7.6,
+      "max_ms": 7.89
+    },
+    "search_activity_logs CUST-0001": {
+      "n": 25,
+      "mean_ms": 4.42,
+      "p50_ms": 4.38,
+      "p95_ms": 5.23,
+      "max_ms": 5.48
+    },
+    "search_activity_logs CUST-0100 login": {
+      "n": 25,
+      "mean_ms": 4.6,
+      "p50_ms": 4.53,
+      "p95_ms": 5.39,
+      "max_ms": 5.45
+    },
+    "predict_churn 10 customers": {
+      "n": 25,
+      "mean_ms": 52.42,
+      "p50_ms": 50.33,
+      "p95_ms": 59.96,
+      "max_ms": 67.31
+    },
+    "dashboard overview (12 months)": {
+      "n": 25,
+      "mean_ms": 92.19,
+      "p50_ms": 88.86,
+      "p95_ms": 118.29,
+      "max_ms": 146.18
+    },
+    "activity daily_counts (30 days)": {
+      "n": 25,
+      "mean_ms": 285.49,
+      "p50_ms": 281.13,
+      "p95_ms": 339.43,
+      "max_ms": 353.83
+    },
+    "dashboard churn overview (top 10)": {
+      "n": 25,
+      "mean_ms": 28.46,
+      "p50_ms": 26.99,
+      "p95_ms": 36.96,
+      "max_ms": 43.96
+    }
+  },
+  "tables": {
+    "churn_predictions": {
+      "estimated_rows": -1,
+      "total_bytes": 32768,
+      "indexes": [
+        "churn_predictions_pkey"
+      ]
+    },
+    "customer_metrics": {
+      "estimated_rows": 2000,
+      "total_bytes": 393216,
+      "indexes": [
+        "customer_metrics_customer_id_key",
+        "customer_metrics_pkey"
+      ]
+    },
+    "customers": {
+      "estimated_rows": 2000,
+      "total_bytes": 688128,
+      "indexes": [
+        "customers_created_at_idx",
+        "customers_industry_idx",
+        "customers_pkey",
+        "customers_region_idx",
+        "customers_segment_idx",
+        "customers_status_idx"
+      ]
+    },
+    "dataset_metadata": {
+      "estimated_rows": -1,
+      "total_bytes": 32768,
+      "indexes": [
+        "dataset_metadata_pkey"
+      ]
+    },
+    "migration_history": {
+      "estimated_rows": -1,
+      "total_bytes": 49152,
+      "indexes": [
+        "migration_history_filename_key",
+        "migration_history_pkey"
+      ]
+    },
+    "subscriptions": {
+      "estimated_rows": 6870,
+      "total_bytes": 1187840,
+      "indexes": [
+        "subscriptions_customer_id_idx",
+        "subscriptions_pkey"
+      ]
+    },
+    "transactions": {
+      "estimated_rows": 15260,
+      "total_bytes": 2793472,
+      "indexes": [
+        "transactions_customer_id_idx",
+        "transactions_pkey",
+        "transactions_subscription_id_idx"
+      ]
+    }
+  },
+  "plans": [
+    {
+      "workload": "get_customer_metrics default",
+      "statement": "SELECT as_of_date, dataset_version, generator_version, seed, snapshot_date, customer_count, dataset_checksum, generated_at FROM dataset_metadata LIMIT 2",
+      "top_node": "Limit",
+      "execution_ms": 0.024,
+      "planning_ms": 0.058,
+      "actual_rows": 1,
+      "seq_scans": [
+        {
+          "relation": "dataset_metadata",
+          "rows_removed_by_filter": 0,
+          "actual_rows": 1
+        }
+      ],
+      "indexes_used": [],
+      "shared_hit": 1,
+      "shared_read": 0,
+      "sort_methods": []
+    },
+    {
+      "workload": "get_customer_metrics default",
+      "statement": "WITH base AS ( SELECT c.id AS customer_id, substr(c.id, 6)::numeric AS id_seq, c.name AS company_name, c.contact_name, c.email AS contact_email, c.industry, c.segment AS plan_tier, c.region, c.status, c.created_at AS signup_date, c.churned_",
+      "top_node": "Limit",
+      "execution_ms": 40.025,
+      "planning_ms": 0.753,
+      "actual_rows": 20,
+      "seq_scans": [
+        {
+          "relation": "churn_predictions",
+          "rows_removed_by_filter": 0,
+          "actual_rows": 50
+        }
+      ],
+      "indexes_used": [
+        "customer_metrics_customer_id_key",
+        "customers_pkey",
+        "subscriptions_customer_id_idx"
+      ],
+      "shared_hit": 12185,
+      "shared_read": 0,
+      "sort_methods": [
+        "quicksort",
+        "top-N heapsort"
+      ]
+    },
+    {
+      "workload": "get_customer_metrics default",
+      "statement": "WITH base AS ( SELECT c.id AS customer_id, substr(c.id, 6)::numeric AS id_seq, c.name AS company_name, c.contact_name, c.email AS contact_email, c.industry, c.segment AS plan_tier, c.region, c.status, c.created_at AS signup_date, c.churned_",
+      "top_node": "Aggregate",
+      "execution_ms": 29.615,
+      "planning_ms": 0.545,
+      "actual_rows": 3,
+      "seq_scans": [],
+      "indexes_used": [
+        "customer_metrics_customer_id_key",
+        "customers_pkey",
+        "subscriptions_customer_id_idx"
+      ],
+      "shared_hit": 12184,
+      "shared_read": 0,
+      "sort_methods": [
+        "quicksort"
+      ]
+    },
+    {
+      "workload": "predict_churn 10 customers",
+      "statement": "SELECT c.id, c.created_at, c.segment, c.industry, c.region, c.seats FROM customers c WHERE c.created_at <= %(cutoff)s::date AND (%(ids)s::text[] IS NULL OR c.id = ANY(%(ids)s::text[])) ORDER BY substr(c.id, 6)::numeric",
+      "top_node": "Sort",
+      "execution_ms": 0.058,
+      "planning_ms": 0.152,
+      "actual_rows": 10,
+      "seq_scans": [],
+      "indexes_used": [
+        "customers_pkey"
+      ],
+      "shared_hit": 21,
+      "shared_read": 0,
+      "sort_methods": [
+        "quicksort"
+      ]
+    },
+    {
+      "workload": "predict_churn 10 customers",
+      "statement": "SELECT s.customer_id, s.id, s.start_date, CASE WHEN s.end_date < %(cutoff)s::date THEN s.end_date END, CASE WHEN s.cancelled_at <= %(cutoff)s::date THEN s.cancelled_at END, s.term_months, s.monthly_price FROM subscriptions s WHERE s.start_d",
+      "top_node": "Index Scan",
+      "execution_ms": 0.056,
+      "planning_ms": 0.125,
+      "actual_rows": 56,
+      "seq_scans": [],
+      "indexes_used": [
+        "subscriptions_customer_id_idx"
+      ],
+      "shared_hit": 21,
+      "shared_read": 0,
+      "sort_methods": []
+    },
+    {
+      "workload": "predict_churn 10 customers",
+      "statement": "SELECT t.customer_id, t.amount, t.transaction_date, t.transaction_status FROM transactions t WHERE t.transaction_date < %(end)s AND (%(ids)s::text[] IS NULL OR t.customer_id = ANY(%(ids)s::text[]))",
+      "top_node": "Index Scan",
+      "execution_ms": 0.056,
+      "planning_ms": 0.128,
+      "actual_rows": 86,
+      "seq_scans": [],
+      "indexes_used": [
+        "transactions_customer_id_idx"
+      ],
+      "shared_hit": 21,
+      "shared_read": 0,
+      "sort_methods": []
+    },
+    {
+      "workload": "dashboard overview (12 months)",
+      "statement": "WITH base AS ( SELECT c.id AS customer_id, substr(c.id, 6)::numeric AS id_seq, c.name AS company_name, c.contact_name, c.email AS contact_email, c.industry, c.segment AS plan_tier, c.region, c.status, c.created_at AS signup_date, c.churned_",
+      "top_node": "Aggregate",
+      "execution_ms": 26.297,
+      "planning_ms": 0.556,
+      "actual_rows": 3,
+      "seq_scans": [],
+      "indexes_used": [
+        "customer_metrics_customer_id_key",
+        "customers_pkey",
+        "subscriptions_customer_id_idx"
+      ],
+      "shared_hit": 12184,
+      "shared_read": 0,
+      "sort_methods": [
+        "quicksort"
+      ]
+    },
+    {
+      "workload": "dashboard overview (12 months)",
+      "statement": "WITH base AS ( SELECT c.id AS customer_id, substr(c.id, 6)::numeric AS id_seq, c.name AS company_name, c.contact_name, c.email AS contact_email, c.industry, c.segment AS plan_tier, c.region, c.status, c.created_at AS signup_date, c.churned_",
+      "top_node": "Aggregate",
+      "execution_ms": 22.063,
+      "planning_ms": 0.903,
+      "actual_rows": 3,
+      "seq_scans": [],
+      "indexes_used": [
+        "customer_metrics_customer_id_key",
+        "customers_pkey",
+        "subscriptions_customer_id_idx"
+      ],
+      "shared_hit": 10194,
+      "shared_read": 0,
+      "sort_methods": [
+        "quicksort"
+      ]
+    },
+    {
+      "workload": "dashboard overview (12 months)",
+      "statement": "WITH base AS ( SELECT c.id AS customer_id, substr(c.id, 6)::numeric AS id_seq, c.name AS company_name, c.contact_name, c.email AS contact_email, c.industry, c.segment AS plan_tier, c.region, c.status, c.created_at AS signup_date, c.churned_",
+      "top_node": "Aggregate",
+      "execution_ms": 27.116,
+      "planning_ms": 0.623,
+      "actual_rows": 15,
+      "seq_scans": [],
+      "indexes_used": [
+        "churn_predictions_pkey",
+        "customer_metrics_customer_id_key",
+        "customers_pkey",
+        "subscriptions_customer_id_idx"
+      ],
+      "shared_hit": 10196,
+      "shared_read": 0,
+      "sort_methods": [
+        "quicksort"
+      ]
+    },
+    {
+      "workload": "dashboard overview (12 months)",
+      "statement": "SELECT to_char(t.transaction_date AT TIME ZONE 'UTC', 'YYYY-MM') AS month, sum(t.amount) AS revenue FROM transactions t WHERE t.transaction_status = 'completed' AND t.transaction_date >= %(start)s AND t.transaction_date < %(end)s GROUP BY 1",
+      "top_node": "Aggregate",
+      "execution_ms": 12.404,
+      "planning_ms": 0.089,
+      "actual_rows": 12,
+      "seq_scans": [
+        {
+          "relation": "transactions",
+          "rows_removed_by_filter": 3093,
+          "actual_rows": 12167
+        }
+      ],
+      "indexes_used": [],
+      "shared_hit": 216,
+      "shared_read": 0,
+      "sort_methods": []
+    },
+    {
+      "workload": "dashboard churn overview (top 10)",
+      "statement": "WITH base AS ( SELECT c.id AS customer_id, substr(c.id, 6)::numeric AS id_seq, c.name AS company_name, c.contact_name, c.email AS contact_email, c.industry, c.segment AS plan_tier, c.region, c.status, c.created_at AS signup_date, c.churned_",
+      "top_node": "Nested Loop",
+      "execution_ms": 0.861,
+      "planning_ms": 0.693,
+      "actual_rows": 50,
+      "seq_scans": [
+        {
+          "relation": "churn_predictions",
+          "rows_removed_by_filter": 0,
+          "actual_rows": 50
+        }
+      ],
+      "indexes_used": [
+        "customer_metrics_customer_id_key",
+        "customers_pkey",
+        "subscriptions_customer_id_idx"
+      ],
+      "shared_hit": 605,
+      "shared_read": 0,
+      "sort_methods": [
+        "quicksort"
+      ]
+    },
+    {
+      "workload": "dashboard churn overview (top 10)",
+      "statement": "WITH base AS ( SELECT c.id AS customer_id, substr(c.id, 6)::numeric AS id_seq, c.name AS company_name, c.contact_name, c.email AS contact_email, c.industry, c.segment AS plan_tier, c.region, c.status, c.created_at AS signup_date, c.churned_",
+      "top_node": "Limit",
+      "execution_ms": 0.88,
+      "planning_ms": 0.666,
+      "actual_rows": 10,
+      "seq_scans": [
+        {
+          "relation": "churn_predictions",
+          "rows_removed_by_filter": 0,
+          "actual_rows": 50
+        }
+      ],
+      "indexes_used": [
+        "customer_metrics_customer_id_key",
+        "customers_pkey",
+        "subscriptions_customer_id_idx"
+      ],
+      "shared_hit": 605,
+      "shared_read": 0,
+      "sort_methods": [
+        "quicksort",
+        "top-N heapsort"
+      ]
+    }
+  ],
+  "mongo": {
+    "collection": "activity_events",
+    "estimated_documents": 395311,
+    "indexes": [
+      "_id_",
+      "customer_id_1_timestamp_-1",
+      "event_id_1",
+      "event_type_1_timestamp_-1"
+    ],
+    "explain": [
+      {
+        "query": "customer_id only",
+        "stages": [
+          "PROJECTION_SIMPLE",
+          "SORT",
+          "FETCH",
+          "IXSCAN"
+        ],
+        "docs_examined": 24,
+        "keys_examined": 24,
+        "returned": 24,
+        "execution_ms": 0
+      },
+      {
+        "query": "customer_id + event_type",
+        "stages": [
+          "PROJECTION_SIMPLE",
+          "SORT",
+          "FETCH",
+          "IXSCAN"
+        ],
+        "docs_examined": 92,
+        "keys_examined": 92,
+        "returned": 15,
+        "execution_ms": 1
+      },
+      {
+        "query": "daily activity aggregation (30 days, timestamp range only)",
+        "stages": [
+          "GROUP",
+          "COLLSCAN"
+        ],
+        "docs_examined": 395311,
+        "keys_examined": 0,
+        "returned": 9,
+        "execution_ms": 226
+      }
+    ]
+  }
+}

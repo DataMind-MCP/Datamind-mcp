@@ -29,7 +29,7 @@ flowchart LR
 | P7-05 | 5 | P6-01 | yes | Evidence complete | dataset `docs/evaluation/data/tool-selection-dataset-v1.json` (56 questions, 14 categories), harness `host/tools/evaluation/toolSelection.ts` (`npm run eval:tools`), scoring tests (16), offline baseline run `docs/evaluation/tool-selection-baseline-local-rule.md`; live runner smoke-tested on 3 questions, outputs discarded |
 | P7-06 | 3 | P5-05, P7-05 | after P7-05 | Evidence complete | `docs/evaluation/p7-06-ai-ml-evaluation.md`; hosted 3 runs x 56 = 168 executions (88.7 percent selection) vs baseline 55.4 percent; ML artifact and metadata verified, no retraining |
 | P7-07 | 5 | P6-18, P7-01 | yes | Evidence complete | `client/e2e/scenarios.spec.ts` (10 of 10 live scenarios, 0 flaky), `docs/evaluation/p7-07-browser-e2e.md` |
-| P7-08 | 1 | P7-01 | yes | Not started | |
+| P7-08 | 1 | P7-01 | yes | Evidence complete | `docs/evaluation/p7-08-performance-index-review.md`; scripts `perf_explain.py`, `perf_index_trial.py`, `perfHost.ts`; finding: full collection scan in the dashboard daily activity aggregation (index recommended, trial 26.5 to 11.7 ms on the test DB, not applied) |
 | P7-09 | 3 | P7-06 | after P7-06 | Not started | |
 
 Points are awarded only in `TASK_BREAKDOWN.md` by the P7-09 commit, and only for tasks whose evidence is listed here.
