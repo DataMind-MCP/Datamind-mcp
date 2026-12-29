@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 344 | 396 | **86.9%** |
+| Complete project | 370 | 396 | **93.4%** |
 
-There are 114 tasks: 96 Completed, 0 In Progress, 0 Blocked, 18 Not Started. The completed points are:
+There are 114 tasks: 104 Completed, 0 In Progress, 0 Blocked, 10 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -64,6 +64,14 @@ There are 114 tasks: 96 Completed, 0 In Progress, 0 Blocked, 18 Not Started. The
 - 3 for P6-01 (hosted LLM smoke run and tuning on the admin-managed Groq and Anthropic/FableAI providers, 2026-12-29; this line was missing from the 2026-12-29 closeout records although the total included it).
 - 3 for P6-02 (real-Python conformance in CI: GitHub Actions, Python 3.11.18, PostgreSQL 16, MongoDB 8.0, 2026-12-29).
 - 3 for P7-01 (full local stack smoke run, 18 of 18 steps, 2026-12-29).
+- 3 for P7-02 (cross-system authentication and RBAC matrix, 229 of 229 live checks, 2026-12-29).
+- 3 for P7-03 (injection and privacy tests, 104 of 104 live checks and a 104-case jest matrix, 2026-12-29).
+- 3 for P7-04 (timeout and failure tests, 25 deterministic Host cases and the Python suites, 2026-12-29).
+- 5 for P7-05 (tool-selection evaluation set, harness and baseline run, 2026-12-29).
+- 3 for P7-06 (hosted tool-selection evaluation over 168 executions and ML verification, 2026-12-29).
+- 5 for P7-07 (10 live browser scenarios, 2026-12-29).
+- 1 for P7-08 (read-only performance and index review, 2026-12-29).
+- 3 for P7-09 (final technical, user and evaluation documentation, 2026-12-29).
 - 90 for P9-01 to P9-26 (External Data Sources Extension, 2026-12-28; local, W-08).
 
 ### Current blockers
@@ -144,6 +152,18 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+### 2026-12-29: Phase 7 completed (P7-02 to P7-09)
+- Branch/ref: `feat/phase7-integration-evaluation` from `develop` at `39ba491`; one commit per task; published as one pull request into `develop`. `main` was not touched. REST 1.2.0 and MCP 1.3.0 unchanged; no product source file changed.
+- P7-02: 229 of 229 live auth and RBAC checks as expected; `client/e2e/rbac.spec.ts` 3 of 3.
+- P7-03: 104 of 104 live injection and privacy checks over 322 payloads; 104-case jest matrix. Not run: a live hosted-model run over planted database text (disclosed).
+- P7-04: 25 of 25 deterministic Host fault cases; Python model, database and timeout suites 267 passed.
+- P7-05 and P7-06: 56 questions in 14 categories. Hosted Anthropic `claude-sonnet-5-5` (FableAI): 88.7 percent selection accuracy over 3 runs (168 executions), invalid-call rate 4.5 percent, completion 98.2 percent; local-rule baseline 55.4 percent. Dataset v1.0 to v1.1 and two harness fixes were made after the first hosted run and are disclosed. Groq not evaluated. Churn artifact checksum and Phase 5 metrics verified; no retraining.
+- P7-07: 10 of 10 live browser scenarios, console and failed requests clean.
+- P7-08: read-only plans and latency. Finding: the dashboard daily activity aggregation scans all 395,311 events (p50 281 ms of the 387 ms overview); an index on `timestamp` took the aggregation from 26.5 to 11.7 ms on the test database; recommended, not applied.
+- P7-09: `docs/phase7/PHASE7_FINAL_REPORT.md`, `docs/evaluation/p7-prd-acceptance-matrix.md` (PRD section 15 criteria 1 to 14), `docs/guides/user-guide.md`; README, plan and this log updated in this commit only (a disclosed deviation from per-task updates).
+- Tests: Host jest 1498 passed, 1 skipped (was 1352); client vitest 523; Python unit run recorded in the pull request CI.
+- Findings for later: MongoDB `timestamp` index; entity ids such as `ABC123` pass validation; Python advertises all tools to any authenticated identity and enforces the role at call time (documented).
+- Progress after entry: 370/396 points = 93.4% (114 tasks: 104 Completed, 0 In Progress, 0 Blocked, 10 Not Started). Phase 8 (26 points) is not started.
 ### 2026-12-29: P7-01 full local stack smoke run (Phase 7 started)
 - Gate: Phase 6 complete and every workstream merged into `develop` with green CI (PRs #14 to #21); `main` unchanged; points reconciled (341/396 before this entry); no open pull requests.
 - Branch/ref: `feat/phase7-local-stack` from `develop` at `5a22168`.

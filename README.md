@@ -4,7 +4,7 @@
 
 DataMind MCP is an AI-assisted business-intelligence platform built as a Final Year Project. A React web app talks to a Node.js Host. The Host signs users in, runs the conversation with a language model of the administrator's choice, and calls a Python MCP server. The Python server owns all data access: customer, subscription and transaction data in PostgreSQL, activity events in MongoDB, a trained churn model, and optionally external databases that an administrator registers and maps to DataMind's business concepts.
 
-> **Project status (2026-12-29, `develop`):** 344 of 396 planned points complete (86.9%). Phases 1 to 6 and the External Data Sources Extension are complete and merged into `develop` with green GitHub Actions CI, including Python 3.11 conformance with PostgreSQL 16 and MongoDB 8.0. Phase 7 has started (P7-01 full local stack smoke run completed); Phase 8 has not started. See [Current project status](#19-current-project-status).
+> **Project status (2026-12-29, `develop`):** 370 of 396 planned points complete (93.4%). Phases 1 to 7 and the External Data Sources Extension are complete and merged into `develop` with green GitHub Actions CI, including Python 3.11 conformance with PostgreSQL 16 and MongoDB 8.0. Phase 7 evidence (security matrix, injection and privacy, fault tests, AI evaluation, browser scenarios, performance review) is in `docs/phase7/PHASE7_FINAL_REPORT.md`. Phase 8 (containers and AWS) has not started. See [Current project status](#19-current-project-status).
 
 > [!WARNING]
 > Never commit `.env` files, credentials, private keys, database passwords, API keys, database dumps or real customer data. Never expose internal credentials through frontend responses, logs or diagnostic reports. The bundled dataset is synthetic.
@@ -1050,9 +1050,12 @@ Run the checks for every part you change before you commit.
 | Client lint, types, format, build | `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run build` (`client/`) | — |
 | Playwright offline | `npm run e2e` (`client/`; first `npm run e2e:install`) | Host **not** running |
 | Playwright live | `$env:E2E_LIVE_HOST='1'` plus the `E2E_*_PASSWORD` variables, then `npx playwright test --workers=1` (`client/`) | full stack running |
+| Phase 7 evaluations | `npm run eval:rbac`, `npm run eval:security` (`EVAL_ALLOW_PAID=1` for the two bounded model questions), `npm run eval:tools -- --runner local` (offline baseline) or `--runner host` (active provider; paid), `npm run eval:perf` (`host/`); `evaluation\perf_explain.py` and `evaluation\perf_index_trial.py` (`server/`, with the server folder on the Python path) | running stack; seed passwords in the git-ignored devtools folder |
 | Full local stack smoke (P7-01) | `powershell -ExecutionPolicy Bypass -File scripts\smoke\full-stack.ps1 [-PythonUrl http://localhost:8000] [-Output docs\evaluation\<file>.md]` (repository root) | full stack running; seed password in `.devtools\secrets` or `SMOKE_PASSWORD` |
 
 **Local results at checkpoint `cad7b85` (2026-12-29, Windows, Python 3.12.10):** Host jest 1,350 passed, 1 skipped; Host DB tests 35 passed; client vitest 523 passed with lint, typecheck, format and build clean; Python 3.12.10 unit 1,566 passed, 18 skipped; Python integration 355 passed, 1 skipped; flake8, black and mypy clean; `contract:verify` 40 passed; Playwright live 9 passed, 2 skipped (fault runs need their own environment); Playwright offline 17 passed, 15 skipped (live-only specs).
+
+**Local results after Phase 7 (2026-12-29):** Host jest 1,498 passed, 1 skipped (57 suites; the 146 new cases are the injection matrix, the fault matrix and the scoring tests); Host typecheck clean; client vitest 523 passed with lint, typecheck and format clean; Python unit 1,566 passed, 18 skipped; Playwright live `rbac` 3 and `scenarios` 10 passed.
 
 **CI.** `.github/workflows/ci.yml` runs five jobs on every pull request and push to `develop` and `main`. Latest `develop` run (2026-12-29, [run 52493620575](https://github.com/DataMind-MCP/Datamind-mcp/actions/runs/52493620575)):
 
@@ -1083,14 +1086,15 @@ Source of truth: [`TASK_BREAKDOWN.md`](TASK_BREAKDOWN.md) (points: S = 1, M = 3,
 | 7 Integration and evaluation | 9 | 29 | 3 | 10.3% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
 | External Data Sources Extension (P9 ids) | 26 | 90 | 90 | 100.0% |
-| **Complete project** | **114** | **396** | **344** | **86.9%** |
+| **Complete project** | **114** | **396** | **370** | **93.4%** |
 
-Status counts: 96 Completed, 0 In Progress, 0 Blocked, 18 Not Started.
+Status counts: 104 Completed, 0 In Progress, 0 Blocked, 10 Not Started.
 
 - **P6-01** (hosted LLM smoke run and tuning): **Completed** 2026-12-29, verified live with Groq and with Anthropic through FableAI.
 - **P6-02** (real-Python conformance in CI): **Completed** 2026-12-29 on GitHub Actions with Python 3.11.18, PostgreSQL 16 and MongoDB 8.0 (first pass on PR #17, [run 52483768283](https://github.com/DataMind-MCP/Datamind-mcp/actions/runs/52483768283)).
 - **P7-01** (full local stack and smoke run): **Completed** 2026-12-29 — 18 of 18 steps across databases, Python, Host and client; saved in [`docs/evaluation/p7-01-full-stack-smoke-2026-12-29.md`](docs/evaluation/p7-01-full-stack-smoke-2026-12-29.md).
-- **P7-02 to P7-09** and **Phase 8**: Not Started.
+- **P7-02 to P7-09**: **Completed** 2026-12-29. Auth and RBAC matrix 229 of 229 live checks; injection and privacy 104 of 104 live checks plus a 104-case jest matrix; 25 deterministic fault cases; a 56-question tool-selection set (hosted Anthropic 88.7 percent over 168 executions, local-rule baseline 55.4 percent); 10 of 10 live browser scenarios; a read-only performance review with one recommended MongoDB index; final report, PRD section 15 matrix and user guide. Reports: [`docs/phase7/PHASE7_FINAL_REPORT.md`](docs/phase7/PHASE7_FINAL_REPORT.md), [`docs/evaluation/`](docs/evaluation/), [`docs/guides/user-guide.md`](docs/guides/user-guide.md).
+- **Phase 8**: Not Started.
 - **Branches:** each workstream was merged into `develop` through its own pull request with green CI: #14 Phase 3, #15 Phase 4, #16 Phase 5, #17 Phase 6 stages 1 to 5, #18 Phase 6 BYOK providers, #19 External Data Sources Extension, #20 Phase 6 closeout. `main` is frozen until the final release PR (P8-10).
 
 ---
@@ -1138,21 +1142,21 @@ Production deployment is **planned (Phase 8), not implemented**. No Dockerfile, 
 
 Only tasks in the approved [`TASK_BREAKDOWN.md`](TASK_BREAKDOWN.md) are planned; except where marked Completed, none below are implemented.
 
-**Phases 1 to 6 and the External Data Sources Extension are complete.**
+**Phases 1 to 7 and the External Data Sources Extension are complete.**
 
 **Phase 7: full-system integration, security and evaluation (29 points)**
 
 | ID | Task | Pts | Depends on |
 |---|---|---:|---|
 | P7-01 | Full local stack and smoke run (**Completed** 2026-12-29) | 3 | P4-09, P6-12 |
-| P7-02 | Cross-system authentication and RBAC matrix | 3 | P5-09, P6-05 |
-| P7-03 | SQL/NoSQL injection, prompt injection through data, privacy tests | 3 | P4-08 |
-| P7-04 | LLM, MCP, database and model timeout and failure tests | 3 | P5-09, P6-01 |
-| P7-05 | Tool-selection evaluation set, baseline router comparison and harness | 5 | P6-01 |
-| P7-06 | Run the tool-selection and ML evaluations; report results | 3 | P5-05, P7-05 |
-| P7-07 | End-to-end browser tests | 5 | P6-18, P7-01 |
-| P7-08 | Performance and index sanity check | 1 | P7-01 |
-| P7-09 | Final technical, user and evaluation documentation | 3 | P7-06 |
+| P7-02 | Cross-system authentication and RBAC matrix (**Completed** 2026-12-29) | 3 | P5-09, P6-05 |
+| P7-03 | SQL/NoSQL injection, prompt injection through data, privacy tests (**Completed** 2026-12-29) | 3 | P4-08 |
+| P7-04 | LLM, MCP, database and model timeout and failure tests (**Completed** 2026-12-29) | 3 | P5-09, P6-01 |
+| P7-05 | Tool-selection evaluation set, baseline router comparison and harness (**Completed** 2026-12-29) | 5 | P6-01 |
+| P7-06 | Run the tool-selection and ML evaluations; report results (**Completed** 2026-12-29) | 3 | P5-05, P7-05 |
+| P7-07 | End-to-end browser tests (**Completed** 2026-12-29) | 5 | P6-18, P7-01 |
+| P7-08 | Performance and index sanity check (**Completed** 2026-12-29) | 1 | P7-01 |
+| P7-09 | Final technical, user and evaluation documentation (**Completed** 2026-12-29) | 3 | P7-06 |
 
 **Phase 8: containers, AWS deployment and production operation (26 points)**: production Dockerfiles (P8-01), Compose and Nginx with unbuffered SSE (P8-02), CI Docker build and audit (P8-03), AWS EC2 provisioning (P8-04), database hosting and backups (P8-05), secrets management (P8-06), continuous deployment with rollback (P8-07), logging and monitoring (P8-08), production URL and TLS (P8-09), and the final release PR from `develop` into `main` (P8-10).
 

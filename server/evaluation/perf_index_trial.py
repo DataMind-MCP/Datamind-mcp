@@ -8,7 +8,7 @@ drops the index again. It refuses to run unless the database name ends in
 file. No dev database is touched and no connection string is printed.
 
     cd server
-    .venv\\Scripts\\python.exe scripts\\perf_index_trial.py --out OUT.json
+    .venv\\Scripts\\python.exe evaluation\\perf_index_trial.py --out OUT.json
 """
 
 from __future__ import annotations

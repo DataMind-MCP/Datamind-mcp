@@ -30,6 +30,6 @@ flowchart LR
 | P7-06 | 3 | P5-05, P7-05 | after P7-05 | Evidence complete | `docs/evaluation/p7-06-ai-ml-evaluation.md`; hosted 3 runs x 56 = 168 executions (88.7 percent selection) vs baseline 55.4 percent; ML artifact and metadata verified, no retraining |
 | P7-07 | 5 | P6-18, P7-01 | yes | Evidence complete | `client/e2e/scenarios.spec.ts` (10 of 10 live scenarios, 0 flaky), `docs/evaluation/p7-07-browser-e2e.md` |
 | P7-08 | 1 | P7-01 | yes | Evidence complete | `docs/evaluation/p7-08-performance-index-review.md`; scripts `perf_explain.py`, `perf_index_trial.py`, `perfHost.ts`; finding: full collection scan in the dashboard daily activity aggregation (index recommended, trial 26.5 to 11.7 ms on the test DB, not applied) |
-| P7-09 | 3 | P7-06 | after P7-06 | Not started | |
+| P7-09 | 3 | P7-06 | after P7-06 | Evidence complete | `docs/phase7/PHASE7_FINAL_REPORT.md`, `docs/evaluation/p7-prd-acceptance-matrix.md`, `docs/guides/user-guide.md`; README, TASK_BREAKDOWN, IMPLEMENTATION_PLAN and PROGRESS_LOG updated (370 of 396 points) |
 
 Points are awarded only in `TASK_BREAKDOWN.md` by the P7-09 commit, and only for tasks whose evidence is listed here.

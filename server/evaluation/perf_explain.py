@@ -8,7 +8,7 @@ written, no index is created, and no connection string or row content is
 printed or saved: the report holds plan shapes, row counts and timings.
 
     cd server
-    .venv\\Scripts\\python.exe scripts\\perf_explain.py --out OUT.json
+    .venv\\Scripts\\python.exe evaluation\\perf_explain.py --out OUT.json
 """
 
 from __future__ import annotations
