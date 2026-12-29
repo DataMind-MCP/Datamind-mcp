@@ -10,9 +10,9 @@ Formula: completed points ÷ total points × 100. S = 1, M = 3, L = 5. Partial, 
 
 | Scope | Completed points | Total points | Progress |
 |---|---:|---:|---:|
-| Complete project | 341 | 396 | **86.1%** |
+| Complete project | 344 | 396 | **86.9%** |
 
-There are 114 tasks: 95 Completed, 0 In Progress, 0 Blocked, 19 Not Started. The completed points are:
+There are 114 tasks: 96 Completed, 0 In Progress, 0 Blocked, 18 Not Started. The completed points are:
 - 43 for the existing Host baseline (P1-01 to P1-11), counted once, based on committed evidence that was not rerun in this session.
 - 3 for P2-01 (PR #9 merged).
 - 1 for P2-03 (`feat/python-mcp-server` created and pushed).
@@ -63,6 +63,7 @@ There are 114 tasks: 95 Completed, 0 In Progress, 0 Blocked, 19 Not Started. The
 - 5 for P6-18 (responsive and accessibility pass, frontend tests; local, W-08).
 - 3 for P6-01 (hosted LLM smoke run and tuning on the admin-managed Groq and Anthropic/FableAI providers, 2026-12-29; this line was missing from the 2026-12-29 closeout records although the total included it).
 - 3 for P6-02 (real-Python conformance in CI: GitHub Actions, Python 3.11.18, PostgreSQL 16, MongoDB 8.0, 2026-12-29).
+- 3 for P7-01 (full local stack smoke run, 18 of 18 steps, 2026-12-29).
 - 90 for P9-01 to P9-26 (External Data Sources Extension, 2026-12-28; local, W-08).
 
 ### Current blockers
@@ -143,6 +144,13 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+### 2026-12-29: P7-01 full local stack smoke run (Phase 7 started)
+- Gate: Phase 6 complete and every workstream merged into `develop` with green CI (PRs #14 to #21); `main` unchanged; points reconciled (341/396 before this entry); no open pull requests.
+- Branch/ref: `feat/phase7-local-stack` from `develop` at `5a22168`.
+- New: `scripts/smoke/full-stack.ps1` (Windows PowerShell) checks every tier and writes a redacted Markdown summary: database ports; Python `/health`, `/health/ready` and `contract:verify`; Host liveness, readiness and `smoke:dev` (login, `auth/me`, capabilities, one streamed question, session history); client page and the same-origin `/api` proxy. The seed password is read from the git-ignored devtools secrets and never printed.
+- Run (stack started from the checkout with no tracked changes; native PostgreSQL 16 and MongoDB 8.0; Python 3.12.10 on port 8010; Host on 4000; Vite on 5173): 18 of 18 steps passed in 14 s; `contract:verify` 40 passed; the streamed question used the active hosted provider (Anthropic `claude-sonnet-5-5` via FableAI) with `get_customer_metrics` and `predict_churn`, 0 invalid events, session completed. Saved: `docs/evaluation/p7-01-full-stack-smoke-2026-12-29.md`.
+- Limits: the run reused the provisioned local databases and installed dependencies (not a fresh machine); Redis is down by design (per-instance rate-limit fallback); Compose is not part of P7-01 (native setup approved in P3-01; containers are Phase 8).
+- Progress after entry: 344/396 points = 86.9% (114 tasks: 96 Completed, 0 In Progress, 0 Blocked, 18 Not Started).
 ### 2026-12-29: Project published to `develop` phase by phase; P6-02 Completed on GitHub Actions; Phase 6 complete
 - Authorisation: the Project Owner ended W-08 and authorised fetch, push of the phase branches, pull requests into `develop`, GitHub Actions and merging green pull requests. `main` stays untouched (`1922ef6`).
 - Pull requests (each its own CI, merged with a merge commit, original commits kept):

@@ -8,6 +8,7 @@ import { unwrapToolData } from '../src/domain/analytics/toolDataEnvelope.js';
 import {
   AgentDeadlineExceededError,
   AgentMaxStepsExceededError,
+  LlmTimeoutError,
   ServiceUnavailableError,
 } from '../src/domain/errors/AppError.js';
 import type { ILLMService, LlmStepRequest, LlmStepResult, LlmToolCall } from '../src/domain/interfaces/ILLMService.js';
@@ -264,6 +265,31 @@ describe('M2-3: one overall deadline through the loop', () => {
     const error = await agent.run(request('VIEWER', 'q', { deadlineAt: started + 80 })).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(AgentDeadlineExceededError);
     expect(Date.now() - started).toBeLessThan(2_000);
+  });
+  // Deterministic versions of the race above: the adapter's deadline-capped timer fires on the
+  // monotonic clock while Date.now() is still a millisecond short of the deadline.
+  const timingOutLlm = (onCall: () => void): ILLMService =>
+    ({
+      provider: 'openai',
+      model: 'gpt-test',
+      nextStep: async () => {
+        onCall();
+        throw new LlmTimeoutError('openai', 49);
+      },
+    }) as unknown as ILLMService;
+  it('an LLM timeout surfacing just before Date.now() reaches the deadline is reported as the deadline', async () => {
+    const deadlineAt = 1_000_000;
+    let t = deadlineAt - 50;
+    const { agent } = makeAgent({ llm: timingOutLlm(() => (t = deadlineAt - 1)), mcp: new SpyMcp(), now: () => t });
+    const error = await agent.run(request('VIEWER', 'q', { deadlineAt })).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AgentDeadlineExceededError);
+  });
+  it('an LLM timeout well before the deadline stays an LLM timeout', async () => {
+    const deadlineAt = 1_000_000;
+    let t = deadlineAt - 60_000;
+    const { agent } = makeAgent({ llm: timingOutLlm(() => (t = deadlineAt - 45_000)), mcp: new SpyMcp(), now: () => t });
+    const error = await agent.run(request('VIEWER', 'q', { deadlineAt })).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(LlmTimeoutError);
   });
 
   it('max steps without a final answer -> AgentMaxStepsExceededError', async () => {
