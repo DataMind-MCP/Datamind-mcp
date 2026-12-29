@@ -25,6 +25,7 @@
     "llm:rekey": "tsx scripts/llm-rekey.ts",
     "contract:export": "tsx scripts/export-mcp-contract.ts",
     "contract:verify": "tsx scripts/verify-mcp-contract.ts",
+    "eval:rbac": "tsx tools/evaluation/rbacMatrix.ts",
     "mcp:fake": "tsx tools/fake-mcp-server/cli.ts",
     "smoke:dev": "tsx scripts/smoke-dev.ts"
   },
