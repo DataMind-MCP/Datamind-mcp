@@ -10,6 +10,9 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js';
 
 export const HOST_DIR = resolve(__dirname, '..', '..');
 export const REPO_DIR = resolve(HOST_DIR, '..');
@@ -165,3 +168,75 @@ export function markdownTable(rows: readonly Row[]): string {
 }
 
 export const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+export interface ToolOutcome {
+  readonly isError: boolean;
+  /** Error code of an isError result ('' when the call succeeded). */
+  readonly code: string;
+  readonly message: string;
+  readonly structured: unknown;
+  readonly ms: number;
+}
+
+export interface McpSession {
+  readonly client: Client;
+  setRole(role: RoleName): void;
+  setSource(source: { id: string; cv: number; mv: number } | undefined): void;
+  call(name: string, args: Record<string, unknown>, timeoutMs?: number): Promise<ToolOutcome>;
+  close(): Promise<void>;
+}
+
+/** A raw FastMCP session against Python, signed as the Host would sign (a fresh token and jti per HTTP request). */
+export async function connectMcp(serviceSecret: string, role: RoleName = 'DATA_ANALYST', url = `${PYTHON_URL}/mcp`): Promise<McpSession> {
+  let actAs: RoleName = role;
+  let source: { id: string; cv: number; mv: number } | undefined;
+  const tokenFetch: typeof fetch = (input, init) => {
+    const headers = new Headers(init?.headers);
+    headers.set('authorization', `Bearer ${serviceToken(serviceSecret, source ? { dms: source } : {}, actAs)}`);
+    return fetch(input, { ...init, headers });
+  };
+  const client = new Client({ name: 'datamind-evaluation', version: '1.0.0' }, { capabilities: {} });
+  await client.connect(new StreamableHTTPClientTransport(new URL(url), { fetch: tokenFetch }), { timeout: 15000 });
+  return {
+    client,
+    setRole: (next) => {
+      actAs = next;
+    },
+    setSource: (next) => {
+      source = next;
+    },
+    async call(name, args, timeoutMs = 30000) {
+      const started = Date.now();
+      const result = (await client.request({ method: 'tools/call', params: { name, arguments: args } }, CallToolResultSchema, { timeout: timeoutMs })) as {
+        isError?: boolean;
+        content?: Array<{ text?: string }>;
+        structuredContent?: unknown;
+      };
+      let code = '';
+      let message = '';
+      if (result.isError) {
+        try {
+          const parsed = JSON.parse(result.content?.[0]?.text ?? '{}') as { code?: string; message?: string };
+          code = parsed.code ?? 'UNPARSEABLE';
+          message = parsed.message ?? '';
+        } catch {
+          code = 'UNPARSEABLE';
+        }
+      }
+      return { isError: Boolean(result.isError), code, message, structured: result.structuredContent, ms: Date.now() - started };
+    },
+    close: () => client.close(),
+  };
+}
+
+/** True when text carries an unmasked e-mail address (masked forms contain `***`). */
+export const RAW_EMAIL = /\b[A-Za-z0-9._%+-]{2,}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b/;
+/** Patterns that must never appear in a public error body. */
+export const LEAK_PATTERNS: ReadonlyArray<[string, RegExp]> = [
+  ['stack frame', /\bat\s+(?:async\s+)?[\w$.<>]+\s*\(?[^\s)]*\.(?:ts|js|mjs|cjs|py):\d+/],
+  ['source path', /(?:[A-Za-z]:\\|\/usr\/|\/home\/|node_modules|site-packages)/],
+  ['python traceback', /Traceback \(most recent call last\)/],
+  ['driver or ORM name', /\b(?:psycopg|pymongo|prisma|pg_catalog|SQLSTATE)\b/i],
+  ['SQL text', /\bSELECT\b[\s\S]{1,80}\bFROM\b/i],
+  ['connection string', /(?:postgres(?:ql)?|mongodb(?:\+srv)?|redis):\/\/[^\s"']+/i],
+];
