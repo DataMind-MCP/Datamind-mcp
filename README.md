@@ -806,7 +806,7 @@ The project is developed on Windows with PowerShell. No Docker and no WSL are re
 |---|---|---|
 | PostgreSQL | 5432 | loopback |
 | MongoDB | 27017 | loopback |
-| Python MCP server | 8000 | `PORT` in `server/.env`; this project's development machine used 8010 |
+| Python MCP server | 8000 | `PORT` in `server/.env` |
 | Node Host | 4000 | `PORT` in `host/.env` |
 | Vite dev server | 5173 | proxies `/api` to `HOST_PROXY_TARGET` (default `http://localhost:4000`) |
 | Vite preview | 4173 | production build with production headers |
@@ -893,7 +893,22 @@ npm run dev
 
 Open `http://localhost:5173` and sign in. The Host's `CORS_ORIGIN` must contain exactly `http://localhost:5173`.
 
-### 15.4 Health checks
+### 15.4 Start and stop the whole application
+
+After the one-time setup above, start everything from the repository root in one command. It starts PostgreSQL and MongoDB (`scripts\dev-db\start.ps1`), then the Python server, the Host and the Vite client, and waits until each answers its readiness check before starting the next:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\dev\start.ps1
+powershell -ExecutionPolicy Bypass -File scripts\dev\status.ps1    # ports, owning processes, readiness
+powershell -ExecutionPolicy Bypass -File scripts\dev\stop.ps1      # client, Host, Python (add -IncludeDatabases to stop the databases too)
+```
+
+- The services run as independent background processes: closing the PowerShell or IDE terminal does not stop them. Logs: `.devtools\logs\app\{python,host,client}.log`; process records: `.devtools\run\`.
+- Ports come from `server\.env` (`PORT`) and `host\.env` (`PORT`, `API_PREFIX`); Vite uses 5173. The script refuses to start when `FAST_MCP_SERVER_URL` or `HOST_PROXY_TARGET` points at a different port, and leaves an already-ready service running instead of starting a duplicate.
+- Set `CHURN_MODEL_VERSION` in `server\.env` (the script warns when it is missing); otherwise churn prediction is not offered.
+- `-AcceptanceLimits` raises the login, refresh and per-user limits for that Host process only, for automated multi-role browser runs from one IP; `host\.env` is not changed.
+
+### 15.5 Health checks
 
 ```powershell
 Invoke-RestMethod http://localhost:8000/health          # Python liveness
@@ -903,10 +918,12 @@ Invoke-RestMethod http://localhost:4000/api/v1/health/ready   # Host database an
 
 As ADMIN, **Settings** and **Data sources** show component health; `GET /api/v1/system/status` returns it as JSON.
 
-### 15.5 Troubleshooting
+### 15.6 Troubleshooting
 
 | Symptom | Likely cause and fix |
 |---|---|
+| Every page shows "This could not be loaded — DataMind MCP cannot be reached" | The local servers are not running (for example, they were started from a terminal that has since closed). Run `scripts\dev\status.ps1`, then `scripts\dev\start.ps1`, and reload the page |
+| "Failed to fetch dynamically imported module: http://localhost:5173/src/…" | The Vite dev server stopped while the tab was open (the browser gets connection refused for the route's module). Start it with `scripts\dev\start.ps1` and use **Reload page** |
 | Host exits at start with a configuration report | A required variable is missing or invalid (`CORS_ORIGIN`, `DATABASE_URL`, `REDIS_URL`, JWT secrets), or `LLM_PROVIDER` needs `LLM_API_KEY`; use `local-rule` offline |
 | Workspace shows "The analytics service is unavailable" | Python is not running, or `FAST_MCP_SERVER_URL` points at the wrong port |
 | 401 between Host and Python | `INTERNAL_SERVICE_SECRET` differs between `host\.env` and `server\.env` |
