@@ -26,7 +26,7 @@ flowchart LR
 | P7-02 | 3 | P5-09, P6-05 | yes | Evidence complete | `docs/evaluation/p7-02-auth-rbac-matrix.md` (229 of 229 live checks), `client/e2e/rbac.spec.ts` (3 of 3) |
 | P7-03 | 3 | P4-08 | yes | Evidence complete | `docs/evaluation/p7-03-injection-privacy.md` (104 of 104 live checks, 322 payloads), `host/tests/security.injectionMatrix.test.ts` (104 cases), `docs/evaluation/p7-03-prompt-injection.md` (live model-reads-hostile-data run not executed, disclosed) |
 | P7-04 | 3 | P5-09, P6-01 | yes | Evidence complete | `host/tests/faults.matrix.test.ts` (25 of 25), `docs/evaluation/p7-04-timeout-failure.md`, Python suites 267 passed |
-| P7-05 | 5 | P6-01 | yes | Not started | |
+| P7-05 | 5 | P6-01 | yes | Evidence complete | dataset `docs/evaluation/data/tool-selection-dataset-v1.json` (56 questions, 14 categories), harness `host/tools/evaluation/toolSelection.ts` (`npm run eval:tools`), scoring tests (16), offline baseline run `docs/evaluation/tool-selection-baseline-local-rule.md`; live runner smoke-tested on 3 questions, outputs discarded |
 | P7-06 | 3 | P5-05, P7-05 | after P7-05 | Not started | |
 | P7-07 | 5 | P6-18, P7-01 | yes | Not started | |
 | P7-08 | 1 | P7-01 | yes | Not started | |
