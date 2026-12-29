@@ -24,7 +24,7 @@ from jsonschema import Draft202012Validator
 REPO = Path(__file__).resolve().parents[2]
 CONTRACT_PATH = REPO / "docs" / "contracts" / "rest-api-contract.json"
 MCP_CONTRACT = REPO / "docs" / "contracts" / "mcp-tool-contract.json"
-MCP_SHA256 = "df6b40b03e8e38a5a1219d6620bf8b7ea0c310bd96fc209a77935f6c1fe4fdf0"
+MCP_SHA256 = "fc83ba8ea2a807ea0fe93a1e25435330bbe536ff61904377530f811d169a9a0f"
 METADATA = REPO / "server" / "models" / "churn" / "churn-rf-ds-6f4f387c9517-v1.json"
 
 DOC: dict[str, Any] = json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))

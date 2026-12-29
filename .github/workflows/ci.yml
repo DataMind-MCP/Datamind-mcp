@@ -253,11 +253,15 @@ jobs:
           # The destructive tests read these from the process environment only.
           grep -E '^DATAMIND_DESTRUCTIVE_TEST_[A-Z_]+=' server/.env.scripts >> "$GITHUB_ENV"
 
-      - name: Migrations and MongoDB setup (test targets)
+      - name: Migrations and MongoDB setup (test targets; empty development business schema)
         working-directory: server
         run: |
           python -m scripts.migrate --profile test
           python -m scripts.mongo_setup --profile test
+          # The development database in this throwaway service only gets its schema (no data),
+          # as on a developer machine: test_it_reset checks that the read-only runtime login
+          # is refused there and that its row counts do not change.
+          python -m scripts.migrate --profile dev
 
       - name: Build the deterministic dataset (test targets)
         working-directory: server
