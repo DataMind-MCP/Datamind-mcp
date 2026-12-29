@@ -164,3 +164,18 @@ Phase 6 now has 17 of 18 tasks Completed, 65 of 68 points (95.6%). The complete 
   - The revoked old value is still in the live Kiro session transcript; it was not edited while the session is in use.
   - The secret scan found no real secret in any tracked file.
 - **Not done.** No GitHub operation, no Phase 7 or Phase 8 work, no source deleted. `main` is unchanged.
+
+## 11. Completion addendum (2026-12-29, GitHub)
+
+Phase 6 is complete: 18 of 18 tasks, 68 of 68 points. The complete project is at 341 of 396 points (86.1%), with 95 Completed, 0 In Progress, 0 Blocked and 19 Not Started.
+
+- **P6-02 Completed (3 points).** The `python-conformance-ci` job passed on GitHub Actions with CPython 3.11.18 and `postgres:16` and `mongo:8.0` service containers.
+  - First pass on PR #17 (run 52483768283, commit `44338dc`): the model retrained on 3.11 matched the committed metadata (10 fields, 0 failures), `contract:verify` 26 passed, and integration 297 passed with 1 skipped.
+  - It was re-confirmed on PRs #18 to #20 and on every `develop` push. The latest push, run 52493620575 at `be9a41c`, passed `contract:verify` 40 (MCP 1.3.0) and integration 319, with 37 skipped (external-store tests need live external databases).
+- **Fixes the first CI run required:**
+  - A checksum pinned from a stale CRLF working copy, so the test passed only on that Windows checkout.
+  - A missing empty development schema in the throwaway CI database.
+  - Three mypy errors in a test file.
+
+  No test was weakened.
+- **Published to `develop`:** PRs #14 to #20, one per workstream, each with green CI. `main` is unchanged.
