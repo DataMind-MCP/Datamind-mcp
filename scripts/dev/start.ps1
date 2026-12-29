@@ -51,13 +51,14 @@ foreach ($s in $services) {
         $command = "set RATE_LIMIT_AUTH_MAX=200&& set RATE_LIMIT_REFRESH_MAX=300&& set RATE_LIMIT_USER_ADMIN_MAX=60&& set RATE_LIMIT_USER_ANALYST_MAX=60&& $command"
         Write-Host 'host: acceptance rate limits for this process only'
     }
-    $commandLine = "cmd.exe /d /c `"$command 1>>`"$log`" 2>&1`""
+    # cd /d names the service folder in the command line, so stop.ps1 and status.ps1 can tell it is ours.
+    $commandLine = "cmd.exe /d /c `"cd /d `"$($s.Dir)`" && $command 1>>`"$log`" 2>&1`""
     $startup = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }
     $created = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
         CommandLine = $commandLine; CurrentDirectory = $s.Dir; ProcessStartupInformation = $startup
     }
     if ($created.ReturnValue -ne 0) { throw "$($s.Name): could not start (Win32_Process.Create returned $($created.ReturnValue))." }
-    [pscustomobject]@{ pid = [int]$created.ProcessId; port = $s.Port; log = $log; started = (Get-Date -Format s) } |
+    [pscustomobject]@{ pid = [int]$created.ProcessId; port = $s.Port; log = $log; started = (Get-Date -Format s); commandLine = $commandLine } |
         ConvertTo-Json | Set-Content -Path (Get-PidFile $s.Name) -Encoding ascii
     Write-Host "$($s.Name): starting (pid $($created.ProcessId), log $log)"
     $deadline = (Get-Date).AddSeconds($s.TimeoutSeconds)

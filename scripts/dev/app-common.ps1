@@ -60,14 +60,36 @@ function Get-PortOwner([int]$Port) {
     return Get-CimInstance Win32_Process -Filter "ProcessId=$owner" -ErrorAction SilentlyContinue
 }
 
-# True when the process or one of its parents (up to 4 levels) was started from this repository.
+# True when the process or one of its parents (up to 4 levels) was started from this repository
+# (its command line names the repository or this application's log folder).
 function Test-RepoProcess($Process) {
     $p = $Process
     for ($i = 0; $i -lt 5 -and $p; $i++) {
-        if ($p.CommandLine -and $p.CommandLine.IndexOf($RepoRoot, [StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true }
+        foreach ($marker in @($RepoRoot, $AppLogDir)) {
+            if ($p.CommandLine -and $p.CommandLine.IndexOf($marker, [StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true }
+        }
         $p = Get-CimInstance Win32_Process -Filter "ProcessId=$($p.ParentProcessId)" -ErrorAction SilentlyContinue
     }
     return $false
+}
+
+# The top-most launcher of a service process that still belongs to this repository (cmd, npm/node or
+# python above the listening process), so stopping it also stops watchers such as `tsx watch` that
+# would otherwise restart the server. Climbing stops at the first process that is not ours.
+function Get-ServiceLauncher($Process) {
+    $top = $Process
+    for ($i = 0; $i -lt 6; $i++) {
+        $parent = Get-CimInstance Win32_Process -Filter "ProcessId=$($top.ParentProcessId)" -ErrorAction SilentlyContinue
+        if (-not $parent -or $parent.Name -notin @('cmd.exe', 'node.exe', 'python.exe')) { break }
+        if (-not (Test-RepoProcess $parent) -or -not $parent.CommandLine) { break }
+        $own = $false
+        foreach ($marker in @($RepoRoot, $AppLogDir)) {
+            if ($parent.CommandLine.IndexOf($marker, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $own = $true }
+        }
+        if (-not $own -and $parent.CommandLine -notmatch 'npm-cli\.js"?\s+run\s+dev') { break }
+        $top = $parent
+    }
+    return $top
 }
 
 function Get-PidFile([string]$Name) { Join-Path $RunDir "$Name.json" }
