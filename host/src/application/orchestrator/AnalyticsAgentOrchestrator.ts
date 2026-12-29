@@ -28,6 +28,7 @@ import {
   AgentMaxStepsExceededError,
   AuditUnavailableError,
   LlmNotAvailableError,
+  LlmTimeoutError,
   McpTimeoutError,
   McpToolExecutionError,
   McpUpstreamUnavailableError,
@@ -89,6 +90,9 @@ interface ToolErrorPayload {
 const DEFAULT_MAX_CALLS_PER_STEP = 4;
 
 /** Model-supplied tool names are untrusted: keep them short and printable for traces and audit. */
+/** Wall-clock slack when deciding whether a deadline-capped LLM timeout was the overall deadline. */
+export const DEADLINE_CLOCK_TOLERANCE_MS = 5;
+
 const traceToolName = (name: string): string => name.replace(/[^\w.-]/g, '_').slice(0, 64) || 'unknown';
 
 /** PII-free one-line description of a successful result (never the arguments). */
@@ -380,7 +384,13 @@ class AgentRun {
       if (output.reportedModel !== undefined) this.reportedModel = output.reportedModel;
       return output;
     } catch (error) {
-      // An LLM timeout caused by the overall deadline is reported as the deadline.
+      // An LLM timeout caused by the overall deadline is reported as the deadline. The adapter caps
+      // its call at the time left, so its timer and the deadline expire together; timers run on the
+      // monotonic clock, and Date.now() can still be a millisecond short of the deadline when that
+      // timer fires, so a strict "time left <= 0" check alone would misreport it as an LLM timeout.
+      if (error instanceof LlmTimeoutError && this.remainingMs() <= DEADLINE_CLOCK_TOLERANCE_MS) {
+        throw new AgentDeadlineExceededError(this.request.deadlineAt - this.startedAt);
+      }
       this.ensureActive();
       throw error;
     }
