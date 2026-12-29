@@ -135,7 +135,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 
 | ID | Task | Pts | Area | Depends on | Status |
 |---|---|---:|---|---|---|
-| P7-01 | Full local stack (databases, Python, Host, client) and smoke run | 3 | Integration | P4-09, P6-12 | Not Started |
+| P7-01 | Full local stack (databases, Python, Host, client) and smoke run | 3 | Integration | P4-09, P6-12 | Completed (2026-12-29: `scripts/smoke/full-stack.ps1` against the stack started from the `develop` checkout with no tracked changes (native PostgreSQL 16 and MongoDB 8.0, Python MCP server, Node Host, Vite client): 18 of 18 steps passed — database ports, Python /health, /health/ready (PostgreSQL and MongoDB up) and contract:verify 40 passed, Host liveness and readiness, smoke:dev login, auth/me, capabilities, one streamed question with get_customer_metrics and predict_churn through the active hosted provider, session history, client page and same-origin /api proxy; saved output `docs/evaluation/p7-01-full-stack-smoke-2026-12-29.md`; reuses the provisioned local databases and installed dependencies, not a fresh machine) |
 | P7-02 | Cross-system authentication and RBAC matrix | 3 | Integration | P5-09, P6-05 | Not Started |
 | P7-03 | SQL/NoSQL injection, prompt injection through data, privacy tests | 3 | Integration | P4-08 | Not Started |
 | P7-04 | LLM, MCP, database and model timeout and failure tests | 3 | Integration | P5-09, P6-01 | Not Started |
@@ -203,12 +203,12 @@ Approved by the Project Owner on 2026-12-27 (EDS-12); Stage 0 decisions final on
 | 4 MCP tools and integration | 9 | 35 | 35 | 100.0% |
 | 5 Churn ML | 10 | 36 | 36 | 100.0% |
 | 6 Host APIs and eight screens | 18 | 68 | 68 | 100.0% |
-| 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
+| 7 Integration and evaluation | 9 | 29 | 3 | 10.3% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
 | External Data Sources Extension (task ids P9) | 26 | 90 | 90 | 100.0% |
-| **Complete project** | **114** | **396** | **341** | **86.1%** |
+| **Complete project** | **114** | **396** | **344** | **86.9%** |
 
-Status counts: 95 Completed, 0 In Progress, 0 Blocked, 19 Not Started.
+Status counts: 96 Completed, 0 In Progress, 0 Blocked, 18 Not Started.
 
 ---
 ## 5. Acceptance checks

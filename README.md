@@ -4,7 +4,7 @@
 
 DataMind MCP is an AI-assisted business-intelligence platform built as a Final Year Project. A React web app talks to a Node.js Host. The Host signs users in, runs the conversation with a language model of the administrator's choice, and calls a Python MCP server. The Python server owns all data access: customer, subscription and transaction data in PostgreSQL, activity events in MongoDB, a trained churn model, and optionally external databases that an administrator registers and maps to DataMind's business concepts.
 
-> **Project status (2026-12-29, `develop`):** 341 of 396 planned points complete (86.1%). Phases 1 to 6 and the External Data Sources Extension are complete and merged into `develop` with green GitHub Actions CI, including Python 3.11 conformance with PostgreSQL 16 and MongoDB 8.0. Phase 8 has not started; Phase 7 is the next phase. See [Current project status](#19-current-project-status).
+> **Project status (2026-12-29, `develop`):** 344 of 396 planned points complete (86.9%). Phases 1 to 6 and the External Data Sources Extension are complete and merged into `develop` with green GitHub Actions CI, including Python 3.11 conformance with PostgreSQL 16 and MongoDB 8.0. Phase 7 has started (P7-01 full local stack smoke run completed); Phase 8 has not started. See [Current project status](#19-current-project-status).
 
 > [!WARNING]
 > Never commit `.env` files, credentials, private keys, database passwords, API keys, database dumps or real customer data. Never expose internal credentials through frontend responses, logs or diagnostic reports. The bundled dataset is synthetic.
@@ -1033,6 +1033,7 @@ Run the checks for every part you change before you commit.
 | Client lint, types, format, build | `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run build` (`client/`) | — |
 | Playwright offline | `npm run e2e` (`client/`; first `npm run e2e:install`) | Host **not** running |
 | Playwright live | `$env:E2E_LIVE_HOST='1'` plus the `E2E_*_PASSWORD` variables, then `npx playwright test --workers=1` (`client/`) | full stack running |
+| Full local stack smoke (P7-01) | `powershell -ExecutionPolicy Bypass -File scripts\smoke\full-stack.ps1 [-PythonUrl http://localhost:8000] [-Output docs\evaluation\<file>.md]` (repository root) | full stack running; seed password in `.devtools\secrets` or `SMOKE_PASSWORD` |
 
 **Local results at checkpoint `cad7b85` (2026-12-29, Windows, Python 3.12.10):** Host jest 1,350 passed, 1 skipped; Host DB tests 35 passed; client vitest 523 passed with lint, typecheck, format and build clean; Python 3.12.10 unit 1,566 passed, 18 skipped; Python integration 355 passed, 1 skipped; flake8, black and mypy clean; `contract:verify` 40 passed; Playwright live 9 passed, 2 skipped (fault runs need their own environment); Playwright offline 17 passed, 15 skipped (live-only specs).
 
@@ -1062,16 +1063,17 @@ Source of truth: [`TASK_BREAKDOWN.md`](TASK_BREAKDOWN.md) (points: S = 1, M = 3,
 | 4 MCP tools and integration | 9 | 35 | 35 | 100.0% |
 | 5 Churn ML | 10 | 36 | 36 | 100.0% |
 | 6 Host APIs and eight screens | 18 | 68 | 68 | 100.0% |
-| 7 Integration and evaluation | 9 | 29 | 0 | 0.0% |
+| 7 Integration and evaluation | 9 | 29 | 3 | 10.3% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
 | External Data Sources Extension (P9 ids) | 26 | 90 | 90 | 100.0% |
-| **Complete project** | **114** | **396** | **341** | **86.1%** |
+| **Complete project** | **114** | **396** | **344** | **86.9%** |
 
-Status counts: 95 Completed, 0 In Progress, 0 Blocked, 19 Not Started.
+Status counts: 96 Completed, 0 In Progress, 0 Blocked, 18 Not Started.
 
 - **P6-01** (hosted LLM smoke run and tuning): **Completed** 2026-12-29, verified live with Groq and with Anthropic through FableAI.
 - **P6-02** (real-Python conformance in CI): **Completed** 2026-12-29 on GitHub Actions with Python 3.11.18, PostgreSQL 16 and MongoDB 8.0 (first pass on PR #17, [run 52483768283](https://github.com/DataMind-MCP/Datamind-mcp/actions/runs/52483768283)).
-- **Phase 7** and **Phase 8**: Not Started at the time of this update; Phase 7 is next, starting with P7-01.
+- **P7-01** (full local stack and smoke run): **Completed** 2026-12-29 — 18 of 18 steps across databases, Python, Host and client; saved in [`docs/evaluation/p7-01-full-stack-smoke-2026-12-29.md`](docs/evaluation/p7-01-full-stack-smoke-2026-12-29.md).
+- **P7-02 to P7-09** and **Phase 8**: Not Started.
 - **Branches:** each workstream was merged into `develop` through its own pull request with green CI: #14 Phase 3, #15 Phase 4, #16 Phase 5, #17 Phase 6 stages 1 to 5, #18 Phase 6 BYOK providers, #19 External Data Sources Extension, #20 Phase 6 closeout. `main` is frozen until the final release PR (P8-10).
 
 ---
@@ -1117,7 +1119,7 @@ Production deployment is **planned (Phase 8), not implemented**. No Dockerfile, 
 
 ## 22. Roadmap
 
-Only tasks in the approved [`TASK_BREAKDOWN.md`](TASK_BREAKDOWN.md) are planned; none below are implemented.
+Only tasks in the approved [`TASK_BREAKDOWN.md`](TASK_BREAKDOWN.md) are planned; except where marked Completed, none below are implemented.
 
 **Phases 1 to 6 and the External Data Sources Extension are complete.**
 
@@ -1125,7 +1127,7 @@ Only tasks in the approved [`TASK_BREAKDOWN.md`](TASK_BREAKDOWN.md) are planned;
 
 | ID | Task | Pts | Depends on |
 |---|---|---:|---|
-| P7-01 | Full local stack and smoke run | 3 | P4-09, P6-12 |
+| P7-01 | Full local stack and smoke run (**Completed** 2026-12-29) | 3 | P4-09, P6-12 |
 | P7-02 | Cross-system authentication and RBAC matrix | 3 | P5-09, P6-05 |
 | P7-03 | SQL/NoSQL injection, prompt injection through data, privacy tests | 3 | P4-08 |
 | P7-04 | LLM, MCP, database and model timeout and failure tests | 3 | P5-09, P6-01 |
