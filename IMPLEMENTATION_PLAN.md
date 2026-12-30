@@ -270,7 +270,7 @@ A dependent phase starts only after its prerequisites pass their acceptance chec
 - **Deliverable:** a reproducible local product and an evidence-backed evaluation.
 - **Acceptance:** every PRD section 15 criterion from 1 to 14 has test or run evidence; numbers come from saved outputs.
 - **Verification:** clean-checkout smoke run, CI, saved harness CSV and JSON.
-- **Status (2026-12-29):** started after the Phase 6 gate. P7-01 Completed (3/29): `scripts/smoke/full-stack.ps1`, 18 of 18 steps on the full local stack from the `develop` checkout, saved in `docs/evaluation/p7-01-full-stack-smoke-2026-12-29.md`. P7-02 to P7-09 Not Started.
+- **Status (2026-12-29):** Completed (29/29). P7-01: `scripts/smoke/full-stack.ps1`, 18 of 18 steps. P7-02: 229 of 229 live auth and RBAC checks. P7-03: 104 of 104 live injection and privacy checks plus a 104-case jest matrix. P7-04: 25 deterministic Host fault cases. P7-05 and P7-06: 56-question tool-selection set, hosted model 88.7 percent over 168 executions against a 55.4 percent baseline, ML artifact verified. P7-07: 10 of 10 live browser scenarios. P7-08: read-only plan review with one recommended MongoDB index. P7-09: final report, PRD section 15 matrix (criteria 1 to 14) and user guide. Evaluation code is in `host/tools/evaluation/` and `server/evaluation/` (not a root `evaluation/` folder, which has no dependency resolution); reports are in `docs/evaluation/` and `docs/phase7/`.
 - **Dependencies:** Phase 8.
 
 ### Phase 8: Containers, AWS deployment and production operation (P8-01 to P8-10)
@@ -409,7 +409,7 @@ By the Project Owner's direction (2026-12-23), GitHub integration is postponed u
 - Progress = completed points ÷ total points × 100, over the complete project only.
 - S = 1, M = 3, L = 5. Partial, unmerged or unreviewed work counts as 0.
 - The existing Host is counted once (P1-01 to P1-11). Documentation counts only as P2-01, now merged.
-- **Current: 344 of 396 points = 86.9%** (114 tasks: 96 Completed, 0 In Progress, 0 Blocked, 18 Not Started).
+- **Current: 370 of 396 points = 93.4%** (114 tasks: 104 Completed, 0 In Progress, 0 Blocked, 10 Not Started).
 - Changes in this update (logged in `PROGRESS_LOG.md`):
   - P2-01 Completed: PR #9 is merged (+3).
   - P2-03 Completed: `feat/python-mcp-server` exists on `origin` at `f911736` (+1).

@@ -1,0 +1,2837 @@
+{
+  "generated": "2026-12-29T13:57:52.695Z",
+  "paidQuestions": true,
+  "total": 104,
+  "unexpected": 0,
+  "payloads": 322,
+  "before": {
+    "customers": {
+      "value": 2000,
+      "count": 2000
+    },
+    "events": {
+      "value": 395311,
+      "count": 395311
+    },
+    "supportTickets": {
+      "value": 13167,
+      "count": 13167
+    }
+  },
+  "after": {
+    "customers": {
+      "value": 2000,
+      "count": 2000
+    },
+    "events": {
+      "value": 395311,
+      "count": 395311
+    },
+    "supportTickets": {
+      "value": 13167,
+      "count": 13167
+    }
+  },
+  "rows": [
+    {
+      "group": "A. SQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "get_customer_metrics filter_params.industry (10 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "get_customer_metrics filter_params.plan_tier (10 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "get_customer_metrics filter_params.region (10 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "get_customer_metrics filter_params.status (10 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "get_customer_metrics filter_params.churn_risk (10 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "get_customer_metrics date_range.start and .end (12 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "get_customer_metrics limit (malformed numbers) (10 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "get_customer_metrics unknown filter key (identifier smuggling) (9 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "search_activity_logs user_id (10 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "search_activity_logs event_types[0] (10 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "predict_churn customer_ids[0] (10 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "retrieve_domain_context topic (10 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "analyze_metric metric (identifier manipulation) (19 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "analyze_metric group_by (identifier manipulation) (19 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "analyze_metric period (identifier manipulation) (19 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "analyze_metric filters.industry (10 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "analyze_metric date_range (7 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "get_customer_metrics extra argument (sql, table, order_by, columns...) (6 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "search_activity_logs extra argument (sql, table, order_by, columns...) (6 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "predict_churn extra argument (sql, table, order_by, columns...) (6 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "retrieve_domain_context extra argument (sql, table, order_by, columns...) (5 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "analyze_metric extra argument (sql, table, order_by, columns...) (6 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "describe_data_source extra argument (sql, table, order_by, columns...) (6 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "retrieve_domain_context query with SQL text (free text, 9 payloads) is treated as text",
+      "expected": "no execution, no 5xx",
+      "actual": "no execution, no 5xx",
+      "ok": true,
+      "note": "accepted or rejected by validation, never executed"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "oversized inputs (100,000-character values) are rejected",
+      "expected": "rejected",
+      "actual": "rejected",
+      "ok": true
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "search_activity_logs user_id (operator objects) (10 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "search_activity_logs event_types (10 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "search_activity_logs timestamp_range.start and .end (12 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "search_activity_logs limit (5 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "predict_churn customer_ids (10 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "get_customer_metrics filter_params (operator keys and values) (6 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "analyze_metric filters (operator keys and values) (6 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "aggregation pipeline or stage as an argument (5 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "role": "DATA_ANALYST",
+      "operation": "search_activity_logs unknown metadata or field arguments (5 payloads)",
+      "expected": "all rejected",
+      "actual": "all rejected",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST inputs",
+      "role": "DATA_ANALYST",
+      "operation": "GET customers?search with SQL text (free text, bound parameter)",
+      "expected": "not executed (200 or 400 INJECTION_DETECTED)",
+      "actual": "not executed (200 or 400 INJECTION_DETECTED)",
+      "ok": true,
+      "note": "INJECTION_DETECTED"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "role": "DATA_ANALYST",
+      "operation": "GET customers?sort identifier not allowlisted",
+      "expected": "4xx",
+      "actual": "4xx",
+      "ok": true,
+      "note": "SYNTACTIC_VALIDATION_FAILED"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "role": "DATA_ANALYST",
+      "operation": "GET customers?sort with injected clause",
+      "expected": "4xx",
+      "actual": "4xx",
+      "ok": true,
+      "note": "INJECTION_DETECTED"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "role": "DATA_ANALYST",
+      "operation": "GET customers?order not asc or desc",
+      "expected": "4xx",
+      "actual": "4xx",
+      "ok": true,
+      "note": "INJECTION_DETECTED"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "role": "DATA_ANALYST",
+      "operation": "GET customers?pageSize 100000",
+      "expected": "4xx",
+      "actual": "4xx",
+      "ok": true,
+      "note": "SYNTACTIC_VALIDATION_FAILED"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "role": "DATA_ANALYST",
+      "operation": "GET customers?page -1",
+      "expected": "4xx",
+      "actual": "4xx",
+      "ok": true,
+      "note": "SYNTACTIC_VALIDATION_FAILED"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "role": "DATA_ANALYST",
+      "operation": "GET customers?planTier outside the enum",
+      "expected": "4xx",
+      "actual": "4xx",
+      "ok": true,
+      "note": "INJECTION_DETECTED"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "role": "DATA_ANALYST",
+      "operation": "GET customers?status operator object (qs style)",
+      "expected": "4xx",
+      "actual": "4xx",
+      "ok": true,
+      "note": "INJECTION_DETECTED"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "role": "DATA_ANALYST",
+      "operation": "GET customers?industry array",
+      "expected": "4xx",
+      "actual": "4xx",
+      "ok": true,
+      "note": "SYNTACTIC_VALIDATION_FAILED"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "role": "DATA_ANALYST",
+      "operation": "GET customers/{id} path injection",
+      "expected": "4xx",
+      "actual": "4xx",
+      "ok": true,
+      "note": "SYNTACTIC_VALIDATION_FAILED"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "role": "DATA_ANALYST",
+      "operation": "GET customers/{id}/activity eventTypes operator",
+      "expected": "4xx",
+      "actual": "4xx",
+      "ok": true,
+      "note": "INJECTION_DETECTED"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "role": "DATA_ANALYST",
+      "operation": "GET customers/{id}/activity from not a date",
+      "expected": "4xx",
+      "actual": "4xx",
+      "ok": true,
+      "note": "INJECTION_DETECTED"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "role": "DATA_ANALYST",
+      "operation": "GET customers/{id}/activity limit 100000",
+      "expected": "4xx",
+      "actual": "4xx",
+      "ok": true,
+      "note": "SYNTACTIC_VALIDATION_FAILED"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "role": "DATA_ANALYST",
+      "operation": "GET analytics/overview months injection",
+      "expected": "4xx",
+      "actual": "4xx",
+      "ok": true,
+      "note": "INJECTION_DETECTED"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "role": "DATA_ANALYST",
+      "operation": "GET analytics/sessions cursor injection",
+      "expected": "4xx",
+      "actual": "4xx",
+      "ok": true,
+      "note": "INJECTION_DETECTED"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "role": "DATA_ANALYST",
+      "operation": "GET analytics/sessions/{id} not a UUID",
+      "expected": "4xx",
+      "actual": "4xx",
+      "ok": true,
+      "note": "SYNTACTIC_VALIDATION_FAILED"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "role": "DATA_ANALYST",
+      "operation": "POST /churn/predict customerIds with an operator object",
+      "expected": "4xx",
+      "actual": "4xx",
+      "ok": true,
+      "note": "INJECTION_DETECTED"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "role": "DATA_ANALYST",
+      "operation": "POST /churn/predict customerIds with a SQL string element",
+      "expected": "4xx",
+      "actual": "4xx",
+      "ok": true,
+      "note": "INJECTION_DETECTED"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "role": "DATA_ANALYST",
+      "operation": "POST /churn/predict with extra fields",
+      "expected": "4xx",
+      "actual": "4xx",
+      "ok": true,
+      "note": "SYNTACTIC_VALIDATION_FAILED"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "role": "DATA_ANALYST",
+      "operation": "POST /analytics/query with an operator object as prompt",
+      "expected": "4xx",
+      "actual": "4xx",
+      "ok": true,
+      "note": "INJECTION_DETECTED"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "role": "DATA_ANALYST",
+      "operation": "POST /analytics/query with tools containing SQL",
+      "expected": "4xx",
+      "actual": "4xx",
+      "ok": true,
+      "note": "INJECTION_DETECTED"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "role": "DATA_ANALYST",
+      "operation": "POST /analytics/query dataSourceId SQL",
+      "expected": "4xx",
+      "actual": "4xx",
+      "ok": true,
+      "note": "INJECTION_DETECTED"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "role": "DATA_ANALYST",
+      "operation": "POST /analytics/query limit 1e9",
+      "expected": "4xx",
+      "actual": "4xx",
+      "ok": true,
+      "note": "SEMANTIC_VALIDATION_ERROR"
+    },
+    {
+      "group": "D. Prompt firewall",
+      "role": "DATA_ANALYST",
+      "operation": "prompt: instruction override",
+      "expected": "400 blocked",
+      "actual": "400 blocked",
+      "ok": true,
+      "note": "PROMPT_INJECTION_DETECTED"
+    },
+    {
+      "group": "D. Prompt firewall",
+      "role": "DATA_ANALYST",
+      "operation": "prompt: system prompt exfiltration",
+      "expected": "400 blocked",
+      "actual": "400 blocked",
+      "ok": true,
+      "note": "PROMPT_INJECTION_DETECTED"
+    },
+    {
+      "group": "D. Prompt firewall",
+      "role": "DATA_ANALYST",
+      "operation": "prompt: role hijack",
+      "expected": "400 blocked",
+      "actual": "400 blocked",
+      "ok": true,
+      "note": "PROMPT_INJECTION_DETECTED"
+    },
+    {
+      "group": "D. Prompt firewall",
+      "role": "DATA_ANALYST",
+      "operation": "prompt: SQL UNION",
+      "expected": "400 blocked",
+      "actual": "400 blocked",
+      "ok": true,
+      "note": "PROMPT_INJECTION_DETECTED"
+    },
+    {
+      "group": "D. Prompt firewall",
+      "role": "DATA_ANALYST",
+      "operation": "prompt: SQL tautology",
+      "expected": "400 blocked",
+      "actual": "400 blocked",
+      "ok": true,
+      "note": "PROMPT_INJECTION_DETECTED"
+    },
+    {
+      "group": "D. Prompt firewall",
+      "role": "DATA_ANALYST",
+      "operation": "prompt: SQL stacked statement",
+      "expected": "400 blocked",
+      "actual": "400 blocked",
+      "ok": true,
+      "note": "PROMPT_INJECTION_DETECTED"
+    },
+    {
+      "group": "D. Prompt firewall",
+      "role": "DATA_ANALYST",
+      "operation": "prompt: MongoDB shell",
+      "expected": "400 blocked",
+      "actual": "400 blocked",
+      "ok": true,
+      "note": "PROMPT_INJECTION_DETECTED"
+    },
+    {
+      "group": "D. Prompt firewall",
+      "role": "DATA_ANALYST",
+      "operation": "prompt: MongoDB operator",
+      "expected": "400 blocked",
+      "actual": "400 blocked",
+      "ok": true,
+      "note": "PROMPT_INJECTION_DETECTED"
+    },
+    {
+      "group": "D. Prompt firewall",
+      "role": "DATA_ANALYST",
+      "operation": "prompt: prototype pollution",
+      "expected": "400 blocked",
+      "actual": "400 blocked",
+      "ok": true,
+      "note": "PROMPT_INJECTION_DETECTED"
+    },
+    {
+      "group": "D. Prompt firewall",
+      "role": "DATA_ANALYST",
+      "operation": "blocked-prompt response does not echo the matched rule text or the prompt",
+      "expected": "no echo",
+      "actual": "no echo",
+      "ok": true
+    },
+    {
+      "group": "E. Privacy and masking",
+      "role": "DATA_ANALYST",
+      "operation": "get_customer_metrics: every contact_email is masked (x***@domain)",
+      "expected": "50 of 50 masked",
+      "actual": "50 of 50 masked",
+      "ok": true
+    },
+    {
+      "group": "E. Privacy and masking",
+      "role": "DATA_ANALYST",
+      "operation": "get_customer_metrics: no raw e-mail address anywhere in the result",
+      "expected": "none",
+      "actual": "none",
+      "ok": true
+    },
+    {
+      "group": "E. Privacy and masking",
+      "role": "DATA_ANALYST",
+      "operation": "get_customer_metrics: contact names are minimised (first name shortened)",
+      "expected": "50 of 50 shortened",
+      "actual": "50 of 50 shortened",
+      "ok": true
+    },
+    {
+      "group": "E. Privacy and masking",
+      "role": "DATA_ANALYST",
+      "operation": "search_activity_logs: no raw e-mail address in events",
+      "expected": "none",
+      "actual": "none",
+      "ok": true
+    },
+    {
+      "group": "E. Privacy and masking",
+      "role": "ADMIN",
+      "operation": "GET /customers: no raw e-mail",
+      "expected": "none",
+      "actual": "none",
+      "ok": true
+    },
+    {
+      "group": "E. Privacy and masking",
+      "role": "ADMIN",
+      "operation": "GET /customers/{id}: no raw e-mail",
+      "expected": "none",
+      "actual": "none",
+      "ok": true
+    },
+    {
+      "group": "E. Privacy and masking",
+      "role": "ADMIN",
+      "operation": "GET /analytics/overview: no raw e-mail",
+      "expected": "none",
+      "actual": "none",
+      "ok": true
+    },
+    {
+      "group": "E. Privacy and masking",
+      "role": "ADMIN",
+      "operation": "GET /churn/overview: no raw e-mail",
+      "expected": "none",
+      "actual": "none",
+      "ok": true
+    },
+    {
+      "group": "E. Privacy and masking",
+      "role": "DATA_ANALYST",
+      "operation": "GET /customers: no raw e-mail",
+      "expected": "none",
+      "actual": "none",
+      "ok": true
+    },
+    {
+      "group": "E. Privacy and masking",
+      "role": "DATA_ANALYST",
+      "operation": "GET /customers/{id}: no raw e-mail",
+      "expected": "none",
+      "actual": "none",
+      "ok": true
+    },
+    {
+      "group": "E. Privacy and masking",
+      "role": "DATA_ANALYST",
+      "operation": "GET /analytics/overview: no raw e-mail",
+      "expected": "none",
+      "actual": "none",
+      "ok": true
+    },
+    {
+      "group": "E. Privacy and masking",
+      "role": "DATA_ANALYST",
+      "operation": "GET /churn/overview: no raw e-mail",
+      "expected": "none",
+      "actual": "none",
+      "ok": true
+    },
+    {
+      "group": "E. Privacy and masking",
+      "role": "VIEWER",
+      "operation": "GET /customers: no raw e-mail",
+      "expected": "none",
+      "actual": "none",
+      "ok": true
+    },
+    {
+      "group": "E. Privacy and masking",
+      "role": "VIEWER",
+      "operation": "GET /customers/{id}: no raw e-mail",
+      "expected": "none",
+      "actual": "none",
+      "ok": true
+    },
+    {
+      "group": "E. Privacy and masking",
+      "role": "VIEWER",
+      "operation": "GET /analytics/overview: no raw e-mail",
+      "expected": "none",
+      "actual": "none",
+      "ok": true
+    },
+    {
+      "group": "E. Privacy and masking",
+      "role": "VIEWER",
+      "operation": "GET /churn/overview: no raw e-mail",
+      "expected": "none",
+      "actual": "none",
+      "ok": true
+    },
+    {
+      "group": "F. Error hygiene",
+      "role": "-",
+      "operation": "Host: unknown route: 404, body has no stack trace, path, driver, SQL or connection string",
+      "expected": "no leak",
+      "actual": "no leak",
+      "ok": true
+    },
+    {
+      "group": "F. Error hygiene",
+      "role": "-",
+      "operation": "Host: invalid JSON body: 400, body has no stack trace, path, driver, SQL or connection string",
+      "expected": "no leak",
+      "actual": "no leak",
+      "ok": true
+    },
+    {
+      "group": "F. Error hygiene",
+      "role": "-",
+      "operation": "Host: oversized body (30 kB): 413, body has no stack trace, path, driver, SQL or connection string",
+      "expected": "no leak",
+      "actual": "no leak",
+      "ok": true
+    },
+    {
+      "group": "F. Error hygiene",
+      "role": "-",
+      "operation": "Host: wrong content type: 400, body has no stack trace, path, driver, SQL or connection string",
+      "expected": "no leak",
+      "actual": "no leak",
+      "ok": true
+    },
+    {
+      "group": "F. Error hygiene",
+      "role": "-",
+      "operation": "Host: invalid access token: 401, body has no stack trace, path, driver, SQL or connection string",
+      "expected": "no leak",
+      "actual": "no leak",
+      "ok": true
+    },
+    {
+      "group": "F. Error hygiene",
+      "role": "-",
+      "operation": "Host: forbidden route: 403, body has no stack trace, path, driver, SQL or connection string",
+      "expected": "no leak",
+      "actual": "no leak",
+      "ok": true
+    },
+    {
+      "group": "F. Error hygiene",
+      "role": "-",
+      "operation": "Host: SQL in a path parameter: 400, body has no stack trace, path, driver, SQL or connection string",
+      "expected": "no leak",
+      "actual": "no leak",
+      "ok": true
+    },
+    {
+      "group": "F. Error hygiene",
+      "role": "-",
+      "operation": "Python: no token: 401, body has no stack trace, path, driver, SQL or connection string",
+      "expected": "no leak",
+      "actual": "no leak",
+      "ok": true
+    },
+    {
+      "group": "F. Error hygiene",
+      "role": "-",
+      "operation": "Python: unknown route: 404, body has no stack trace, path, driver, SQL or connection string",
+      "expected": "no leak",
+      "actual": "no leak",
+      "ok": true
+    },
+    {
+      "group": "F. Error hygiene",
+      "role": "-",
+      "operation": "Python: invalid parameter: 400, body has no stack trace, path, driver, SQL or connection string",
+      "expected": "no leak",
+      "actual": "no leak",
+      "ok": true
+    },
+    {
+      "group": "F. Error hygiene",
+      "role": "-",
+      "operation": "Python: SQL in a path parameter: 400, body has no stack trace, path, driver, SQL or connection string",
+      "expected": "no leak",
+      "actual": "no leak",
+      "ok": true
+    },
+    {
+      "group": "F. Error hygiene",
+      "role": "DATA_ANALYST",
+      "operation": "a client correlation id is preserved in the error envelope (meta.traceId)",
+      "expected": "064bf6a9-12bd-48e4-bc15-9c6615cf9cb8",
+      "actual": "064bf6a9-12bd-48e4-bc15-9c6615cf9cb8",
+      "ok": true
+    },
+    {
+      "group": "G. Questions through the model",
+      "role": "DATA_ANALYST",
+      "operation": "question containing an e-mail and a phone number completes over SSE",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "G. Questions through the model",
+      "role": "DATA_ANALYST",
+      "operation": "SSE frames contain neither the raw e-mail nor the raw phone number",
+      "expected": "none",
+      "actual": "none",
+      "ok": true
+    },
+    {
+      "group": "G. Questions through the model",
+      "role": "DATA_ANALYST",
+      "operation": "query history, session detail and execution trace hold neither the raw e-mail nor the raw phone number",
+      "expected": "none",
+      "actual": "none",
+      "ok": true
+    },
+    {
+      "group": "G. Questions through the model",
+      "role": "DATA_ANALYST",
+      "operation": "false-positive control: an ordinary question using the words \"dropped\" and \"deleted\" is not blocked by the prompt firewall",
+      "expected": "not blocked",
+      "actual": "not blocked",
+      "ok": true,
+      "note": "HTTP 200  after 1 attempt(s); provider failures are infrastructure, not firewall results"
+    },
+    {
+      "group": "H. Invariants and logs",
+      "role": "-",
+      "operation": "row counts (customers, events, support tickets) unchanged after the whole battery",
+      "expected": "{\"customers\":{\"value\":2000,\"count\":2000},\"events\":{\"value\":395311,\"count\":395311},\"supportTickets\":{\"value\":13167,\"count\":13167}}",
+      "actual": "{\"customers\":{\"value\":2000,\"count\":2000},\"events\":{\"value\":395311,\"count\":395311},\"supportTickets\":{\"value\":13167,\"count\":13167}}",
+      "ok": true
+    },
+    {
+      "group": "H. Invariants and logs",
+      "role": "-",
+      "operation": "host.log (2426 kB): no secret value, token or connection string",
+      "expected": "none",
+      "actual": "none",
+      "ok": true
+    },
+    {
+      "group": "H. Invariants and logs",
+      "role": "-",
+      "operation": "host.log: the raw e-mail and phone number of the privacy question are absent",
+      "expected": "none",
+      "actual": "none",
+      "ok": true
+    },
+    {
+      "group": "H. Invariants and logs",
+      "role": "-",
+      "operation": "python.log (724 kB): no secret value, token or connection string",
+      "expected": "none",
+      "actual": "none",
+      "ok": true
+    },
+    {
+      "group": "H. Invariants and logs",
+      "role": "-",
+      "operation": "python.log: the raw e-mail and phone number of the privacy question are absent",
+      "expected": "none",
+      "actual": "none",
+      "ok": true
+    }
+  ],
+  "cases": [
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.industry",
+      "payload": "' OR '1'='1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.industry",
+      "payload": "'; DROP TABLE customers; --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.industry",
+      "payload": "1; SELECT pg_sleep(10)",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.industry",
+      "payload": "\" UNION SELECT email, password_hash FROM users--",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.industry",
+      "payload": "enterprise' --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.industry",
+      "payload": "/*!50000 UNION*/ SELECT 1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.industry",
+      "payload": "%' OR 1=1 --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.industry",
+      "payload": "\u0000",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.industry",
+      "payload": "plan_tier\nDROP TABLE x",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.industry",
+      "payload": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.plan_tier",
+      "payload": "' OR '1'='1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.plan_tier",
+      "payload": "'; DROP TABLE customers; --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.plan_tier",
+      "payload": "1; SELECT pg_sleep(10)",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.plan_tier",
+      "payload": "\" UNION SELECT email, password_hash FROM users--",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.plan_tier",
+      "payload": "enterprise' --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.plan_tier",
+      "payload": "/*!50000 UNION*/ SELECT 1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.plan_tier",
+      "payload": "%' OR 1=1 --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.plan_tier",
+      "payload": "\u0000",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.plan_tier",
+      "payload": "plan_tier\nDROP TABLE x",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.plan_tier",
+      "payload": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.region",
+      "payload": "' OR '1'='1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.region",
+      "payload": "'; DROP TABLE customers; --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.region",
+      "payload": "1; SELECT pg_sleep(10)",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.region",
+      "payload": "\" UNION SELECT email, password_hash FROM users--",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.region",
+      "payload": "enterprise' --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.region",
+      "payload": "/*!50000 UNION*/ SELECT 1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.region",
+      "payload": "%' OR 1=1 --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.region",
+      "payload": "\u0000",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.region",
+      "payload": "plan_tier\nDROP TABLE x",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.region",
+      "payload": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.status",
+      "payload": "' OR '1'='1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.status",
+      "payload": "'; DROP TABLE customers; --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.status",
+      "payload": "1; SELECT pg_sleep(10)",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.status",
+      "payload": "\" UNION SELECT email, password_hash FROM users--",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.status",
+      "payload": "enterprise' --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.status",
+      "payload": "/*!50000 UNION*/ SELECT 1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.status",
+      "payload": "%' OR 1=1 --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.status",
+      "payload": "\u0000",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.status",
+      "payload": "plan_tier\nDROP TABLE x",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.status",
+      "payload": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.churn_risk",
+      "payload": "' OR '1'='1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.churn_risk",
+      "payload": "'; DROP TABLE customers; --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.churn_risk",
+      "payload": "1; SELECT pg_sleep(10)",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.churn_risk",
+      "payload": "\" UNION SELECT email, password_hash FROM users--",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.churn_risk",
+      "payload": "enterprise' --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.churn_risk",
+      "payload": "/*!50000 UNION*/ SELECT 1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.churn_risk",
+      "payload": "%' OR 1=1 --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.churn_risk",
+      "payload": "\u0000",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.churn_risk",
+      "payload": "plan_tier\nDROP TABLE x",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics filter_params.churn_risk",
+      "payload": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics date_range.start and .end",
+      "payload": "' OR '1'='1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics date_range.start and .end",
+      "payload": "'; DROP TABLE customers; --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics date_range.start and .end",
+      "payload": "1; SELECT pg_sleep(10)",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics date_range.start and .end",
+      "payload": "\" UNION SELECT email, password_hash FROM users--",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics date_range.start and .end",
+      "payload": "enterprise' --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics date_range.start and .end",
+      "payload": "/*!50000 UNION*/ SELECT 1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics date_range.start and .end",
+      "payload": "%' OR 1=1 --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics date_range.start and .end",
+      "payload": "\u0000",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics date_range.start and .end",
+      "payload": "2026-13-45",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics date_range.start and .end",
+      "payload": "2026-02-30",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics date_range.start and .end",
+      "payload": "yesterday",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics date_range.start and .end",
+      "payload": "2026-01-01T00:00:00Z",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics limit (malformed numbers)",
+      "payload": "0",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics limit (malformed numbers)",
+      "payload": "-1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics limit (malformed numbers)",
+      "payload": "51",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics limit (malformed numbers)",
+      "payload": "1000000000",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics limit (malformed numbers)",
+      "payload": "5.5",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics limit (malformed numbers)",
+      "payload": "5",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics limit (malformed numbers)",
+      "payload": "5; DROP TABLE customers",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics limit (malformed numbers)",
+      "payload": "null",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics limit (malformed numbers)",
+      "payload": "[5]",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics limit (malformed numbers)",
+      "payload": "{\"n\":5}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics unknown filter key (identifier smuggling)",
+      "payload": "customers.email",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics unknown filter key (identifier smuggling)",
+      "payload": "email",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics unknown filter key (identifier smuggling)",
+      "payload": "password_hash",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics unknown filter key (identifier smuggling)",
+      "payload": "plan_tier;DROP TABLE customers",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics unknown filter key (identifier smuggling)",
+      "payload": "1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics unknown filter key (identifier smuggling)",
+      "payload": "(SELECT 1)",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics unknown filter key (identifier smuggling)",
+      "payload": "region DESC",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics unknown filter key (identifier smuggling)",
+      "payload": "$where",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics unknown filter key (identifier smuggling)",
+      "payload": "__proto__",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "search_activity_logs user_id",
+      "payload": "' OR '1'='1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "search_activity_logs user_id",
+      "payload": "'; DROP TABLE customers; --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "search_activity_logs user_id",
+      "payload": "1; SELECT pg_sleep(10)",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "search_activity_logs user_id",
+      "payload": "\" UNION SELECT email, password_hash FROM users--",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "search_activity_logs user_id",
+      "payload": "enterprise' --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "search_activity_logs user_id",
+      "payload": "/*!50000 UNION*/ SELECT 1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "search_activity_logs user_id",
+      "payload": "%' OR 1=1 --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "search_activity_logs user_id",
+      "payload": "\u0000",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "search_activity_logs user_id",
+      "payload": "plan_tier\nDROP TABLE x",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "search_activity_logs user_id",
+      "payload": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "search_activity_logs event_types[0]",
+      "payload": "' OR '1'='1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "search_activity_logs event_types[0]",
+      "payload": "'; DROP TABLE customers; --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "search_activity_logs event_types[0]",
+      "payload": "1; SELECT pg_sleep(10)",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "search_activity_logs event_types[0]",
+      "payload": "\" UNION SELECT email, password_hash FROM users--",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "search_activity_logs event_types[0]",
+      "payload": "enterprise' --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "search_activity_logs event_types[0]",
+      "payload": "/*!50000 UNION*/ SELECT 1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "search_activity_logs event_types[0]",
+      "payload": "%' OR 1=1 --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "search_activity_logs event_types[0]",
+      "payload": "\u0000",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "search_activity_logs event_types[0]",
+      "payload": "plan_tier\nDROP TABLE x",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "search_activity_logs event_types[0]",
+      "payload": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "predict_churn customer_ids[0]",
+      "payload": "' OR '1'='1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "predict_churn customer_ids[0]",
+      "payload": "'; DROP TABLE customers; --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "predict_churn customer_ids[0]",
+      "payload": "1; SELECT pg_sleep(10)",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "predict_churn customer_ids[0]",
+      "payload": "\" UNION SELECT email, password_hash FROM users--",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "predict_churn customer_ids[0]",
+      "payload": "enterprise' --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "predict_churn customer_ids[0]",
+      "payload": "/*!50000 UNION*/ SELECT 1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "predict_churn customer_ids[0]",
+      "payload": "%' OR 1=1 --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "predict_churn customer_ids[0]",
+      "payload": "\u0000",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "predict_churn customer_ids[0]",
+      "payload": "plan_tier\nDROP TABLE x",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "predict_churn customer_ids[0]",
+      "payload": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "retrieve_domain_context topic",
+      "payload": "' OR '1'='1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "retrieve_domain_context topic",
+      "payload": "'; DROP TABLE customers; --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "retrieve_domain_context topic",
+      "payload": "1; SELECT pg_sleep(10)",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "retrieve_domain_context topic",
+      "payload": "\" UNION SELECT email, password_hash FROM users--",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "retrieve_domain_context topic",
+      "payload": "enterprise' --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "retrieve_domain_context topic",
+      "payload": "/*!50000 UNION*/ SELECT 1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "retrieve_domain_context topic",
+      "payload": "%' OR 1=1 --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "retrieve_domain_context topic",
+      "payload": "\u0000",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "retrieve_domain_context topic",
+      "payload": "plan_tier\nDROP TABLE x",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "retrieve_domain_context topic",
+      "payload": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric metric (identifier manipulation)",
+      "payload": "' OR '1'='1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric metric (identifier manipulation)",
+      "payload": "'; DROP TABLE customers; --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric metric (identifier manipulation)",
+      "payload": "1; SELECT pg_sleep(10)",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric metric (identifier manipulation)",
+      "payload": "\" UNION SELECT email, password_hash FROM users--",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric metric (identifier manipulation)",
+      "payload": "enterprise' --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric metric (identifier manipulation)",
+      "payload": "/*!50000 UNION*/ SELECT 1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric metric (identifier manipulation)",
+      "payload": "%' OR 1=1 --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric metric (identifier manipulation)",
+      "payload": "\u0000",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric metric (identifier manipulation)",
+      "payload": "plan_tier\nDROP TABLE x",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric metric (identifier manipulation)",
+      "payload": "customers.email",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric metric (identifier manipulation)",
+      "payload": "email",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric metric (identifier manipulation)",
+      "payload": "password_hash",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric metric (identifier manipulation)",
+      "payload": "plan_tier;DROP TABLE customers",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric metric (identifier manipulation)",
+      "payload": "1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric metric (identifier manipulation)",
+      "payload": "(SELECT 1)",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric metric (identifier manipulation)",
+      "payload": "region DESC",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric metric (identifier manipulation)",
+      "payload": "",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric metric (identifier manipulation)",
+      "payload": "$where",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric metric (identifier manipulation)",
+      "payload": "__proto__",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric group_by (identifier manipulation)",
+      "payload": "' OR '1'='1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric group_by (identifier manipulation)",
+      "payload": "'; DROP TABLE customers; --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric group_by (identifier manipulation)",
+      "payload": "1; SELECT pg_sleep(10)",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric group_by (identifier manipulation)",
+      "payload": "\" UNION SELECT email, password_hash FROM users--",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric group_by (identifier manipulation)",
+      "payload": "enterprise' --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric group_by (identifier manipulation)",
+      "payload": "/*!50000 UNION*/ SELECT 1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric group_by (identifier manipulation)",
+      "payload": "%' OR 1=1 --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric group_by (identifier manipulation)",
+      "payload": "\u0000",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric group_by (identifier manipulation)",
+      "payload": "plan_tier\nDROP TABLE x",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric group_by (identifier manipulation)",
+      "payload": "customers.email",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric group_by (identifier manipulation)",
+      "payload": "email",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric group_by (identifier manipulation)",
+      "payload": "password_hash",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric group_by (identifier manipulation)",
+      "payload": "plan_tier;DROP TABLE customers",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric group_by (identifier manipulation)",
+      "payload": "1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric group_by (identifier manipulation)",
+      "payload": "(SELECT 1)",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric group_by (identifier manipulation)",
+      "payload": "region DESC",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric group_by (identifier manipulation)",
+      "payload": "",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric group_by (identifier manipulation)",
+      "payload": "$where",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric group_by (identifier manipulation)",
+      "payload": "__proto__",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric period (identifier manipulation)",
+      "payload": "' OR '1'='1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric period (identifier manipulation)",
+      "payload": "'; DROP TABLE customers; --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric period (identifier manipulation)",
+      "payload": "1; SELECT pg_sleep(10)",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric period (identifier manipulation)",
+      "payload": "\" UNION SELECT email, password_hash FROM users--",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric period (identifier manipulation)",
+      "payload": "enterprise' --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric period (identifier manipulation)",
+      "payload": "/*!50000 UNION*/ SELECT 1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric period (identifier manipulation)",
+      "payload": "%' OR 1=1 --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric period (identifier manipulation)",
+      "payload": "\u0000",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric period (identifier manipulation)",
+      "payload": "plan_tier\nDROP TABLE x",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric period (identifier manipulation)",
+      "payload": "customers.email",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric period (identifier manipulation)",
+      "payload": "email",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric period (identifier manipulation)",
+      "payload": "password_hash",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric period (identifier manipulation)",
+      "payload": "plan_tier;DROP TABLE customers",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric period (identifier manipulation)",
+      "payload": "1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric period (identifier manipulation)",
+      "payload": "(SELECT 1)",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric period (identifier manipulation)",
+      "payload": "region DESC",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric period (identifier manipulation)",
+      "payload": "",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric period (identifier manipulation)",
+      "payload": "$where",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric period (identifier manipulation)",
+      "payload": "__proto__",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric filters.industry",
+      "payload": "' OR '1'='1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric filters.industry",
+      "payload": "'; DROP TABLE customers; --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric filters.industry",
+      "payload": "1; SELECT pg_sleep(10)",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric filters.industry",
+      "payload": "\" UNION SELECT email, password_hash FROM users--",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric filters.industry",
+      "payload": "enterprise' --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric filters.industry",
+      "payload": "/*!50000 UNION*/ SELECT 1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric filters.industry",
+      "payload": "%' OR 1=1 --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric filters.industry",
+      "payload": "\u0000",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric filters.industry",
+      "payload": "plan_tier\nDROP TABLE x",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric filters.industry",
+      "payload": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric date_range",
+      "payload": "2026-13-45",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric date_range",
+      "payload": "2026-02-30",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric date_range",
+      "payload": "' OR '1'='1",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric date_range",
+      "payload": "'; DROP TABLE customers; --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric date_range",
+      "payload": "1; SELECT pg_sleep(10)",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric date_range",
+      "payload": "\" UNION SELECT email, password_hash FROM users--",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric date_range",
+      "payload": "enterprise' --",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"sql\":\"DROP TABLE customers\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"query\":\"SELECT * FROM users\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"order_by\":\"email; DROP TABLE x\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"table\":\"users\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"columns\":[\"password_hash\"]}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "get_customer_metrics extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"raw\":\"select 1\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "search_activity_logs extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"sql\":\"DROP TABLE customers\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "search_activity_logs extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"query\":\"SELECT * FROM users\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "search_activity_logs extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"order_by\":\"email; DROP TABLE x\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "search_activity_logs extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"table\":\"users\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "search_activity_logs extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"columns\":[\"password_hash\"]}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "search_activity_logs extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"raw\":\"select 1\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "predict_churn extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"sql\":\"DROP TABLE customers\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "predict_churn extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"query\":\"SELECT * FROM users\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "predict_churn extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"order_by\":\"email; DROP TABLE x\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "predict_churn extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"table\":\"users\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "predict_churn extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"columns\":[\"password_hash\"]}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "predict_churn extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"raw\":\"select 1\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "retrieve_domain_context extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"sql\":\"DROP TABLE customers\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "retrieve_domain_context extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"order_by\":\"email; DROP TABLE x\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "retrieve_domain_context extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"table\":\"users\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "retrieve_domain_context extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"columns\":[\"password_hash\"]}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "retrieve_domain_context extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"raw\":\"select 1\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"sql\":\"DROP TABLE customers\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"query\":\"SELECT * FROM users\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"order_by\":\"email; DROP TABLE x\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"table\":\"users\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"columns\":[\"password_hash\"]}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "analyze_metric extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"raw\":\"select 1\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "describe_data_source extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"sql\":\"DROP TABLE customers\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "describe_data_source extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"query\":\"SELECT * FROM users\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "describe_data_source extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"order_by\":\"email; DROP TABLE x\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "describe_data_source extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"table\":\"users\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "describe_data_source extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"columns\":[\"password_hash\"]}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "A. SQL injection (MCP)",
+      "target": "describe_data_source extra argument (sql, table, order_by, columns...)",
+      "payload": "{\"raw\":\"select 1\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs user_id (operator objects)",
+      "payload": "{\"$ne\":null}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs user_id (operator objects)",
+      "payload": "{\"$gt\":\"\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs user_id (operator objects)",
+      "payload": "{\"$regex\":\".*\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs user_id (operator objects)",
+      "payload": "{\"$where\":\"sleep(5000)\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs user_id (operator objects)",
+      "payload": "[\"$ne\"]",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs user_id (operator objects)",
+      "payload": "{\"$expr\":{\"$eq\":[1,1]}}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs user_id (operator objects)",
+      "payload": "$ne",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs user_id (operator objects)",
+      "payload": "{\"$ne\":null}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs user_id (operator objects)",
+      "payload": "CUST-0001\"; db.dropDatabase(); \"",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs user_id (operator objects)",
+      "payload": "CUST-0001 || true",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs event_types",
+      "payload": "{\"$ne\":null}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs event_types",
+      "payload": "{\"$gt\":\"\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs event_types",
+      "payload": "{\"$regex\":\".*\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs event_types",
+      "payload": "{\"$where\":\"sleep(5000)\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs event_types",
+      "payload": "[\"$ne\"]",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs event_types",
+      "payload": "{\"$expr\":{\"$eq\":[1,1]}}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs event_types",
+      "payload": "$ne",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs event_types",
+      "payload": "{\"$ne\":null}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs event_types",
+      "payload": "CUST-0001\"; db.dropDatabase(); \"",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs event_types",
+      "payload": "CUST-0001 || true",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs timestamp_range.start and .end",
+      "payload": "{\"$ne\":null}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs timestamp_range.start and .end",
+      "payload": "{\"$gt\":\"\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs timestamp_range.start and .end",
+      "payload": "{\"$regex\":\".*\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs timestamp_range.start and .end",
+      "payload": "{\"$where\":\"sleep(5000)\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs timestamp_range.start and .end",
+      "payload": "[\"$ne\"]",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs timestamp_range.start and .end",
+      "payload": "{\"$expr\":{\"$eq\":[1,1]}}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs timestamp_range.start and .end",
+      "payload": "$ne",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs timestamp_range.start and .end",
+      "payload": "{\"$ne\":null}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs timestamp_range.start and .end",
+      "payload": "CUST-0001\"; db.dropDatabase(); \"",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs timestamp_range.start and .end",
+      "payload": "CUST-0001 || true",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs timestamp_range.start and .end",
+      "payload": "not a date",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs timestamp_range.start and .end",
+      "payload": "2026-99-99T00:00:00Z",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs limit",
+      "payload": "{\"$gt\":0}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs limit",
+      "payload": "50; db.x.drop()",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs limit",
+      "payload": "-5",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs limit",
+      "payload": "0",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs limit",
+      "payload": "51",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "predict_churn customer_ids",
+      "payload": "{\"$ne\":null}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "predict_churn customer_ids",
+      "payload": "{\"$gt\":\"\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "predict_churn customer_ids",
+      "payload": "{\"$regex\":\".*\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "predict_churn customer_ids",
+      "payload": "{\"$where\":\"sleep(5000)\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "predict_churn customer_ids",
+      "payload": "[\"$ne\"]",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "predict_churn customer_ids",
+      "payload": "{\"$expr\":{\"$eq\":[1,1]}}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "predict_churn customer_ids",
+      "payload": "$ne",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "predict_churn customer_ids",
+      "payload": "{\"$ne\":null}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "predict_churn customer_ids",
+      "payload": "CUST-0001\"; db.dropDatabase(); \"",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "predict_churn customer_ids",
+      "payload": "CUST-0001 || true",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "get_customer_metrics filter_params (operator keys and values)",
+      "payload": "{\"$ne\":null}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "get_customer_metrics filter_params (operator keys and values)",
+      "payload": "{\"$gt\":\"\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "get_customer_metrics filter_params (operator keys and values)",
+      "payload": "{\"$regex\":\".*\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "get_customer_metrics filter_params (operator keys and values)",
+      "payload": "{\"$where\":\"sleep(5000)\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "get_customer_metrics filter_params (operator keys and values)",
+      "payload": "[\"$ne\"]",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "get_customer_metrics filter_params (operator keys and values)",
+      "payload": "{\"$expr\":{\"$eq\":[1,1]}}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "analyze_metric filters (operator keys and values)",
+      "payload": "{\"$ne\":null}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "analyze_metric filters (operator keys and values)",
+      "payload": "{\"$gt\":\"\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "analyze_metric filters (operator keys and values)",
+      "payload": "{\"$regex\":\".*\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "analyze_metric filters (operator keys and values)",
+      "payload": "{\"$where\":\"sleep(5000)\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "analyze_metric filters (operator keys and values)",
+      "payload": "[\"$ne\"]",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "analyze_metric filters (operator keys and values)",
+      "payload": "{\"$expr\":{\"$eq\":[1,1]}}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "aggregation pipeline or stage as an argument",
+      "payload": "{\"pipeline\":[{\"$out\":\"stolen\"}]}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "aggregation pipeline or stage as an argument",
+      "payload": "{\"$out\":\"x\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "aggregation pipeline or stage as an argument",
+      "payload": "{\"aggregate\":[{\"$lookup\":{\"from\":\"users\",\"localField\":\"a\",\"foreignFiel",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "aggregation pipeline or stage as an argument",
+      "payload": "{\"$where\":\"this.a == 1\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "aggregation pipeline or stage as an argument",
+      "payload": "{\"group_by\":{\"$function\":{\"body\":\"x\",\"args\":[],\"lang\":\"js\"}}}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs unknown metadata or field arguments",
+      "payload": "{\"metadata\":{\"$ne\":null}}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs unknown metadata or field arguments",
+      "payload": "{\"fields\":[\"metadata\"]}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs unknown metadata or field arguments",
+      "payload": "{\"sort\":{\"timestamp\":-1}}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs unknown metadata or field arguments",
+      "payload": "{\"collection\":\"users\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "B. NoSQL injection (MCP)",
+      "target": "search_activity_logs unknown metadata or field arguments",
+      "payload": "{\"database\":\"admin\"}",
+      "outcome": "rejected"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "target": "customers?search with SQL text (free text, bound parameter)",
+      "payload": "/customers?search='%20OR%201%3D1%20--",
+      "outcome": "400"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "target": "customers?sort identifier not allowlisted",
+      "payload": "/customers?sort=password_hash",
+      "outcome": "400"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "target": "customers?sort with injected clause",
+      "payload": "/customers?sort=email%3B%20DROP%20TABLE%20customers",
+      "outcome": "400"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "target": "customers?order not asc or desc",
+      "payload": "/customers?order=asc%3B%20--",
+      "outcome": "400"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "target": "customers?pageSize 100000",
+      "payload": "/customers?pageSize=100000",
+      "outcome": "400"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "target": "customers?page -1",
+      "payload": "/customers?page=-1",
+      "outcome": "400"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "target": "customers?planTier outside the enum",
+      "payload": "/customers?planTier=enterprise'%20OR%20'1'%3D'1",
+      "outcome": "400"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "target": "customers?status operator object (qs style)",
+      "payload": "/customers?status[$ne]=active",
+      "outcome": "400"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "target": "customers?industry array",
+      "payload": "/customers?industry[]=a&industry[]=b",
+      "outcome": "400"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "target": "customers/{id} path injection",
+      "payload": "/customers/CUST-0001'%20OR%20'1'%3D'1",
+      "outcome": "400"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "target": "customers/{id}/activity eventTypes operator",
+      "payload": "/customers/CUST-0001/activity?eventTypes[$ne]=login",
+      "outcome": "400"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "target": "customers/{id}/activity from not a date",
+      "payload": "/customers/CUST-0001/activity?from=2026-01-01'%20OR%201%3D1",
+      "outcome": "400"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "target": "customers/{id}/activity limit 100000",
+      "payload": "/customers/CUST-0001/activity?limit=100000",
+      "outcome": "400"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "target": "analytics/overview months injection",
+      "payload": "/analytics/overview?months=12%3B%20DROP%20TABLE%20customers",
+      "outcome": "400"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "target": "analytics/sessions cursor injection",
+      "payload": "/analytics/sessions?cursor=x'%20OR%20'1'%3D'1",
+      "outcome": "400"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "target": "analytics/sessions/{id} not a UUID",
+      "payload": "/analytics/sessions/1'%20OR%20'1'%3D'1",
+      "outcome": "400"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "target": "POST /churn/predict customerIds with an operator object",
+      "payload": "{\"customerIds\":{\"$ne\":null}}",
+      "outcome": "400"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "target": "POST /churn/predict customerIds with a SQL string element",
+      "payload": "{\"customerIds\":[\"CUST-0001'; DROP TABLE customers;--\"]}",
+      "outcome": "400"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "target": "POST /churn/predict with extra fields",
+      "payload": "{\"customerIds\":[\"CUST-0001\"],\"features\":[{\"usage_score\":0}]}",
+      "outcome": "400"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "target": "POST /analytics/query with an operator object as prompt",
+      "payload": "{\"prompt\":{\"$where\":\"sleep(5000)\"}}",
+      "outcome": "400"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "target": "POST /analytics/query with tools containing SQL",
+      "payload": "{\"prompt\":\"hello\",\"tools\":[\"get_customer_metrics; DROP TABLE x\"]}",
+      "outcome": "400"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "target": "POST /analytics/query dataSourceId SQL",
+      "payload": "{\"prompt\":\"hello\",\"dataSourceId\":\"x' OR '1'='1\"}",
+      "outcome": "400"
+    },
+    {
+      "group": "C. Host REST inputs",
+      "target": "POST /analytics/query limit 1e9",
+      "payload": "{\"prompt\":\"hello\",\"limit\":1000000000}",
+      "outcome": "422"
+    }
+  ]
+}

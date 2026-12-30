@@ -1,0 +1,104 @@
+{
+  "repeats": 25,
+  "rows": [
+    {
+      "endpoint": "GET /customers?pageSize=20",
+      "statuses": [
+        200
+      ],
+      "n": 25,
+      "meanMs": 99,
+      "p50Ms": 95,
+      "p95Ms": 157,
+      "maxMs": 165
+    },
+    {
+      "endpoint": "GET /customers?pageSize=100",
+      "statuses": [
+        200
+      ],
+      "n": 25,
+      "meanMs": 124,
+      "p50Ms": 112,
+      "p95Ms": 174,
+      "maxMs": 252
+    },
+    {
+      "endpoint": "GET /customers?planTier=enterprise&pageSize=20",
+      "statuses": [
+        200
+      ],
+      "n": 25,
+      "meanMs": 22,
+      "p50Ms": 22,
+      "p95Ms": 27,
+      "maxMs": 27
+    },
+    {
+      "endpoint": "GET /customers/CUST-0001",
+      "statuses": [
+        200
+      ],
+      "n": 25,
+      "meanMs": 10,
+      "p50Ms": 10,
+      "p95Ms": 16,
+      "maxMs": 17
+    },
+    {
+      "endpoint": "GET /customers/CUST-0001/activity",
+      "statuses": [
+        200
+      ],
+      "n": 25,
+      "meanMs": 10,
+      "p50Ms": 10,
+      "p95Ms": 11,
+      "maxMs": 12
+    },
+    {
+      "endpoint": "GET /analytics/overview",
+      "statuses": [
+        200
+      ],
+      "n": 25,
+      "meanMs": 444,
+      "p50Ms": 387,
+      "p95Ms": 776,
+      "maxMs": 906
+    },
+    {
+      "endpoint": "GET /churn/overview",
+      "statuses": [
+        200
+      ],
+      "n": 25,
+      "meanMs": 39,
+      "p50Ms": 37,
+      "p95Ms": 51,
+      "maxMs": 56
+    },
+    {
+      "endpoint": "GET /analytics/sessions",
+      "statuses": [
+        200
+      ],
+      "n": 25,
+      "meanMs": 5,
+      "p50Ms": 5,
+      "p95Ms": 9,
+      "maxMs": 11
+    },
+    {
+      "endpoint": "GET /analytics/capabilities",
+      "statuses": [
+        200
+      ],
+      "n": 25,
+      "meanMs": 2,
+      "p50Ms": 2,
+      "p95Ms": 2,
+      "maxMs": 2
+    }
+  ]
+}

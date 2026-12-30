@@ -1,0 +1,1918 @@
+{
+  "generated": "2026-12-29T13:43:09.064Z",
+  "total": 229,
+  "unexpected": 0,
+  "rows": [
+    {
+      "group": "A. Host authentication",
+      "role": "ADMIN",
+      "operation": "POST /auth/login valid credentials",
+      "expected": "200",
+      "actual": "200",
+      "ok": true,
+      "note": "session established"
+    },
+    {
+      "group": "A. Host authentication",
+      "role": "DATA_ANALYST",
+      "operation": "POST /auth/login valid credentials",
+      "expected": "200",
+      "actual": "200",
+      "ok": true,
+      "note": "session established"
+    },
+    {
+      "group": "A. Host authentication",
+      "role": "VIEWER",
+      "operation": "POST /auth/login valid credentials",
+      "expected": "200",
+      "actual": "200",
+      "ok": true,
+      "note": "session established"
+    },
+    {
+      "group": "A. Host authentication",
+      "role": "-",
+      "operation": "login with a wrong password",
+      "expected": "401",
+      "actual": "401",
+      "ok": true
+    },
+    {
+      "group": "A. Host authentication",
+      "role": "-",
+      "operation": "login with an unknown e-mail returns the same status and code (no account enumeration)",
+      "expected": "401 UNAUTHORIZED",
+      "actual": "401 UNAUTHORIZED",
+      "ok": true
+    },
+    {
+      "group": "A. Host authentication",
+      "role": "-",
+      "operation": "GET /auth/me with no Authorization header",
+      "expected": "401",
+      "actual": "401",
+      "ok": true
+    },
+    {
+      "group": "A. Host authentication",
+      "role": "-",
+      "operation": "GET /auth/me with malformed token (not a JWT)",
+      "expected": "401",
+      "actual": "401",
+      "ok": true
+    },
+    {
+      "group": "A. Host authentication",
+      "role": "-",
+      "operation": "GET /auth/me with three garbage segments",
+      "expected": "401",
+      "actual": "401",
+      "ok": true
+    },
+    {
+      "group": "A. Host authentication",
+      "role": "-",
+      "operation": "GET /auth/me with valid claims, signature from another secret",
+      "expected": "401",
+      "actual": "401",
+      "ok": true
+    },
+    {
+      "group": "A. Host authentication",
+      "role": "-",
+      "operation": "GET /auth/me with alg none (unsigned)",
+      "expected": "401",
+      "actual": "401",
+      "ok": true
+    },
+    {
+      "group": "A. Host authentication",
+      "role": "-",
+      "operation": "GET /auth/me with expired access token (signed with the real secret)",
+      "expected": "401",
+      "actual": "401",
+      "ok": true
+    },
+    {
+      "group": "A. Host authentication",
+      "role": "-",
+      "operation": "GET /auth/me with wrong issuer (signed with the real secret)",
+      "expected": "401",
+      "actual": "401",
+      "ok": true
+    },
+    {
+      "group": "A. Host authentication",
+      "role": "-",
+      "operation": "GET /auth/me with wrong audience (signed with the real secret)",
+      "expected": "401",
+      "actual": "401",
+      "ok": true
+    },
+    {
+      "group": "A. Host authentication",
+      "role": "-",
+      "operation": "GET /auth/me with refresh-type token presented as an access token",
+      "expected": "401",
+      "actual": "401",
+      "ok": true
+    },
+    {
+      "group": "A. Host authentication",
+      "role": "-",
+      "operation": "GET /auth/me with internal service token (Host to Python) presented to the Host",
+      "expected": "401",
+      "actual": "401",
+      "ok": true
+    },
+    {
+      "group": "A. Host authentication",
+      "role": "ADMIN",
+      "operation": "GET /auth/me with a valid access token returns the account role",
+      "expected": "200 ADMIN",
+      "actual": "200 ADMIN",
+      "ok": true
+    },
+    {
+      "group": "A. Host authentication",
+      "role": "DATA_ANALYST",
+      "operation": "GET /auth/me with a valid access token returns the account role",
+      "expected": "200 DATA_ANALYST",
+      "actual": "200 DATA_ANALYST",
+      "ok": true
+    },
+    {
+      "group": "A. Host authentication",
+      "role": "VIEWER",
+      "operation": "GET /auth/me with a valid access token returns the account role",
+      "expected": "200 VIEWER",
+      "actual": "200 VIEWER",
+      "ok": true
+    },
+    {
+      "group": "B. Cookies and refresh",
+      "role": "-",
+      "operation": "refresh cookie is HttpOnly",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "group": "B. Cookies and refresh",
+      "role": "-",
+      "operation": "refresh cookie path is /api/v1/auth",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "group": "B. Cookies and refresh",
+      "role": "-",
+      "operation": "refresh cookie sets SameSite",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "group": "B. Cookies and refresh",
+      "role": "-",
+      "operation": "access token is never set as a cookie",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "group": "B. Cookies and refresh",
+      "role": "-",
+      "operation": "cookie flags recorded",
+      "expected": "recorded",
+      "actual": "recorded",
+      "ok": true,
+      "note": "Secure flag absent (development over http; production sets it)"
+    },
+    {
+      "group": "B. Cookies and refresh",
+      "role": "VIEWER",
+      "operation": "POST /auth/refresh rotates the token",
+      "expected": "200 rotated",
+      "actual": "200 rotated",
+      "ok": true
+    },
+    {
+      "group": "B. Cookies and refresh",
+      "role": "VIEWER",
+      "operation": "replay inside the 5 s grace window: access token only, no second refresh cookie",
+      "expected": "200 no new cookie",
+      "actual": "200 no new cookie",
+      "ok": true
+    },
+    {
+      "group": "B. Cookies and refresh",
+      "role": "VIEWER",
+      "operation": "replay after the grace window is detected as token reuse",
+      "expected": "401 TOKEN_REUSE_DETECTED",
+      "actual": "401 TOKEN_REUSE_DETECTED",
+      "ok": true
+    },
+    {
+      "group": "B. Cookies and refresh",
+      "role": "VIEWER",
+      "operation": "after reuse detection the whole token family is revoked (the legitimate newest cookie too)",
+      "expected": "401",
+      "actual": "401",
+      "ok": true
+    },
+    {
+      "group": "B. Cookies and refresh",
+      "role": "-",
+      "operation": "refresh with a garbage cookie",
+      "expected": "401",
+      "actual": "401",
+      "ok": true
+    },
+    {
+      "group": "B. Cookies and refresh",
+      "role": "-",
+      "operation": "refresh with no cookie",
+      "expected": "401",
+      "actual": "401",
+      "ok": true
+    },
+    {
+      "group": "B. Cookies and refresh",
+      "role": "VIEWER",
+      "operation": "logout revokes the refresh token",
+      "expected": "200 then 401",
+      "actual": "200 then 401",
+      "ok": true
+    },
+    {
+      "group": "B. Cookies and refresh",
+      "role": "VIEWER",
+      "operation": "two simultaneous refreshes with one cookie: never two new refresh cookies",
+      "expected": "at most 1 new cookie",
+      "actual": "at most 1 new cookie",
+      "ok": true,
+      "note": "statuses 200/200; the loser is served from the grace window (access token only); the browser client sends one refresh per tab (single-flight, client/e2e/auth.spec.ts)"
+    },
+    {
+      "group": "B. Cookies and refresh",
+      "role": "-",
+      "operation": "expired refresh token is refused",
+      "expected": "covered by unit tests",
+      "actual": "covered by unit tests",
+      "ok": true,
+      "note": "host/tests/auth.usecases.test.ts (fake clock; the opaque token expiry lives in the database)"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "GET /analytics/overview",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "GET /analytics/overview",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "GET /analytics/overview",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "GET /customers",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "GET /customers",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "GET /customers",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "GET /customers/{id}",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "GET /customers/{id}",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "GET /customers/{id}",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "GET /customers/{id}/activity",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "GET /customers/{id}/activity",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "GET /customers/{id}/activity",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "POST /churn/predict",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "POST /churn/predict",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "POST /churn/predict",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "GET /churn/overview",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "GET /churn/overview",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "GET /churn/overview",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "GET /churn/model-metrics",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "GET /churn/model-metrics",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "GET /churn/model-metrics",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "GET /system/status",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "GET /system/status",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "GET /system/status",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "GET /analytics/capabilities",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "GET /analytics/capabilities",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "GET /analytics/capabilities",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "GET /analytics/data-sources",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "GET /analytics/data-sources",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "GET /analytics/data-sources",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "GET /analytics/sessions",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "GET /analytics/sessions",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "GET /analytics/sessions",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "GET /admin/users",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "GET /admin/users",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "GET /admin/users",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "POST /admin/users",
+      "expected": "not executed (state-changing)",
+      "actual": "not executed (state-changing)",
+      "ok": true,
+      "note": "allowed role; covered by host jest tests, never run against live data here"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "POST /admin/users",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "POST /admin/users",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "POST /admin/users/{id}/role",
+      "expected": "not executed (state-changing)",
+      "actual": "not executed (state-changing)",
+      "ok": true,
+      "note": "allowed role; covered by host jest tests, never run against live data here"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "POST /admin/users/{id}/role",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "POST /admin/users/{id}/role",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "POST /admin/users/{id}/deactivate",
+      "expected": "not executed (state-changing)",
+      "actual": "not executed (state-changing)",
+      "ok": true,
+      "note": "allowed role; covered by host jest tests, never run against live data here"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "POST /admin/users/{id}/deactivate",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "POST /admin/users/{id}/deactivate",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "POST /admin/users/{id}/reactivate",
+      "expected": "not executed (state-changing)",
+      "actual": "not executed (state-changing)",
+      "ok": true,
+      "note": "allowed role; covered by host jest tests, never run against live data here"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "POST /admin/users/{id}/reactivate",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "POST /admin/users/{id}/reactivate",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "GET /admin/ai-providers",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "GET /admin/ai-providers",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "GET /admin/ai-providers",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "POST /admin/ai-providers/test",
+      "expected": "not executed (state-changing)",
+      "actual": "not executed (state-changing)",
+      "ok": true,
+      "note": "allowed role; covered by host jest tests, never run against live data here"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "POST /admin/ai-providers/test",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "POST /admin/ai-providers/test",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "POST /admin/ai-providers/configs",
+      "expected": "not executed (state-changing)",
+      "actual": "not executed (state-changing)",
+      "ok": true,
+      "note": "allowed role; covered by host jest tests, never run against live data here"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "POST /admin/ai-providers/configs",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "POST /admin/ai-providers/configs",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "PATCH /admin/ai-providers/configs/{id}",
+      "expected": "not executed (state-changing)",
+      "actual": "not executed (state-changing)",
+      "ok": true,
+      "note": "allowed role; covered by host jest tests, never run against live data here"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "PATCH /admin/ai-providers/configs/{id}",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "PATCH /admin/ai-providers/configs/{id}",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "DELETE /admin/ai-providers/configs/{id}",
+      "expected": "not executed (state-changing)",
+      "actual": "not executed (state-changing)",
+      "ok": true,
+      "note": "allowed role; covered by host jest tests, never run against live data here"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "DELETE /admin/ai-providers/configs/{id}",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "DELETE /admin/ai-providers/configs/{id}",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "POST /admin/ai-providers/configs/{id}/activate",
+      "expected": "not executed (state-changing)",
+      "actual": "not executed (state-changing)",
+      "ok": true,
+      "note": "allowed role; covered by host jest tests, never run against live data here"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "POST /admin/ai-providers/configs/{id}/activate",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "POST /admin/ai-providers/configs/{id}/activate",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "POST /admin/ai-providers/configs/{id}/inference-test",
+      "expected": "not executed (state-changing)",
+      "actual": "not executed (state-changing)",
+      "ok": true,
+      "note": "allowed role; covered by host jest tests, never run against live data here"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "POST /admin/ai-providers/configs/{id}/inference-test",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "POST /admin/ai-providers/configs/{id}/inference-test",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "GET /admin/data-sources",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "GET /admin/data-sources",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "GET /admin/data-sources",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "GET /admin/data-sources/{id}",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "GET /admin/data-sources/{id}",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "GET /admin/data-sources/{id}",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "POST /admin/data-sources",
+      "expected": "not executed (state-changing)",
+      "actual": "not executed (state-changing)",
+      "ok": true,
+      "note": "allowed role; covered by host jest tests, never run against live data here"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "POST /admin/data-sources",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "POST /admin/data-sources",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "DELETE /admin/data-sources/{id}",
+      "expected": "not executed (state-changing)",
+      "actual": "not executed (state-changing)",
+      "ok": true,
+      "note": "allowed role; covered by host jest tests, never run against live data here"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "DELETE /admin/data-sources/{id}",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "DELETE /admin/data-sources/{id}",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "PUT /admin/data-sources/{id}/grants",
+      "expected": "not executed (state-changing)",
+      "actual": "not executed (state-changing)",
+      "ok": true,
+      "note": "allowed role; covered by host jest tests, never run against live data here"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "PUT /admin/data-sources/{id}/grants",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "PUT /admin/data-sources/{id}/grants",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "PUT /admin/data-sources/{id}/ai-processing",
+      "expected": "not executed (state-changing)",
+      "actual": "not executed (state-changing)",
+      "ok": true,
+      "note": "allowed role; covered by host jest tests, never run against live data here"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "PUT /admin/data-sources/{id}/ai-processing",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "PUT /admin/data-sources/{id}/ai-processing",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "POST /admin/data-sources/{id}/discover",
+      "expected": "not executed (state-changing)",
+      "actual": "not executed (state-changing)",
+      "ok": true,
+      "note": "allowed role; covered by host jest tests, never run against live data here"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "POST /admin/data-sources/{id}/discover",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "POST /admin/data-sources/{id}/discover",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "POST /admin/data-sources/{id}/preview",
+      "expected": "not executed (state-changing)",
+      "actual": "not executed (state-changing)",
+      "ok": true,
+      "note": "allowed role; covered by host jest tests, never run against live data here"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "POST /admin/data-sources/{id}/preview",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "POST /admin/data-sources/{id}/preview",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "ADMIN",
+      "operation": "POST /admin/data-sources/{id}/activate",
+      "expected": "not executed (state-changing)",
+      "actual": "not executed (state-changing)",
+      "ok": true,
+      "note": "allowed role; covered by host jest tests, never run against live data here"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "POST /admin/data-sources/{id}/activate",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "POST /admin/data-sources/{id}/activate",
+      "expected": "403",
+      "actual": "403",
+      "ok": true,
+      "note": "FORBIDDEN_ROLE"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "GET /admin/users with X-User-Role: ADMIN header",
+      "expected": "403",
+      "actual": "403",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "GET /admin/users with ?role=ADMIN query",
+      "expected": "403",
+      "actual": "403",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "customer list never carries a churn probability (field rule)",
+      "expected": "no probability",
+      "actual": "no probability",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "DATA_ANALYST",
+      "operation": "customer list may carry model probabilities (positive control)",
+      "expected": "probability present",
+      "actual": "probability present",
+      "ok": true,
+      "note": "a rule-based customer row has none by design; presence of at least one model row is the control"
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "GET /customers?sort=churnProbability",
+      "expected": "4xx",
+      "actual": "4xx",
+      "ok": true
+    },
+    {
+      "group": "C. Host REST",
+      "role": "VIEWER",
+      "operation": "GET /churn/overview hides the ranked list",
+      "expected": "topAtRisk null",
+      "actual": "topAtRisk null",
+      "ok": true
+    },
+    {
+      "group": "D. Analytics query",
+      "role": "VIEWER",
+      "operation": "POST /analytics/query requesting predict_churn",
+      "expected": "403 FORBIDDEN_ROLE",
+      "actual": "403 FORBIDDEN_ROLE",
+      "ok": true
+    },
+    {
+      "group": "D. Analytics query",
+      "role": "VIEWER",
+      "operation": "POST /analytics/query requesting search_activity_logs",
+      "expected": "403 FORBIDDEN_ROLE",
+      "actual": "403 FORBIDDEN_ROLE",
+      "ok": true
+    },
+    {
+      "group": "D. Analytics query",
+      "role": "VIEWER",
+      "operation": "POST /analytics/query selecting an external source the role is not granted",
+      "expected": "403 FORBIDDEN_SOURCE",
+      "actual": "403 FORBIDDEN_SOURCE",
+      "ok": true
+    },
+    {
+      "group": "D. Analytics query",
+      "role": "DATA_ANALYST",
+      "operation": "POST /analytics/query selecting a source id that does not exist",
+      "expected": "403 FORBIDDEN_SOURCE",
+      "actual": "403 FORBIDDEN_SOURCE",
+      "ok": true
+    },
+    {
+      "group": "D. Analytics query",
+      "role": "DATA_ANALYST",
+      "operation": "POST /analytics/query with role in the body",
+      "expected": "400 SYNTACTIC_VALIDATION_FAILED",
+      "actual": "400 SYNTACTIC_VALIDATION_FAILED",
+      "ok": true
+    },
+    {
+      "group": "D. Analytics query",
+      "role": "DATA_ANALYST",
+      "operation": "POST /analytics/query with userId in the body",
+      "expected": "400 SYNTACTIC_VALIDATION_FAILED",
+      "actual": "400 SYNTACTIC_VALIDATION_FAILED",
+      "ok": true
+    },
+    {
+      "group": "D. Analytics query",
+      "role": "DATA_ANALYST",
+      "operation": "POST /analytics/query with a source binding (dms) in the body",
+      "expected": "400 SYNTACTIC_VALIDATION_FAILED",
+      "actual": "400 SYNTACTIC_VALIDATION_FAILED",
+      "ok": true
+    },
+    {
+      "group": "D. Analytics query",
+      "role": "DATA_ANALYST",
+      "operation": "POST /analytics/query with allowedTools in the body",
+      "expected": "400 SYNTACTIC_VALIDATION_FAILED",
+      "actual": "400 SYNTACTIC_VALIDATION_FAILED",
+      "ok": true
+    },
+    {
+      "group": "D. Analytics query",
+      "role": "ADMIN",
+      "operation": "GET /analytics/capabilities lists exactly the tools the Host policy allows",
+      "expected": "analyze_metric,describe_data_source,get_customer_metrics,predict_churn,retrieve_domain_context,search_activity_logs",
+      "actual": "analyze_metric,describe_data_source,get_customer_metrics,predict_churn,retrieve_domain_context,search_activity_logs",
+      "ok": true
+    },
+    {
+      "group": "D. Analytics query",
+      "role": "ADMIN",
+      "operation": "GET /analytics/data-sources: external sources visible only when granted",
+      "expected": ">0 external",
+      "actual": ">0 external",
+      "ok": true
+    },
+    {
+      "group": "D. Analytics query",
+      "role": "DATA_ANALYST",
+      "operation": "GET /analytics/capabilities lists exactly the tools the Host policy allows",
+      "expected": "analyze_metric,describe_data_source,get_customer_metrics,predict_churn,retrieve_domain_context,search_activity_logs",
+      "actual": "analyze_metric,describe_data_source,get_customer_metrics,predict_churn,retrieve_domain_context,search_activity_logs",
+      "ok": true
+    },
+    {
+      "group": "D. Analytics query",
+      "role": "DATA_ANALYST",
+      "operation": "GET /analytics/data-sources: external sources visible only when granted",
+      "expected": ">0 external",
+      "actual": ">0 external",
+      "ok": true
+    },
+    {
+      "group": "D. Analytics query",
+      "role": "VIEWER",
+      "operation": "GET /analytics/capabilities lists exactly the tools the Host policy allows",
+      "expected": "analyze_metric,describe_data_source,get_customer_metrics,retrieve_domain_context",
+      "actual": "analyze_metric,describe_data_source,get_customer_metrics,retrieve_domain_context",
+      "ok": true
+    },
+    {
+      "group": "D. Analytics query",
+      "role": "VIEWER",
+      "operation": "GET /analytics/data-sources: external sources visible only when granted",
+      "expected": "0 external",
+      "actual": "0 external",
+      "ok": true
+    },
+    {
+      "group": "E. Sessions and traces",
+      "role": "DATA_ANALYST",
+      "operation": "GET /analytics/sessions/{analyst session}",
+      "expected": "200",
+      "actual": "200",
+      "ok": true,
+      "note": "owner"
+    },
+    {
+      "group": "E. Sessions and traces",
+      "role": "DATA_ANALYST",
+      "operation": "GET /analytics/sessions/{analyst session}/trace",
+      "expected": "200",
+      "actual": "200",
+      "ok": true,
+      "note": "owner"
+    },
+    {
+      "group": "E. Sessions and traces",
+      "role": "ADMIN",
+      "operation": "GET /analytics/sessions/{analyst session}",
+      "expected": "404",
+      "actual": "404",
+      "ok": true,
+      "note": "not the owner (also ADMIN)"
+    },
+    {
+      "group": "E. Sessions and traces",
+      "role": "ADMIN",
+      "operation": "GET /analytics/sessions/{analyst session}/trace",
+      "expected": "404",
+      "actual": "404",
+      "ok": true,
+      "note": "not the owner (also ADMIN)"
+    },
+    {
+      "group": "E. Sessions and traces",
+      "role": "VIEWER",
+      "operation": "GET /analytics/sessions/{analyst session}",
+      "expected": "404",
+      "actual": "404",
+      "ok": true,
+      "note": "not the owner (also ADMIN)"
+    },
+    {
+      "group": "E. Sessions and traces",
+      "role": "VIEWER",
+      "operation": "GET /analytics/sessions/{analyst session}/trace",
+      "expected": "404",
+      "actual": "404",
+      "ok": true,
+      "note": "not the owner (also ADMIN)"
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "-",
+      "operation": "GET /health is public",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "-",
+      "operation": "GET /health/ready is public",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "-",
+      "operation": "GET /internal/v1/overview with no token",
+      "expected": "401",
+      "actual": "401",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "-",
+      "operation": "GET /internal/v1/overview with garbage token",
+      "expected": "401",
+      "actual": "401",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "-",
+      "operation": "GET /internal/v1/overview with signed with another secret",
+      "expected": "401",
+      "actual": "401",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "-",
+      "operation": "GET /internal/v1/overview with expired",
+      "expected": "401",
+      "actual": "401",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "-",
+      "operation": "GET /internal/v1/overview with wrong issuer",
+      "expected": "401",
+      "actual": "401",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "-",
+      "operation": "GET /internal/v1/overview with wrong audience",
+      "expected": "401",
+      "actual": "401",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "-",
+      "operation": "GET /internal/v1/overview with a Host user access token (wrong audience, other secret)",
+      "expected": "401",
+      "actual": "401",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "-",
+      "operation": "GET /internal/v1/overview with alg none",
+      "expected": "401",
+      "actual": "401",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "-",
+      "operation": "GET /internal/v1/overview with malformed dms claim",
+      "expected": "401",
+      "actual": "401",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "-",
+      "operation": "GET /internal/v1/overview with dms claim with an extra key",
+      "expected": "401",
+      "actual": "401",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "VIEWER",
+      "operation": "same service token (same jti) used twice: first accepted, replay refused",
+      "expected": "200 then 401",
+      "actual": "200 then 401",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "ADMIN",
+      "operation": "a source-bound token on a plain internal route never reads internal data",
+      "expected": "503",
+      "actual": "503",
+      "ok": true,
+      "note": "SOURCE_NOT_LOADED"
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "ADMIN",
+      "operation": "GET /internal/v1/overview",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "DATA_ANALYST",
+      "operation": "GET /internal/v1/overview",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "VIEWER",
+      "operation": "GET /internal/v1/overview",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "ADMIN",
+      "operation": "GET /internal/v1/customers",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "DATA_ANALYST",
+      "operation": "GET /internal/v1/customers",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "VIEWER",
+      "operation": "GET /internal/v1/customers",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "ADMIN",
+      "operation": "GET /internal/v1/customers/{id}/activity",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "DATA_ANALYST",
+      "operation": "GET /internal/v1/customers/{id}/activity",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "VIEWER",
+      "operation": "GET /internal/v1/customers/{id}/activity",
+      "expected": "403",
+      "actual": "403",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "ADMIN",
+      "operation": "GET /internal/v1/churn/overview",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "DATA_ANALYST",
+      "operation": "GET /internal/v1/churn/overview",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "VIEWER",
+      "operation": "GET /internal/v1/churn/overview",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "ADMIN",
+      "operation": "GET /internal/v1/models/churn/metrics",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "DATA_ANALYST",
+      "operation": "GET /internal/v1/models/churn/metrics",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "VIEWER",
+      "operation": "GET /internal/v1/models/churn/metrics",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "ADMIN",
+      "operation": "GET /internal/v1/status",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "DATA_ANALYST",
+      "operation": "GET /internal/v1/status",
+      "expected": "403",
+      "actual": "403",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "VIEWER",
+      "operation": "GET /internal/v1/status",
+      "expected": "403",
+      "actual": "403",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "ADMIN",
+      "operation": "GET /internal/v1/sources/health",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "DATA_ANALYST",
+      "operation": "GET /internal/v1/sources/health",
+      "expected": "403",
+      "actual": "403",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "VIEWER",
+      "operation": "GET /internal/v1/sources/health",
+      "expected": "403",
+      "actual": "403",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "ADMIN",
+      "operation": "POST /internal/v1/churn/predict",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "ADMIN",
+      "operation": "POST /internal/v1/sources/discover (ADMIN only; empty body)",
+      "expected": "4xx",
+      "actual": "4xx",
+      "ok": true,
+      "note": "authorised, then rejected for the empty body"
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "DATA_ANALYST",
+      "operation": "POST /internal/v1/churn/predict",
+      "expected": "200",
+      "actual": "200",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "DATA_ANALYST",
+      "operation": "POST /internal/v1/sources/discover (ADMIN only; empty body)",
+      "expected": "403",
+      "actual": "403",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "VIEWER",
+      "operation": "POST /internal/v1/churn/predict",
+      "expected": "403",
+      "actual": "403",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "VIEWER",
+      "operation": "POST /internal/v1/sources/discover (ADMIN only; empty body)",
+      "expected": "403",
+      "actual": "403",
+      "ok": true
+    },
+    {
+      "group": "F. Python internal REST",
+      "role": "-",
+      "operation": "POST /mcp with no token",
+      "expected": "401",
+      "actual": "401",
+      "ok": true
+    },
+    {
+      "group": "G. MCP tools",
+      "role": "ADMIN",
+      "operation": "tools/list advertises the contract tools (role enforced at call time, list filtered by the Host)",
+      "expected": "analyze_metric,describe_data_source,get_customer_metrics,predict_churn,retrieve_domain_context,search_activity_logs",
+      "actual": "analyze_metric,describe_data_source,get_customer_metrics,predict_churn,retrieve_domain_context,search_activity_logs",
+      "ok": true
+    },
+    {
+      "group": "G. MCP tools",
+      "role": "ADMIN",
+      "operation": "tools/call get_customer_metrics",
+      "expected": "success",
+      "actual": "success",
+      "ok": true
+    },
+    {
+      "group": "G. MCP tools",
+      "role": "ADMIN",
+      "operation": "tools/call search_activity_logs",
+      "expected": "success",
+      "actual": "success",
+      "ok": true
+    },
+    {
+      "group": "G. MCP tools",
+      "role": "ADMIN",
+      "operation": "tools/call predict_churn",
+      "expected": "success",
+      "actual": "success",
+      "ok": true
+    },
+    {
+      "group": "G. MCP tools",
+      "role": "ADMIN",
+      "operation": "tools/call retrieve_domain_context",
+      "expected": "success",
+      "actual": "success",
+      "ok": true
+    },
+    {
+      "group": "G. MCP tools",
+      "role": "ADMIN",
+      "operation": "tools/call describe_data_source",
+      "expected": "success",
+      "actual": "success",
+      "ok": true
+    },
+    {
+      "group": "G. MCP tools",
+      "role": "ADMIN",
+      "operation": "tools/call analyze_metric",
+      "expected": "success",
+      "actual": "success",
+      "ok": true
+    },
+    {
+      "group": "G. MCP resources",
+      "role": "ADMIN",
+      "operation": "resources/read datamind://schema/postgresql",
+      "expected": "success",
+      "actual": "success",
+      "ok": true
+    },
+    {
+      "group": "G. MCP resources",
+      "role": "ADMIN",
+      "operation": "resources/read datamind://schema/mongodb",
+      "expected": "success",
+      "actual": "success",
+      "ok": true
+    },
+    {
+      "group": "G. MCP resources",
+      "role": "ADMIN",
+      "operation": "resources/read datamind://models/churn/metadata",
+      "expected": "success",
+      "actual": "success",
+      "ok": true
+    },
+    {
+      "group": "G. MCP tools",
+      "role": "DATA_ANALYST",
+      "operation": "tools/list advertises the contract tools (role enforced at call time, list filtered by the Host)",
+      "expected": "analyze_metric,describe_data_source,get_customer_metrics,predict_churn,retrieve_domain_context,search_activity_logs",
+      "actual": "analyze_metric,describe_data_source,get_customer_metrics,predict_churn,retrieve_domain_context,search_activity_logs",
+      "ok": true
+    },
+    {
+      "group": "G. MCP tools",
+      "role": "DATA_ANALYST",
+      "operation": "tools/call get_customer_metrics",
+      "expected": "success",
+      "actual": "success",
+      "ok": true
+    },
+    {
+      "group": "G. MCP tools",
+      "role": "DATA_ANALYST",
+      "operation": "tools/call search_activity_logs",
+      "expected": "success",
+      "actual": "success",
+      "ok": true
+    },
+    {
+      "group": "G. MCP tools",
+      "role": "DATA_ANALYST",
+      "operation": "tools/call predict_churn",
+      "expected": "success",
+      "actual": "success",
+      "ok": true
+    },
+    {
+      "group": "G. MCP tools",
+      "role": "DATA_ANALYST",
+      "operation": "tools/call retrieve_domain_context",
+      "expected": "success",
+      "actual": "success",
+      "ok": true
+    },
+    {
+      "group": "G. MCP tools",
+      "role": "DATA_ANALYST",
+      "operation": "tools/call describe_data_source",
+      "expected": "success",
+      "actual": "success",
+      "ok": true
+    },
+    {
+      "group": "G. MCP tools",
+      "role": "DATA_ANALYST",
+      "operation": "tools/call analyze_metric",
+      "expected": "success",
+      "actual": "success",
+      "ok": true
+    },
+    {
+      "group": "G. MCP resources",
+      "role": "DATA_ANALYST",
+      "operation": "resources/read datamind://schema/postgresql",
+      "expected": "success",
+      "actual": "success",
+      "ok": true
+    },
+    {
+      "group": "G. MCP resources",
+      "role": "DATA_ANALYST",
+      "operation": "resources/read datamind://schema/mongodb",
+      "expected": "success",
+      "actual": "success",
+      "ok": true
+    },
+    {
+      "group": "G. MCP resources",
+      "role": "DATA_ANALYST",
+      "operation": "resources/read datamind://models/churn/metadata",
+      "expected": "success",
+      "actual": "success",
+      "ok": true
+    },
+    {
+      "group": "G. MCP tools",
+      "role": "VIEWER",
+      "operation": "tools/list advertises the contract tools (role enforced at call time, list filtered by the Host)",
+      "expected": "analyze_metric,describe_data_source,get_customer_metrics,predict_churn,retrieve_domain_context,search_activity_logs",
+      "actual": "analyze_metric,describe_data_source,get_customer_metrics,predict_churn,retrieve_domain_context,search_activity_logs",
+      "ok": true
+    },
+    {
+      "group": "G. MCP tools",
+      "role": "VIEWER",
+      "operation": "tools/call get_customer_metrics",
+      "expected": "success",
+      "actual": "success",
+      "ok": true
+    },
+    {
+      "group": "G. MCP tools",
+      "role": "VIEWER",
+      "operation": "tools/call search_activity_logs",
+      "expected": "FORBIDDEN_ROLE",
+      "actual": "FORBIDDEN_ROLE",
+      "ok": true
+    },
+    {
+      "group": "G. MCP tools",
+      "role": "VIEWER",
+      "operation": "tools/call predict_churn",
+      "expected": "FORBIDDEN_ROLE",
+      "actual": "FORBIDDEN_ROLE",
+      "ok": true
+    },
+    {
+      "group": "G. MCP tools",
+      "role": "VIEWER",
+      "operation": "tools/call retrieve_domain_context",
+      "expected": "success",
+      "actual": "success",
+      "ok": true
+    },
+    {
+      "group": "G. MCP tools",
+      "role": "VIEWER",
+      "operation": "tools/call describe_data_source",
+      "expected": "success",
+      "actual": "success",
+      "ok": true
+    },
+    {
+      "group": "G. MCP tools",
+      "role": "VIEWER",
+      "operation": "tools/call analyze_metric",
+      "expected": "success",
+      "actual": "success",
+      "ok": true
+    },
+    {
+      "group": "G. MCP resources",
+      "role": "VIEWER",
+      "operation": "resources/read datamind://schema/postgresql",
+      "expected": "success",
+      "actual": "success",
+      "ok": true
+    },
+    {
+      "group": "G. MCP resources",
+      "role": "VIEWER",
+      "operation": "resources/read datamind://schema/mongodb",
+      "expected": "success",
+      "actual": "success",
+      "ok": true
+    },
+    {
+      "group": "G. MCP resources",
+      "role": "VIEWER",
+      "operation": "resources/read datamind://models/churn/metadata",
+      "expected": "success",
+      "actual": "success",
+      "ok": true
+    },
+    {
+      "group": "G. MCP tools",
+      "role": "VIEWER",
+      "operation": "get_customer_metrics with a role argument (identity cannot be set by arguments)",
+      "expected": "INVALID_TOOL_ARGUMENTS",
+      "actual": "INVALID_TOOL_ARGUMENTS",
+      "ok": true
+    },
+    {
+      "group": "G. MCP tools",
+      "role": "VIEWER",
+      "operation": "get_customer_metrics with a user_id argument",
+      "expected": "INVALID_TOOL_ARGUMENTS",
+      "actual": "INVALID_TOOL_ARGUMENTS",
+      "ok": true
+    },
+    {
+      "group": "G. MCP tools",
+      "role": "ADMIN",
+      "operation": "a token bound to an unloaded source never falls back to internal data",
+      "expected": "error (no customers)",
+      "actual": "error (no customers)",
+      "ok": true,
+      "note": "TOOL_FAILED"
+    }
+  ]
+}

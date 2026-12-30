@@ -136,14 +136,14 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 | ID | Task | Pts | Area | Depends on | Status |
 |---|---|---:|---|---|---|
 | P7-01 | Full local stack (databases, Python, Host, client) and smoke run | 3 | Integration | P4-09, P6-12 | Completed (2026-12-29: `scripts/smoke/full-stack.ps1` against the stack started from the `develop` checkout with no tracked changes (native PostgreSQL 16 and MongoDB 8.0, Python MCP server, Node Host, Vite client): 18 of 18 steps passed — database ports, Python /health, /health/ready (PostgreSQL and MongoDB up) and contract:verify 40 passed, Host liveness and readiness, smoke:dev login, auth/me, capabilities, one streamed question with get_customer_metrics and predict_churn through the active hosted provider, session history, client page and same-origin /api proxy; saved output `docs/evaluation/p7-01-full-stack-smoke-2026-12-29.md`; reuses the provisioned local databases and installed dependencies, not a fresh machine) |
-| P7-02 | Cross-system authentication and RBAC matrix | 3 | Integration | P5-09, P6-05 | Not Started |
-| P7-03 | SQL/NoSQL injection, prompt injection through data, privacy tests | 3 | Integration | P4-08 | Not Started |
-| P7-04 | LLM, MCP, database and model timeout and failure tests | 3 | Integration | P5-09, P6-01 | Not Started |
-| P7-05 | Tool-selection evaluation set, baseline router comparison and harness | 5 | Integration | P6-01 | Not Started |
-| P7-06 | Run the tool-selection and ML evaluations; report measured results | 3 | Integration | P5-05, P7-05 | Not Started |
-| P7-07 | End-to-end browser tests | 5 | Integration | P6-18, P7-01 | Not Started |
-| P7-08 | Performance and index sanity check | 1 | Integration | P7-01 | Not Started |
-| P7-09 | Final technical, user and evaluation documentation | 3 | Integration | P7-06 | Not Started |
+| P7-02 | Cross-system authentication and RBAC matrix | 3 | Integration | P5-09, P6-05 | Completed (2026-12-29: `host/tools/evaluation/rbacMatrix.ts`; 229 of 229 live role x operation checks as expected across Host REST, Python internal REST and FastMCP, including forged tokens, refresh rotation and reuse, role elevation and owner-only sessions; frontend route spec `client/e2e/rbac.spec.ts` 3 of 3; `docs/evaluation/p7-02-auth-rbac-matrix.md`) |
+| P7-03 | SQL/NoSQL injection, prompt injection through data, privacy tests | 3 | Integration | P4-08 | Completed (2026-12-29: live probe 104 of 104 checks over 322 payloads, row counts unchanged, masking, SSE and stored-history privacy and log scan; 104-case jest matrix; prompt-injection evidence with an always-obedient model double; the live run in which a hosted model reads planted database text was not executed and is disclosed; `docs/evaluation/p7-03-injection-privacy.md`, `p7-03-prompt-injection.md`) |
+| P7-04 | LLM, MCP, database and model timeout and failure tests | 3 | Integration | P5-09, P6-01 | Completed (2026-12-29: `host/tests/faults.matrix.test.ts` 25 of 25 deterministic cases for tool failure, timeout, contract violation, MCP outage, LLM timeout, 5xx, 429, invalid JSON, empty completion, missing provider, step limit, audit outage, invalid parameters, empty results and recovery; Python model, database and timeout suites 267 passed; no databases stopped; `docs/evaluation/p7-04-timeout-failure.md`) |
+| P7-05 | Tool-selection evaluation set, baseline router comparison and harness | 5 | Integration | P6-01 | Completed (2026-12-29: versioned ground truth, 56 questions in 14 categories; `host/tools/evaluation/toolSelection.ts` with offline and live runners and a pure scoring module, 17 tests; local-rule baseline 55.4 percent selection accuracy; provider and infrastructure failures kept out of the denominators) |
+| P7-06 | Run the tool-selection and ML evaluations; report measured results | 3 | Integration | P5-05, P7-05 | Completed (2026-12-29: hosted Anthropic claude-sonnet-5-5 via FableAI, 3 runs x 56 questions = 168 executions, 88.7 percent selection accuracy, 4.5 percent invalid-call rate, 98.2 percent completion, versus baseline 55.4 percent; dataset v1.0 to v1.1 and harness fixes disclosed; Groq not evaluated; churn artifact checksum and Phase 5 metrics verified, no retraining; `docs/evaluation/p7-06-ai-ml-evaluation.md`) |
+| P7-07 | End-to-end browser tests | 5 | Integration | P6-18, P7-01 | Completed (2026-12-29: `client/e2e/scenarios.spec.ts`, 10 of 10 live scenarios for greeting, customer, MongoDB activity, multi-tool, churn, metric, external source with provenance, unsupported operation, prompt injection and a restricted role; console and failed requests recorded and clean; `docs/evaluation/p7-07-browser-e2e.md`) |
+| P7-08 | Performance and index sanity check | 1 | Integration | P7-01 | Completed (2026-12-29: read-only plans and latency for the real tool workload; one finding, a full scan of 395,311 events in the dashboard daily activity aggregation, index trial 26.5 to 11.7 ms on the test database, recommended and not applied; `docs/evaluation/p7-08-performance-index-review.md`) |
+| P7-09 | Final technical, user and evaluation documentation | 3 | Integration | P7-06 | Completed (2026-12-29: `docs/phase7/PHASE7_FINAL_REPORT.md`, `docs/evaluation/p7-prd-acceptance-matrix.md` (PRD section 15 criteria 1 to 14), `docs/guides/user-guide.md`; README, plan and log updated) |
 
 ### Phase 8: Containers, AWS deployment and production operation (10 tasks, 26 points)
 
@@ -203,12 +203,12 @@ Approved by the Project Owner on 2026-12-27 (EDS-12); Stage 0 decisions final on
 | 4 MCP tools and integration | 9 | 35 | 35 | 100.0% |
 | 5 Churn ML | 10 | 36 | 36 | 100.0% |
 | 6 Host APIs and eight screens | 18 | 68 | 68 | 100.0% |
-| 7 Integration and evaluation | 9 | 29 | 3 | 10.3% |
+| 7 Integration and evaluation | 9 | 29 | 29 | 100.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
 | External Data Sources Extension (task ids P9) | 26 | 90 | 90 | 100.0% |
-| **Complete project** | **114** | **396** | **344** | **86.9%** |
+| **Complete project** | **114** | **396** | **370** | **93.4%** |
 
-Status counts: 96 Completed, 0 In Progress, 0 Blocked, 18 Not Started.
+Status counts: 104 Completed, 0 In Progress, 0 Blocked, 10 Not Started.
 
 ---
 ## 5. Acceptance checks
