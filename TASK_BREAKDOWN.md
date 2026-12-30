@@ -162,7 +162,7 @@ The Host is reused as is. A Host change needs a specific integration reason and 
 
 ### External Data Sources Extension (workstream; task ids P9-01 to P9-26; 26 tasks, 90 points)
 
-Approved by the Project Owner on 2026-12-27 (EDS-12); Stage 0 decisions final on 2026-12-27. Spec: `.kiro/specs/external-data-sources/`; decisions, amendments, migration review and stage plan: `docs/architecture/EXTERNAL_DATA_SOURCES_DECISIONS.md`. This is a separate workstream, not a project phase: the `P9` prefix is only an identifier the progress records count. Phase 7 (integration and evaluation) and Phase 8 (deployment and release) are Not Started; this workstream does not complete or replace them, and Phase 7 still needs separate authorisation. Stage 1 (P9-01, P9-02) starts only after the Project Owner approves the Stage 0 package.
+Approved by the Project Owner on 2026-12-27 (EDS-12); Stage 0 decisions final on 2026-12-27. Spec: `.kiro/specs/external-data-sources/`; decisions, amendments, migration review and stage plan: `docs/architecture/EXTERNAL_DATA_SOURCES_DECISIONS.md`. This is a separate workstream, not a project phase: the `P9` prefix is only an identifier the progress records count. Phase 7 (integration and evaluation) was completed separately on 2026-12-29 (P7-01 to P7-09); Phase 8 (deployment and release) is Not Started. This workstream did not complete or replace either of them. Stage 1 (P9-01, P9-02) starts only after the Project Owner approves the Stage 0 package.
 
 | ID | Task | Pts | Area | Depends on | Status |
 |---|---|---:|---|---|---|

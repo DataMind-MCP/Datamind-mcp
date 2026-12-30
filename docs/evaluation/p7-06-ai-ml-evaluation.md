@@ -9,7 +9,7 @@ Numbers below come from saved harness output in `docs/evaluation/data/`. Nothing
 | Question set | `docs/evaluation/data/tool-selection-dataset-v1.1.json`: 56 questions, 14 categories, 4 each (v1.0 is kept unchanged) |
 | Harness | `npm run eval:tools` (`host/tools/evaluation/toolSelection.ts`, scoring in `toolSelectionScore.ts`, 17 unit tests) |
 | Baseline | local-rule `BaselineKeywordRouter` run in-process on the mock data, 1 run (it is deterministic: two runs gave identical results) |
-| Hosted model | Anthropic `claude-sonnet-5-5` through the FableAI gateway, the Host's active provider (read from each answer's `meta`), 3 runs = 168 scored executions, plus one earlier run |
+| Hosted model | Anthropic `claude-sonnet-5-5` through the FableAI gateway, the Host's active provider (read from each answer's `meta`), 3 runs = 168 scored executions (headline result), plus two single hosted passes kept as separate files: the first run on dataset v1.0 (56 questions, 52 evaluated) and one run on v1.1 (56). Raw files: `data/tool-selection-hosted-anthropic-v1.1-3runs.json` (168 scored, 168 Host calls), `...-v1.1.json` (56), `...-anthropic.json` (56): 280 scored hosted executions in total. Only the 168 are used for the reported rates; the other two are context. |
 | Provider switching | none. The harness never changes the active provider |
 | Groq | not evaluated. Its 8,000 tokens per minute limit does not fit a 56-question multi-step set, and switching the active provider was out of scope |
 
