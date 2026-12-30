@@ -1083,7 +1083,7 @@ Source of truth: [`TASK_BREAKDOWN.md`](TASK_BREAKDOWN.md) (points: S = 1, M = 3,
 | 4 MCP tools and integration | 9 | 35 | 35 | 100.0% |
 | 5 Churn ML | 10 | 36 | 36 | 100.0% |
 | 6 Host APIs and eight screens | 18 | 68 | 68 | 100.0% |
-| 7 Integration and evaluation | 9 | 29 | 3 | 10.3% |
+| 7 Integration and evaluation | 9 | 29 | 29 | 100.0% |
 | 8 Deployment and release | 10 | 26 | 0 | 0.0% |
 | External Data Sources Extension (P9 ids) | 26 | 90 | 90 | 100.0% |
 | **Complete project** | **114** | **396** | **370** | **93.4%** |
