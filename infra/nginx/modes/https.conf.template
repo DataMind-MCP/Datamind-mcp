@@ -1,0 +1,87 @@
+# Mode 2: a certificate for the instance's public IP address exists. ${PUBLIC_IP} is the only
+# variable substituted (by datamind-select-config); everything starting with $ below is an
+# Nginx variable.
+
+# Port 80: ACME challenges stay reachable (renewal), everything else goes to HTTPS.
+server {
+  listen 80 default_server;
+  server_name _;
+
+  location ^~ /.well-known/acme-challenge/ {
+    root /var/www/certbot;
+    default_type text/plain;
+    try_files $uri =404;
+  }
+
+  location = /healthz {
+    access_log off;
+    default_type text/plain;
+    return 200 "ok\n";
+  }
+
+  location / {
+    return 301 https://${PUBLIC_IP}$request_uri;
+  }
+}
+
+server {
+  listen 443 ssl default_server;
+  http2 on;
+  server_name _;
+
+  ssl_certificate     /etc/letsencrypt/live/${PUBLIC_IP}/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/${PUBLIC_IP}/privkey.pem;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  ssl_prefer_server_ciphers off;
+  ssl_session_cache shared:TLS:10m;
+  ssl_session_timeout 1d;
+  ssl_session_tickets off;
+
+  root /usr/share/nginx/html;
+  index index.html;
+
+  # Dotfiles are never served (the ACME location on port 80 is the only exception).
+  location ~ /\. {
+    deny all;
+  }
+
+  # Host API on the same origin. Server-Sent Events (POST /api/v1/analytics/query with
+  # Accept: text/event-stream) must reach the browser frame by frame: no response buffering,
+  # no compression, HTTP/1.1 to the upstream, and a read timeout above AGENT_STREAM_TIMEOUT_MS
+  # (90 s by default). The Host also sends X-Accel-Buffering: no and a 15 s heartbeat.
+  # Python (/mcp and /internal) is deliberately not proxied: only the Host calls it.
+  location /api/ {
+    limit_req zone=api_per_ip burst=60 nodelay;
+    set $host_upstream http://host:4000;
+    proxy_pass $host_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_buffering off;
+    proxy_cache off;
+    gzip off;
+    proxy_connect_timeout 5s;
+    proxy_send_timeout 120s;
+    proxy_read_timeout 180s;
+    # A client that disconnects or cancels closes the upstream request, which the Host
+    # turns into an aborted session.
+    proxy_ignore_client_abort off;
+  }
+
+  # Content-hashed build output.
+  location /assets/ {
+    include /etc/nginx/snippets/security-headers.conf;
+    add_header Cache-Control "public, max-age=31536000, immutable" always;
+    try_files $uri =404;
+  }
+
+  # Single-page application: index.html and the client-side routes.
+  location / {
+    include /etc/nginx/snippets/security-headers.conf;
+    add_header Cache-Control "no-cache" always;
+    try_files $uri /index.html;
+  }
+}

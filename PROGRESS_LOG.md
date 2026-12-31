@@ -152,6 +152,13 @@ The phases were renumbered 1 to 8 so phase numbers and task prefixes match. Entr
 ```
 
 ## 6. Entries
+### 2026-12-31: Supervisor-demo deployment code prepared (Phase 8 preparation; nothing deployed)
+- Branch/ref: `feat/phase8-supervisor-demo` from `develop` at `7e96d73`. `main` untouched; nothing pushed; no AWS resource created, no `RunInstances`, security group, IAM object, Elastic IP or billing change.
+- Read-only AWS preflight (profile `datamind-demo`, eu-north-1): default VPC and three public subnets, no instances or volumes, `m7i-flex.large` offered in all three zones, list prices read from the Pricing API (about USD 0.1102 per hour for the whole stack). The account reports plan type PAID with USD 64.80 of credit remaining; the CLI signs in as the root user (no access keys).
+- Added: three production Dockerfiles, `infra/compose/docker-compose.prod.yml` (only Nginx publishes ports; databases and Python on an internal network; memory caps; no Redis), Nginx with unbuffered SSE and an ACME path on port 80, Certbot configuration for a Let's Encrypt short-lived certificate for the public IP, database bootstrap mirroring the existing provisioning, on-server scripts (secrets, deploy, certificate, verify), plan-only AWS launch and teardown scripts, IAM policy drafts, first-boot user data with a 48-hour self-termination timer, `server/tests/test_deployment_static.py` (16 tests) and `docs/deployment/`.
+- Verified locally: shell syntax of every script; PowerShell parse and plan-only run; secret generation (18 distinct values, idempotent); the Host's production configuration and the Python production settings accept the generated secrets; the compiled Host with production dependencies only starts and answers `health/live` and `health/ready` with 200; the release bundle contains no `.env`, model or dataset and the local churn model matches the committed SHA-256. NOT verified: any Docker build, `nginx -t`, Certbot, SSE through Nginx, any AWS write.
+- Points: none. Phase 8 tasks are not accepted until built, deployed and verified; P8-10 is a separate release PR.
+- Progress after entry: 370/396 points = 93.4% (unchanged).
 ### 2026-12-29: Phase 7 completed (P7-02 to P7-09)
 - Branch/ref: `feat/phase7-integration-evaluation` from `develop` at `39ba491`; one commit per task; published as one pull request into `develop`. `main` was not touched. REST 1.2.0 and MCP 1.3.0 unchanged; no product source file changed.
 - P7-02: 229 of 229 live auth and RBAC checks as expected; `client/e2e/rbac.spec.ts` 3 of 3.

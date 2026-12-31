@@ -1,0 +1,24 @@
+# Mode 1: no certificate yet. Port 80 only answers Let's Encrypt HTTP-01 challenges and the
+# local health check; the application is not served over plain HTTP (the refresh cookie is
+# Secure, so a login over HTTP could not work anyway).
+server {
+  listen 80 default_server;
+  server_name _;
+
+  location ^~ /.well-known/acme-challenge/ {
+    root /var/www/certbot;
+    default_type text/plain;
+    try_files $uri =404;
+  }
+
+  location = /healthz {
+    access_log off;
+    default_type text/plain;
+    return 200 "ok\n";
+  }
+
+  location / {
+    default_type text/plain;
+    return 503 "DataMind: the HTTPS certificate has not been issued yet.\n";
+  }
+}
