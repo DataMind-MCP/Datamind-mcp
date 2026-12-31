@@ -22,11 +22,12 @@ param(
   [switch]$Execute
 )
 $ErrorActionPreference = 'Stop'
+Import-Module (Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'DemoPlan.psm1') -Force
 if ($Region -ne 'eu-north-1') { throw 'The demo lives in eu-north-1 only.' }
 $exe = Get-Command aws.exe -ErrorAction SilentlyContinue
 $awsPath = if ($exe) { $exe.Source } else { Join-Path $env:LOCALAPPDATA 'Programs\Amazon\AWSCLIV2\aws.exe' }
 function Invoke-DmAws([string[]]$CliArgs, [switch]$Mutating, [switch]$IgnoreMissing) {
-  $line = 'aws ' + ($CliArgs -join ' ') + " --profile $AwsProfile --region $Region"
+  $line = Format-AwsCommand -CliArgs $CliArgs -AwsProfile $AwsProfile -Region $Region
   if ($Mutating -and -not $Execute) { Write-Host "   would run: $line"; return $null }
   $out = & $awsPath @CliArgs --profile $AwsProfile --region $Region --output json --no-cli-pager 2>&1
   if ($LASTEXITCODE -ne 0) {
@@ -44,7 +45,7 @@ function Remove-Staging {
   Write-Host "`n-- Staging bucket $bucket" -ForegroundColor Yellow
   if ($Execute) {
     & $awsPath s3 rm "s3://$bucket" --recursive --profile $AwsProfile --region $Region --only-show-errors 2>&1 | Out-Null
-  } else { Write-Host "   would run: aws s3 rm s3://$bucket --recursive" }
+  } else { Write-Host ("   would run: " + (Format-AwsCommand -CliArgs @('s3', 'rm', "s3://$bucket", '--recursive') -AwsProfile $AwsProfile -Region $Region)) }
   Invoke-DmAws @('s3api', 'delete-bucket', '--bucket', $bucket) -Mutating -IgnoreMissing | Out-Null
 }
 

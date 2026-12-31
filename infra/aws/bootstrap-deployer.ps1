@@ -33,6 +33,7 @@ param(
   [switch]$Execute
 )
 $ErrorActionPreference = 'Stop'
+Import-Module (Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'DemoPlan.psm1') -Force
 if ($SourcePrincipalArn -notmatch '^arn:aws:iam::\d{12}:user/[A-Za-z0-9+=,.@_-]+$') {
   throw 'SourcePrincipalArn must be an IAM user ARN (arn:aws:iam::<account>:user/<name>). The root user cannot assume roles.'
 }
@@ -46,7 +47,7 @@ $exe = Get-Command aws.exe -ErrorAction SilentlyContinue
 $awsPath = if ($exe) { $exe.Source } else { Join-Path $env:LOCALAPPDATA 'Programs\Amazon\AWSCLIV2\aws.exe' }
 
 function Invoke-Owner([string[]]$CliArgs) {
-  $line = 'aws ' + ($CliArgs -join ' ') + " --profile $OwnerProfile"
+  $line = Format-AwsCommand -CliArgs $CliArgs -AwsProfile $OwnerProfile
   if (-not $Execute) { Write-Host "   $line"; return $null }
   $out = & $awsPath @CliArgs --profile $OwnerProfile --output json --no-cli-pager 2>&1
   if ($LASTEXITCODE -ne 0) { throw "failed: $line`n$($out | Out-String)" }
