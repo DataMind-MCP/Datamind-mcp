@@ -1,0 +1,39 @@
+# One build context for all three production images (infra/docker/*.Dockerfile).
+# Deny everything, allow the sources the images need, then re-exclude anything
+# that is local, generated, secret or large. The last matching rule wins.
+**
+!client/**
+!host/**
+!server/**
+!infra/nginx/**
+
+# Dependencies and build output are rebuilt inside the images.
+**/node_modules
+**/dist
+**/coverage
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+
+# Secrets and local configuration never enter an image.
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/secrets
+
+# Generated data and model binaries are mounted or generated on the server.
+server/data
+server/.artifacts
+**/*.joblib
+
+# Tests and local tooling are not needed at run time.
+host/tests
+server/tests
+client/e2e
+client/test-results
+client/playwright-report
+**/*.log

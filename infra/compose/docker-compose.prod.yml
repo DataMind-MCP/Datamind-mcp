@@ -1,0 +1,313 @@
+# DataMind MCP: single-node production stack for the supervisor demonstration.
+#
+# One EC2 instance (m7i-flex.large, 2 vCPU, 8 GiB) runs everything:
+#
+#   internet -> web (Nginx: TLS, React app, /api proxy) -> host (Node.js) -> python (MCP)
+#                                                                    \-> postgres, mongo
+#
+# Only `web` publishes ports (80 and 443). PostgreSQL, MongoDB, the Python server and the
+# Host have no published port. Redis is deliberately absent (the Host falls back to
+# per-instance rate limits). All secrets come from the git-ignored compose.env written by
+# infra/scripts/generate-secrets.sh on the server; nothing secret is in this file or in an image.
+#
+# Run it only through infra/scripts/deploy.sh (it builds the images one at a time, applies the
+# database initialisation in the right order and starts the stack). Never run
+# `docker compose config`: it prints the interpolated secrets.
+
+name: datamind
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  # ---------------------------------------------------------------- PostgreSQL 16
+  postgres:
+    image: postgres:16-bookworm@sha256:13549a9e842d6c688c77087e518976f54fa998fb961eeb642e9f86ff0af27caa
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_PASSWORD: ${PG_SUPERUSER_PASSWORD:?run infra/scripts/generate-secrets.sh}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - effective_cache_size=768MB
+      - -c
+      - work_mem=8MB
+      - -c
+      - maintenance_work_mem=64MB
+      - -c
+      - max_connections=60
+      - -c
+      - password_encryption=scram-sha-256
+      - -c
+      - log_min_duration_statement=1000
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    mem_limit: 1g
+    shm_size: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks: [backend]
+
+  # ---------------------------------------------------------------- MongoDB 8.0
+  mongo:
+    image: mongo:8.0@sha256:409c6c0c62512e19f2b24460e17d5114ed147d555ef4b782d72c902cb816c81c
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      # Creates the root user once, on an empty data volume. The application users are
+      # created by infra/db/bootstrap_databases.py with far smaller privileges.
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ADMIN_USER:-datamind_admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ADMIN_PASSWORD:?run infra/scripts/generate-secrets.sh}
+    command:
+      - mongod
+      - --auth
+      - --bind_ip_all
+      - --wiredTigerCacheSizeGB
+      - "0.5"
+    volumes:
+      - mongodata:/data/db
+    mem_limit: 1536m
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval \"db.adminCommand('ping').ok\" | grep -q 1"]
+      interval: 10s
+      timeout: 8s
+      retries: 10
+      start_period: 30s
+    networks: [backend]
+
+  # ---------------------------------------------------------------- Python MCP server
+  python:
+    build:
+      context: ../..
+      dockerfile: infra/docker/python.Dockerfile
+    image: datamind-python:${DATAMIND_TAG:-demo}
+    restart: unless-stopped
+    logging: *logging
+    <<: *hardening
+    init: true
+    environment:
+      APP_ENV: production
+      HOST: 0.0.0.0
+      PORT: "8000"
+      LOG_LEVEL: INFO
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:?}
+      BUSINESS_DB_URL: postgresql://datamind_analytics_ro:${PG_ANALYTICS_RO_PASSWORD:?}@postgres:5432/datamind_business
+      MONGODB_URI: mongodb://activity_reader:${MONGO_READER_PASSWORD:?}@mongo:27017/datamind_activity?authSource=datamind_activity
+      MONGODB_DB: datamind_activity
+      CHURN_MODEL_VERSION: ${CHURN_MODEL_VERSION:-churn-rf-ds-6f4f387c9517-v1}
+      CHURN_ARTIFACT_DIR: /opt/datamind/model-artifacts
+      DATA_SOURCE_MASTER_KEYS: ${DATA_SOURCE_MASTER_KEYS:?}
+    volumes:
+      # The verified churn model (SHA-256 checked by infra/scripts/check-model-artifact.sh).
+      - ${MODEL_ARTIFACT_DIR:-/opt/datamind/model-artifacts}:/opt/datamind/model-artifacts:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+    mem_limit: 1536m
+    # backend is an internal network: the Python server has no route to the internet. Attach it
+    # to `edge` only if an administrator later registers an external data source.
+    networks: [backend]
+
+  # ---------------------------------------------------------------- Node.js Host
+  host:
+    build:
+      context: ../..
+      dockerfile: infra/docker/host.Dockerfile
+      target: runtime
+    image: datamind-host:${DATAMIND_TAG:-demo}
+    restart: unless-stopped
+    logging: *logging
+    <<: *hardening
+    init: true
+    stop_grace_period: 20s
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      API_PREFIX: /api/v1
+      TRUST_PROXY: "1"
+      LOG_LEVEL: info
+      EXPOSE_INSTANCE_ID: "false"
+      # Same origin through Nginx; the public IP is detected at deploy time.
+      CORS_ORIGIN: https://${PUBLIC_IP:?}
+      DATABASE_URL: postgresql://datamind_host:${PG_HOST_PASSWORD:?}@postgres:5432/datamind_host
+      # No Redis in this stack. The schema requires a URL; nothing listens there, and the Host
+      # uses its per-instance rate-limit fallback (as in local development).
+      REDIS_URL: redis://127.0.0.1:6379
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:?}
+      LLM_CREDENTIALS_KEYS: ${LLM_CREDENTIALS_KEYS:?}
+      FAST_MCP_SERVER_URL: http://python:8000/mcp
+      DEMO_FALLBACK_MODE: "false"
+      # Offline rule engine until an ADMIN adds and activates a hosted provider in
+      # Settings. No provider key is copied from any workstation.
+      LLM_PROVIDER: local-rule
+      MCP_TIMEOUT_MS: "15000"
+      AGENT_STREAM_TIMEOUT_MS: "90000"
+    depends_on:
+      python:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    mem_limit: 768m
+    networks: [backend, edge]
+
+  # ---------------------------------------------------------------- Nginx + React app
+  web:
+    build:
+      context: ../..
+      dockerfile: infra/docker/web.Dockerfile
+    image: datamind-web:${DATAMIND_TAG:-demo}
+    restart: unless-stopped
+    logging: *logging
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      PUBLIC_IP: ${PUBLIC_IP:?}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - letsencrypt:/etc/letsencrypt:ro
+      - certbot-www:/var/www/certbot:ro
+    depends_on:
+      host:
+        condition: service_healthy
+    mem_limit: 192m
+    networks: [edge]
+
+  # ---------------------------------------------------------------- Certbot (profile: tls)
+  # Renewal loop for the short-lived Let's Encrypt certificate of the public IP address.
+  # Started by infra/scripts/issue-certificate.sh after the first certificate exists.
+  # `pid: service:web` lets the deploy hook send Nginx a reload signal.
+  certbot:
+    profiles: ["tls"]
+    image: certbot/certbot:v5.12.1@sha256:413b8d8eecba42541b89c2e0fa9bcc858ac110447371a7f4fd79b789283344dc
+    restart: unless-stopped
+    logging: *logging
+    pid: "service:web"
+    entrypoint: ["/bin/sh", "/opt/datamind/certbot/renew-loop.sh"]
+    environment:
+      PUBLIC_IP: ${PUBLIC_IP:?}
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+      - certbot-www:/var/www/certbot
+      - ../certbot:/opt/datamind/certbot:ro
+    depends_on:
+      web:
+        condition: service_healthy
+    mem_limit: 128m
+    networks: [edge]
+
+  # ================================================================ one-shot tools (profile: tools)
+  # Run with `docker compose run --rm <name>` by infra/scripts/deploy.sh. They are not part
+  # of the running stack.
+
+  # Creates the PostgreSQL logins and databases and the MongoDB users (idempotent).
+  db-bootstrap:
+    profiles: ["tools"]
+    image: datamind-python:${DATAMIND_TAG:-demo}
+    entrypoint: ["python", "/opt/datamind/db/bootstrap_databases.py"]
+    environment:
+      PG_HOST: postgres
+      PG_SUPERUSER_PASSWORD: ${PG_SUPERUSER_PASSWORD:?}
+      PG_HOST_PASSWORD: ${PG_HOST_PASSWORD:?}
+      PG_OWNER_PASSWORD: ${PG_OWNER_PASSWORD:?}
+      PG_LOADER_PASSWORD: ${PG_LOADER_PASSWORD:?}
+      PG_SCORING_PASSWORD: ${PG_SCORING_PASSWORD:?}
+      PG_ANALYTICS_RO_PASSWORD: ${PG_ANALYTICS_RO_PASSWORD:?}
+      MONGO_HOST: mongo
+      MONGO_ADMIN_USER: ${MONGO_ADMIN_USER:-datamind_admin}
+      MONGO_ADMIN_PASSWORD: ${MONGO_ADMIN_PASSWORD:?}
+      MONGO_OWNER_PASSWORD: ${MONGO_OWNER_PASSWORD:?}
+      MONGO_LOADER_PASSWORD: ${MONGO_LOADER_PASSWORD:?}
+      MONGO_READER_PASSWORD: ${MONGO_READER_PASSWORD:?}
+    volumes:
+      - ../db:/opt/datamind/db:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+    networks: [backend]
+
+  # The existing Python maintenance commands (`python -m scripts.<name> --profile dev`):
+  # migrate, mongo_setup, generate_dataset, load_postgres, load_mongo, materialize_metrics,
+  # score_batch, check_consistency, verify_dataset. The "dev" profile is the non-test profile;
+  # it only reaches datamind_business and datamind_activity.
+  python-tools:
+    profiles: ["tools"]
+    image: datamind-python:${DATAMIND_TAG:-demo}
+    environment:
+      APP_ENV: production
+      BUSINESS_DB_OWNER_URL: postgresql://datamind_owner:${PG_OWNER_PASSWORD:?}@postgres:5432/datamind_business
+      BUSINESS_DB_LOADER_URL: postgresql://datamind_loader:${PG_LOADER_PASSWORD:?}@postgres:5432/datamind_business
+      BUSINESS_DB_SCORING_URL: postgresql://datamind_scoring:${PG_SCORING_PASSWORD:?}@postgres:5432/datamind_business
+      BUSINESS_DB_URL: postgresql://datamind_analytics_ro:${PG_ANALYTICS_RO_PASSWORD:?}@postgres:5432/datamind_business
+      MONGODB_OWNER_URI: mongodb://activity_owner:${MONGO_OWNER_PASSWORD:?}@mongo:27017/datamind_activity?authSource=datamind_activity
+      MONGODB_LOADER_URI: mongodb://activity_loader:${MONGO_LOADER_PASSWORD:?}@mongo:27017/datamind_activity?authSource=datamind_activity
+      MONGODB_URI: mongodb://activity_reader:${MONGO_READER_PASSWORD:?}@mongo:27017/datamind_activity?authSource=datamind_activity
+      MONGODB_DB: datamind_activity
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:?}
+      CHURN_ARTIFACT_DIR: /opt/datamind/model-artifacts
+    volumes:
+      - dataset:/var/lib/datamind/data
+      - ${MODEL_ARTIFACT_DIR:-/opt/datamind/model-artifacts}:/opt/datamind/model-artifacts:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+    networks: [backend]
+
+  # Prisma migrations and the account seed for the Host database.
+  host-tools:
+    profiles: ["tools"]
+    build:
+      context: ../..
+      dockerfile: infra/docker/host.Dockerfile
+      target: tools
+    image: datamind-host-tools:${DATAMIND_TAG:-demo}
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://datamind_host:${PG_HOST_PASSWORD:?}@postgres:5432/datamind_host
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?}
+      SEED_ANALYST_PASSWORD: ${SEED_ANALYST_PASSWORD:?}
+      SEED_VIEWER_PASSWORD: ${SEED_VIEWER_PASSWORD:?}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [backend]
+
+networks:
+  # Private: Host <-> Python <-> databases. `internal: true` removes the route to the internet.
+  backend:
+    internal: true
+  # Web <-> Host, and the Host's outbound access to hosted AI providers.
+  edge: {}
+
+volumes:
+  pgdata:
+  mongodata:
+  dataset:
+  letsencrypt:
+  certbot-www:
