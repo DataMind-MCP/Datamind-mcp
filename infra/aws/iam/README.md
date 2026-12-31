@@ -1,56 +1,60 @@
-# IAM policy drafts for the supervisor demo
+# IAM for the supervisor demo
 
-**These are drafts. Nothing in this repository creates a user, role, policy or access key.**
-The AWS CLI profile used so far (`datamind-demo`) signs in as the account root user through
-browser login. The root user can do everything, so the drafts below describe what a narrower
-identity needs; creating that identity is a manual step that needs the Project Owner's approval
-(see `docs/deployment/SUPERVISOR_DEMO_GUIDE.md`, section 2).
+Nothing in this folder is applied automatically. `<ACCOUNT_ID>` and the other `<PLACEHOLDERS>`
+are filled in at run time; no account id is committed.
 
-| File | Attach to | Purpose |
+## Why there is an operator user
+
+AWS does not let the account root user assume an IAM role ("You cannot assume a role when you are
+signed in as the AWS account root user", IAM User Guide, *Switch to an IAM role (AWS API)*). The
+restricted `datamind-deployer` role therefore needs a non-root source identity. The design:
+
+1. The account owner creates, **in the console**, one IAM user (for example `datamind-operator`)
+   with a console password and **MFA**, and **no access keys** and no other permissions.
+2. `aws login --profile datamind-operator` gives that user temporary CLI credentials.
+3. `bootstrap-deployer.ps1` (run once with the owner profile) creates the boundary policy, the
+   `datamind-deployer` role trusted only by that user, the user's single permission
+   `sts:AssumeRole` on the role, and the CLI profile `datamind-deployer`
+   (`role_arn` + `source_profile = datamind-operator`).
+4. All provisioning runs as `datamind-deployer`. `new-demo-environment.ps1` refuses a root profile.
+
+IAM Identity Center is not used: account access through Identity Center requires AWS Organizations.
+
+## Files
+
+| File | Applied to | Purpose |
 |---|---|---|
-| `deployer-policy.json` | The person or role that runs the launch scripts from this PC (an IAM Identity Center permission set or an IAM role assumed with temporary credentials; **never an IAM user with access keys**) | Create and remove the demo resources and nothing else |
-| `instance-trust-policy.json` | Trust policy of the instance role `datamind-demo-instance-role` | Lets EC2 assume the role |
-| `instance-role-policy.json` | Inline policy of `datamind-demo-instance-role` | Read the release bundle and the model file from one bucket |
+| `deployer-trust-policy.json` | trust of `datamind-deployer` | only the named operator user may assume it |
+| `deployer-policy.json` | inline policy of `datamind-deployer` | create and remove the demo resources and nothing else |
+| `demo-roles-boundary.json` | managed policy `datamind-demo-roles-boundary` | permissions boundary that every role the deployer creates must carry |
+| `instance-trust-policy.json` | trust of `datamind-demo-instance-role` | EC2 |
+| `instance-role-policy.json` | inline on the instance role | `s3:GetObject` on exactly the two staged objects |
+| `terminate-this-instance-policy.json` | inline on the instance role and on the scheduler role | `ec2:TerminateInstances` on exactly the demo instance ARN |
+| `scheduler-trust-policy.json` | trust of `datamind-demo-scheduler-role` | EventBridge Scheduler in this account |
+| `staging-bucket-policy.json` | the staging bucket | TLS only; only the deployer role, the instance role and the account owner |
 
-The instance role also gets the AWS managed policy `AmazonSSMManagedInstanceCore`, which is
-what makes Session Manager and Run Command work. It is the only managed policy the deployer
-policy allows to be attached.
+The instance role also has `AmazonSSMManagedInstanceCore` (Session Manager). The boundary caps it.
 
-Placeholders: `<ACCOUNT_ID>` (12 digits) and `<DEMO_BUCKET>` are filled in by
-`infra/aws/new-demo-environment.ps1` at run time; the files in Git never contain an account id.
+## Deployer policy, statement by statement
 
-## Deployer policy: what each statement is for
-
-| Statement | Needed because |
+| Statement | Why |
 |---|---|
-| ReadOnlyDiscovery | The scripts look up the default VPC, subnets, the AMI and any running demo instance, and read command results |
-| LookUpThePublicAmazonLinuxImageParameter | The Amazon Linux 2023 AMI id comes from the public SSM parameter, so no id is hard-coded |
-| LaunchOnlyTheApprovedInstanceShapeInStockholm | `RunInstances` only for `m7i-flex.large`, only in `eu-north-1`, only when the instance is tagged `Project=DataMind-Demo`. A typo cannot start a larger, dearer machine |
-| LaunchSupportingResources | `RunInstances` also touches the image, network interface, subnet, volume and security group |
-| TagResourcesOnlyWhileTheyAreBeingCreated | Tags can be set only as part of creating the instance or the group, so existing resources cannot be re-tagged to widen the permissions |
-| TerminateOnlyTaggedDemoInstances | The teardown step cannot terminate anything that is not a tagged demo instance |
-| ManageTheDemoSecurityGroupOnly | One security group with two inbound rules (80 and 443) |
-| CreateTheInstanceRoleAndProfileForTheDemoOnly | Roles and profiles named `datamind-demo-*` only |
-| OnlyTheSsmCoreManagedPolicyMayBeAttached | An explicit deny stops anyone attaching `AdministratorAccess` to the instance role through this identity |
-| PassTheDemoRoleOnlyToEc2 | `iam:PassRole` is limited to the demo role and to the EC2 service |
-| TheDemoBucketAndNothingElseInS3 and TheDemoBucketObjects | One private bucket, `datamind-demo-<ACCOUNT_ID>-eu-north-1`, holds the release bundle and the model file for the duration of the demo |
-| RunScriptsAndOpenSessionsOnTaggedDemoInstancesOnly and SendCommandDocument | Run the deployment commands and read demo logins over Session Manager, only on tagged instances and only with the `AWS-RunShellScript` document |
-| NeverMintLongLivedCredentialsOrTouchBillingOrOtherRegions | Explicit denies: no IAM users or access keys, no Elastic IPs, NAT gateways, load balancers, RDS, Route 53, ElastiCache; no billing or account-plan changes |
-
-## Instance role: what it needs
-
-Only `s3:GetObject` on `releases/*` and `model/*` of the demo bucket (to download the bundle and
-the model file once at first boot) plus `AmazonSSMManagedInstanceCore`. It has no write access
-to S3, no access to other buckets, no secrets service, no EC2 or IAM permissions. The
-application containers cannot reach the instance metadata service at all (hop limit 1), so a
-compromised container cannot obtain the role's credentials.
-
-## What these drafts deliberately do not cover
-
-- **Billing and credits.** Reading credits or changing the account plan needs the console
-  with the root or billing identity; the deployer policy denies billing and plan APIs.
-- **Teardown of the bucket.** `s3:DeleteBucket` is allowed on the demo bucket; deleting objects
-  first is part of `terminate-demo.ps1`.
-- **Least privilege is relative to the services used.** The deployer can still start the
-  approved instance type repeatedly; the automatic termination timer and the written
-  teardown procedure, not IAM, limit the running time.
+| ReadOnlyDiscovery | default VPC, subnets, AMI, existing demo instance, command results, schedules, prices |
+| LookUpThePublicAmazonLinuxImageParameter | the AL2023 AMI id from the public SSM parameter |
+| LaunchOnlyTheApprovedInstanceShapeInStockholm | `RunInstances` only for `m7i-flex.large`, tagged `Project=DataMind-Demo`, with IMDSv2 required and hop limit 1 |
+| LaunchOnlyEncryptedTaggedVolumesOfAtMost30GiB | encrypted gp3 of at most 30 GiB, tagged |
+| LaunchOnlyIntoTheDemoSecurityGroup | the instance can only use the tagged demo security group |
+| LaunchSupportingResources | image, network interface and subnet |
+| TagResourcesOnlyWhileTheyAreBeingCreated | tags only at creation, so existing resources cannot be re-tagged into scope |
+| TerminateOnlyTaggedDemoInstances | teardown cannot touch any other instance |
+| CreateTheDemoSecurityGroupOnlyWithItsTag, CreateSecurityGroupInTheDefaultVpc, ChangeOnlyTheTaggedDemoSecurityGroup | one tagged security group with two inbound rules |
+| DemoRolesOnlyAndOnlyInsideTheBoundary | `datamind-demo-*` roles only, and only with the boundary attached, so the deployer cannot create a role more powerful than the boundary |
+| ManageTheDemoRolesAndInstanceProfile | read and delete those roles and the instance profile |
+| OnlyTheSsmCoreManagedPolicyMayBeAttached | no other managed policy can be attached |
+| PassTheInstanceRoleOnlyToEc2, PassTheSchedulerRoleOnlyToEventBridgeScheduler | `iam:PassRole` for exactly two roles, each to exactly one service |
+| TheOneTimeTerminationScheduleOnly | schedules named `datamind-demo-*` only |
+| TheDemoBucketAndNothingElseInS3, TheDemoBucketObjects | the one staging bucket |
+| RunScriptsAndOpenSessionsOnTaggedDemoInstancesOnly, TheShellDocumentsOnly, EndOwnSessions | Run Command and Session Manager on the tagged instance with the shell documents only |
+| TheBoundaryAndTheDeployerItselfAreReadOnly | cannot edit the boundary, remove a boundary or change a trust policy |
+| NeverMintLongLivedCredentialsOrTouchBillingOrOtherServices | no IAM users, access keys, login profiles or policies; no Elastic IP, NAT, VPC, RDS, DocumentDB, load balancer, CloudFront, Route 53, ElastiCache, Organizations, Identity Center, billing, payments, budgets, account plan, Savings Plans or Reserved Instances; no instance attribute changes |
+| StockholmOnlyForRegionalServices | regional calls only in eu-north-1 (us-east-1 is allowed for the global Pricing API) |

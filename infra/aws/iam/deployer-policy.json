@@ -8,8 +8,10 @@
         "ec2:DescribeVpcs",
         "ec2:DescribeSubnets",
         "ec2:DescribeSecurityGroups",
+        "ec2:DescribeSecurityGroupRules",
         "ec2:DescribeInstances",
         "ec2:DescribeInstanceStatus",
+        "ec2:DescribeInstanceAttribute",
         "ec2:DescribeInstanceTypes",
         "ec2:DescribeInstanceTypeOfferings",
         "ec2:DescribeImages",
@@ -19,8 +21,8 @@
         "ssm:DescribeInstanceInformation",
         "ssm:ListCommandInvocations",
         "ssm:GetCommandInvocation",
-        "iam:GetRole",
-        "iam:GetInstanceProfile"
+        "scheduler:ListSchedules",
+        "pricing:GetProducts"
       ],
       "Resource": "*"
     },
@@ -38,9 +40,29 @@
       "Condition": {
         "StringEquals": {
           "ec2:InstanceType": "m7i-flex.large",
-          "aws:RequestTag/Project": "DataMind-Demo"
-        }
+          "aws:RequestTag/Project": "DataMind-Demo",
+          "ec2:MetadataHttpTokens": "required"
+        },
+        "NumericLessThanEquals": { "ec2:MetadataHttpPutResponseHopLimit": "1" }
       }
+    },
+    {
+      "Sid": "LaunchOnlyEncryptedTaggedVolumesOfAtMost30GiB",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:volume/*",
+      "Condition": {
+        "Bool": { "ec2:Encrypted": "true" },
+        "NumericLessThanEquals": { "ec2:VolumeSize": "30" },
+        "StringEquals": { "ec2:VolumeType": "gp3", "aws:RequestTag/Project": "DataMind-Demo" }
+      }
+    },
+    {
+      "Sid": "LaunchOnlyIntoTheDemoSecurityGroup",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:security-group/*",
+      "Condition": { "StringEquals": { "ec2:ResourceTag/Project": "DataMind-Demo" } }
     },
     {
       "Sid": "LaunchSupportingResources",
@@ -49,9 +71,7 @@
       "Resource": [
         "arn:aws:ec2:eu-north-1::image/*",
         "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:network-interface/*",
-        "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:subnet/*",
-        "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:volume/*",
-        "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:security-group/*"
+        "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:subnet/*"
       ]
     },
     {
@@ -71,34 +91,58 @@
       "Condition": { "StringEquals": { "ec2:ResourceTag/Project": "DataMind-Demo" } }
     },
     {
-      "Sid": "ManageTheDemoSecurityGroupOnly",
+      "Sid": "CreateTheDemoSecurityGroupOnlyWithItsTag",
+      "Effect": "Allow",
+      "Action": "ec2:CreateSecurityGroup",
+      "Resource": "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:security-group/*",
+      "Condition": { "StringEquals": { "aws:RequestTag/Project": "DataMind-Demo" } }
+    },
+    {
+      "Sid": "CreateSecurityGroupInTheDefaultVpc",
+      "Effect": "Allow",
+      "Action": "ec2:CreateSecurityGroup",
+      "Resource": "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:vpc/*"
+    },
+    {
+      "Sid": "ChangeOnlyTheTaggedDemoSecurityGroup",
       "Effect": "Allow",
       "Action": [
-        "ec2:CreateSecurityGroup",
         "ec2:AuthorizeSecurityGroupIngress",
         "ec2:RevokeSecurityGroupIngress",
         "ec2:DeleteSecurityGroup"
       ],
-      "Resource": [
-        "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:security-group/*",
-        "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:vpc/*"
-      ]
+      "Resource": "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:security-group/*",
+      "Condition": { "StringEquals": { "ec2:ResourceTag/Project": "DataMind-Demo" } }
     },
     {
-      "Sid": "CreateTheInstanceRoleAndProfileForTheDemoOnly",
+      "Sid": "DemoRolesOnlyAndOnlyInsideTheBoundary",
+      "Effect": "Allow",
+      "Action": ["iam:CreateRole", "iam:PutRolePolicy", "iam:AttachRolePolicy"],
+      "Resource": "arn:aws:iam::<ACCOUNT_ID>:role/datamind-demo-*",
+      "Condition": {
+        "StringEquals": {
+          "iam:PermissionsBoundary": "arn:aws:iam::<ACCOUNT_ID>:policy/datamind-demo-roles-boundary"
+        }
+      }
+    },
+    {
+      "Sid": "ManageTheDemoRolesAndInstanceProfile",
       "Effect": "Allow",
       "Action": [
-        "iam:CreateRole",
+        "iam:GetRole",
+        "iam:GetRolePolicy",
+        "iam:ListRolePolicies",
+        "iam:ListAttachedRolePolicies",
         "iam:DeleteRole",
-        "iam:PutRolePolicy",
         "iam:DeleteRolePolicy",
-        "iam:AttachRolePolicy",
         "iam:DetachRolePolicy",
         "iam:TagRole",
+        "iam:GetInstanceProfile",
         "iam:CreateInstanceProfile",
         "iam:DeleteInstanceProfile",
         "iam:AddRoleToInstanceProfile",
-        "iam:RemoveRoleFromInstanceProfile"
+        "iam:RemoveRoleFromInstanceProfile",
+        "iam:TagInstanceProfile"
       ],
       "Resource": [
         "arn:aws:iam::<ACCOUNT_ID>:role/datamind-demo-*",
@@ -109,17 +153,35 @@
       "Sid": "OnlyTheSsmCoreManagedPolicyMayBeAttached",
       "Effect": "Deny",
       "Action": "iam:AttachRolePolicy",
-      "Resource": "arn:aws:iam::<ACCOUNT_ID>:role/datamind-demo-*",
+      "Resource": "*",
       "Condition": {
         "ArnNotEquals": { "iam:PolicyARN": "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore" }
       }
     },
     {
-      "Sid": "PassTheDemoRoleOnlyToEc2",
+      "Sid": "PassTheInstanceRoleOnlyToEc2",
       "Effect": "Allow",
       "Action": "iam:PassRole",
-      "Resource": "arn:aws:iam::<ACCOUNT_ID>:role/datamind-demo-*",
+      "Resource": "arn:aws:iam::<ACCOUNT_ID>:role/datamind-demo-instance-role",
       "Condition": { "StringEquals": { "iam:PassedToService": "ec2.amazonaws.com" } }
+    },
+    {
+      "Sid": "PassTheSchedulerRoleOnlyToEventBridgeScheduler",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::<ACCOUNT_ID>:role/datamind-demo-scheduler-role",
+      "Condition": { "StringEquals": { "iam:PassedToService": "scheduler.amazonaws.com" } }
+    },
+    {
+      "Sid": "TheOneTimeTerminationScheduleOnly",
+      "Effect": "Allow",
+      "Action": [
+        "scheduler:CreateSchedule",
+        "scheduler:GetSchedule",
+        "scheduler:UpdateSchedule",
+        "scheduler:DeleteSchedule"
+      ],
+      "Resource": "arn:aws:scheduler:eu-north-1:<ACCOUNT_ID>:schedule/default/datamind-demo-*"
     },
     {
       "Sid": "TheDemoBucketAndNothingElseInS3",
@@ -127,11 +189,19 @@
       "Action": [
         "s3:CreateBucket",
         "s3:DeleteBucket",
+        "s3:ListBucket",
+        "s3:GetBucketLocation",
         "s3:PutBucketPublicAccessBlock",
+        "s3:GetBucketPublicAccessBlock",
         "s3:PutEncryptionConfiguration",
+        "s3:GetEncryptionConfiguration",
         "s3:PutLifecycleConfiguration",
+        "s3:GetLifecycleConfiguration",
+        "s3:PutBucketPolicy",
+        "s3:GetBucketPolicy",
+        "s3:DeleteBucketPolicy",
         "s3:PutBucketTagging",
-        "s3:ListBucket"
+        "s3:PutBucketOwnershipControls"
       ],
       "Resource": "arn:aws:s3:::datamind-demo-<ACCOUNT_ID>-eu-north-1"
     },
@@ -144,42 +214,83 @@
     {
       "Sid": "RunScriptsAndOpenSessionsOnTaggedDemoInstancesOnly",
       "Effect": "Allow",
-      "Action": ["ssm:SendCommand", "ssm:StartSession", "ssm:TerminateSession"],
+      "Action": ["ssm:SendCommand", "ssm:StartSession"],
       "Resource": "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:instance/*",
       "Condition": { "StringEquals": { "ssm:resourceTag/Project": "DataMind-Demo" } }
     },
     {
-      "Sid": "SendCommandDocument",
+      "Sid": "TheShellDocumentsOnly",
       "Effect": "Allow",
-      "Action": "ssm:SendCommand",
-      "Resource": "arn:aws:ssm:eu-north-1::document/AWS-RunShellScript"
+      "Action": ["ssm:SendCommand", "ssm:StartSession"],
+      "Resource": [
+        "arn:aws:ssm:eu-north-1::document/AWS-RunShellScript",
+        "arn:aws:ssm:eu-north-1:<ACCOUNT_ID>:document/SSM-SessionManagerRunShell"
+      ]
     },
     {
-      "Sid": "NeverMintLongLivedCredentialsOrTouchBillingOrOtherRegions",
+      "Sid": "EndOwnSessions",
+      "Effect": "Allow",
+      "Action": ["ssm:TerminateSession", "ssm:ResumeSession"],
+      "Resource": "arn:aws:ssm:eu-north-1:<ACCOUNT_ID>:session/*"
+    },
+    {
+      "Sid": "TheBoundaryAndTheDeployerItselfAreReadOnly",
+      "Effect": "Deny",
+      "Action": [
+        "iam:CreatePolicyVersion",
+        "iam:DeletePolicy",
+        "iam:DeletePolicyVersion",
+        "iam:SetDefaultPolicyVersion",
+        "iam:DeleteRolePermissionsBoundary",
+        "iam:PutRolePermissionsBoundary",
+        "iam:UpdateAssumeRolePolicy"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "NeverMintLongLivedCredentialsOrTouchBillingOrOtherServices",
       "Effect": "Deny",
       "Action": [
         "iam:CreateUser",
         "iam:CreateAccessKey",
         "iam:CreateLoginProfile",
+        "iam:UpdateLoginProfile",
         "iam:CreatePolicy",
         "iam:PutUserPolicy",
         "iam:AttachUserPolicy",
+        "iam:DeactivateMFADevice",
+        "iam:DeleteVirtualMFADevice",
         "ec2:AllocateAddress",
         "ec2:AssociateAddress",
         "ec2:CreateNatGateway",
         "ec2:CreateVpc",
+        "ec2:ModifyInstanceAttribute",
         "rds:*",
-        "elasticloadbalancing:*",
-        "route53:*",
-        "elasticache:*",
         "docdb-elastic:*",
+        "elasticloadbalancing:*",
+        "cloudfront:*",
+        "route53:*",
+        "route53domains:*",
+        "elasticache:*",
+        "organizations:*",
+        "sso:*",
         "aws-portal:*",
         "billing:*",
+        "payments:*",
         "budgets:*",
         "account:*",
-        "freetier:*"
+        "freetier:*",
+        "savingsplans:*",
+        "ec2:PurchaseReservedInstancesOffering"
       ],
       "Resource": "*"
+    },
+    {
+      "Sid": "StockholmOnlyForRegionalServices",
+      "Effect": "Deny",
+      "NotAction": ["iam:*", "sts:*", "pricing:*", "s3:CreateBucket", "s3:ListAllMyBuckets"],
+      "Resource": "*",
+      "Condition": { "StringNotEquals": { "aws:RequestedRegion": ["eu-north-1", "us-east-1"] } }
     }
   ]
 }

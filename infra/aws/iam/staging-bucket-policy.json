@@ -1,0 +1,35 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "RequireTls",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "s3:*",
+      "Resource": [
+        "arn:aws:s3:::<DEMO_BUCKET>",
+        "arn:aws:s3:::<DEMO_BUCKET>/*"
+      ],
+      "Condition": { "Bool": { "aws:SecureTransport": "false" } }
+    },
+    {
+      "Sid": "OnlyTheDeployerTheInstanceRoleAndTheAccountOwner",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "s3:*",
+      "Resource": [
+        "arn:aws:s3:::<DEMO_BUCKET>",
+        "arn:aws:s3:::<DEMO_BUCKET>/*"
+      ],
+      "Condition": {
+        "ArnNotEquals": {
+          "aws:PrincipalArn": [
+            "arn:aws:iam::<ACCOUNT_ID>:role/datamind-deployer",
+            "arn:aws:iam::<ACCOUNT_ID>:role/datamind-demo-instance-role",
+            "arn:aws:iam::<ACCOUNT_ID>:root"
+          ]
+        }
+      }
+    }
+  ]
+}

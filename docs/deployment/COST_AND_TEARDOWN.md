@@ -1,60 +1,69 @@
-# Supervisor demo: cost estimate, limits and teardown
+# Supervisor demo: cost, fixed termination deadline and teardown
 
-Prices are the AWS list prices for `eu-north-1` read from the AWS Pricing API on 2026-12-31
-(read-only calls; no resource was created). Credits and the Free Plan may reduce or cancel
-charges, but **this document assumes none of the credits applies**, so the numbers are the
-worst case. AWS's Billing page, not this file, is the source of truth.
+The demo must be available until the end of 10 January 2027 (Pakistan time) and must be
+**terminated** (not stopped) at **11 January 2027 00:00 Asia/Karachi = 2027-01-10T19:00:00Z**.
+
+Prices are AWS list prices for `eu-north-1` from the AWS Pricing API (read-only). The estimate
+below is **gross**: it assumes no credit applies. AWS Billing, not this file, is the source of truth.
 
 ## 1. Unit prices
 
-| Item | Price | Source |
+| Item | Price | Pricing API usage type |
 |---|---|---|
-| `m7i-flex.large` Linux, On-Demand | USD 0.10175 per hour | Pricing API, `AmazonEC2` |
-| Public IPv4 address (in use) | USD 0.005 per hour | Pricing API, `AmazonVPC` (`EUN1-PublicIPv4:InUseAddress`) |
-| EBS gp3 | USD 0.0836 per GB-month, so 30 GB is about USD 0.0034 per hour | Pricing API, `EUN1-EBS:VolumeUsage.gp3` |
-| Data transfer out to the internet | USD 0.05 to 0.09 per GB, the first 100 GB per month free | Pricing API, `AWSDataTransfer` |
-| S3 (about 1 MB for at most 7 days), Systems Manager, IAM, security group | no meaningful charge | n/a |
+| `m7i-flex.large` Linux On-Demand | USD 0.10175 per hour | `EUN1-BoxUsage:m7i-flex.large` |
+| Public IPv4 address (in use) | USD 0.005 per hour | `EUN1-PublicIPv4:InUseAddress` |
+| EBS gp3 | USD 0.0836 per GB-month (30 GB = USD 0.0034 per hour) | `EUN1-EBS:VolumeUsage.gp3` |
+| Data transfer out to the internet | first 100 GB per month free, then USD 0.05 to 0.09 per GB | `EUN1-DataTransfer-Out-Bytes` |
+| S3 staging (about 5 MB for at most 1 day, a few requests) | well under USD 0.01 | `AmazonS3` |
+| EventBridge Scheduler (one invocation) | free tier of 14 million invocations per month | `AWSEvents` / Scheduler |
+| IAM, security group, Systems Manager Session Manager | no charge | n/a |
 
-A demo of this size sends well under 1 GB, so transfer is treated as USD 0.
-
-## 2. Estimate
+## 2. Estimate to the fixed deadline
 
 Hourly while the instance exists: 0.10175 + 0.005 + 0.0034 = **USD 0.1102**.
 
-| Demo availability | Plus about 2 h to build and check | Estimated total |
-|---|---|---|
-| 4 hours | 6 billable hours | about USD 0.66 |
-| 8 hours | 10 billable hours | about USD 1.10 |
-| 24 hours | 26 billable hours | about USD 2.87 |
-| 48 hours (the automatic limit, counted from first boot, so it includes the build) | 48 billable hours | about USD 5.29 |
+`new-demo-environment.ps1` computes the remaining hours at launch and refuses to create anything
+if the gross estimate exceeds **USD 35** (`-MaxCostUsd`). Examples:
 
-Left running by mistake for a full month (730 hours) it would cost about USD 80, more than the
-USD 64.80 of credit the account shows. That is why the shutdown is automatic.
+| Launched (UTC) | Hours to 2027-01-10T19:00Z | Gross estimate |
+|---|---:|---:|
+| 2026-12-31 10:00 | 249 | USD 27.4 |
+| 2027-01-02 00:00 | 211 | USD 23.3 |
+| 2027-01-05 00:00 | 139 | USD 15.3 |
 
-## 3. Limits built in
+A launch earlier than about 2026-12-28 would exceed USD 35 and is refused.
 
-| Control | How it works | What it does not do |
-|---|---|---|
-| 48-hour automatic termination | `user-data.sh.tpl` stores an absolute deadline in `/opt/datamind/state/terminate-at` and a systemd timer checks every 5 minutes; at the deadline the OS shuts down and EC2 **terminates** the instance (`--instance-initiated-shutdown-behavior terminate`); the disk is deleted (`DeleteOnTermination=true`) | It cannot fire if the OS is hung. Always confirm in the Console |
-| One demo at a time | The launch script refuses when an instance tagged `Project=DataMind-Demo` exists | n/a |
-| Fixed instance type | The script and the IAM draft allow only `m7i-flex.large` | n/a |
-| No standing resources | No Elastic IP, NAT gateway, load balancer, RDS, Route 53, ECR, CloudWatch log groups | The S3 bucket and IAM role/profile/security group remain until `terminate-demo.ps1 -RemoveSupport`; they cost nothing but should be removed |
-| Budget alert | The existing `datamind-demo-guardrail` budget (USD 10 per month) e-mails you | **It does not stop spending.** Alerts can arrive hours after the cost, and credits are applied later still |
+## 3. Credits (do not assume they cover everything)
 
-## 4. Teardown checklist
+The account reports plan type **PAID**, remaining credits about **USD 64.80** (about 44.80 general,
+20.00 EC2), expiring **16 January 2027** (Billing console, Credits page). Which services a credit
+covers is shown per credit in the console; the API does not expose eligibility. Plan for the gross
+amount above; any credit reduces it. Credits expire after the demo ends, so they cannot be counted
+on for anything left running afterwards.
 
-1. `powershell -File infra\aws\terminate-demo.ps1 -Execute -RemoveSupport`
-2. Console, region **eu-north-1**: **EC2 > Instances** empty; **EC2 > Volumes** empty;
-   **EC2 > Elastic IPs** empty; **EC2 > Security Groups** only `default` and any group you had before;
-   **S3** has no `datamind-demo-*` bucket; **IAM > Roles** has no `datamind-demo-*` role.
-3. Next day: Console **Billing > Bills** (or **Cost Explorer**) for the month: the EC2 and public IPv4
-   lines should show hours equal to the demo's duration. Charges are reported with a delay of up to a day.
-4. When the demo is over, delete the supervisor's password message; the account no longer exists
-   (it lived only on the terminated server).
+## 4. How the end is enforced
 
-## 5. Extending the demo
+| Control | Mechanism |
+|---|---|
+| EventBridge Scheduler (primary) | One-time schedule `datamind-demo-terminate`, expression `at(2027-01-10T19:00:00)`, timezone UTC, flexible window OFF, action after completion DELETE, target `ec2:TerminateInstances` for exactly the demo instance id. Its role may terminate only that instance ARN. Retries for up to 24 hours. |
+| On-instance fallback | systemd timer with `OnCalendar=2027-01-10 19:00:00 UTC`, `Persistent=true` and a 5-minute repeat: calls `ec2:TerminateInstances` on itself (the instance role may terminate only its own ARN) and, if that fails, powers off; the instance was launched with shutdown behaviour **terminate**, so EC2 terminates it either way. |
+| Disk and address | Root volume `DeleteOnTermination=true`; the auto-assigned public IPv4 address is released when the instance terminates (no Elastic IP is used). |
+| Staging bucket | Objects expire after 1 day (lifecycle rule); `terminate-demo.ps1 -StagingOnly -Execute` deletes them and the bucket once the first boot has finished. |
+| Budget alert | The existing `datamind-demo-guardrail` (USD 10 per month) only sends e-mails. **It is not a spending cap** and alerts arrive hours after the cost. |
 
-Do not stop and start the instance (the public IP changes and the certificate would be requested
-for the old address). To keep a demo longer than 48 hours, terminate it and create a new one. If you
-need a stable address for longer than a few days, that is a different design (Elastic IP and a
-domain) and a decision for the Project Owner.
+## 5. Teardown checklist
+
+1. After a successful deployment: `powershell -File infra\aws\terminate-demo.ps1 -StagingOnly -Execute`.
+2. After the deadline (or to end early): `powershell -File infra\aws\terminate-demo.ps1 -Execute -RemoveSupport`.
+3. Console, region eu-north-1: **EC2 > Instances** shows the demo as *terminated*; **EC2 > Volumes**
+   and **EC2 > Elastic IPs** are empty; **EventBridge > Scheduler > Schedules** has no
+   `datamind-demo-terminate`; **S3** has no `datamind-demo-*` bucket.
+4. Owner-only leftovers (no cost; remove with the owner profile when the demo is over):
+   ```powershell
+   aws iam delete-role-policy --role-name datamind-deployer --policy-name datamind-deployer --profile datamind-demo
+   aws iam delete-role --role-name datamind-deployer --profile datamind-demo
+   aws iam delete-policy --policy-arn arn:aws:iam::<ACCOUNT_ID>:policy/datamind-demo-roles-boundary --profile datamind-demo
+   aws iam delete-user-policy --user-name <operator-user> --policy-name assume-datamind-deployer --profile datamind-demo
+   ```
+   and delete the operator IAM user in the console if it was created only for this demo.
+5. A day later: **Billing > Bills** should show EC2 and public IPv4 hours equal to the demo duration.

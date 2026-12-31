@@ -1,254 +1,177 @@
 # Supervisor demo on AWS: step-by-step guide
 
-For a first-time user. Every step says where to click or what to type. **Nothing in this
-repository has been deployed yet.** The code and scripts are prepared; you run them when you
-decide to. Allow about 1 hour the first time (about 15 minutes of that is waiting).
+For a first-time user. Every step says where to click or what to type. Allow about 1 hour the
+first time (about 15 minutes of that is waiting).
 
-What you will end up with: one temporary server in Stockholm (`eu-north-1`) running the whole
-application, reachable at `https://<its public IP address>/` with a real, browser-trusted
-certificate, your demo logins, and an automatic shutdown 48 hours after it starts.
+Result: one temporary server in Stockholm (`eu-north-1`) running the whole application at
+`https://<its public IP address>/` with a browser-trusted Let's Encrypt certificate, login-protected
+demo accounts, synthetic data only, and **automatic termination at 2027-01-10T19:00:00Z**
+(11 January 2027, 00:00 in Pakistan).
 
 | | |
 |---|---|
-| Server | `m7i-flex.large`: 2 vCPU, 8 GB RAM, Amazon Linux 2023, 30 GB disk |
-| Runs | Nginx, the React app, the Node.js Host, the Python MCP server, PostgreSQL 16, MongoDB 8 (Docker Compose) |
-| Data | Synthetic only: dataset `ds-6f4f387c9517` (2,000 customers, 395,311 events) |
-| Cost | about USD 0.11 per hour while it exists; at most about USD 5.30 for the 48-hour limit (see `COST_AND_TEARDOWN.md`) |
-| Address | the public IP AWS assigns at launch (it is new every time; there is no fixed IP and no domain) |
+| Server | `m7i-flex.large`: 2 vCPU, 8 GB RAM, Amazon Linux 2023, 30 GB encrypted gp3 |
+| Runs | Nginx, the React app, the Node.js Host, the Python MCP server, PostgreSQL 16, MongoDB 8 (Docker Compose, built on the server) |
+| Data | synthetic only: dataset `ds-6f4f387c9517` (2,000 customers, 395,311 events) and model `churn-rf-ds-6f4f387c9517-v1` |
+| Cost | about USD 0.11 per hour; launched on 31 December, about USD 27 gross until the deadline (see `COST_AND_TEARDOWN.md`) |
+| End | EventBridge Scheduler terminates the instance at the deadline; an on-instance timer is the fallback |
 
-Words used below: **AWS Console** is the website <https://console.aws.amazon.com/>. **Region**
-is the location of the AWS data centre; always pick **Europe (Stockholm) eu-north-1** in the
-top-right corner. **PowerShell** is the blue terminal on Windows. **Session Manager** is the
-AWS feature that gives you a terminal on the server from your browser, so no password-based
-login or open SSH port is needed.
+Words: **AWS Console** is <https://console.aws.amazon.com/>; always pick the region **Europe
+(Stockholm) eu-north-1** at the top right. **Session Manager** gives you a terminal on the server
+in the browser, so no SSH port is opened.
 
 ---
 
-## 1. Before you start (10 minutes)
+## 1. Check the account and the money (Console, 5 minutes)
 
-1. **Open PowerShell** in the project folder:
+1. **Billing > Credits**: note the remaining balance, the expiry date (16 January 2027) and which
+   services each credit lists. Credits may not cover every charge; plan for the gross estimate.
+2. **Billing > Budgets**: keep `datamind-demo-guardrail` (USD 10/month). It sends e-mails; it is
+   **not** a spending limit.
+3. **EC2 > Instances** (eu-north-1): should be empty.
+
+## 2. One-time: a restricted deployment identity (15 minutes, owner only)
+
+The CLI profile `datamind-demo` signs in as the **root user**, and AWS does not allow the root
+user to assume a role. So the deployment runs as a role, `datamind-deployer`, that a normal IAM user
+assumes.
+
+1. Console > **IAM > Users > Create user**: name `datamind-operator`, tick **Provide user access to
+   the AWS Management Console**, choose your own password. Attach **no** permissions. Create.
+2. Open the user > **Security credentials > Assign MFA device** and set up MFA.
+   Do **not** create access keys.
+3. In PowerShell, sign the operator user in (browser approval, temporary credentials only):
+   ```powershell
+   aws login --profile datamind-operator
+   ```
+4. Create the deployer role with the owner profile. First the plan, then for real:
    ```powershell
    cd E:\MCP-FYP\Datamind-mcp
+   $op = "arn:aws:iam::<ACCOUNT_ID>:user/datamind-operator"
+   powershell -ExecutionPolicy Bypass -File infra\aws\bootstrap-deployer.ps1 -SourcePrincipalArn $op -SourceProfile datamind-operator
+   powershell -ExecutionPolicy Bypass -File infra\aws\bootstrap-deployer.ps1 -SourcePrincipalArn $op -SourceProfile datamind-operator -Execute
    ```
-2. **Check the AWS tool works.** If `aws` is not recognised, close and reopen PowerShell
-   (the installer changes the search path), or use the full path shown here:
+   It creates the permissions boundary, the role, the operator's single `sts:AssumeRole` permission
+   and the CLI profile, then checks:
    ```powershell
-   & "$env:LOCALAPPDATA\Programs\Amazon\AWSCLIV2\aws.exe" --version
+   aws sts get-caller-identity --profile datamind-deployer
    ```
-3. **Check you are signed in to the right account.**
-   ```powershell
-   aws sts get-caller-identity --profile datamind-demo
-   ```
-   The `Account` must be the one you expect. If it says the session expired, sign in again with
-   `aws login --profile datamind-demo` and approve it in the browser.
-4. **Check your credit and budget in the Console** (this cannot be done from the command line):
-   1. Sign in at <https://console.aws.amazon.com/billing/>.
-   2. Left menu **Credits**: read the remaining balance and the expiry date. At the time of
-      writing the notes said 44.80 USD general credit plus 20 USD EC2 credit, expiring
-      16 January 2027. Credits may not cover every kind of charge.
-   3. Left menu **Budgets**: the existing `datamind-demo-guardrail` budget (10 USD per month)
-      sends e-mails, but **a budget is an alert, not a spending limit**. The real protection is
-      the 48-hour automatic shutdown plus you checking that nothing is left running.
-5. **Check nothing is already running**: Console, top-right region **eu-north-1**, service
-   **EC2**, **Instances**. The list should be empty.
+   The `Arn` must contain `assumed-role/datamind-deployer/`. What the role may and may not do is
+   listed in `infra/aws/iam/README.md`.
 
-## 2. About the sign-in you use (read once)
+## 3. Build the release bundle (2 minutes, nothing is sent to AWS)
 
-The `datamind-demo` profile currently signs in as the **account root user**. That works, but
-root is meant for account administration only. The scripts do not need root; they need the
-permissions in `infra/aws/iam/deployer-policy.json`. Recommended, when you have time:
-
-1. Console, search **IAM Identity Center**, **Enable** it (free), create a user for yourself and
-   a **permission set** from the JSON in `deployer-policy.json` (replace `<ACCOUNT_ID>`).
-2. Run `aws configure sso --profile datamind-deployer` and use that profile for the scripts
-   (`-AwsProfile datamind-deployer`).
-
-Never create access keys for root, and never create access keys for an IAM user for this demo.
-The temporary credentials from `aws login` / SSO are enough. For a one-off demo you may decide to
-keep using root; that is your decision, not something the scripts require.
-
-## 3. Get the code that will be deployed (5 minutes)
-
-The demo deploys the **`develop`** branch (never `main`).
-
-1. The deployment files live on the branch `feat/phase8-supervisor-demo`. They are deployed from
-   `develop` only after that branch has been merged (pull request on GitHub). Until then you can
-   test with the branch itself (step 4 shows the option).
-2. Make sure the working copy is clean and up to date:
-   ```powershell
-   git fetch origin --prune
-   git status --short
-   ```
-   Untracked `.vscode/` and `tasks.meta.json` are fine; they are never packaged.
-
-## 4. Build the release bundle (2 minutes, nothing is sent to AWS)
+The demo deploys the merged **`develop`** branch (never `main`).
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File infra\aws\package-release.ps1
 ```
 
-To test the unmerged branch instead of `develop`:
+It writes `git archive` of `origin/develop` (tracked files only: no `.env`, dataset, model binary or
+editor folders), checks the bundle for anything secret-looking, and verifies the local churn model
+(`server\.artifacts\churn\churn-rf-ds-6f4f387c9517-v1\model.joblib`) against the SHA-256 committed in
+Git. A missing or different model stops the launch; no other model is substituted.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File infra\aws\package-release.ps1 -Ref origin/feat/phase8-supervisor-demo
-```
-
-What it does: writes `git archive` of that exact commit (tracked files only, so no `.env`, no
-dataset, no model file, no editor folders) to a `.tar.gz` in `%TEMP%\datamind-release`, checks the
-bundle contains nothing secret-looking, and verifies your local churn model file
-(`server\.artifacts\churn\churn-rf-ds-6f4f387c9517-v1\model.joblib`) against the checksum that is
-committed in Git. It refuses to continue if the checksum differs. If the model file is missing it
-only warns: the demo then runs without the churn model (the rule engine answers churn questions).
-
-## 5. See the plan (nothing is created)
+## 4. See the plan (no AWS call)
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File infra\aws\new-demo-environment.ps1
 ```
 
-Without `-Execute` the script calls **no** AWS API. It prints the eight steps and the exact `aws`
-command for each. Read it. In particular check:
+Check: region `eu-north-1`, `m7i-flex.large`, inbound 80 and 443 only, no SSH, no Elastic IP, the
+schedule `at(2027-01-10T19:00:00)` UTC, and the cost line. The script refuses to continue if the
+gross estimate to the deadline is above USD 35.
 
-- Region `eu-north-1` and instance type `m7i-flex.large`.
-- Security group: inbound TCP 80 and 443 only. **No SSH.**
-- No Elastic IP, NAT gateway, load balancer, database service or DNS record appears anywhere.
-- The cost line: about USD 0.11 per hour, about 5.29 USD for the 48-hour limit.
-
-**Who may open the website?** HTTPS (port 443) is open to everyone by default, which is safe
-because every page except the login screen requires a password. To limit it to your supervisor's
-network add `-HttpsCidr 203.0.113.7/32` (their public IP; they can read it at
-<https://checkip.amazonaws.com>). Port 80 must stay open to everyone: Let's Encrypt checks the
-certificate request from several places and the browser redirect needs it.
-
-## 6. Create the environment (the only step that creates anything)
+## 5. Create the environment (the step that costs money)
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File infra\aws\new-demo-environment.ps1 -Execute
 ```
 
-(add `-HttpsCidr <supervisor-ip>/32` if you decided to restrict it). The script shows the account
-it is about to use and waits for you to type `YES`. Then it creates, in this order: a private
-bucket (about 1 MB: the bundle and the model), a role for the server, a security group, and the
-server. It prints the instance id, the **public IP address** and the time the server will shut
-itself down. **From this moment the meter runs** (about 0.11 USD per hour).
+Type `YES` when asked. It creates the private staging bucket (TLS only, 1-day expiry), the instance
+role, the security group, the instance, the scheduler role and the termination schedule, verifies
+that the schedule is enabled and targets this instance, and prints the instance id, the public IP
+and the deadline. A summary is saved to `%TEMP%\datamind-demo-aws\deployment.json`.
 
-If anything fails halfway, run the teardown (section 11) before trying again; the launch script
-refuses to start a second demo while one exists.
+## 6. Watch the first boot (10 to 15 minutes)
 
-## 7. Wait and watch it build itself (10 to 15 minutes)
+Console > **EC2 > Instances** > tick `datamind-demo` > **Connect** > **Session Manager** > **Connect**:
 
-The server installs Docker, downloads the bundle, builds the three images **one at a time** (to
-keep memory low), creates the databases, applies the existing migrations, generates the synthetic
-dataset, loads it, scores the churn predictions, creates the demo accounts, starts everything and
-requests the HTTPS certificate.
+```bash
+sudo tail -f /var/log/datamind-bootstrap.log        # Ctrl+C to stop
+sudo cat /opt/datamind/state/bootstrap-status        # running | ready | failed
+```
 
-To follow it:
+The server builds the images one at a time, creates the databases and logins, applies the existing
+migrations, regenerates `ds-6f4f387c9517` and checks it against the model metadata, verifies the
+model checksum, scores the churn predictions, seeds the three accounts, starts everything and
+requests the certificate. No password, key or token is written to this log.
 
-1. Console, **EC2 > Instances**, tick `datamind-demo`, button **Connect**, tab **Session Manager**,
-   **Connect**. A black terminal opens in your browser. (If **Connect** is greyed out, wait two
-   minutes: the server registers itself first.)
-2. Type:
-   ```bash
-   sudo tail -f /var/log/datamind-bootstrap.log
-   ```
-   Press `Ctrl+C` to stop watching. It ends with `== bootstrap finished`. You can also check
-   `sudo cat /opt/datamind/state/bootstrap-status`: `running`, `ready` or `failed`.
-
-No password, key, or token is ever printed in this log.
-
-## 8. Find the public IP address and the link
-
-The launch script printed it. To look it up again, either:
-
-- Console: **EC2 > Instances**, click `datamind-demo`, **Public IPv4 address**; or
-- PowerShell:
-  ```powershell
-  aws ec2 describe-instances --profile datamind-demo --region eu-north-1 `
-    --filters "Name=tag:Project,Values=DataMind-Demo" "Name=instance-state-name,Values=running" `
-    --query "Reservations[].Instances[].{Ip:PublicIpAddress,Id:InstanceId,Stops:Tags[?Key=='TerminateAfterUtc']|[0].Value}" `
-    --output table
-  ```
-
-The link to share is **`https://<that IP>/`** (for example `https://203.0.113.10/`), with
-`https://`, a slash at the end, and no port. The browser shows a normal padlock because the
-certificate is a real Let's Encrypt certificate for the IP address (valid about 6 days and
-renewed automatically; the server lives for 2 days).
-
-## 9. Check it works, then get the logins
+## 7. Verify, then get the logins
 
 In the same Session Manager terminal:
 
 ```bash
 sudo bash /opt/datamind/app/infra/scripts/verify-deployment.sh
-```
-
-It prints `PASS` or `FAIL` for: containers healthy, only Nginx reachable from outside, PostgreSQL,
-MongoDB, Host and Python not reachable from outside, HTTPS and security headers, the Host and
-Python readiness checks, the churn model checksum, free memory and disk. **Do not send the link to
-anyone until it ends with `all checks passed`.**
-
-Then show the demo logins (on that screen only):
-
-```bash
 sudo bash /opt/datamind/app/infra/scripts/show-demo-credentials.sh
 ```
 
-| Account | Use |
+The first must end with `all checks passed`. The second prints the URL and the three logins on
+**your** screen only:
+
+| Account | Who |
 |---|---|
-| `admin@datamind.com` | You: administrator (provider settings, users) |
-| `analyst@datamind.com` | **The supervisor**: Data Analyst role (all analysis screens, no administration) |
-| `viewer@datamind.com` | Optional limited account to show roles |
+| `analyst@datamind.com` | **the supervisor** (Data Analyst: every analysis screen, no administration) |
+| `admin@datamind.com` | you only |
+| `viewer@datamind.com` | optional, to show a restricted role |
 
-The passwords are random and were created on the server. They are not in Git, not in the
-bundle, not in the launch script and not in any log. **Send the supervisor's password in a private
-message (not in a shared document or a public chat)**. They exist only until the server is
-terminated.
-
-## 10. Prepare and run the demonstration
-
-1. Open `https://<IP>/` in a **private browser window**, sign in as `admin@datamind.com`, and click
-   through Overview, AI Analytics, Customer Analytics, Churn Prediction, Query History, Execution
-   Traces and Settings. Everything shows synthetic data.
-2. **AI answers.** Until you add a provider, questions are answered by the built-in offline rule
-   engine (labelled `local-rule`): fast, free and predictable. To show a hosted model, as admin
-   open **Settings > AI providers**, add your own provider key there, test it and activate it. The
-   key is encrypted by the server and is never shown again. No key from your PC was copied.
-   Provider quotas apply (the free Groq tier allows 8,000 tokens per minute); keep questions short.
-3. Suggested questions: "Hello", "Show our five largest enterprise customers by monthly
-   spend", "Show recent activity for CUST-0001", "Which enterprise customers are likely to churn?",
-   "What is our monthly recurring revenue?". After each, open **View execution trace**.
-4. Question limits per minute: viewer 5, analyst 10, admin 30. If the supervisor sees "Too many
-   requests", they wait a minute.
-
-## 11. End the demo (do this, do not rely on the timer alone)
-
-Preview (read-only):
+Then run the public smoke test from your PC (passwords only in this PowerShell session):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File infra\aws\terminate-demo.ps1
+$env:SMOKE_BASE_URL = 'https://<public-ip>'
+$secure = Read-Host 'analyst password' -AsSecureString
+$env:SMOKE_ANALYST_PASSWORD = [Net.NetworkCredential]::new('', $secure).Password
+node infra\smoke\public-smoke.mjs
+Remove-Item Env:\SMOKE_ANALYST_PASSWORD
 ```
 
-Delete the server, its disk, and the helper resources (bucket, role, security group):
+Finally remove the staging copy (the server already has its files):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File infra\aws\terminate-demo.ps1 -StagingOnly -Execute
+```
+
+## 8. Share the link
+
+The link is **`https://<public IP>/`**. Send the supervisor the URL and the **analyst** password in
+a private message, never the admin password. The browser shows a normal padlock: the certificate is a
+real Let's Encrypt certificate for the IP address (valid about six days, renewed automatically every
+few days until the server ends). The Overview, Customer Analytics, Churn Prediction and Data Sources screens carry a "Synthetic dataset" badge, and the churn model metrics are labelled as evaluated on synthetic data. Tell the supervisor that every record is generated, not real.
+
+Optional, as admin: **Settings > AI providers** to add your own provider key in the application
+(stored encrypted on the server). Until then answers come from the offline rule engine (`local-rule`).
+
+## 9. The end
+
+At 2027-01-10T19:00:00Z the schedule terminates the instance; the disk is deleted and the public IP
+released. To end earlier, or to clean up the helper resources afterwards:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File infra\aws\terminate-demo.ps1 -Execute -RemoveSupport
 ```
 
-Then confirm in the Console (**EC2 > Instances**, region eu-north-1) that nothing is running and
-(**EC2 > Volumes**) that no volume is left. The server also shuts itself down and is deleted
-48 hours after launch even if you forget.
+Then confirm in the Console as described in `COST_AND_TEARDOWN.md`, section 5.
 
 ---
 
 ## Troubleshooting
 
-| Symptom | Likely cause and fix |
+| Symptom | Cause and fix |
 |---|---|
-| Browser shows "DataMind: the HTTPS certificate has not been issued yet." | The certificate request failed or is still running. In Session Manager run `sudo bash /opt/datamind/app/infra/scripts/issue-certificate.sh --dry-run`. If it says Let's Encrypt cannot connect, inbound port 80 is blocked: in the Console open **EC2 > Security Groups > datamind-demo-sg** and make sure TCP 80 allows `0.0.0.0/0`. Then run the same command without `--dry-run`. |
-| Login screen appears but sign-in fails immediately | You opened `http://`. Use `https://<IP>/`. The session cookie only works over HTTPS. |
-| `bootstrap-status` says `failed` | `sudo tail -n 80 /var/log/datamind-bootstrap.log`; fix the cause and run `sudo bash /opt/datamind/app/infra/scripts/deploy.sh` again (it is safe to repeat; the data is loaded only once). |
-| "The churn model is missing or does not match the committed checksum" | The model file was not uploaded or differs from the one trained in Phase 5. The first-boot script then deploys without the model, and churn answers use the rule engine. Re-run `package-release.ps1` after restoring the file, or accept the rule engine for the demo. |
-| A page is slow or fails | `sudo bash /opt/datamind/app/infra/scripts/compose.sh ps` shows the containers; `sudo bash /opt/datamind/app/infra/scripts/compose.sh logs --tail 100 host` shows the Host log; replace `host` with `python`, `web`, `postgres` or `mongo`. Logs contain no passwords, tokens or customer e-mails. |
-| Out of memory | `free -m`. The server has 8 GB plus 2 GB swap; the stack uses about 3 to 4 GB. If a container restarts repeatedly, `compose.sh ps` shows it. |
-| Session Manager "Connect" is greyed out | The server has not registered with Systems Manager yet; wait 2 to 3 minutes. If it persists, check that the instance has the `datamind-demo-instance-profile` role (EC2 > Instance > Security). |
-| The link stopped working after a restart | The IP address changes if the server is stopped and started. The demo is designed to be terminated, not stopped. Do not stop it; create a new one. |
+| "DataMind: the HTTPS certificate has not been issued yet." | In Session Manager: `sudo bash /opt/datamind/app/infra/scripts/issue-certificate.sh --dry-run`. If Let's Encrypt cannot connect, inbound TCP 80 is blocked (check `datamind-demo-sg`). Then run it without `--dry-run`. |
+| Sign-in fails at once | You opened `http://`; use `https://`. The session cookie is HTTPS-only. |
+| "Too many requests" at login | Five sign-ins per 15 minutes per address. Wait 15 minutes. |
+| `bootstrap-status` is `failed` | `sudo tail -n 80 /var/log/datamind-bootstrap.log`; fix and run `sudo bash /opt/datamind/app/infra/scripts/deploy.sh` (safe to repeat). |
+| A page fails | `sudo bash /opt/datamind/app/infra/scripts/compose.sh ps` and `... compose.sh logs --tail 100 host` (or `python`, `web`, `postgres`, `mongo`). |
+| Session Manager "Connect" is greyed out | Wait 2 to 3 minutes after launch; the agent registers first. |
+| The address changed | Never stop and start the instance: its public IP changes and the certificate no longer matches. |

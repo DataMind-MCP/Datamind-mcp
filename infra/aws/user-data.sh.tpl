@@ -16,7 +16,7 @@ RELEASE_SHA256="__RELEASE_SHA256__"
 MODEL_KEY="__MODEL_KEY__"            # empty when no model file was uploaded
 MODEL_SHA256="__MODEL_SHA256__"
 MODEL_VERSION="__MODEL_VERSION__"
-LIFETIME_HOURS="__LIFETIME_HOURS__"
+TERMINATE_AT_UTC="__TERMINATE_AT_UTC__"     # fixed deadline, e.g. 2027-01-10T19:00:00Z
 COMPOSE_VERSION="v5.8.1"
 COMPOSE_SHA256="cf2713394ca63900da5d00e0be12045634cea93a504e1ab2f2ae24eed7f2d359"
 
@@ -27,42 +27,58 @@ chmod 700 "$H/secrets"
 echo running > "$H/state/bootstrap-status"
 trap 'echo failed > /opt/datamind/state/bootstrap-status' ERR
 
-echo "== automatic termination: ${LIFETIME_HOURS} hours after first boot"
-# The deadline is stored as an absolute time, so a reboot cannot extend the lifetime. When it
-# passes, the OS shuts down; the instance was launched with
-# --instance-initiated-shutdown-behavior terminate, which deletes it and (DeleteOnTermination)
-# its volume.
-if [ ! -f "$H/state/terminate-at" ]; then
-  echo $(( $(date +%s) + LIFETIME_HOURS * 3600 )) > "$H/state/terminate-at"
-fi
+echo "== automatic termination at ${TERMINATE_AT_UTC} (fixed deadline, fallback to the EventBridge Scheduler)"
+# The primary control is a one-time EventBridge Scheduler schedule that calls
+# ec2:TerminateInstances for this instance at the same instant. This systemd timer is the
+# independent fallback. At the deadline it asks EC2 to terminate this instance (the instance role
+# may terminate only its own ARN); if that call fails it powers the OS off, and because the
+# instance was launched with --instance-initiated-shutdown-behavior terminate, EC2 then
+# terminates it as well. DeleteOnTermination removes the volume; the auto-assigned public IPv4
+# address is released with the instance.
+deadline_epoch="$(date -u -d "$TERMINATE_AT_UTC" +%s)"
+[ "$deadline_epoch" -gt "$(date -u +%s)" ] || { echo "the termination deadline is in the past"; exit 1; }
+echo "$deadline_epoch" > "$H/state/terminate-at"
+echo "$TERMINATE_AT_UTC" > "$H/state/terminate-at-utc"
 cat > /usr/local/sbin/datamind-self-terminate <<'EOS'
 #!/bin/bash
+# Terminate this demo instance once the fixed deadline has passed (no-op before it).
 deadline="$(cat /opt/datamind/state/terminate-at 2>/dev/null || echo 0)"
-if [ "$deadline" -gt 0 ] && [ "$(date +%s)" -ge "$deadline" ]; then
-  logger -t datamind "demo lifetime reached; shutting down (instance terminates)"
-  /sbin/shutdown -h now
+[ "$deadline" -gt 0 ] && [ "$(date -u +%s)" -ge "$deadline" ] || exit 0
+logger -t datamind "demo deadline reached; terminating this instance"
+token="$(curl -fsS -X PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 60')"
+id="$(curl -fsS -H "X-aws-ec2-metadata-token: $token" http://169.254.169.254/latest/meta-data/instance-id)"
+if ! AWS_DEFAULT_REGION=eu-north-1 aws ec2 terminate-instances --instance-ids "$id" >/dev/null 2>&1; then
+  logger -t datamind "terminate-instances failed; powering off (shutdown behaviour is terminate)"
 fi
+sleep 60
+/sbin/shutdown -h now
 EOS
 chmod 755 /usr/local/sbin/datamind-self-terminate
 cat > /etc/systemd/system/datamind-self-terminate.service <<'EOS'
 [Unit]
-Description=Terminate the DataMind demo instance after its lifetime
+Description=Terminate the DataMind demo instance at its fixed deadline
 [Service]
 Type=oneshot
 ExecStart=/usr/local/sbin/datamind-self-terminate
 EOS
-cat > /etc/systemd/system/datamind-self-terminate.timer <<'EOS'
+# OnCalendar fires at the deadline itself; Persistent catches a deadline missed while the OS was
+# down; the 5-minute check repeats the attempt until the instance is gone.
+calendar="$(date -u -d "$TERMINATE_AT_UTC" '+%Y-%m-%d %H:%M:%S') UTC"
+cat > /etc/systemd/system/datamind-self-terminate.timer <<EOS
 [Unit]
-Description=Check the DataMind demo lifetime every 5 minutes
+Description=DataMind demo termination deadline ($TERMINATE_AT_UTC)
 [Timer]
+OnCalendar=$calendar
+Persistent=true
 OnBootSec=2min
 OnUnitActiveSec=5min
+AccuracySec=1s
 [Install]
 WantedBy=timers.target
 EOS
 systemctl daemon-reload
 systemctl enable --now datamind-self-terminate.timer
-
+systemctl list-timers datamind-self-terminate.timer --no-pager || true
 echo "== swap (2 GiB safety net for image builds)"
 if [ ! -f /swapfile ]; then
   dd if=/dev/zero of=/swapfile bs=1M count=2048 status=none
@@ -70,7 +86,7 @@ if [ ! -f /swapfile ]; then
 fi
 
 echo "== packages"
-dnf -y install docker python3 tar gzip >/dev/null
+dnf -y install docker python3 tar gzip awscli-2 >/dev/null
 systemctl enable --now docker
 # Docker Compose v2 plugin, pinned and checked against its published SHA-256.
 mkdir -p /usr/local/lib/docker/cli-plugins

@@ -78,9 +78,9 @@ certbot certonly --webroot -w /var/www/certbot --ip-address <PUBLIC-IP> --cert-n
 |---|---|
 | Network exposure | Security group: inbound 80 and 443 only. No SSH. PostgreSQL, MongoDB, Host and Python have no published port; `verify-deployment.sh` checks this from the host. |
 | Container network | `backend` is a Docker `internal` network: databases and Python have no route to the internet. Only `host` (for hosted AI providers) and `web` are on `edge`. |
-| Administration | AWS Systems Manager Session Manager (browser terminal). No key pair, no password login. |
+| Administration | AWS Systems Manager Session Manager (browser terminal). No key pair, no password login. Provisioning runs as the restricted role `datamind-deployer` (the root user cannot assume roles, so an MFA-protected operator user without access keys assumes it; `infra/aws/iam/README.md`). |
 | Instance metadata | IMDSv2 required, hop limit 1: containers cannot read the instance role's credentials. |
-| Instance role | `AmazonSSMManagedInstanceCore` plus `s3:GetObject` on two prefixes of one bucket (`iam/instance-role-policy.json`). No other AWS permission. |
+| Instance role | `AmazonSSMManagedInstanceCore`, `s3:GetObject` on exactly the two staged objects, and `ec2:TerminateInstances` on its own ARN only (deadline fallback); capped by the permissions boundary `datamind-demo-roles-boundary`. |
 | Secrets | Generated on the server by `generate-secrets.sh` into `/opt/datamind/secrets/compose.env` (root, mode 600). Not in Git, images, build arguments, user data, logs or the S3 bundle. 18 values: 6 PostgreSQL and 4 MongoDB passwords, 3 independent HMAC/JWT secrets, 2 AES-256 keyrings (AI provider keys; external-source credentials), 3 account passwords. |
 | Accounts | `prisma db seed` creates `admin@datamind.com`, `analyst@datamind.com` (the supervisor) and `viewer@datamind.com` with the generated passwords. In production the seed refuses to run without all three. Passwords are shown by `show-demo-credentials.sh` on the operator's Session Manager screen only. |
 | Database logins | Same identities as development (`datamind_host`, `datamind_owner`, `datamind_loader`, `datamind_scoring`, `datamind_analytics_ro`; `activity_owner`, `activity_loader`, `activity_reader`), same privileges, same role settings. The Python server runs as `datamind_analytics_ro` (read-only, 5 s statement timeout) and `activity_reader`. |
@@ -92,7 +92,7 @@ certbot certonly --webroot -w /var/www/certbot --ip-address <PUBLIC-IP> --cert-n
 | Rate limits | Per-IP limit in Nginx (20 requests/s, burst 60) in front of the Host's login, refresh and per-user limits. |
 | Logging | Nginx access log omits query strings, cookies and headers; container logs rotate (10 MB x 3). The Host and Python redact secrets and mask personal data as in development. |
 | Container hardening | `cap_drop: ALL` and `no-new-privileges` on Host and Python; non-root users (`node`, `datamind`, Nginx workers); no `read_only` root filesystem because that could not be tested without Docker (see section 5). |
-| Lifetime | Self-termination timer 48 hours after first boot, instance-initiated shutdown set to *terminate*, disk deleted with the instance. |
+| Lifetime | Fixed deadline 2027-01-10T19:00:00Z: a one-time EventBridge Scheduler schedule terminates exactly this instance (its role may terminate only that ARN); an on-instance systemd timer at the same instant is the fallback (self-terminate call, then power-off with shutdown behaviour *terminate*). Disk deleted with the instance, public IPv4 released. |
 
 ## 4. Why these choices (alternatives considered)
 
@@ -105,36 +105,19 @@ certbot certonly --webroot -w /var/www/certbot --ip-address <PUBLIC-IP> --cert-n
 - **Not ECR or CloudWatch Logs:** images are built on the instance from the bundle, so no
   registry is needed; logs stay on the instance for the two days it lives.
 - **S3 bucket for the bundle:** the repository may be private, and the model file is not in Git.
-  The bucket is private, encrypted, holds about 1 MB and expires its objects after 7 days.
+  The bucket is private, SSE-S3 encrypted, TLS-only, limited by its policy to the deployer role, the instance role and the account owner, holds about 5 MB and expires its objects after 1 day; it is deleted after the first boot.
 
-## 5. What was NOT verified (be honest in the demo notes)
-
-- **No image was built.** The Dockerfiles have been reviewed but not executed (no Docker on the
-  development PC). The first real build happens on the server; if a build fails, `bootstrap-status`
-  is `failed` and the log says where.
-- **Nginx configuration was not run through `nginx -t`** (Nginx is not installed locally). It
-  follows the repository's documented example and a static test checks its key properties.
-- **Certbot / Let's Encrypt was not contacted.** `issue-certificate.sh --dry-run` exists to test
-  the path on the server before the real request.
-- **The Python container's `HOST=0.0.0.0` setting and production configuration were validated with
-  the real `Settings` class** (and the Host's production configuration with its real parser), using
-  the generated secrets; the compiled Host with production dependencies only was started locally
-  and answered `health/live` and `health/ready` with 200.
-- **`read_only` root filesystems and `cap_drop` on Nginx/databases** were not applied, to avoid
-  breaking a first run that cannot be tested here.
-- **Streaming (SSE) through the real Nginx** has not been exercised; the configuration disables
-  buffering and compression for `/api/` as documented.
-- The AWS scripts were exercised only in their plan mode.
-
-## 6. Checks that were run
+## 5. What was verified before the deployment, and how
 
 | Check | Result |
 |---|---|
-| `bash -n` on every shell script and the user-data template | no syntax errors |
-| `generate-secrets.sh` in a temporary directory, run twice | 18 values generated once, 0 the second time, all distinct, no value printed. File modes (700 for the folder, 600 for the files) are set by the script but could not be verified on Windows; `verify-deployment.sh` on the server is where to check them (`stat -c %a`) |
-| Host `parseEnv` with the production environment from the compose file and the generated secrets | valid |
-| Python `Settings` with `APP_ENV=production`, `HOST=0.0.0.0` and the generated keyring | valid |
-| Host: `npm run build`, `npm ci --omit=dev --ignore-scripts`, `node dist/server.js` on a spare port | started, `health/live` 200, `health/ready` 200 |
-| `server/tests/test_deployment_static.py` | 16 passed |
-| PowerShell parse of all `.ps1` scripts; plan mode of `new-demo-environment.ps1` | no errors; no AWS call made |
-| Existing suites | Python unit 1,582 passed, 18 skipped (the 16 new tests included; was 1,566); Host jest 1,498 passed, 1 skipped; Host typecheck clean; client build succeeded and vitest 523 passed. The 355 Python integration tests and the Host database tests were not run locally (CI runs them) |
+| Database path on throwaway PostgreSQL 16 and MongoDB clusters (temporary ports, never the development databases), with freshly generated secrets, in deploy order | bootstrap (twice, idempotent), `prisma migrate deploy` (6 migrations), business migrations 0001 and 0002 (re-run: up to date), `mongo_setup` (4 indexes), `reset_dataset` seed 20261223 (2,000 customers, 395,311 events, checksum `6f4f387c9517...`), dataset identity check against the model metadata, `score_batch` (1,671 scored), `check_consistency` (all 0), seed (three accounts; re-run unchanged) |
+| Defect found by that run | migration 0002 revokes from the `datamind_test_*` role names, which a production server would not have: fixed by creating them as NOLOGIN placeholders without password or CONNECT |
+| Python server from a directory other than `server/`, only `PYTHONPATH` set (as in the image), production settings | started, churn model loaded with checksum verification, `/health` and `/health/ready` 200 |
+| Compiled Host with production dependencies only, production settings, against those databases and that Python server | `infra/smoke/public-smoke.mjs` 19 of 19: health, 401 for anonymous data access, wrong password refused, ANALYST login and role, 403 on admin endpoints, live dashboard, 2,000 customers with masked e-mails, MongoDB activity, model `churn-rf-ds-6f4f387c9517-v1` scoring, five SSE questions (greeting, PostgreSQL, MongoDB, multi-tool, churn), history, admin login |
+| Login rate limit | five attempts per 15 minutes returned 429 as designed |
+| Static and regression tests | `server/tests/test_deployment_static.py` and `test_deployment_runtime.py` |
+
+Not verifiable on the development PC (no Docker): the image builds, `nginx -t`, Certbot and SSE
+through Nginx. These are verified on the server by `deploy.sh`, `issue-certificate.sh`,
+`verify-deployment.sh` and the public smoke test, and reported only from their real output.
