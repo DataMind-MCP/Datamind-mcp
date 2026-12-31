@@ -1160,6 +1160,8 @@ Only tasks in the approved [`TASK_BREAKDOWN.md`](TASK_BREAKDOWN.md) are planned;
 
 **Phase 8: containers, AWS deployment and production operation (26 points)**: production Dockerfiles (P8-01), Compose and Nginx with unbuffered SSE (P8-02), CI Docker build and audit (P8-03), AWS EC2 provisioning (P8-04), database hosting and backups (P8-05), secrets management (P8-06), continuous deployment with rollback (P8-07), logging and monitoring (P8-08), production URL and TLS (P8-09), and the final release PR from `develop` into `main` (P8-10).
 
+**Supervisor demo deployment (prepared, not deployed; no Phase 8 points awarded):** Dockerfiles, a production Compose stack, Nginx with HTTPS for a bare IP address (Let's Encrypt short-lived certificate), database bootstrap, plan-only AWS launch and teardown scripts and IAM policy drafts are on the branch eat/phase8-supervisor-demo. See [docs/deployment/SUPERVISOR_DEMO_GUIDE.md](docs/deployment/SUPERVISOR_DEMO_GUIDE.md), [ARCHITECTURE_AND_SECURITY.md](docs/deployment/ARCHITECTURE_AND_SECURITY.md) and [COST_AND_TEARDOWN.md](docs/deployment/COST_AND_TEARDOWN.md).
+
 ---
 
 ## 23. Contributing

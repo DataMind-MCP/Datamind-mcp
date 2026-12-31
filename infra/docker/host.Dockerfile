@@ -25,7 +25,7 @@ RUN npx prisma generate && npm run build
 
 # ---- tools: migrations and seed (run on demand, not part of the running stack) ----
 FROM build AS tools
-ENV NODE_ENV=production
+ENV NODE_ENV=production npm_config_cache=/tmp/.npm
 USER node
 CMD ["npx", "prisma", "migrate", "deploy"]
 
