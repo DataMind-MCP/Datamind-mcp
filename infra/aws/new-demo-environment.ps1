@@ -105,9 +105,12 @@ if (-not (Test-Path $ManifestPath)) {
   $manifest = $null
 } else {
   $manifest = Get-Content $ManifestPath -Raw | ConvertFrom-Json
-  $originDevelop = (& git -C $repo rev-parse --verify 'origin/develop^{commit}' 2>$null)
+  # A shallow CI checkout has no origin/develop; git then prints nothing (not even an empty string).
+  # Windows PowerShell turns native stderr into a terminating error under 'Stop', so relax it here.
+  $ErrorActionPreference = 'Continue'
+  try { $originDevelop = "$(& git -C $repo rev-parse --verify 'origin/develop^{commit}' 2>$null)".Trim() } catch { $originDevelop = '' } finally { $ErrorActionPreference = 'Stop' }
   if ($Execute -and -not $originDevelop) { throw 'Refused: cannot resolve origin/develop to check the release commit (run git fetch).' }
-  Assert-ReleaseManifest -Manifest $manifest -ModelMetadataPath $modelMetadata -ExpectedCommit ([string]$originDevelop).Trim() -VerifyFile
+  Assert-ReleaseManifest -Manifest $manifest -ModelMetadataPath $modelMetadata -ExpectedCommit $originDevelop -VerifyFile
   Write-Host "release : $($manifest.commit.Substring(0,7)) from $($manifest.ref); model checksum verified"
 }
 

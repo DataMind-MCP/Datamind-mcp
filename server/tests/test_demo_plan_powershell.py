@@ -8,6 +8,7 @@ CI runners, ``powershell`` on Windows) and are skipped when neither exists.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -216,7 +217,9 @@ def manifest(tmp_path: Path, **changes: object) -> Path:
     return path
 
 
-def launch_plan(tmp_path: Path, *args: str) -> subprocess.CompletedProcess[str]:
+def launch_plan(
+    tmp_path: Path, *args: str, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
     assert SHELL is not None
     return subprocess.run(
         [
@@ -233,7 +236,24 @@ def launch_plan(tmp_path: Path, *args: str) -> subprocess.CompletedProcess[str]:
         text=True,
         timeout=180,
         cwd=REPO,
+        env=None if env is None else {**os.environ, **env},
     )
+
+
+def test_plan_survives_a_checkout_without_origin_develop(tmp_path: Path) -> None:
+    """CI checks out a shallow commit: git cannot resolve origin/develop at all."""
+    path = manifest(tmp_path, ref="origin/main")
+    no_repo = {"GIT_DIR": str(tmp_path / "not-a-repository")}
+    result = launch_plan(tmp_path, "-ManifestPath", str(path), env=no_repo)
+    output = flat(result.stdout + result.stderr)
+    assert result.returncode != 0
+    assert "null-valued" not in output
+    assert "deploys origin/develop only" in output
+    good = manifest(tmp_path)
+    result = launch_plan(tmp_path, "-ManifestPath", str(good), env=no_repo)
+    output = flat(result.stdout + result.stderr)
+    assert "null-valued" not in output
+    assert "model file checksum does not match" in output
 
 
 @pytest.mark.parametrize(
