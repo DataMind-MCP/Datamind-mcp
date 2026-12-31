@@ -144,18 +144,19 @@ def test_termination_uses_one_fixed_deadline_everywhere() -> None:
     assert "aws ec2 terminate-instances" in user_data and "shutdown -h now" in user_data
     for fragment in (
         "scheduler create-schedule",
-        "--schedule-expression-timezone UTC",
-        "'Mode=OFF'",
-        "--action-after-completion DELETE",
-        "arn:aws:scheduler:::aws-sdk:ec2:terminateInstances",
+        "Test-ScheduleMatches",
+        "New-ScheduleRequest",
+        "--action-after-completion $request.ActionAfterCompletion",
+        "Assert-NotRoot $id.Arn",
         "--instance-initiated-shutdown-behavior terminate",
-        '"DeleteOnTermination`":true',
+        "DeleteOnTermination = $true",
         "HttpPutResponseHopLimit=1",
     ):
         assert fragment in launch, fragment
-    assert (
-        "$estimate -gt $MaxCostUsd" in launch and "[double]$MaxCostUsd = 35" in launch
-    )
+    assert "Assert-DemoCost -Deadline $deadline -MaxCostUsd $MaxCostUsd" in launch
+    assert "[double]$MaxCostUsd = 35" in launch
+    module = read(INFRA / "aws" / "DemoPlan.psm1")
+    assert "$c.Estimate -gt $MaxCostUsd" in module
     assert "allocate-address" not in launch and "FromPort=22" not in launch
 
 
