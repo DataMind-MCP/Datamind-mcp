@@ -269,7 +269,10 @@ def test_iam_drafts_are_valid_json_regional_and_never_administrator() -> None:
     ][0]
     assert run["Condition"]["StringEquals"]["ec2:InstanceType"] == "m7i-flex.large"
     denied = " ".join(
-        a for s in deployer["Statement"] if s["Effect"] == "Deny" for a in s["Action"]
+        a
+        for s in deployer["Statement"]
+        if s["Effect"] == "Deny"
+        for a in s.get("Action", [])
     )
     for forbidden in (
         "iam:CreateAccessKey",

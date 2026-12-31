@@ -48,7 +48,7 @@ check "API answers through Nginx" curl -fsS -o /dev/null --resolve "$ip:443:127.
 # Unknown paths fall back to the single-page app (HTML). Anything else would mean Python answered.
 check "/mcp is not proxied to Python (only the app shell answers)" bash -c "curl -s -D - -o /dev/null --resolve $ip:443:127.0.0.1 https://$ip/mcp | grep -qi '^content-type: text/html'"
 check "/internal/v1 is not proxied to Python (only the app shell answers)" bash -c "curl -s -D - -o /dev/null --resolve $ip:443:127.0.0.1 https://$ip/internal/v1/overview | grep -qi '^content-type: text/html'"
-check "the certbot renewal service is running" test -n "$(compose ps -q certbot)"
+check "the certbot renewal service is running" test -n "$(compose --profile tls ps -q certbot)"
 
 echo "Secrets"
 check "compose.env is mode 600" test "$(stat -c %a "$ENV_FILE")" = 600

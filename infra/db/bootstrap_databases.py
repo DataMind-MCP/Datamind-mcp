@@ -9,7 +9,8 @@ privileges and nothing else:
   ``datamind_owner``, ``datamind_loader``, ``datamind_scoring``, ``datamind_analytics_ro``
   (database ``datamind_business``); PUBLIC may connect to neither database; the same role
   level settings as provision.py (pinned search_path; the analytics login is read-only with a
-  5 s statement timeout).
+  5 s statement timeout). Also the ``datamind_test_*`` names as NOLOGIN placeholders
+  without password or CONNECT, because migration 0002 revokes from them by name.
 * MongoDB: in ``datamind_activity`` the custom role ``activityEventWriter`` (document access
   on ``activity_events`` only) and the users ``activity_owner`` (dbAdmin),
   ``activity_loader`` and ``activity_reader`` (read).
@@ -19,8 +20,8 @@ It creates no tables, collections, validators, indexes or data: the existing mig
 environment on every run, so the generated secrets file stays the single source of truth.
 
 Passwords and URLs are never printed. All input comes from the environment:
-PG_HOST, PG_SUPERUSER_PASSWORD, PG_HOST_PASSWORD, PG_OWNER_PASSWORD, PG_LOADER_PASSWORD,
-PG_SCORING_PASSWORD, PG_ANALYTICS_RO_PASSWORD, MONGO_HOST, MONGO_ADMIN_USER,
+PG_HOST, PG_PORT (default 5432), PG_SUPERUSER_PASSWORD, PG_HOST_PASSWORD, PG_OWNER_PASSWORD, PG_LOADER_PASSWORD,
+PG_SCORING_PASSWORD, PG_ANALYTICS_RO_PASSWORD, MONGO_HOST, MONGO_PORT (default 27017), MONGO_ADMIN_USER,
 MONGO_ADMIN_PASSWORD, MONGO_OWNER_PASSWORD, MONGO_LOADER_PASSWORD, MONGO_READER_PASSWORD.
 """
 
@@ -32,6 +33,7 @@ from typing import Any
 
 import psycopg
 from psycopg import sql
+from psycopg.conninfo import make_conninfo
 from pymongo import MongoClient
 from pymongo.errors import OperationFailure
 
@@ -49,6 +51,15 @@ PG_ROLES = {
     "datamind_scoring": "PG_SCORING_PASSWORD",
     "datamind_analytics_ro": "PG_ANALYTICS_RO_PASSWORD",
 }
+# Migration 0002 is shared with the test database and REVOKEs from the role set of the
+# other database by name, so these names must exist. They are created NOLOGIN with no
+# password and no CONNECT: they cannot be used, they only let the unchanged migration run.
+NOLOGIN_ROLES = (
+    "datamind_test_owner",
+    "datamind_test_loader",
+    "datamind_test_scoring",
+    "datamind_test_analytics_ro",
+)
 BUSINESS_ROLES = (
     "datamind_owner",
     "datamind_loader",
@@ -81,9 +92,9 @@ def need(name: str) -> str:
 
 def bootstrap_postgres() -> None:
     host = os.environ.get("PG_HOST", "postgres")
-    conninfo = psycopg.conninfo.make_conninfo(
+    conninfo = make_conninfo(
         host=host,
-        port=5432,
+        port=int(os.environ.get("PG_PORT", "5432")),
         user="postgres",
         password=need("PG_SUPERUSER_PASSWORD"),
         dbname="postgres",
@@ -107,6 +118,16 @@ def bootstrap_postgres() -> None:
                     sql.Literal(password),
                 )
             )
+        for role in NOLOGIN_ROLES:
+            exists = conn.execute(
+                "SELECT 1 FROM pg_roles WHERE rolname = %s", (role,)
+            ).fetchone()
+            conn.execute(
+                sql.SQL("{} ROLE {} WITH NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE"
+                        " NOREPLICATION NOBYPASSRLS PASSWORD NULL").format(
+                    sql.SQL("ALTER" if exists else "CREATE"), sql.Identifier(role)
+                )
+            )
         for database, (owner, connectors) in PG_DATABASES.items():
             exists = conn.execute(
                 "SELECT 1 FROM pg_database WHERE datname = %s", (database,)
@@ -119,7 +140,7 @@ def bootstrap_postgres() -> None:
                 )
             db = sql.Identifier(database)
             conn.execute(sql.SQL("REVOKE ALL ON DATABASE {} FROM PUBLIC").format(db))
-            outsiders = [role for role in PG_ROLES if role not in connectors]
+            outsiders = [r for r in (*PG_ROLES, *NOLOGIN_ROLES) if r not in connectors]
             conn.execute(
                 sql.SQL("REVOKE ALL ON DATABASE {} FROM {}").format(
                     db, sql.SQL(", ").join(sql.Identifier(r) for r in outsiders)
@@ -149,8 +170,8 @@ def bootstrap_postgres() -> None:
                     )
                 )
     print(
-        f"postgresql: {len(PG_ROLES)} logins, databases {', '.join(PG_DATABASES)}, "
-        "PUBLIC access revoked"
+        f"postgresql: {len(PG_ROLES)} logins, {len(NOLOGIN_ROLES)} NOLOGIN placeholders, "
+        f"databases {', '.join(PG_DATABASES)}, PUBLIC access revoked"
     )
 
 
@@ -158,7 +179,7 @@ def bootstrap_mongo() -> None:
     host = os.environ.get("MONGO_HOST", "mongo")
     admin: MongoClient[dict[str, Any]] = MongoClient(
         host=host,
-        port=27017,
+        port=int(os.environ.get("MONGO_PORT", "27017")),
         username=need("MONGO_ADMIN_USER"),
         password=need("MONGO_ADMIN_PASSWORD"),
         authSource="admin",

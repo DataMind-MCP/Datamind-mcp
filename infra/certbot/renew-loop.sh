@@ -15,7 +15,7 @@ while :; do
     --non-interactive \
     --webroot --webroot-path /var/www/certbot \
     --preferred-profile shortlived \
-    --deploy-hook /opt/datamind/certbot/renew-hook.sh \
+    --deploy-hook "sh /opt/datamind/certbot/renew-hook.sh" \
     || echo "renew-loop: certbot renew failed; retrying in 12 hours" >&2
   sleep 43200 &
   wait $!

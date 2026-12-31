@@ -37,7 +37,7 @@ args=(certonly --non-interactive --agree-tos
   --webroot --webroot-path /var/www/certbot
   --ip-address "$ip" --cert-name "$ip"
   --preferred-profile shortlived
-  --deploy-hook /opt/datamind/certbot/renew-hook.sh)
+  --deploy-hook "sh /opt/datamind/certbot/renew-hook.sh")
 if [ -n "${CERTBOT_EMAIL:-}" ]; then
   args+=(--email "$CERTBOT_EMAIL")
 else
@@ -46,7 +46,7 @@ fi
 [ "$DRY_RUN" -eq 1 ] && args+=(--dry-run)
 
 log "requesting a certificate for $ip (profile: shortlived, challenge: http-01 on port 80)"
-compose run --rm -T --no-deps --entrypoint certbot certbot "${args[@]}"
+compose --profile tls run --rm -T --no-deps --entrypoint certbot certbot "${args[@]}"
 
 if [ "$DRY_RUN" -eq 1 ]; then
   log "dry run succeeded: Let's Encrypt can reach port 80 on $ip. Run again without --dry-run."
@@ -60,6 +60,6 @@ log "switching Nginx to HTTPS"
 compose exec -T web datamind-select-config --reload
 
 log "starting the renewal service"
-compose up -d certbot
+compose --profile tls up -d certbot
 
 log "done: https://$ip/  (the certificate is valid for about six days and renews itself)"

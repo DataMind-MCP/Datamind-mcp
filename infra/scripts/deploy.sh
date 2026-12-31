@@ -60,7 +60,7 @@ MODEL_VERSION="$(get_env CHURN_MODEL_VERSION)"
 log "4/13 building images one at a time"
 for service in python host host-tools web; do
   log "  building $service"
-  compose build "$service"
+  compose --profile tools build "$service"
 done
 
 log "5/13 databases"
@@ -69,23 +69,23 @@ wait_healthy postgres 120
 wait_healthy mongo 180
 
 log "6/13 database logins, databases and MongoDB users"
-compose run --rm -T --no-deps db-bootstrap
+compose --profile tools run --rm -T --no-deps db-bootstrap
 
 log "7/13 Host schema (prisma migrate deploy)"
-compose run --rm -T --no-deps host-tools npx prisma migrate deploy
+compose --profile tools run --rm -T --no-deps host-tools npx prisma migrate deploy
 
 log "8/13 business schema and privileges (migrations 0001 and 0002)"
-compose run --rm -T --no-deps python-tools python -m scripts.migrate --profile dev
+compose --profile tools run --rm -T --no-deps python-tools python -m scripts.migrate --profile dev
 
 log "9/13 MongoDB validator and indexes"
-compose run --rm -T --no-deps python-tools python -m scripts.mongo_setup --profile dev
+compose --profile tools run --rm -T --no-deps python-tools python -m scripts.mongo_setup --profile dev
 
 DATASET_DIR=/var/lib/datamind/data/dataset
 if [ -f "$STATE_DIR/dataset-loaded" ]; then
   log "10/13 synthetic dataset already loaded (marker present); skipping"
 else
   log "10/13 generating and loading the synthetic dataset (seed $DATASET_SEED, as-of $DATASET_AS_OF)"
-  compose run --rm -T --no-deps python-tools python -m scripts.reset_dataset \
+  compose --profile tools run --rm -T --no-deps python-tools python -m scripts.reset_dataset \
     --profile dev \
     --confirm-business-db datamind_business --confirm-activity-db datamind_activity \
     --seed "$DATASET_SEED" --as-of "$DATASET_AS_OF" \
@@ -94,31 +94,21 @@ else
 fi
 
 log "  verifying the dataset identity against the committed model metadata"
-compose run --rm -T --no-deps -e MODEL_VERSION="$MODEL_VERSION" -e DATASET_DIR="$DATASET_DIR" python-tools python - <<'PY'
-import json, os, sys
-version = os.environ["MODEL_VERSION"]
-meta = json.load(open(f"/app/server/models/churn/{version}.json", encoding="utf-8"))["dataset"]
-manifest = json.load(open(os.path.join(os.environ["DATASET_DIR"], "manifest.json"), encoding="utf-8"))
-problems = [k for k in ("dataset_version", "dataset_checksum", "seed", "as_of_date")
-            if str(manifest.get(k)) != str(meta.get({"seed": "dataset_seed"}.get(k, k)))]
-if problems:
-    sys.exit("dataset differs from the committed metadata: " + ", ".join(problems))
-print("dataset", manifest["dataset_version"], "matches the committed metadata;",
-      manifest["row_counts"]["customers"], "customers,", manifest["row_counts"]["activity_events"], "events")
-PY
+compose --profile tools run --rm -T --no-deps --entrypoint python python-tools \
+  /opt/datamind/db/check_dataset_identity.py "$DATASET_DIR" "/app/server/models/churn/$MODEL_VERSION.json"
 
 if [ "$model_ok" -eq 1 ]; then
   log "11/13 churn predictions (score_batch) and consistency check"
-  compose run --rm -T --no-deps python-tools python -m scripts.score_batch \
+  compose --profile tools run --rm -T --no-deps python-tools python -m scripts.score_batch \
     --profile dev --model-version "$MODEL_VERSION" --confirm-business-db datamind_business \
     --models-dir /app/server/models/churn --artifacts-dir /opt/datamind/model-artifacts
 else
   log "11/13 skipped churn predictions (no verified model); running the consistency check only"
 fi
-compose run --rm -T --no-deps python-tools python -m scripts.check_consistency --profile dev
+compose --profile tools run --rm -T --no-deps python-tools python -m scripts.check_consistency --profile dev
 
 log "12/13 demo accounts"
-compose run --rm -T --no-deps host-tools npx prisma db seed
+compose --profile tools run --rm -T --no-deps host-tools npx prisma db seed
 
 log "13/13 starting the application"
 compose up -d python host web

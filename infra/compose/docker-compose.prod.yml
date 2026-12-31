@@ -107,13 +107,13 @@ services:
       HOST: 0.0.0.0
       PORT: "8000"
       LOG_LEVEL: INFO
-      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:?}
-      BUSINESS_DB_URL: postgresql://datamind_analytics_ro:${PG_ANALYTICS_RO_PASSWORD:?}@postgres:5432/datamind_business
-      MONGODB_URI: mongodb://activity_reader:${MONGO_READER_PASSWORD:?}@mongo:27017/datamind_activity?authSource=datamind_activity
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:?INTERNAL_SERVICE_SECRET is missing: run infra/scripts/generate-secrets.sh}
+      BUSINESS_DB_URL: postgresql://datamind_analytics_ro:${PG_ANALYTICS_RO_PASSWORD:?PG_ANALYTICS_RO_PASSWORD is missing: run infra/scripts/generate-secrets.sh}@postgres:5432/datamind_business
+      MONGODB_URI: mongodb://activity_reader:${MONGO_READER_PASSWORD:?MONGO_READER_PASSWORD is missing: run infra/scripts/generate-secrets.sh}@mongo:27017/datamind_activity?authSource=datamind_activity
       MONGODB_DB: datamind_activity
       CHURN_MODEL_VERSION: ${CHURN_MODEL_VERSION:-churn-rf-ds-6f4f387c9517-v1}
       CHURN_ARTIFACT_DIR: /opt/datamind/model-artifacts
-      DATA_SOURCE_MASTER_KEYS: ${DATA_SOURCE_MASTER_KEYS:?}
+      DATA_SOURCE_MASTER_KEYS: ${DATA_SOURCE_MASTER_KEYS:?DATA_SOURCE_MASTER_KEYS is missing: run infra/scripts/generate-secrets.sh}
     volumes:
       # The verified churn model (SHA-256 checked by infra/scripts/check-model-artifact.sh).
       - ${MODEL_ARTIFACT_DIR:-/opt/datamind/model-artifacts}:/opt/datamind/model-artifacts:ro
@@ -147,15 +147,15 @@ services:
       LOG_LEVEL: info
       EXPOSE_INSTANCE_ID: "false"
       # Same origin through Nginx; the public IP is detected at deploy time.
-      CORS_ORIGIN: https://${PUBLIC_IP:?}
-      DATABASE_URL: postgresql://datamind_host:${PG_HOST_PASSWORD:?}@postgres:5432/datamind_host
+      CORS_ORIGIN: https://${PUBLIC_IP:?PUBLIC_IP is missing: run infra/scripts/generate-secrets.sh}
+      DATABASE_URL: postgresql://datamind_host:${PG_HOST_PASSWORD:?PG_HOST_PASSWORD is missing: run infra/scripts/generate-secrets.sh}@postgres:5432/datamind_host
       # No Redis in this stack. The schema requires a URL; nothing listens there, and the Host
       # uses its per-instance rate-limit fallback (as in local development).
       REDIS_URL: redis://127.0.0.1:6379
-      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?}
-      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?}
-      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:?}
-      LLM_CREDENTIALS_KEYS: ${LLM_CREDENTIALS_KEYS:?}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?JWT_ACCESS_SECRET is missing: run infra/scripts/generate-secrets.sh}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET is missing: run infra/scripts/generate-secrets.sh}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:?INTERNAL_SERVICE_SECRET is missing: run infra/scripts/generate-secrets.sh}
+      LLM_CREDENTIALS_KEYS: ${LLM_CREDENTIALS_KEYS:?LLM_CREDENTIALS_KEYS is missing: run infra/scripts/generate-secrets.sh}
       FAST_MCP_SERVER_URL: http://python:8000/mcp
       DEMO_FALLBACK_MODE: "false"
       # Offline rule engine until an ADMIN adds and activates a hosted provider in
@@ -182,7 +182,7 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      PUBLIC_IP: ${PUBLIC_IP:?}
+      PUBLIC_IP: ${PUBLIC_IP:?PUBLIC_IP is missing: run infra/scripts/generate-secrets.sh}
     ports:
       - "80:80"
       - "443:443"
@@ -207,7 +207,7 @@ services:
     pid: "service:web"
     entrypoint: ["/bin/sh", "/opt/datamind/certbot/renew-loop.sh"]
     environment:
-      PUBLIC_IP: ${PUBLIC_IP:?}
+      PUBLIC_IP: ${PUBLIC_IP:?PUBLIC_IP is missing: run infra/scripts/generate-secrets.sh}
     volumes:
       - letsencrypt:/etc/letsencrypt
       - certbot-www:/var/www/certbot
@@ -229,18 +229,18 @@ services:
     entrypoint: ["python", "/opt/datamind/db/bootstrap_databases.py"]
     environment:
       PG_HOST: postgres
-      PG_SUPERUSER_PASSWORD: ${PG_SUPERUSER_PASSWORD:?}
-      PG_HOST_PASSWORD: ${PG_HOST_PASSWORD:?}
-      PG_OWNER_PASSWORD: ${PG_OWNER_PASSWORD:?}
-      PG_LOADER_PASSWORD: ${PG_LOADER_PASSWORD:?}
-      PG_SCORING_PASSWORD: ${PG_SCORING_PASSWORD:?}
-      PG_ANALYTICS_RO_PASSWORD: ${PG_ANALYTICS_RO_PASSWORD:?}
+      PG_SUPERUSER_PASSWORD: ${PG_SUPERUSER_PASSWORD:?PG_SUPERUSER_PASSWORD is missing: run infra/scripts/generate-secrets.sh}
+      PG_HOST_PASSWORD: ${PG_HOST_PASSWORD:?PG_HOST_PASSWORD is missing: run infra/scripts/generate-secrets.sh}
+      PG_OWNER_PASSWORD: ${PG_OWNER_PASSWORD:?PG_OWNER_PASSWORD is missing: run infra/scripts/generate-secrets.sh}
+      PG_LOADER_PASSWORD: ${PG_LOADER_PASSWORD:?PG_LOADER_PASSWORD is missing: run infra/scripts/generate-secrets.sh}
+      PG_SCORING_PASSWORD: ${PG_SCORING_PASSWORD:?PG_SCORING_PASSWORD is missing: run infra/scripts/generate-secrets.sh}
+      PG_ANALYTICS_RO_PASSWORD: ${PG_ANALYTICS_RO_PASSWORD:?PG_ANALYTICS_RO_PASSWORD is missing: run infra/scripts/generate-secrets.sh}
       MONGO_HOST: mongo
       MONGO_ADMIN_USER: ${MONGO_ADMIN_USER:-datamind_admin}
-      MONGO_ADMIN_PASSWORD: ${MONGO_ADMIN_PASSWORD:?}
-      MONGO_OWNER_PASSWORD: ${MONGO_OWNER_PASSWORD:?}
-      MONGO_LOADER_PASSWORD: ${MONGO_LOADER_PASSWORD:?}
-      MONGO_READER_PASSWORD: ${MONGO_READER_PASSWORD:?}
+      MONGO_ADMIN_PASSWORD: ${MONGO_ADMIN_PASSWORD:?MONGO_ADMIN_PASSWORD is missing: run infra/scripts/generate-secrets.sh}
+      MONGO_OWNER_PASSWORD: ${MONGO_OWNER_PASSWORD:?MONGO_OWNER_PASSWORD is missing: run infra/scripts/generate-secrets.sh}
+      MONGO_LOADER_PASSWORD: ${MONGO_LOADER_PASSWORD:?MONGO_LOADER_PASSWORD is missing: run infra/scripts/generate-secrets.sh}
+      MONGO_READER_PASSWORD: ${MONGO_READER_PASSWORD:?MONGO_READER_PASSWORD is missing: run infra/scripts/generate-secrets.sh}
     volumes:
       - ../db:/opt/datamind/db:ro
     depends_on:
@@ -259,18 +259,21 @@ services:
     image: datamind-python:${DATAMIND_TAG:-demo}
     environment:
       APP_ENV: production
-      BUSINESS_DB_OWNER_URL: postgresql://datamind_owner:${PG_OWNER_PASSWORD:?}@postgres:5432/datamind_business
-      BUSINESS_DB_LOADER_URL: postgresql://datamind_loader:${PG_LOADER_PASSWORD:?}@postgres:5432/datamind_business
-      BUSINESS_DB_SCORING_URL: postgresql://datamind_scoring:${PG_SCORING_PASSWORD:?}@postgres:5432/datamind_business
-      BUSINESS_DB_URL: postgresql://datamind_analytics_ro:${PG_ANALYTICS_RO_PASSWORD:?}@postgres:5432/datamind_business
-      MONGODB_OWNER_URI: mongodb://activity_owner:${MONGO_OWNER_PASSWORD:?}@mongo:27017/datamind_activity?authSource=datamind_activity
-      MONGODB_LOADER_URI: mongodb://activity_loader:${MONGO_LOADER_PASSWORD:?}@mongo:27017/datamind_activity?authSource=datamind_activity
-      MONGODB_URI: mongodb://activity_reader:${MONGO_READER_PASSWORD:?}@mongo:27017/datamind_activity?authSource=datamind_activity
+      BUSINESS_DB_OWNER_URL: postgresql://datamind_owner:${PG_OWNER_PASSWORD:?PG_OWNER_PASSWORD is missing: run infra/scripts/generate-secrets.sh}@postgres:5432/datamind_business
+      BUSINESS_DB_LOADER_URL: postgresql://datamind_loader:${PG_LOADER_PASSWORD:?PG_LOADER_PASSWORD is missing: run infra/scripts/generate-secrets.sh}@postgres:5432/datamind_business
+      BUSINESS_DB_SCORING_URL: postgresql://datamind_scoring:${PG_SCORING_PASSWORD:?PG_SCORING_PASSWORD is missing: run infra/scripts/generate-secrets.sh}@postgres:5432/datamind_business
+      BUSINESS_DB_URL: postgresql://datamind_analytics_ro:${PG_ANALYTICS_RO_PASSWORD:?PG_ANALYTICS_RO_PASSWORD is missing: run infra/scripts/generate-secrets.sh}@postgres:5432/datamind_business
+      MONGODB_OWNER_URI: mongodb://activity_owner:${MONGO_OWNER_PASSWORD:?MONGO_OWNER_PASSWORD is missing: run infra/scripts/generate-secrets.sh}@mongo:27017/datamind_activity?authSource=datamind_activity
+      MONGODB_LOADER_URI: mongodb://activity_loader:${MONGO_LOADER_PASSWORD:?MONGO_LOADER_PASSWORD is missing: run infra/scripts/generate-secrets.sh}@mongo:27017/datamind_activity?authSource=datamind_activity
+      MONGODB_URI: mongodb://activity_reader:${MONGO_READER_PASSWORD:?MONGO_READER_PASSWORD is missing: run infra/scripts/generate-secrets.sh}@mongo:27017/datamind_activity?authSource=datamind_activity
       MONGODB_DB: datamind_activity
-      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:?}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:?INTERNAL_SERVICE_SECRET is missing: run infra/scripts/generate-secrets.sh}
       CHURN_ARTIFACT_DIR: /opt/datamind/model-artifacts
+      # No workstation secrets file exists in the container; point the lookup at nothing.
+      DM_DEVTOOLS: /nonexistent
     volumes:
       - dataset:/var/lib/datamind/data
+      - ../db:/opt/datamind/db:ro
       - ${MODEL_ARTIFACT_DIR:-/opt/datamind/model-artifacts}:/opt/datamind/model-artifacts:ro
     depends_on:
       postgres:
@@ -289,10 +292,10 @@ services:
     image: datamind-host-tools:${DATAMIND_TAG:-demo}
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://datamind_host:${PG_HOST_PASSWORD:?}@postgres:5432/datamind_host
-      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?}
-      SEED_ANALYST_PASSWORD: ${SEED_ANALYST_PASSWORD:?}
-      SEED_VIEWER_PASSWORD: ${SEED_VIEWER_PASSWORD:?}
+      DATABASE_URL: postgresql://datamind_host:${PG_HOST_PASSWORD:?PG_HOST_PASSWORD is missing: run infra/scripts/generate-secrets.sh}@postgres:5432/datamind_host
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?SEED_ADMIN_PASSWORD is missing: run infra/scripts/generate-secrets.sh}
+      SEED_ANALYST_PASSWORD: ${SEED_ANALYST_PASSWORD:?SEED_ANALYST_PASSWORD is missing: run infra/scripts/generate-secrets.sh}
+      SEED_VIEWER_PASSWORD: ${SEED_VIEWER_PASSWORD:?SEED_VIEWER_PASSWORD is missing: run infra/scripts/generate-secrets.sh}
     depends_on:
       postgres:
         condition: service_healthy

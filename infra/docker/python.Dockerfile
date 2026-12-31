@@ -18,6 +18,7 @@ RUN /opt/venv/bin/pip install --require-virtualenv -r /tmp/requirements.txt
 
 FROM ${PYTHON_IMAGE} AS runtime
 ENV PATH=/opt/venv/bin:$PATH \
+    PYTHONPATH=/app/server \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     APP_ENV=production \
