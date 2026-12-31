@@ -1,0 +1,185 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadOnlyDiscovery",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DescribeVpcs",
+        "ec2:DescribeSubnets",
+        "ec2:DescribeSecurityGroups",
+        "ec2:DescribeInstances",
+        "ec2:DescribeInstanceStatus",
+        "ec2:DescribeInstanceTypes",
+        "ec2:DescribeInstanceTypeOfferings",
+        "ec2:DescribeImages",
+        "ec2:DescribeVolumes",
+        "ec2:DescribeAddresses",
+        "ec2:DescribeTags",
+        "ssm:DescribeInstanceInformation",
+        "ssm:ListCommandInvocations",
+        "ssm:GetCommandInvocation",
+        "iam:GetRole",
+        "iam:GetInstanceProfile"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "LookUpThePublicAmazonLinuxImageParameter",
+      "Effect": "Allow",
+      "Action": "ssm:GetParameter",
+      "Resource": "arn:aws:ssm:eu-north-1::parameter/aws/service/ami-amazon-linux-latest/*"
+    },
+    {
+      "Sid": "LaunchOnlyTheApprovedInstanceShapeInStockholm",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:instance/*",
+      "Condition": {
+        "StringEquals": {
+          "ec2:InstanceType": "m7i-flex.large",
+          "aws:RequestTag/Project": "DataMind-Demo"
+        }
+      }
+    },
+    {
+      "Sid": "LaunchSupportingResources",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": [
+        "arn:aws:ec2:eu-north-1::image/*",
+        "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:network-interface/*",
+        "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:subnet/*",
+        "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:volume/*",
+        "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:security-group/*"
+      ]
+    },
+    {
+      "Sid": "TagResourcesOnlyWhileTheyAreBeingCreated",
+      "Effect": "Allow",
+      "Action": "ec2:CreateTags",
+      "Resource": "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:*/*",
+      "Condition": {
+        "StringEquals": { "ec2:CreateAction": ["RunInstances", "CreateSecurityGroup"] }
+      }
+    },
+    {
+      "Sid": "TerminateOnlyTaggedDemoInstances",
+      "Effect": "Allow",
+      "Action": "ec2:TerminateInstances",
+      "Resource": "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:instance/*",
+      "Condition": { "StringEquals": { "ec2:ResourceTag/Project": "DataMind-Demo" } }
+    },
+    {
+      "Sid": "ManageTheDemoSecurityGroupOnly",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:CreateSecurityGroup",
+        "ec2:AuthorizeSecurityGroupIngress",
+        "ec2:RevokeSecurityGroupIngress",
+        "ec2:DeleteSecurityGroup"
+      ],
+      "Resource": [
+        "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:security-group/*",
+        "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:vpc/*"
+      ]
+    },
+    {
+      "Sid": "CreateTheInstanceRoleAndProfileForTheDemoOnly",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateRole",
+        "iam:DeleteRole",
+        "iam:PutRolePolicy",
+        "iam:DeleteRolePolicy",
+        "iam:AttachRolePolicy",
+        "iam:DetachRolePolicy",
+        "iam:TagRole",
+        "iam:CreateInstanceProfile",
+        "iam:DeleteInstanceProfile",
+        "iam:AddRoleToInstanceProfile",
+        "iam:RemoveRoleFromInstanceProfile"
+      ],
+      "Resource": [
+        "arn:aws:iam::<ACCOUNT_ID>:role/datamind-demo-*",
+        "arn:aws:iam::<ACCOUNT_ID>:instance-profile/datamind-demo-*"
+      ]
+    },
+    {
+      "Sid": "OnlyTheSsmCoreManagedPolicyMayBeAttached",
+      "Effect": "Deny",
+      "Action": "iam:AttachRolePolicy",
+      "Resource": "arn:aws:iam::<ACCOUNT_ID>:role/datamind-demo-*",
+      "Condition": {
+        "ArnNotEquals": { "iam:PolicyARN": "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore" }
+      }
+    },
+    {
+      "Sid": "PassTheDemoRoleOnlyToEc2",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::<ACCOUNT_ID>:role/datamind-demo-*",
+      "Condition": { "StringEquals": { "iam:PassedToService": "ec2.amazonaws.com" } }
+    },
+    {
+      "Sid": "TheDemoBucketAndNothingElseInS3",
+      "Effect": "Allow",
+      "Action": [
+        "s3:CreateBucket",
+        "s3:DeleteBucket",
+        "s3:PutBucketPublicAccessBlock",
+        "s3:PutEncryptionConfiguration",
+        "s3:PutLifecycleConfiguration",
+        "s3:PutBucketTagging",
+        "s3:ListBucket"
+      ],
+      "Resource": "arn:aws:s3:::datamind-demo-<ACCOUNT_ID>-eu-north-1"
+    },
+    {
+      "Sid": "TheDemoBucketObjects",
+      "Effect": "Allow",
+      "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::datamind-demo-<ACCOUNT_ID>-eu-north-1/*"
+    },
+    {
+      "Sid": "RunScriptsAndOpenSessionsOnTaggedDemoInstancesOnly",
+      "Effect": "Allow",
+      "Action": ["ssm:SendCommand", "ssm:StartSession", "ssm:TerminateSession"],
+      "Resource": "arn:aws:ec2:eu-north-1:<ACCOUNT_ID>:instance/*",
+      "Condition": { "StringEquals": { "ssm:resourceTag/Project": "DataMind-Demo" } }
+    },
+    {
+      "Sid": "SendCommandDocument",
+      "Effect": "Allow",
+      "Action": "ssm:SendCommand",
+      "Resource": "arn:aws:ssm:eu-north-1::document/AWS-RunShellScript"
+    },
+    {
+      "Sid": "NeverMintLongLivedCredentialsOrTouchBillingOrOtherRegions",
+      "Effect": "Deny",
+      "Action": [
+        "iam:CreateUser",
+        "iam:CreateAccessKey",
+        "iam:CreateLoginProfile",
+        "iam:CreatePolicy",
+        "iam:PutUserPolicy",
+        "iam:AttachUserPolicy",
+        "ec2:AllocateAddress",
+        "ec2:AssociateAddress",
+        "ec2:CreateNatGateway",
+        "ec2:CreateVpc",
+        "rds:*",
+        "elasticloadbalancing:*",
+        "route53:*",
+        "elasticache:*",
+        "docdb-elastic:*",
+        "aws-portal:*",
+        "billing:*",
+        "budgets:*",
+        "account:*",
+        "freetier:*"
+      ],
+      "Resource": "*"
+    }
+  ]
+}

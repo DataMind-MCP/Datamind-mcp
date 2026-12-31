@@ -1,0 +1,14 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadTheReleaseBundleAndTheModelOnly",
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": [
+        "arn:aws:s3:::<DEMO_BUCKET>/releases/*",
+        "arn:aws:s3:::<DEMO_BUCKET>/model/*"
+      ]
+    }
+  ]
+}
